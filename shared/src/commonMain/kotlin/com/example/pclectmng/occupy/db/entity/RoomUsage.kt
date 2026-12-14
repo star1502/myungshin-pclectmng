@@ -1,0 +1,47 @@
+package com.example.pclectmng.occupy.db.entity
+
+import kotlinx.datetime.LocalDate
+
+/**
+ * 장소사용 신청 1건 (room_usage).
+ * 세부 장소 점유(1:N)는 [RoomOccupancy.usageId] 로, 필요한 프로그램(N:M)은 [RoomUsageProgram] 으로 표현한다.
+ */
+data class RoomUsage(
+    val id: Long = 0,
+    /** 정규수업/정규수업이외/시험대여/외부대여 */
+    val usageType: UsageType,
+    val isPending: Boolean = false,
+    val semesterId: Long,
+    /** 신청날짜 */
+    val appliedOn: LocalDate,
+    /** 사용인원 */
+    val headcount: Int,
+    /** 사용이름 (과목명, 행사명 등) */
+    val usageName: String,
+    /** 사용자명 */
+    val userName: String,
+    /** 사용부서 */
+    val department: String? = null,
+    /** 사용자연락처 */
+    val userContact: String? = null,
+    val startDate: LocalDate,
+    val endDate: LocalDate,
+    /** 취소여부 */
+    val isCanceled: Boolean = false,
+    val memo: String? = null,
+) {
+    init {
+        require(headcount > 0) { "headcount 는 1 이상이어야 합니다: $headcount" }
+        requireNotBlank(usageName, "usageName")
+        requireNotBlank(userName, "userName")
+        requireNotBlank(department, "department")
+        requireNotBlank(userContact, "userContact")
+        requirePeriod(startDate, endDate, "장소사용")
+    }
+}
+
+/** 장소사용-프로그램 매핑 (room_usage_program). PK = (usageId, programId) */
+data class RoomUsageProgram(
+    val usageId: Long,
+    val programId: Long,
+)

@@ -3,6 +3,7 @@ androidx-lifecycle = "2.11.1"
 composeMultiplatform = "1.13.0"
 kotlin = "2.5.0"
 kotlinx-coroutines = "1.11.0"
+kotlinx-datetime = "0.8.0"
 material3 = "1.13.0"
 
 [libraries]
@@ -16,6 +17,7 @@ compose-components-resources = { module = "org.jetbrains.compose.components:comp
 compose-uiToolingPreview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "composeMultiplatform" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 kotlinx-coroutinesSwing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "kotlinx-coroutines" }
+kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
 
 [plugins]
 composeMultiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
