@@ -1,9 +1,9 @@
 package com.example.pclectmng.occupy.db.entity
 
-/** classroom.campus */
+/** classroom.campus — label 은 화면 용어(디자인 시스템) */
 enum class Campus(val label: String) {
-    CAMPUS_1("1캠"),
-    CAMPUS_2("2캠"),
+    CAMPUS_1("1캠퍼스"),
+    CAMPUS_2("2캠퍼스"),
 }
 
 /** classroom_program.install_type */
@@ -15,9 +15,9 @@ enum class InstallType(val label: String) {
 /** room_usage.usage_type */
 enum class UsageType(val label: String) {
     REGULAR_CLASS("정규수업"),
-    NON_REGULAR_CLASS("정규수업 이외"),
-    EXAM_RENTAL("시험대여"),
-    EXTERNAL_RENTAL("외부대여"),
+    NON_REGULAR_CLASS("정규 외"),
+    EXAM_RENTAL("시험 대여"),
+    EXTERNAL_RENTAL("외부 대여"),
 }
 
 /** occupancy_exception.exception_type */
