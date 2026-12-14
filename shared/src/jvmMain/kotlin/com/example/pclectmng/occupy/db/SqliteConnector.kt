@@ -287,6 +287,41 @@ class SqliteConnector private constructor(private val connection: Connection) : 
         check(execute("UPDATE room_usage SET is_canceled = 1 WHERE id = ?", usageId) == 1) { "장소사용이 없습니다: $usageId" }
     }
 
+    /**
+     * 장소사용의 기본 정보(유형·확정 여부·신청일·인원·사용 이름·사용자·부서·연락처·메모)를 [usage] 의 값으로 바꾼다.
+     * [programIds] 를 주면 필요한 프로그램도 그 목록으로 바꾼다.
+     *
+     * 학기·기간·취소 여부는 바꾸지 않는다 — 기간은 세부내역이 정하고, 취소는 [cancelUsage] 로 한다.
+     * 기본 정보는 중복 계산에 쓰이지 않으므로 중복 검사 없이 저장한다.
+     */
+    fun updateUsageInfo(usage: RoomUsage, programIds: Set<ProgramId>? = null) {
+        require(usage.id.value != 0L) { "아직 저장되지 않은 장소사용입니다." }
+        transaction {
+            val updated = execute(
+                """UPDATE room_usage
+                      SET usage_type = ?, is_pending = ?, applied_on = ?, headcount = ?, usage_name = ?,
+                          user_name = ?, department = ?, user_contact = ?, memo = ?
+                    WHERE id = ?""",
+                usage.usageType, usage.isPending, usage.appliedOn, usage.headcount, usage.usageName,
+                usage.userName, usage.department, usage.userContact, usage.memo, usage.id,
+            )
+            check(updated == 1) { "장소사용이 없습니다: ${usage.id}" }
+            if (programIds != null) {
+                execute("DELETE FROM room_usage_program WHERE usage_id = ?", usage.id)
+                programIds.forEach {
+                    execute("INSERT INTO room_usage_program (usage_id, program_id) VALUES (?, ?)", usage.id, it)
+                }
+            }
+        }
+    }
+
+    /** 확정 전(is_pending = 1) 장소사용을 확정한다. 이미 확정된 건은 그대로 둔다. 취소된 사용은 확정할 수 없다. */
+    fun confirmUsage(usageId: RoomUsageId) {
+        val usage = findUsage(usageId) ?: throw NoSuchElementException("장소사용이 없습니다: $usageId")
+        check(!usage.isCanceled) { "취소된 사용은 확정할 수 없습니다: ‘${usage.usageName}’" }
+        execute("UPDATE room_usage SET is_pending = 0 WHERE id = ?", usageId)
+    }
+
     fun findOccupancy(id: RoomOccupancyId): RoomOccupancy? =
         query("SELECT * FROM room_occupancy WHERE id = ?", id) { it.toRoomOccupancy() }.singleOrNull()
 

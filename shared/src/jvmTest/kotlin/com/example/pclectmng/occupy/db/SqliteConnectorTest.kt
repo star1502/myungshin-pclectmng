@@ -187,6 +187,67 @@ class SqliteConnectorTest {
     }
 
     @Test
+    fun updateUsageInfoChangesOnlyBasicInfoAndPrograms() {
+        val usageId = createDbClass()
+        val before = db.findUsage(usageId)!!
+        val office = db.insertProgram(Program(name = "Office"))
+
+        db.updateUsageInfo(
+            before.copy(
+                usageType = UsageType.NON_REGULAR_CLASS, isPending = true, headcount = 25, usageName = "데이터베이스 특강",
+                userName = "김숙명", department = "컴퓨터과학전공", userContact = "02-710-9312", memo = "보강",
+                // 아래 값은 바꾸지 않는다
+                semesterId = semester.id, startDate = d("2026-04-01"), endDate = d("2026-04-30"), isCanceled = true,
+            ),
+            programIds = setOf(office.id),
+        )
+
+        val after = db.findUsage(usageId)!!
+        assertEquals(UsageType.NON_REGULAR_CLASS, after.usageType)
+        assertTrue(after.isPending)
+        assertEquals(25, after.headcount)
+        assertEquals("데이터베이스 특강", after.usageName)
+        assertEquals("김숙명", after.userName)
+        assertEquals("컴퓨터과학전공", after.department)
+        assertEquals("02-710-9312", after.userContact)
+        assertEquals("보강", after.memo)
+        assertEquals(before.startDate to before.endDate, after.startDate to after.endDate)
+        assertEquals(false, after.isCanceled)
+        assertEquals(setOf(office.id), db.requiredProgramIds(usageId))
+        assertEquals(32, db.occurrences(room301.id, semester.regularStartDate, semester.regularEndDate).size)
+
+        // 프로그램을 주지 않으면 그대로, 빈 집합이면 모두 뺀다
+        db.updateUsageInfo(after.copy(department = null, memo = null))
+        assertEquals(setOf(office.id), db.requiredProgramIds(usageId))
+        assertEquals(null, db.findUsage(usageId)!!.department)
+        db.updateUsageInfo(after, programIds = emptySet())
+        assertEquals(emptySet(), db.requiredProgramIds(usageId))
+
+        assertFailsWith<IllegalArgumentException> { db.updateUsageInfo(usage("새 사용")) }
+        assertFailsWith<IllegalStateException> { db.updateUsageInfo(after.copy(id = RoomUsageId(999))) }
+    }
+
+    @Test
+    fun confirmPendingUsage() {
+        val result = db.createUsage(
+            usage("송년 행사", "2026-04-20", "2026-04-20", UsageType.EXTERNAL_RENTAL).copy(isPending = true),
+            listOf(rule(DayOfWeek.MONDAY, room302, "18:00", "20:00", "2026-04-20", "2026-04-20")),
+        )
+        val usageId = assertIs<SaveResult.Saved<RoomUsageId>>(result).value
+        assertTrue(db.findUsage(usageId)!!.isPending)
+        assertTrue(db.occurrences(room302.id, d("2026-04-20"), d("2026-04-20")).single().isPending)
+
+        db.confirmUsage(usageId)
+        assertEquals(false, db.findUsage(usageId)!!.isPending)
+        assertEquals(false, db.occurrences(room302.id, d("2026-04-20"), d("2026-04-20")).single().isPending)
+        db.confirmUsage(usageId) // 이미 확정된 건은 그대로
+
+        db.cancelUsage(usageId)
+        assertFailsWith<IllegalStateException> { db.confirmUsage(usageId) }
+        assertFailsWith<NoSuchElementException> { db.confirmUsage(RoomUsageId(999)) }
+    }
+
+    @Test
     fun databaseRejectsInvalidRows() {
         val usageId = createDbClass()
         // 세부내역 기간이 장소사용 기간 밖 (트리거)
