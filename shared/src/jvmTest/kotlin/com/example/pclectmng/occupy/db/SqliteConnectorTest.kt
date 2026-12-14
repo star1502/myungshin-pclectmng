@@ -1,0 +1,213 @@
+package com.example.pclectmng.occupy.db
+
+import com.example.pclectmng.occupy.db.entity.Campus
+import com.example.pclectmng.occupy.db.entity.Classroom
+import com.example.pclectmng.occupy.db.entity.ClassroomProgram
+import com.example.pclectmng.occupy.db.entity.ExceptionType
+import com.example.pclectmng.occupy.db.entity.InstallType
+import com.example.pclectmng.occupy.db.entity.OccupancyException
+import com.example.pclectmng.occupy.db.entity.Program
+import com.example.pclectmng.occupy.db.entity.RoomOccupancy
+import com.example.pclectmng.occupy.db.entity.RoomUsage
+import com.example.pclectmng.occupy.db.entity.Semester
+import com.example.pclectmng.occupy.db.entity.UsageType
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import java.nio.file.Files
+import java.sql.SQLException
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+class SqliteConnectorTest {
+
+    private lateinit var db: SqliteConnector
+    private lateinit var semester: Semester
+    private lateinit var room301: Classroom
+    private lateinit var room302: Classroom
+    private lateinit var python: Program
+
+    private fun d(s: String) = LocalDate.parse(s)
+    private fun t(s: String) = LocalTime.parse(s)
+
+    @BeforeTest
+    fun setUp() {
+        db = SqliteConnector.openInMemory()
+        semester = db.insertSemester(Semester(name = "2026-1", regularStartDate = d("2026-03-02"), regularEndDate = d("2026-06-19")))
+        room301 = db.insertClassroom(Classroom(campus = Campus.CAMPUS_1, name = "301", capacity = 40))
+        room302 = db.insertClassroom(Classroom(campus = Campus.CAMPUS_1, name = "302", capacity = 30))
+        python = db.insertProgram(Program(name = "Python"))
+        db.installProgram(ClassroomProgram(room301.id, python.id, InstallType.USER_INSTALLED, d("2026-02-20"), "관리자"))
+    }
+
+    @AfterTest
+    fun tearDown() = db.close()
+
+    private fun usage(name: String, start: String = "2026-03-02", end: String = "2026-06-19", type: UsageType = UsageType.REGULAR_CLASS) =
+        RoomUsage(
+            usageType = type, semesterId = semester.id, appliedOn = d("2026-02-10"), headcount = 30,
+            usageName = name, userName = "홍길동", startDate = d(start), endDate = d(end),
+        )
+
+    private fun rule(day: DayOfWeek, room: Classroom, from: String, to: String, start: String = "2026-03-02", end: String = "2026-06-19") =
+        RoomOccupancy(usageId = 0, dayOfWeek = day, startDate = d(start), endDate = d(end), classroomId = room.id, startTime = t(from), endTime = t(to))
+
+    /** 월/수 09:00-12:00, 301호 */
+    private fun createDbClass(): Long {
+        val result = db.createUsage(
+            usage("데이터베이스"),
+            listOf(rule(DayOfWeek.MONDAY, room301, "09:00", "12:00"), rule(DayOfWeek.WEDNESDAY, room301, "09:00", "12:00")),
+            programIds = setOf(python.id),
+        )
+        return assertIs<SaveResult.Saved<Long>>(result).value
+    }
+
+    @Test
+    fun classroomCandidatesByProgramAndCapacity() {
+        assertEquals(listOf(room301), db.classroomsHavingAll(setOf(python.id), minCapacity = 35))
+        assertEquals(emptyList(), db.classroomsHavingAll(setOf(python.id), minCapacity = 41))
+        assertEquals(listOf(room301, room302), db.classrooms(Campus.CAMPUS_1))
+    }
+
+    @Test
+    fun createUsageAndWeeklyTimetable() {
+        val usageId = createDbClass()
+        assertEquals(setOf(python.id), db.requiredProgramIds(usageId))
+        val week = db.weekOccurrences(room301.id, d("2026-03-05"))
+        assertEquals(listOf(d("2026-03-02"), d("2026-03-04")), week.map { it.date })
+        assertEquals(16 + 16, db.occurrences(room301.id, semester.regularStartDate, semester.regularEndDate).size)
+    }
+
+    @Test
+    fun overlapIsWarnedAndCanBeIgnoredWithReason() {
+        createDbClass()
+        val exam = usage("중간고사", "2026-04-20", "2026-04-20", UsageType.EXAM_RENTAL)
+        val examRule = listOf(rule(DayOfWeek.MONDAY, room301, "11:00", "13:00", "2026-04-20", "2026-04-20"))
+
+        // 사유 없이 저장 → 경고, 아무것도 저장되지 않음
+        val warned = assertIs<SaveResult.Conflicted>(db.createUsage(exam, examRule))
+        assertEquals(1, warned.conflicts.size)
+        assertEquals(d("2026-04-20"), warned.conflicts.single().date)
+        assertEquals(1, db.usagesOf(semester.id).size)
+
+        // 사유를 넣어 저장 → 저장 + 무시 기록
+        val saved = assertIs<SaveResult.Saved<Long>>(db.createUsage(exam, examRule, overlapReason = "시험 시간에 수업 공동 진행"))
+        assertEquals(1, saved.ignoredConflicts.size)
+        assertEquals(emptyList(), db.conflicts())
+        assertEquals("시험 시간에 수업 공동 진행", db.overlapIgnores().single().reason)
+
+        // 장소사용 취소 → 사용현황에서 빠짐
+        db.cancelUsage(saved.value)
+        assertTrue(db.weekOccurrences(room301.id, d("2026-04-20")).none { it.usageId == saved.value })
+    }
+
+    @Test
+    fun editOnlyOneDate() {
+        val usageId = createDbClass()
+        val wed = db.occupanciesOf(usageId).single { it.dayOfWeek == DayOfWeek.WEDNESDAY }
+
+        db.editOccupancy(wed.id, EditScope.Only(d("2026-04-22")), ScheduleChange(classroomId = room302.id))
+        db.cancelOccurrence(wed.id, d("2026-04-29"))
+
+        assertTrue(db.weekOccurrences(room301.id, d("2026-04-22")).none { it.dayOfWeek == DayOfWeek.WEDNESDAY })
+        val moved = db.weekOccurrences(room302.id, d("2026-04-22")).single()
+        assertTrue(moved.isModified)
+        assertEquals(t("09:00"), moved.startTime)
+        assertTrue(db.weekOccurrences(room301.id, d("2026-04-29")).none { it.dayOfWeek == DayOfWeek.WEDNESDAY })
+
+        // 같은 날짜에 예외를 두 번 넣을 수 없다 / 사용 날짜가 아닌 날은 바꿀 수 없다
+        assertFailsWith<IllegalArgumentException> { db.cancelOccurrence(wed.id, d("2026-04-22")) }
+        assertFailsWith<IllegalArgumentException> {
+            db.editOccupancy(wed.id, EditScope.Only(d("2026-04-23")), ScheduleChange(startTime = t("10:00")))
+        }
+    }
+
+    @Test
+    fun editFromDateSplitsRuleAndMovesExceptions() {
+        val usageId = createDbClass()
+        val mon = db.occupanciesOf(usageId).single { it.dayOfWeek == DayOfWeek.MONDAY }
+        db.transaction {
+            // 4/27~5/4 는 302호로(분할 지점에 걸침), 5/18 은 취소(분할 지점 이후)
+            addException(OccupancyException.modify(mon.id, d("2026-04-27"), d("2026-05-04"), newClassroomId = room302.id))
+            cancelOccurrence(mon.id, d("2026-05-18"))
+        }
+
+        db.editOccupancy(mon.id, EditScope.From(d("2026-05-04")), ScheduleChange(startTime = t("10:00"), endTime = t("13:00")))
+
+        val mondays = db.occupanciesOf(usageId).filter { it.dayOfWeek == DayOfWeek.MONDAY }
+        assertEquals(2, mondays.size)
+        val (before, after) = mondays
+        assertEquals(d("2026-05-03"), before.endDate)
+        assertEquals(t("09:00"), before.startTime)
+        assertEquals(d("2026-05-04"), after.startDate)
+        assertEquals(t("10:00"), after.startTime)
+        assertEquals(listOf(d("2026-04-27")), db.exceptionsOf(before.id).map { it.startDate })
+        assertEquals(listOf(d("2026-05-04"), d("2026-05-18")), db.exceptionsOf(after.id).map { it.startDate })
+
+        val may4 = db.weekOccurrences(room302.id, d("2026-05-04")).single()
+        assertEquals(t("10:00") to t("13:00"), may4.startTime to may4.endTime)
+        assertTrue(db.weekOccurrences(room301.id, d("2026-05-18")).none { it.dayOfWeek == DayOfWeek.MONDAY })
+        assertEquals(t("10:00"), db.weekOccurrences(room301.id, d("2026-05-11")).first().startTime)
+        assertEquals(t("09:00"), db.weekOccurrences(room301.id, d("2026-04-20")).first().startTime)
+    }
+
+    @Test
+    fun editAllAndConflictingEditIsRolledBack() {
+        val usageId = createDbClass()
+        val wed = db.occupanciesOf(usageId).single { it.dayOfWeek == DayOfWeek.WEDNESDAY }
+        db.editOccupancy(wed.id, EditScope.All, ScheduleChange(startTime = t("13:00"), endTime = t("15:00")))
+        assertTrue(db.occurrences(room301.id, semester.regularStartDate, semester.regularEndDate)
+            .filter { it.dayOfWeek == DayOfWeek.WEDNESDAY }.all { it.startTime == t("13:00") })
+
+        // 302호 화요일 수업을 301호 월요일로 옮기면 중복 → 사유 없으면 되돌림
+        val other = assertIs<SaveResult.Saved<Long>>(
+            db.createUsage(usage("운영체제"), listOf(rule(DayOfWeek.TUESDAY, room302, "10:00", "11:00"))),
+        ).value
+        val tue = db.occupanciesOf(other).single()
+        val change = ScheduleChange(dayOfWeek = DayOfWeek.MONDAY, classroomId = room301.id)
+        assertIs<SaveResult.Conflicted>(db.editOccupancy(tue.id, EditScope.All, change))
+        assertEquals(tue, db.findOccupancy(tue.id))
+        assertIs<SaveResult.Saved<Unit>>(db.editOccupancy(tue.id, EditScope.All, change, overlapReason = "합반"))
+        assertEquals(emptyList(), db.conflicts())
+    }
+
+    @Test
+    fun databaseRejectsInvalidRows() {
+        val usageId = createDbClass()
+        // 세부내역 기간이 장소사용 기간 밖 (트리거)
+        val error = assertFailsWith<SQLException> {
+            db.createUsage(
+                usage("특강", "2026-04-01", "2026-04-30"),
+                listOf(rule(DayOfWeek.FRIDAY, room302, "09:00", "10:00", "2026-04-01", "2026-05-29")),
+            )
+        }
+        assertTrue("within room_usage period" in error.message.orEmpty())
+        assertEquals(1, db.usagesOf(semester.id).size)
+
+        // 엔티티 단계 검증: 기간 안에 해당 요일이 없음 / 취소 예외에 변경값
+        assertFailsWith<IllegalArgumentException> { rule(DayOfWeek.TUESDAY, room301, "09:00", "10:00", "2026-03-02", "2026-03-02") }
+        assertFailsWith<IllegalArgumentException> {
+            OccupancyException(occupancyId = 1, type = ExceptionType.CANCEL,
+                startDate = d("2026-03-02"), endDate = d("2026-03-02"), newClassroomId = room302.id)
+        }
+        // FK: 존재하지 않는 강의실로는 바꿀 수 없다
+        assertFailsWith<SQLException> {
+            db.editOccupancy(db.occupanciesOf(usageId).first().id, EditScope.All, ScheduleChange(classroomId = 999))
+        }
+    }
+
+    @Test
+    fun fileDatabaseKeepsSchemaAndData() {
+        val dir = Files.createTempDirectory("pclectmng")
+        val file = dir.resolve("test.db")
+        SqliteConnector.open(file).use { it.insertClassroom(Classroom(campus = Campus.CAMPUS_2, name = "101", capacity = 20)) }
+        SqliteConnector.open(file).use { assertEquals(listOf("101"), it.classrooms(Campus.CAMPUS_2).map { c -> c.name }) }
+        file.toFile().delete()
+        dir.toFile().delete()
+    }
+}

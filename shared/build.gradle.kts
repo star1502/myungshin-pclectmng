@@ -18,6 +18,9 @@ kotlin {
             implementation(libs.androidx.lifecycle.runtimeCompose)
             api(libs.kotlinx.datetime)
         }
+        jvmMain.dependencies {
+            implementation(libs.sqlite.jdbc)
+        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }

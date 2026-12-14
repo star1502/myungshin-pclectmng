@@ -1,0 +1,624 @@
+package com.example.pclectmng.occupy.db
+
+import com.example.pclectmng.occupy.db.entity.Campus
+import com.example.pclectmng.occupy.db.entity.Classroom
+import com.example.pclectmng.occupy.db.entity.ClassroomProgram
+import com.example.pclectmng.occupy.db.entity.Conflict
+import com.example.pclectmng.occupy.db.entity.OccupancyException
+import com.example.pclectmng.occupy.db.entity.Occurrence
+import com.example.pclectmng.occupy.db.entity.OverlapIgnore
+import com.example.pclectmng.occupy.db.entity.Program
+import com.example.pclectmng.occupy.db.entity.RoomOccupancy
+import com.example.pclectmng.occupy.db.entity.RoomUsage
+import com.example.pclectmng.occupy.db.entity.Semester
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+import org.sqlite.SQLiteConfig
+import java.nio.file.Path
+import java.sql.Connection
+import java.sql.DriverManager
+import java.sql.PreparedStatement
+import java.sql.ResultSet
+
+/** "강의실 사용 수정" 의 세 가지 범위. */
+sealed interface EditScope {
+    /** 모든 사용 건수를 바꾼다 — 세부내역(반복 규칙) 자체를 수정한다. */
+    data object All : EditScope
+
+    /** [from] 날짜부터의 사용분만 바꾼다 — 세부내역을 [from] 기준으로 둘로 나눈다. */
+    data class From(val from: LocalDate) : EditScope
+
+    /** [date] 하루의 사용분만 바꾼다 — MODIFY 예외를 추가한다. */
+    data class Only(val date: LocalDate) : EditScope
+}
+
+/** 세부내역에서 바꿀 값. null 인 값은 그대로 둔다. */
+data class ScheduleChange(
+    val dayOfWeek: DayOfWeek? = null,
+    val classroomId: Long? = null,
+    val startTime: LocalTime? = null,
+    val endTime: LocalTime? = null,
+) {
+    init {
+        require(dayOfWeek != null || classroomId != null || startTime != null || endTime != null) { "바꿀 값이 없습니다." }
+    }
+
+    fun applyTo(o: RoomOccupancy, startDate: LocalDate = o.startDate): RoomOccupancy = o.copy(
+        dayOfWeek = dayOfWeek ?: o.dayOfWeek,
+        startDate = startDate,
+        classroomId = classroomId ?: o.classroomId,
+        startTime = startTime ?: o.startTime,
+        endTime = endTime ?: o.endTime,
+    )
+}
+
+/**
+ * 저장 결과.
+ * 저장으로 새 중복이 생기면 경고해야 하므로, 무시 사유(overlapReason) 없이 호출했다면
+ * 아무것도 저장하지 않고 [Conflicted] 를 돌려준다. 사유를 넣어 다시 호출하면 저장하고 중복 쌍을 무시 처리한다.
+ */
+sealed interface SaveResult<out T> {
+    data class Saved<T>(val value: T, val ignoredConflicts: List<Conflict>) : SaveResult<T>
+    data class Conflicted(val conflicts: List<Conflict>) : SaveResult<Nothing>
+}
+
+/**
+ * pclectmng SQLite DB 예시 커넥터 (JDBC, org.xerial:sqlite-jdbc).
+ *
+ * - 연결 하나를 열어 두고 사용한다 (SQLite 는 쓰기 연결이 하나일 때 가장 단순하고 안전하다).
+ * - 연결마다 foreign_keys 를 켠다.
+ * - DB 가 비어 있으면(PRAGMA user_version = 0) 클래스패스의 /db/schema.sql 로 스키마를 만든다.
+ * - 스레드 안전하지 않다. 한 스레드(또는 Dispatchers.IO 의 단일 코루틴)에서만 사용한다.
+ *
+ * ```
+ * SqliteConnector.open(Path.of("data/pclectmng.db")).use { db ->
+ *     val room = db.insertClassroom(Classroom(campus = Campus.CAMPUS_1, name = "301", capacity = 40))
+ *     ...
+ * }
+ * ```
+ */
+class SqliteConnector private constructor(private val connection: Connection) : AutoCloseable {
+
+    companion object {
+        const val SCHEMA_VERSION = 1
+        private const val SCHEMA_RESOURCE = "/db/schema.sql"
+
+        /** 파일 DB 를 연다. 파일이 없으면 만들고 스키마를 생성한다. */
+        fun open(file: Path): SqliteConnector = connect("jdbc:sqlite:${file.toAbsolutePath()}")
+
+        /** 테스트용 메모리 DB. 연결을 닫으면 사라진다. */
+        fun openInMemory(): SqliteConnector = connect("jdbc:sqlite::memory:")
+
+        private fun connect(url: String): SqliteConnector {
+            val config = SQLiteConfig().apply {
+                enforceForeignKeys(true)
+                setBusyTimeout(5_000)
+            }
+            val connection = DriverManager.getConnection(url, config.toProperties())
+            return try {
+                SqliteConnector(connection).apply { migrate() }
+            } catch (e: Throwable) {
+                connection.close()
+                throw e
+            }
+        }
+    }
+
+    override fun close() = connection.close()
+
+    // =====================================================================
+    //  스키마 / 트랜잭션
+    // =====================================================================
+
+    private fun migrate() {
+        when (val version = query("PRAGMA user_version") { it.getInt(1) }.single()) {
+            SCHEMA_VERSION -> Unit
+            0 -> transaction {
+                val script = SqliteConnector::class.java.getResource(SCHEMA_RESOURCE)?.readText()
+                    ?: error("$SCHEMA_RESOURCE 리소스를 찾을 수 없습니다.")
+                // sqlite-jdbc 의 Statement.executeUpdate 는 sqlite3_exec 를 사용하므로 여러 문장(트리거 포함)을 한 번에 실행한다.
+                connection.createStatement().use { it.executeUpdate(script) }
+            }
+            else -> error("지원하지 않는 DB 스키마 버전입니다: $version (앱: $SCHEMA_VERSION)")
+        }
+    }
+
+    /**
+     * [block] 을 하나의 트랜잭션으로 실행한다. 예외가 나면 전부 되돌린다.
+     * 이미 트랜잭션 안이면 SAVEPOINT 로 중첩되어, 안쪽 실패는 안쪽 변경만 되돌린다.
+     */
+    fun <T> transaction(block: SqliteConnector.() -> T): T {
+        if (connection.autoCommit) {
+            connection.autoCommit = false
+            try {
+                return block().also { connection.commit() }
+            } catch (e: Throwable) {
+                connection.rollback()
+                throw e
+            } finally {
+                connection.autoCommit = true
+            }
+        }
+        val savepoint = connection.setSavepoint()
+        try {
+            return block().also { connection.releaseSavepoint(savepoint) }
+        } catch (e: Throwable) {
+            connection.rollback(savepoint)
+            connection.releaseSavepoint(savepoint)
+            throw e
+        }
+    }
+
+    // =====================================================================
+    //  기준 정보: 학기 / 강의실 / 프로그램
+    // =====================================================================
+
+    fun insertSemester(s: Semester): Semester {
+        require(s.id == 0L) { "이미 저장된 학기입니다: ${s.id}" }
+        val id = insert(
+            """INSERT INTO semester (name, regular_start_date, regular_end_date, seasonal_start_date, seasonal_end_date,
+                                     vacation_start_date, vacation_end_date)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            s.name, s.regularStartDate, s.regularEndDate, s.seasonalStartDate, s.seasonalEndDate,
+            s.vacationStartDate, s.vacationEndDate,
+        )
+        return s.copy(id = id)
+    }
+
+    fun findSemester(id: Long): Semester? =
+        query("SELECT * FROM semester WHERE id = ?", id) { it.toSemester() }.singleOrNull()
+
+    fun insertClassroom(c: Classroom): Classroom {
+        require(c.id == 0L) { "이미 저장된 강의실입니다: ${c.id}" }
+        val id = insert("INSERT INTO classroom (campus, name, capacity) VALUES (?, ?, ?)", c.campus, c.name, c.capacity)
+        return c.copy(id = id)
+    }
+
+    fun classrooms(campus: Campus? = null): List<Classroom> =
+        query(
+            "SELECT * FROM classroom WHERE ?1 IS NULL OR campus = ?1 ORDER BY campus, name",
+            campus,
+        ) { it.toClassroom() }
+
+    fun insertProgram(p: Program): Program {
+        require(p.id == 0L) { "이미 저장된 프로그램입니다: ${p.id}" }
+        return p.copy(id = insert("INSERT INTO program (name) VALUES (?)", p.name))
+    }
+
+    /** 강의실에 프로그램을 설치(등록)한다. 이미 있으면 설치 정보를 덮어쓴다. */
+    fun installProgram(cp: ClassroomProgram) {
+        execute(
+            """INSERT INTO classroom_program (classroom_id, program_id, install_type, installed_on, installer_name)
+               VALUES (?, ?, ?, ?, ?)
+               ON CONFLICT (classroom_id, program_id) DO UPDATE SET
+                   install_type = excluded.install_type,
+                   installed_on = excluded.installed_on,
+                   installer_name = excluded.installer_name""",
+            cp.classroomId, cp.programId, cp.installType, cp.installedOn, cp.installerName,
+        )
+    }
+
+    fun installedPrograms(classroomId: Long): List<Pair<Program, ClassroomProgram>> =
+        query(
+            """SELECT p.id, p.name, cp.*
+                 FROM classroom_program cp JOIN program p ON p.id = cp.program_id
+                WHERE cp.classroom_id = ?
+                ORDER BY p.name""",
+            classroomId,
+        ) { Program(it.getLong("id"), it.getString("name")) to it.toClassroomProgram() }
+
+    /** [programIds] 를 모두 설치했고 정원이 [minCapacity] 이상인 강의실. 수업 입력 시 강의실 후보로 쓴다. */
+    fun classroomsHavingAll(programIds: Set<Long>, minCapacity: Int = 0): List<Classroom> {
+        if (programIds.isEmpty()) {
+            return query("SELECT * FROM classroom WHERE capacity >= ? ORDER BY campus, name", minCapacity) { it.toClassroom() }
+        }
+        val placeholders = programIds.joinToString(",") { "?" }
+        return query(
+            """SELECT c.* FROM classroom c
+                WHERE c.capacity >= ?
+                  AND (SELECT count(*) FROM classroom_program cp
+                        WHERE cp.classroom_id = c.id AND cp.program_id IN ($placeholders)) = ?
+                ORDER BY c.campus, c.name""",
+            minCapacity, *programIds.toTypedArray(), programIds.size,
+        ) { it.toClassroom() }
+    }
+
+    // =====================================================================
+    //  수업 입력 (장소사용 + 세부내역)
+    // =====================================================================
+
+    /**
+     * 장소사용 1건과 세부내역들을 한 번에 저장한다. 저장된 장소사용 id 를 돌려준다.
+     * 새 중복이 생기면 [overlapReason] 이 없을 때 저장하지 않고 [SaveResult.Conflicted] 를 돌려준다.
+     * ([RoomOccupancy.usageId] 는 무시하고 새 장소사용 id 로 채운다.)
+     */
+    fun createUsage(
+        usage: RoomUsage,
+        occupancies: List<RoomOccupancy>,
+        programIds: Set<Long> = emptySet(),
+        overlapReason: String? = null,
+    ): SaveResult<Long> {
+        require(usage.id == 0L) { "이미 저장된 장소사용입니다: ${usage.id}" }
+        require(occupancies.isNotEmpty()) { "세부내역이 하나 이상 필요합니다." }
+        return saveCheckingOverlaps(overlapReason) {
+            val usageId = insert(
+                """INSERT INTO room_usage (usage_type, is_pending, semester_id, applied_on, headcount, usage_name,
+                                           user_name, department, user_contact, start_date, end_date, is_canceled, memo)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                usage.usageType, usage.isPending, usage.semesterId, usage.appliedOn, usage.headcount, usage.usageName,
+                usage.userName, usage.department, usage.userContact, usage.startDate, usage.endDate,
+                usage.isCanceled, usage.memo,
+            )
+            programIds.forEach {
+                execute("INSERT INTO room_usage_program (usage_id, program_id) VALUES (?, ?)", usageId, it)
+            }
+            occupancies.forEach { insertOccupancy(it.copy(id = 0, usageId = usageId)) }
+            usageId
+        }
+    }
+
+    fun findUsage(id: Long): RoomUsage? =
+        query("SELECT * FROM room_usage WHERE id = ?", id) { it.toRoomUsage() }.singleOrNull()
+
+    fun usagesOf(semesterId: Long, includeCanceled: Boolean = false): List<RoomUsage> =
+        query(
+            "SELECT * FROM room_usage WHERE semester_id = ? AND (? OR is_canceled = 0) ORDER BY start_date, id",
+            semesterId, includeCanceled,
+        ) { it.toRoomUsage() }
+
+    fun requiredProgramIds(usageId: Long): Set<Long> =
+        query("SELECT program_id FROM room_usage_program WHERE usage_id = ?", usageId) { it.getLong(1) }.toSet()
+
+    /** 장소사용 전체를 취소한다 (행은 남기고 is_canceled = 1). */
+    fun cancelUsage(usageId: Long) {
+        check(execute("UPDATE room_usage SET is_canceled = 1 WHERE id = ?", usageId) == 1) { "장소사용이 없습니다: $usageId" }
+    }
+
+    fun findOccupancy(id: Long): RoomOccupancy? =
+        query("SELECT * FROM room_occupancy WHERE id = ?", id) { it.toRoomOccupancy() }.singleOrNull()
+
+    fun occupanciesOf(usageId: Long): List<RoomOccupancy> =
+        query("SELECT * FROM room_occupancy WHERE usage_id = ? ORDER BY start_date, day_of_week, start_time, id", usageId) {
+            it.toRoomOccupancy()
+        }
+
+    fun exceptionsOf(occupancyId: Long): List<OccupancyException> =
+        query("SELECT * FROM occupancy_exception WHERE occupancy_id = ? ORDER BY start_date", occupancyId) {
+            it.toOccupancyException()
+        }
+
+    // =====================================================================
+    //  강의실 사용 수정 (모든 건 / 특정일 이후 / 특정 날짜만) + 취소
+    // =====================================================================
+
+    /**
+     * 세부내역 [occupancyId] 를 [scope] 범위에서 [change] 대로 바꾼다.
+     *
+     * - [EditScope.All]  : 규칙 자체를 UPDATE. 기존 예외·중복 무시 기록은 유지된다.
+     * - [EditScope.From] : 규칙을 from 전날까지로 줄이고 from 부터의 새 규칙을 만든다.
+     *                      from 이후의 예외는 새 규칙으로 옮긴다. 중복 무시 기록은 옮기지 않으므로 새 규칙의 중복은 다시 경고된다.
+     *                      from 이전에 사용 날짜가 없으면 [EditScope.All] 과 같다.
+     * - [EditScope.Only] : 그 날짜에 MODIFY 예외를 추가한다. 요일은 바꿀 수 없다 (취소 후 새 세부내역 추가).
+     */
+    fun editOccupancy(
+        occupancyId: Long,
+        scope: EditScope,
+        change: ScheduleChange,
+        overlapReason: String? = null,
+    ): SaveResult<Unit> = saveCheckingOverlaps<Unit>(overlapReason) {
+        val old = findOccupancy(occupancyId) ?: throw NoSuchElementException("세부내역이 없습니다: $occupancyId")
+        when (scope) {
+            EditScope.All -> updateOccupancy(change.applyTo(old))
+            is EditScope.From -> splitOccupancy(old, scope.from, change)
+            is EditScope.Only -> {
+                require(change.dayOfWeek == null) { "하루치 변경으로는 요일을 옮길 수 없습니다. 그 날짜를 취소하고 새 세부내역을 추가하세요." }
+                requireNoExceptionOn(old, scope.date)
+                insertException(
+                    OccupancyException.modify(
+                        occupancyId = occupancyId,
+                        startDate = scope.date,
+                        newStartTime = change.startTime,
+                        newEndTime = change.endTime,
+                        newClassroomId = change.classroomId,
+                    ),
+                )
+            }
+        }
+    }
+
+    /**
+     * 기간 단위 예외를 추가한다 (예: 시험 주간 전체 취소, 공사 기간 동안 다른 강의실 사용).
+     * 기간은 세부내역 기간 안이어야 하고, 같은 세부내역의 다른 예외와 겹칠 수 없다(트리거).
+     */
+    fun addException(x: OccupancyException, overlapReason: String? = null): SaveResult<Long> {
+        require(x.id == 0L) { "이미 저장된 예외입니다: ${x.id}" }
+        return saveCheckingOverlaps(overlapReason) { insertException(x) }
+    }
+
+    /** 세부내역 [occupancyId] 의 [date] 하루 사용분을 취소한다. */
+    fun cancelOccurrence(occupancyId: Long, date: LocalDate) {
+        transaction {
+            val occupancy = findOccupancy(occupancyId) ?: throw NoSuchElementException("세부내역이 없습니다: $occupancyId")
+            requireNoExceptionOn(occupancy, date)
+            insertException(OccupancyException.cancel(occupancyId, date))
+        }
+    }
+
+    fun deleteException(exceptionId: Long) {
+        check(execute("DELETE FROM occupancy_exception WHERE id = ?", exceptionId) == 1) { "예외가 없습니다: $exceptionId" }
+    }
+
+    private fun requireNoExceptionOn(occupancy: RoomOccupancy, date: LocalDate) {
+        require(occupancy.occursOn(date)) { "$date 은(는) 세부내역 ${occupancy.id} 의 사용 날짜가 아닙니다." }
+        val existing = exceptionsOf(occupancy.id).firstOrNull { date >= it.startDate && date <= it.endDate }
+        require(existing == null) { "$date 에는 이미 예외(id=${existing?.id})가 있습니다. 기존 예외를 지운 뒤 다시 지정하세요." }
+    }
+
+    private fun splitOccupancy(old: RoomOccupancy, from: LocalDate, change: ScheduleChange) {
+        require(from <= old.endDate) { "$from 은(는) 세부내역 종료일(${old.endDate}) 이후입니다." }
+        if (from <= old.firstOccurrence) {
+            updateOccupancy(change.applyTo(old))
+            return
+        }
+        val dayBefore = from.minus(1, DateTimeUnit.DAY)
+        // 1) from 부터의 새 규칙 (트리거가 예외 기간을 검사하므로 새 규칙을 먼저 만든다)
+        val newId = insertOccupancy(change.applyTo(old, startDate = from))
+        // 2) 예외를 기간에 맞게 나누거나 옮긴다
+        for (x in exceptionsOf(old.id)) {
+            when {
+                x.endDate < from -> Unit
+                x.startDate >= from -> execute("UPDATE occupancy_exception SET occupancy_id = ? WHERE id = ?", newId, x.id)
+                else -> {
+                    execute("UPDATE occupancy_exception SET end_date = ? WHERE id = ?", dayBefore, x.id)
+                    insertException(x.copy(id = 0, occupancyId = newId, startDate = from))
+                }
+            }
+        }
+        // 3) 기존 규칙을 from 전날까지로 줄인다
+        execute("UPDATE room_occupancy SET end_date = ? WHERE id = ?", dayBefore, old.id)
+    }
+
+    private fun insertOccupancy(o: RoomOccupancy): Long = insert(
+        """INSERT INTO room_occupancy (usage_id, day_of_week, start_date, end_date, classroom_id, start_time, end_time)
+           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        o.usageId, o.dayOfWeek, o.startDate, o.endDate, o.classroomId, o.startTime, o.endTime,
+    )
+
+    private fun updateOccupancy(o: RoomOccupancy) {
+        execute(
+            """UPDATE room_occupancy
+                  SET usage_id = ?, day_of_week = ?, start_date = ?, end_date = ?, classroom_id = ?, start_time = ?, end_time = ?
+                WHERE id = ?""",
+            o.usageId, o.dayOfWeek, o.startDate, o.endDate, o.classroomId, o.startTime, o.endTime, o.id,
+        )
+    }
+
+    private fun insertException(x: OccupancyException): Long = insert(
+        """INSERT INTO occupancy_exception (occupancy_id, exception_type, start_date, end_date,
+                                            new_start_time, new_end_time, new_classroom_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        x.occupancyId, x.type, x.startDate, x.endDate, x.newStartTime, x.newEndTime, x.newClassroomId,
+    )
+
+    // =====================================================================
+    //  사용현황 / 중복
+    // =====================================================================
+
+    /** [classroomId] 강의실의 [from]~[to] 실제 사용분 (예외 적용, 취소 제외). 사용현황표의 원본 데이터. */
+    fun occurrences(classroomId: Long, from: LocalDate, to: LocalDate): List<Occurrence> =
+        query(
+            """SELECT * FROM v_occurrence
+                WHERE classroom_id = ? AND occurrence_date BETWEEN ? AND ?
+                ORDER BY occurrence_date, start_time, occupancy_id""",
+            classroomId, from, to,
+        ) { it.toOccurrence() }
+
+    /** [anyDayInWeek] 가 속한 주(월~일)의 사용분 — 주간 사용현황표. */
+    fun weekOccurrences(classroomId: Long, anyDayInWeek: LocalDate): List<Occurrence> {
+        val monday = anyDayInWeek.minus(anyDayInWeek.dayOfWeek.isoDayNumber - 1, DateTimeUnit.DAY)
+        return occurrences(classroomId, monday, monday.plus(6, DateTimeUnit.DAY))
+    }
+
+    /** 무시 처리되지 않은 중복. 인자를 주면 그 강의실/기간으로 좁힌다. */
+    fun conflicts(classroomId: Long? = null, from: LocalDate? = null, to: LocalDate? = null): List<Conflict> =
+        query(
+            """SELECT * FROM v_conflict
+                WHERE (?1 IS NULL OR classroom_id = ?1)
+                  AND (?2 IS NULL OR occurrence_date >= ?2)
+                  AND (?3 IS NULL OR occurrence_date <= ?3)
+                ORDER BY occurrence_date, classroom_id, occupancy_id_1, occupancy_id_2""",
+            classroomId, from, to,
+        ) { it.toConflict() }
+
+    /** 두 세부내역의 중복 경고를 사유와 함께 무시한다. */
+    fun ignoreOverlap(ignore: OverlapIgnore) {
+        execute(
+            """INSERT INTO overlap_ignore (occupancy_id_1, occupancy_id_2, reason) VALUES (?, ?, ?)
+               ON CONFLICT (occupancy_id_1, occupancy_id_2) DO UPDATE SET reason = excluded.reason""",
+            ignore.occupancyId1, ignore.occupancyId2, ignore.reason,
+        )
+    }
+
+    fun overlapIgnores(): List<OverlapIgnore> =
+        query("SELECT * FROM overlap_ignore ORDER BY occupancy_id_1, occupancy_id_2") {
+            OverlapIgnore(it.getLong("occupancy_id_1"), it.getLong("occupancy_id_2"), it.getString("reason"))
+        }
+
+    /**
+     * [block] 을 트랜잭션으로 실행하고, 실행 전에 없던 중복이 생겼는지 본다.
+     * 새 중복이 있는데 [overlapReason] 이 없으면 되돌리고 [SaveResult.Conflicted],
+     * 사유가 있으면 새 중복 쌍을 모두 그 사유로 무시 처리하고 [SaveResult.Saved].
+     */
+    private fun <T> saveCheckingOverlaps(overlapReason: String?, block: () -> T): SaveResult<T> {
+        require(overlapReason == null || overlapReason.isNotBlank()) { "무시 사유가 비어 있습니다." }
+        return try {
+            transaction {
+                val before = conflicts().toSet()
+                val value = block()
+                val introduced = conflicts().filterNot { it in before }
+                if (introduced.isNotEmpty()) {
+                    if (overlapReason == null) throw OverlapDetected(introduced)
+                    introduced.map { it.occupancyId1 to it.occupancyId2 }.distinct().forEach { (a, b) ->
+                        ignoreOverlap(OverlapIgnore(a, b, overlapReason))
+                    }
+                }
+                SaveResult.Saved(value, introduced)
+            }
+        } catch (e: OverlapDetected) {
+            SaveResult.Conflicted(e.conflicts)
+        }
+    }
+
+    private class OverlapDetected(val conflicts: List<Conflict>) : RuntimeException(null, null, false, false)
+
+    // =====================================================================
+    //  JDBC 도우미
+    // =====================================================================
+
+    private fun <T> query(sql: String, vararg args: Any?, map: (ResultSet) -> T): List<T> =
+        connection.prepareStatement(sql).use { statement ->
+            statement.bind(args)
+            statement.executeQuery().use { rs -> buildList { while (rs.next()) add(map(rs)) } }
+        }
+
+    private fun execute(sql: String, vararg args: Any?): Int =
+        connection.prepareStatement(sql).use { statement ->
+            statement.bind(args)
+            statement.executeUpdate()
+        }
+
+    private fun insert(sql: String, vararg args: Any?): Long =
+        query("$sql RETURNING id", *args) { it.getLong(1) }.single()
+
+    /** Kotlin 값을 schema.sql 의 표기 규칙대로 바인딩한다. */
+    private fun PreparedStatement.bind(args: Array<out Any?>) {
+        args.forEachIndexed { i, arg ->
+            val index = i + 1
+            when (arg) {
+                null -> setObject(index, null)
+                is Long -> setLong(index, arg)
+                is Int -> setInt(index, arg)
+                is String -> setString(index, arg)
+                is Boolean -> setInt(index, if (arg) 1 else 0)
+                is LocalDate -> setString(index, arg.toString())                    // YYYY-MM-DD
+                is LocalTime -> setString(index, arg.toHhMm())                       // HH:MM
+                is DayOfWeek -> setInt(index, arg.isoDayNumber)                      // 1=월 … 7=일
+                is Enum<*> -> setString(index, arg.name)
+                else -> throw IllegalArgumentException("바인딩할 수 없는 타입: ${arg::class}")
+            }
+        }
+    }
+}
+
+// =========================================================================
+//  ResultSet → 엔티티
+// =========================================================================
+
+private fun LocalTime.toHhMm(): String = "%02d:%02d".format(hour, minute)
+
+private fun ResultSet.date(column: String): LocalDate = LocalDate.parse(getString(column))
+private fun ResultSet.dateOrNull(column: String): LocalDate? = getString(column)?.let { LocalDate.parse(it) }
+private fun ResultSet.time(column: String): LocalTime = LocalTime.parse(getString(column))
+private fun ResultSet.timeOrNull(column: String): LocalTime? = getString(column)?.let { LocalTime.parse(it) }
+private fun ResultSet.longOrNull(column: String): Long? = getLong(column).takeUnless { wasNull() }
+private fun ResultSet.bool(column: String): Boolean = getInt(column) != 0
+private inline fun <reified E : Enum<E>> ResultSet.enum(column: String): E = enumValueOf(getString(column))
+
+private fun ResultSet.toSemester() = Semester(
+    id = getLong("id"),
+    name = getString("name"),
+    regularStartDate = date("regular_start_date"),
+    regularEndDate = date("regular_end_date"),
+    seasonalStartDate = dateOrNull("seasonal_start_date"),
+    seasonalEndDate = dateOrNull("seasonal_end_date"),
+    vacationStartDate = dateOrNull("vacation_start_date"),
+    vacationEndDate = dateOrNull("vacation_end_date"),
+)
+
+private fun ResultSet.toClassroom() = Classroom(
+    id = getLong("id"),
+    campus = enum("campus"),
+    name = getString("name"),
+    capacity = getInt("capacity"),
+)
+
+private fun ResultSet.toClassroomProgram() = ClassroomProgram(
+    classroomId = getLong("classroom_id"),
+    programId = getLong("program_id"),
+    installType = enum("install_type"),
+    installedOn = dateOrNull("installed_on"),
+    installerName = getString("installer_name"),
+)
+
+private fun ResultSet.toRoomUsage() = RoomUsage(
+    id = getLong("id"),
+    usageType = enum("usage_type"),
+    isPending = bool("is_pending"),
+    semesterId = getLong("semester_id"),
+    appliedOn = date("applied_on"),
+    headcount = getInt("headcount"),
+    usageName = getString("usage_name"),
+    userName = getString("user_name"),
+    department = getString("department"),
+    userContact = getString("user_contact"),
+    startDate = date("start_date"),
+    endDate = date("end_date"),
+    isCanceled = bool("is_canceled"),
+    memo = getString("memo"),
+)
+
+private fun ResultSet.toRoomOccupancy() = RoomOccupancy(
+    id = getLong("id"),
+    usageId = getLong("usage_id"),
+    dayOfWeek = DayOfWeek(getInt("day_of_week")),
+    startDate = date("start_date"),
+    endDate = date("end_date"),
+    classroomId = getLong("classroom_id"),
+    startTime = time("start_time"),
+    endTime = time("end_time"),
+)
+
+private fun ResultSet.toOccupancyException() = OccupancyException(
+    id = getLong("id"),
+    occupancyId = getLong("occupancy_id"),
+    type = enum("exception_type"),
+    startDate = date("start_date"),
+    endDate = date("end_date"),
+    newStartTime = timeOrNull("new_start_time"),
+    newEndTime = timeOrNull("new_end_time"),
+    newClassroomId = longOrNull("new_classroom_id"),
+)
+
+private fun ResultSet.toOccurrence() = Occurrence(
+    occupancyId = getLong("occupancy_id"),
+    usageId = getLong("usage_id"),
+    date = date("occurrence_date"),
+    classroomId = getLong("classroom_id"),
+    startTime = time("start_time"),
+    endTime = time("end_time"),
+    exceptionId = longOrNull("exception_id"),
+    usageType = enum("usage_type"),
+    usageName = getString("usage_name"),
+    userName = getString("user_name"),
+    department = getString("department"),
+    headcount = getInt("headcount"),
+    isPending = bool("is_pending"),
+)
+
+private fun ResultSet.toConflict() = Conflict(
+    classroomId = getLong("classroom_id"),
+    date = date("occurrence_date"),
+    occupancyId1 = getLong("occupancy_id_1"),
+    usageId1 = getLong("usage_id_1"),
+    startTime1 = time("start_time_1"),
+    endTime1 = time("end_time_1"),
+    occupancyId2 = getLong("occupancy_id_2"),
+    usageId2 = getLong("usage_id_2"),
+    startTime2 = time("start_time_2"),
+    endTime2 = time("end_time_2"),
+)
