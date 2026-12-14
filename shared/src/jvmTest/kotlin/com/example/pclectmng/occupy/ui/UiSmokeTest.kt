@@ -119,7 +119,13 @@ class UiSmokeTest {
                 vacationStartDate = d("2026-12-17"), vacationEndDate = d("2027-02-28"),
             ),
         )
-        db.insertSemester(Semester(name = "2026학년도 1학기", regularStartDate = d("2026-03-02"), regularEndDate = d("2026-06-19"), vacationStartDate = d("2026-06-20"), vacationEndDate = d("2026-08-31")))
+        db.insertSemester(
+            Semester(
+                name = "2026학년도 1학기", regularStartDate = d("2026-03-02"), regularEndDate = d("2026-06-19"),
+                seasonalStartDate = d("2026-06-25"), seasonalEndDate = d("2026-07-15"),
+                vacationStartDate = d("2026-06-20"), vacationEndDate = d("2026-08-31"),
+            ),
+        )
         val rooms = listOf(
             Campus.CAMPUS_1 to ("명신관 301 PC실" to 45), Campus.CAMPUS_1 to ("명신관 302 PC실" to 40),
             Campus.CAMPUS_1 to ("순헌관 B104 멀티미디어실" to 30), Campus.CAMPUS_1 to ("진리관 210 실습실" to 36),

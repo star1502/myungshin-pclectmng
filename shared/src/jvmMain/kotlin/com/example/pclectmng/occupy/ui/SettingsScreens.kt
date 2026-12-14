@@ -393,12 +393,24 @@ fun SemestersScreen(s: AppState) {
     Column(Modifier.fillMaxSize().background(c.surface)) {
         SettingsHeader("학기", "${semesters.size}개 학기") {
             CrButton("학기 추가", {
-                val last = semesters.firstOrNull()
-                val startAt = (last?.vacationEndDate ?: last?.regularEndDate)?.plus(1, DateTimeUnit.DAY) ?: today()
+                // 마지막 학기의 방학 다음 날부터: 정규학기 16주, 이어서 방학 10주, 방학 안에 계절학기 약 3주
+                val regularStart = semesters.firstOrNull()?.vacationEndDate?.plus(1, DateTimeUnit.DAY) ?: today()
+                val regularEnd = regularStart.plus(15 * 7 + 4, DateTimeUnit.DAY)
+                val vacationStart = regularEnd.plus(1, DateTimeUnit.DAY)
                 var n = 1
                 while (semesters.any { it.name == "새 학기 $n" }) n++
                 s.write("학기 ‘새 학기 $n’이 추가됐어요") {
-                    insertSemester(Semester(name = "새 학기 $n", regularStartDate = startAt, regularEndDate = startAt.plus(15 * 7 + 4, DateTimeUnit.DAY)))
+                    insertSemester(
+                        Semester(
+                            name = "새 학기 $n",
+                            regularStartDate = regularStart,
+                            regularEndDate = regularEnd,
+                            seasonalStartDate = vacationStart.plus(5, DateTimeUnit.DAY),
+                            seasonalEndDate = vacationStart.plus(5 + 3 * 7 - 1, DateTimeUnit.DAY),
+                            vacationStartDate = vacationStart,
+                            vacationEndDate = vacationStart.plus(10 * 7 - 1, DateTimeUnit.DAY),
+                        ),
+                    )
                 }?.let { selected = it.id }
             }, icon = Lucide.plus)
         }
@@ -406,10 +418,9 @@ fun SemestersScreen(s: AppState) {
             Column(Modifier.width(280.dp).fillMaxHeight().background(c.surfaceWindow).verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 semesters.forEach { sem ->
                     val on = sem.id == selected
-                    val end = sem.vacationEndDate ?: sem.regularEndDate
                     val status = when {
                         today() < sem.regularStartDate -> "예정 · ${sem.regularStartDate.short()} 시작"
-                        today() > end -> "끝남"
+                        today() > sem.vacationEndDate -> "끝남"
                         else -> "지금 · ${termLabel(sem, today()).substringAfter(" · ")}"
                     }
                     Column(
@@ -437,17 +448,27 @@ private fun SemesterDetail(s: AppState, sem: Semester, onDeleted: () -> Unit) {
     val fields = remember {
         mutableStateOf(
             listOf(sem.regularStartDate, sem.regularEndDate, sem.vacationStartDate, sem.vacationEndDate, sem.seasonalStartDate, sem.seasonalEndDate)
-                .map { it?.input() ?: "" },
+                .map { it.input() },
         )
     }
     var f by fields
     fun set(i: Int, v: String) { f = f.toMutableList().also { it[i] = v } }
-    val d = f.map { if (it.isBlank()) null else parseDate(it) }
-    val invalid = f.indices.filter { f[it].isNotBlank() && d[it] == null } + listOf(0, 1).filter { d[it] == null }
+    // 입력 순서: 정규학기 시작·끝, 방학 시작·끝, 계절학기 시작·끝 — 모두 필수
+    val d = f.map { parseDate(it) }
+    val invalid = f.indices.filter { d[it] == null }
     val candidate = runCatching {
-        Semester(sem.id, name.trim(), d[0]!!, d[1]!!, d[4], d[5], d[2], d[3])
+        Semester(
+            id = sem.id,
+            name = name.trim(),
+            regularStartDate = d[0]!!,
+            regularEndDate = d[1]!!,
+            seasonalStartDate = d[4]!!,
+            seasonalEndDate = d[5]!!,
+            vacationStartDate = d[2]!!,
+            vacationEndDate = d[3]!!,
+        )
     }
-    val original = listOf(sem.regularStartDate, sem.regularEndDate, sem.vacationStartDate, sem.vacationEndDate, sem.seasonalStartDate, sem.seasonalEndDate).map { it?.input() ?: "" }
+    val original = listOf(sem.regularStartDate, sem.regularEndDate, sem.vacationStartDate, sem.vacationEndDate, sem.seasonalStartDate, sem.seasonalEndDate).map { it.input() }
     val dirty = f.indices.count { f[it] != original[it] } + if (name != sem.name) 1 else 0
 
     Column(Modifier.fillMaxSize()) {
@@ -459,10 +480,10 @@ private fun SemesterDetail(s: AppState, sem: Semester, onDeleted: () -> Unit) {
             listOf("정규학기" to 0, "방학" to 2, "계절학기" to 4).forEach { (label, i) ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Txt(label, CrType.tableStrong, modifier = Modifier.width(72.dp))
-                    CrInput(f[i], { set(i, it) }, Modifier.width(150.dp), invalid = i in invalid, placeholder = if (i == 0) "" else "없음")
+                    CrInput(f[i], { set(i, it) }, Modifier.width(150.dp), invalid = i in invalid)
                     d[i]?.let { Txt("(${dayName(it.dayOfWeek)})", CrType.table, c.textSecondary) }
                     Txt("–", CrType.table, c.textSecondary)
-                    CrInput(f[i + 1], { set(i + 1, it) }, Modifier.width(150.dp), invalid = i + 1 in invalid, placeholder = if (i == 0) "" else "없음")
+                    CrInput(f[i + 1], { set(i + 1, it) }, Modifier.width(150.dp), invalid = i + 1 in invalid)
                     d[i + 1]?.let { Txt("(${dayName(it.dayOfWeek)})", CrType.table, c.textSecondary) }
                     if (i == 4) Txt("계절학기는 방학 안에 있어야 해요", CrType.caption, c.textSecondary)
                 }
@@ -488,7 +509,7 @@ private fun SemesterDetail(s: AppState, sem: Semester, onDeleted: () -> Unit) {
 private fun SemesterTimeline(sm: Semester) {
     val c = LocalPalette.current
     val start = LocalDate(sm.regularStartDate.year, sm.regularStartDate.month.number, 1)
-    val lastDay = listOfNotNull(sm.regularEndDate, sm.vacationEndDate, sm.seasonalEndDate).max()
+    val lastDay = listOf(sm.regularEndDate, sm.vacationEndDate, sm.seasonalEndDate).max()
     val end = LocalDate(lastDay.year, lastDay.month.number, 1).plus(1, DateTimeUnit.MONTH)
     val total = start.daysUntil(end).toFloat()
     CrPanel(Modifier.fillMaxWidth()) {
@@ -510,8 +531,8 @@ private fun SemesterTimeline(sm: Semester) {
                 ) { Txt(label, CrType.caption, if (filled) c.textOnAccent else c.text, maxLines = 1) }
             }
             bar(sm.regularStartDate, sm.regularEndDate, 0, "정규학기", true)
-            if (sm.vacationStartDate != null && sm.vacationEndDate != null) bar(sm.vacationStartDate, sm.vacationEndDate, 1, "방학", false)
-            if (sm.seasonalStartDate != null && sm.seasonalEndDate != null) bar(sm.seasonalStartDate, sm.seasonalEndDate, 2, "계절학기", false)
+            bar(sm.vacationStartDate, sm.vacationEndDate, 1, "방학", false)
+            bar(sm.seasonalStartDate, sm.seasonalEndDate, 2, "계절학기", false)
             val t = today()
             if (t in start..end) {
                 Box(Modifier.offset(x = x(t)).width(2.dp).fillMaxHeight().background(c.danger))
@@ -528,16 +549,12 @@ private fun SemesterChecks(sm: Semester) {
     val ve = sm.vacationEndDate
     val ss = sm.seasonalStartDate
     val se = sm.seasonalEndDate
+    val inside = ss >= vs && se <= ve
+    val gap = sm.regularEndDate.daysUntil(vs) - 1
     val checks = buildList {
-        if (vs != null) add((vs > sm.regularEndDate) to if (vs > sm.regularEndDate) "정규학기와 방학이 겹치지 않아요" else "정규학기와 방학이 겹쳐요. 방학 시작일을 정규학기 종료일 뒤로 정해 주세요.")
-        if (ss != null && se != null) {
-            val inside = vs != null && ve != null && ss >= vs && se <= ve
-            add(inside to if (inside) "계절학기가 방학 안에 있어요" else "계절학기가 방학 밖으로 나가요. 계절학기 기간을 방학 안으로 정해 주세요.")
-        }
-        if (vs != null) {
-            val gap = sm.regularEndDate.daysUntil(vs) - 1
-            if (gap > 0) add(false to "정규학기 끝(${sm.regularEndDate.short()})과 방학 시작(${vs.short()}) 사이에 어느 기간에도 속하지 않는 날이 ${gap}일 있어요")
-        }
+        add((vs > sm.regularEndDate) to if (vs > sm.regularEndDate) "정규학기와 방학이 겹치지 않아요" else "정규학기와 방학이 겹쳐요. 방학 시작일을 정규학기 종료일 뒤로 정해 주세요.")
+        add(inside to if (inside) "계절학기가 방학 안에 있어요" else "계절학기가 방학 밖으로 나가요. 계절학기 기간을 방학 안으로 정해 주세요.")
+        if (gap > 0) add(false to "정규학기 끝(${sm.regularEndDate.short()})과 방학 시작(${vs.short()}) 사이에 어느 기간에도 속하지 않는 날이 ${gap}일 있어요")
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         checks.forEach { (ok, text) ->

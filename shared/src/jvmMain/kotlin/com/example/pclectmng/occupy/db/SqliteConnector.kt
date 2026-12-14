@@ -616,10 +616,10 @@ private fun ResultSet.toSemester() = Semester(
     name = getString("name"),
     regularStartDate = date("regular_start_date"),
     regularEndDate = date("regular_end_date"),
-    seasonalStartDate = dateOrNull("seasonal_start_date"),
-    seasonalEndDate = dateOrNull("seasonal_end_date"),
-    vacationStartDate = dateOrNull("vacation_start_date"),
-    vacationEndDate = dateOrNull("vacation_end_date"),
+    seasonalStartDate = date("seasonal_start_date"),
+    seasonalEndDate = date("seasonal_end_date"),
+    vacationStartDate = date("vacation_start_date"),
+    vacationEndDate = date("vacation_end_date"),
 )
 
 private fun ResultSet.toClassroom() = Classroom(

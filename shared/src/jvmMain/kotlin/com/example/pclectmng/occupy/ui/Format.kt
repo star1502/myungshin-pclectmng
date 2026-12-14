@@ -84,16 +84,15 @@ fun LocalDate.mondayOfWeek(): LocalDate = minus(dayOfWeek.isoDayNumber - 1, Date
 
 /** 학기 안의 기간 표시: 2026학년도 2학기 · 16주차 / 계절학기 / 방학 */
 fun semesterOf(semesters: List<Semester>, date: LocalDate): Semester? = semesters.firstOrNull {
-    date in it.regularStartDate..(it.vacationEndDate ?: it.regularEndDate)
+    date in it.regularStartDate..it.vacationEndDate
 }
 
 fun termLabel(s: Semester?, date: LocalDate): String {
     if (s == null) return "학기 밖"
-    val seasonal = s.seasonalStartDate?.let { a -> s.seasonalEndDate?.let { b -> date in a..b } } ?: false
     return when {
         date in s.regularStartDate..s.regularEndDate ->
             "${s.name} · ${s.regularStartDate.mondayOfWeek().daysUntil(date) / 7 + 1}주차"
-        seasonal -> "${s.name} · 계절학기"
+        date in s.seasonalStartDate..s.seasonalEndDate -> "${s.name} · 계절학기"
         else -> "${s.name} · 방학"
     }
 }
@@ -101,7 +100,7 @@ fun termLabel(s: Semester?, date: LocalDate): String {
 fun termKind(s: Semester?, date: LocalDate): String = when {
     s == null -> "학기 밖"
     date in s.regularStartDate..s.regularEndDate -> "정규학기"
-    s.seasonalStartDate != null && s.seasonalEndDate != null && date in s.seasonalStartDate..s.seasonalEndDate -> "계절학기"
+    date in s.seasonalStartDate..s.seasonalEndDate -> "계절학기"
     else -> "방학"
 }
 

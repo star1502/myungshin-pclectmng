@@ -14,24 +14,21 @@
 
 
 -- ---------------------------------------------------------------------
--- 학기
+-- 학기 — 모든 기간(정규학기·계절학기·방학)이 반드시 있다.
 -- ---------------------------------------------------------------------
 CREATE TABLE semester (
     id                  INTEGER PRIMARY KEY,
     name                TEXT    NOT NULL UNIQUE CHECK (length(trim(name)) > 0),   -- 예: '2026-1'
     regular_start_date  TEXT    NOT NULL CHECK (regular_start_date  IS date(regular_start_date)),
     regular_end_date    TEXT    NOT NULL CHECK (regular_end_date    IS date(regular_end_date)),
-    seasonal_start_date TEXT             CHECK (seasonal_start_date IS date(seasonal_start_date)),
-    seasonal_end_date   TEXT             CHECK (seasonal_end_date   IS date(seasonal_end_date)),
-    vacation_start_date TEXT             CHECK (vacation_start_date IS date(vacation_start_date)),
-    vacation_end_date   TEXT             CHECK (vacation_end_date   IS date(vacation_end_date)),
+    seasonal_start_date TEXT    NOT NULL CHECK (seasonal_start_date IS date(seasonal_start_date)),
+    seasonal_end_date   TEXT    NOT NULL CHECK (seasonal_end_date   IS date(seasonal_end_date)),
+    vacation_start_date TEXT    NOT NULL CHECK (vacation_start_date IS date(vacation_start_date)),
+    vacation_end_date   TEXT    NOT NULL CHECK (vacation_end_date   IS date(vacation_end_date)),
 
-    CHECK (regular_start_date <= regular_end_date),
-    -- 계절학기/방학은 시작·종료가 함께 있거나 함께 없어야 한다.
-    CHECK ((seasonal_start_date IS NULL) = (seasonal_end_date IS NULL)),
-    CHECK ((vacation_start_date IS NULL) = (vacation_end_date IS NULL)),
-    CHECK (seasonal_start_date IS NULL OR seasonal_start_date <= seasonal_end_date),
-    CHECK (vacation_start_date IS NULL OR vacation_start_date <= vacation_end_date)
+    CHECK (regular_start_date  <= regular_end_date),
+    CHECK (seasonal_start_date <= seasonal_end_date),
+    CHECK (vacation_start_date <= vacation_end_date)
 ) STRICT;
 
 
