@@ -39,7 +39,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.pclectmng.occupy.db.entity.Occurrence
+import com.example.pclectmng.occupy.db.entity.OccurrenceView
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.common.BtnSize
@@ -96,9 +96,9 @@ fun Legend(hidden: Set<Kind> = emptySet(), onToggle: ((Kind) -> Unit)? = null) {
 // ---------------------------------------------------------------------------
 
 /** 하루 열 안에서 자리 잡은 블록 */
-class Placed(val o: Occurrence, val lane: Int, val lanes: Int, val conflict: Boolean, val ignored: Boolean)
+class Placed(val o: OccurrenceView, val lane: Int, val lanes: Int, val conflict: Boolean, val ignored: Boolean)
 
-fun layoutDay(items: List<Occurrence>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>): List<Placed> {
+fun layoutDay(items: List<OccurrenceView>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>): List<Placed> {
     val sorted = items.sortedWith(compareBy({ it.startTime }, { it.endTime }))
     val conflict = mutableSetOf<RoomOccupancyId>()
     val ignoredIds = mutableSetOf<RoomOccupancyId>()
@@ -112,7 +112,7 @@ fun layoutDay(items: List<Occurrence>, ignored: Set<Pair<RoomOccupancyId, RoomOc
         target += b.occupancyId
     }
     val result = mutableListOf<Placed>()
-    val cluster = mutableListOf<Pair<Occurrence, Int>>()
+    val cluster = mutableListOf<Pair<OccurrenceView, Int>>()
     val laneEnds = mutableListOf<LocalTime>()
     var clusterEnd: LocalTime? = null
     fun flush() {
@@ -134,7 +134,7 @@ fun layoutDay(items: List<Occurrence>, ignored: Set<Pair<RoomOccupancyId, RoomOc
     return result
 }
 
-fun hourRange(items: List<Occurrence>): IntRange {
+fun hourRange(items: List<OccurrenceView>): IntRange {
     val from = minOf(9, items.minOfOrNull { it.startTime.hour } ?: 9)
     val to = maxOf(21, items.maxOfOrNull { if (it.endTime.minute > 0) it.endTime.hour + 1 else it.endTime.hour } ?: 21)
     return from..to
@@ -145,10 +145,10 @@ private val Gutter = 56.dp
 @Composable
 fun WeekGrid(
     days: List<LocalDate>,
-    occurrences: List<Occurrence>,
+    occurrences: List<OccurrenceView>,
     ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>,
     selected: PeekTarget?,
-    onSelect: ((Occurrence) -> Unit)?,
+    onSelect: ((OccurrenceView) -> Unit)?,
     modifier: Modifier = Modifier,
     hourHeight: Dp = GridHour,
     print: Boolean = false,
@@ -207,7 +207,7 @@ private fun DayColumn(
     fromHour: Int,
     hourHeight: Dp,
     selected: PeekTarget?,
-    onSelect: ((Occurrence) -> Unit)?,
+    onSelect: ((OccurrenceView) -> Unit)?,
     print: Boolean,
     isToday: Boolean,
     modifier: Modifier,
@@ -300,7 +300,7 @@ private fun Block(p: Placed, selected: Boolean, print: Boolean, onClick: (() -> 
 }
 
 /** 블록에 쓰는 사람: 정규수업은 담당자, 대여는 부서(기관) */
-fun who(o: Occurrence): String = if (kindOf(o.usageType, o.isPending) == Kind.Regular) o.userName else o.department ?: o.userName
+fun who(o: OccurrenceView): String = if (kindOf(o.usageType, o.isPending) == Kind.Regular) o.userName else o.department ?: o.userName
 
 @Composable
 private fun Flags(p: Placed) {

@@ -14,7 +14,7 @@ import androidx.compose.ui.input.key.type
 import com.example.pclectmng.occupy.db.SaveResult
 import com.example.pclectmng.occupy.db.SqliteConnector
 import com.example.pclectmng.occupy.db.entity.ClassroomId
-import com.example.pclectmng.occupy.db.entity.Conflict
+import com.example.pclectmng.occupy.db.entity.ConflictView
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.ui.common.nowTime
@@ -97,7 +97,7 @@ class AppState(val db: SqliteConnector, val file: Path) {
      * 중복 경고가 있을 수 있는 저장. 새 중복이 생기면 전부 되돌리고 그 중복 목록을 돌려준다(사유를 받아 다시 부르면 된다).
      * 저장되면 빈 목록, 오류면 null.
      */
-    fun save(done: String, block: SqliteConnector.() -> SaveResult<*>): List<Conflict>? = try {
+    fun save(done: String, block: SqliteConnector.() -> SaveResult<*>): List<ConflictView>? = try {
         db.transaction {
             val result = block()
             if (result is SaveResult.Conflicted) throw ConflictAbort(result.conflicts)
@@ -113,7 +113,7 @@ class AppState(val db: SqliteConnector, val file: Path) {
         null
     }
 
-    private class ConflictAbort(val conflicts: List<Conflict>) : RuntimeException(null, null, false, false)
+    private class ConflictAbort(val conflicts: List<ConflictView>) : RuntimeException(null, null, false, false)
 
     fun toggleSidebar(wide: Boolean) {
         if (wide) sidebarCollapsed = !sidebarCollapsed else sidebarOverlay = !sidebarOverlay

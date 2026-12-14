@@ -18,7 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.db.SqliteConnector
-import com.example.pclectmng.occupy.db.entity.Classroom
+import com.example.pclectmng.occupy.db.entity.ClassroomEntity
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.BtnSize
@@ -54,7 +54,7 @@ private val OpenSource = listOf(
 
 /** 프로그램 정보 — 만든 사람 · 버전 · 이 컴퓨터 · 오픈소스 */
 @Composable
-fun AboutScreen(s: AppState, rooms: List<Classroom>) {
+fun AboutScreen(s: AppState, rooms: List<ClassroomEntity>) {
     val c = LocalPalette.current
     val usageCount = remember(s.revision) { s.db.semesters().sumOf { s.db.usagesOf(it.id, includeCanceled = true).size } }
     val size = Files.size(s.file)

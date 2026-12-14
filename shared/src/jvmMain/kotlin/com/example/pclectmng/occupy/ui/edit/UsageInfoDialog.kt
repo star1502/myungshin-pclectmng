@@ -14,11 +14,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.pclectmng.occupy.db.entity.Classroom
-import com.example.pclectmng.occupy.db.entity.ClassroomProgram
-import com.example.pclectmng.occupy.db.entity.Program
+import com.example.pclectmng.occupy.db.entity.ClassroomEntity
+import com.example.pclectmng.occupy.db.entity.ClassroomProgramEntity
+import com.example.pclectmng.occupy.db.entity.ProgramEntity
 import com.example.pclectmng.occupy.db.entity.ProgramId
-import com.example.pclectmng.occupy.db.entity.RoomUsage
+import com.example.pclectmng.occupy.db.entity.RoomUsageEntity
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.db.entity.UsageType
 import com.example.pclectmng.occupy.ui.AppState
@@ -42,11 +42,11 @@ import com.example.pclectmng.occupy.ui.common.period
 import com.example.pclectmng.occupy.ui.common.withJosa
 
 private class UsageInfoData(
-    val usage: RoomUsage,
+    val usage: RoomUsageEntity,
     val required: Set<ProgramId>,
-    val programs: List<Program>,
-    val installed: List<ClassroomProgram>,
-    val rooms: List<Classroom>,
+    val programs: List<ProgramEntity>,
+    val installed: List<ClassroomProgramEntity>,
+    val rooms: List<ClassroomEntity>,
 )
 
 /**
@@ -54,7 +54,7 @@ private class UsageInfoData(
  * 시간·강의실은 일정에 딸린 값이라 ‘일정 수정’([EditDialog])에서 바꾼다.
  */
 @Composable
-fun UsageInfoDialog(s: AppState, usageId: RoomUsageId, rooms: List<Classroom>) {
+fun UsageInfoDialog(s: AppState, usageId: RoomUsageId, rooms: List<ClassroomEntity>) {
     val c = LocalPalette.current
     val d = remember(usageId) {
         s.db.findUsage(usageId)?.let { u ->

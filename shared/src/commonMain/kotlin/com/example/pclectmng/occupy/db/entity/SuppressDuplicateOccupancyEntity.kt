@@ -5,7 +5,7 @@ package com.example.pclectmng.occupy.db.entity
  * 겹치는 장소사용 무시 Case (overlap_ignore).
  * 같은 쌍이 두 번 저장되지 않도록 항상 occupancyId1 < occupancyId2 이다. [of] 로 만들면 순서를 맞춰 준다.
  */
-data class SuppressDuplicateOccupancy(
+data class SuppressDuplicateOccupancyEntity(
     val occupancyId1: RoomOccupancyId,
     val occupancyId2: RoomOccupancyId,
     /** 사유메모 (필수) */
@@ -18,6 +18,6 @@ data class SuppressDuplicateOccupancy(
 
     companion object {
         fun of(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId, reason: String) =
-            SuppressDuplicateOccupancy(minOf(occupancyIdA, occupancyIdB), maxOf(occupancyIdA, occupancyIdB), reason)
+            SuppressDuplicateOccupancyEntity(minOf(occupancyIdA, occupancyIdB), maxOf(occupancyIdA, occupancyIdB), reason)
     }
 }

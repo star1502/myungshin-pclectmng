@@ -1,18 +1,18 @@
 package com.example.pclectmng.occupy.db
 
 import com.example.pclectmng.occupy.db.entity.Campus
-import com.example.pclectmng.occupy.db.entity.Classroom
+import com.example.pclectmng.occupy.db.entity.ClassroomEntity
 import com.example.pclectmng.occupy.db.entity.ClassroomId
-import com.example.pclectmng.occupy.db.entity.ClassroomProgram
+import com.example.pclectmng.occupy.db.entity.ClassroomProgramEntity
 import com.example.pclectmng.occupy.db.entity.ExceptionType
 import com.example.pclectmng.occupy.db.entity.InstallType
-import com.example.pclectmng.occupy.db.entity.RoomOccupancyDelta
-import com.example.pclectmng.occupy.db.entity.Program
-import com.example.pclectmng.occupy.db.entity.RoomOccupancy
+import com.example.pclectmng.occupy.db.entity.RoomOccupancyDeltaEntity
+import com.example.pclectmng.occupy.db.entity.ProgramEntity
+import com.example.pclectmng.occupy.db.entity.RoomOccupancyEntity
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
-import com.example.pclectmng.occupy.db.entity.RoomUsage
+import com.example.pclectmng.occupy.db.entity.RoomUsageEntity
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
-import com.example.pclectmng.occupy.db.entity.Semester
+import com.example.pclectmng.occupy.db.entity.SemesterEntity
 import com.example.pclectmng.occupy.db.entity.UsageType
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -30,10 +30,10 @@ import kotlin.test.assertTrue
 class SqliteConnectorTest {
 
     private lateinit var db: SqliteConnector
-    private lateinit var semester: Semester
-    private lateinit var room301: Classroom
-    private lateinit var room302: Classroom
-    private lateinit var python: Program
+    private lateinit var semester: SemesterEntity
+    private lateinit var room301: ClassroomEntity
+    private lateinit var room302: ClassroomEntity
+    private lateinit var python: ProgramEntity
 
     private fun d(s: String) = LocalDate.parse(s)
     private fun t(s: String) = LocalTime.parse(s)
@@ -42,30 +42,30 @@ class SqliteConnectorTest {
     fun setUp() {
         db = SqliteConnector.openInMemory()
         semester = db.insertSemester(
-            Semester(
+            SemesterEntity(
                 name = "2026-1",
                 regularStartDate = d("2026-03-02"), regularEndDate = d("2026-06-19"),
                 seasonalStartDate = d("2026-06-25"), seasonalEndDate = d("2026-07-15"),
                 vacationStartDate = d("2026-06-20"), vacationEndDate = d("2026-08-31"),
             ),
         )
-        room301 = db.insertClassroom(Classroom(campus = Campus.CAMPUS_1, name = "301", capacity = 40))
-        room302 = db.insertClassroom(Classroom(campus = Campus.CAMPUS_1, name = "302", capacity = 30))
-        python = db.insertProgram(Program(name = "Python"))
-        db.installProgram(ClassroomProgram(room301.id, python.id, InstallType.USER_INSTALLED, d("2026-02-20"), "관리자"))
+        room301 = db.insertClassroom(ClassroomEntity(campus = Campus.CAMPUS_1, name = "301", capacity = 40))
+        room302 = db.insertClassroom(ClassroomEntity(campus = Campus.CAMPUS_1, name = "302", capacity = 30))
+        python = db.insertProgram(ProgramEntity(name = "Python"))
+        db.installProgram(ClassroomProgramEntity(room301.id, python.id, InstallType.USER_INSTALLED, d("2026-02-20"), "관리자"))
     }
 
     @AfterTest
     fun tearDown() = db.close()
 
     private fun usage(name: String, start: String = "2026-03-02", end: String = "2026-06-19", type: UsageType = UsageType.REGULAR_CLASS) =
-        RoomUsage(
+        RoomUsageEntity(
             usageType = type, semesterId = semester.id, appliedOn = d("2026-02-10"), headcount = 30,
             usageName = name, userName = "홍길동", startDate = d(start), endDate = d(end),
         )
 
-    private fun rule(day: DayOfWeek, room: Classroom, from: String, to: String, start: String = "2026-03-02", end: String = "2026-06-19") =
-        RoomOccupancy(usageId = RoomUsageId(0), dayOfWeek = day, startDate = d(start), endDate = d(end), classroomId = room.id, startTime = t(from), endTime = t(to))
+    private fun rule(day: DayOfWeek, room: ClassroomEntity, from: String, to: String, start: String = "2026-03-02", end: String = "2026-06-19") =
+        RoomOccupancyEntity(usageId = RoomUsageId(0), dayOfWeek = day, startDate = d(start), endDate = d(end), classroomId = room.id, startTime = t(from), endTime = t(to))
 
     /** 월/수 09:00-12:00, 301호 */
     private fun createDbClass(): RoomUsageId {
@@ -143,7 +143,7 @@ class SqliteConnectorTest {
         val mon = db.occupanciesOf(usageId).single { it.dayOfWeek == DayOfWeek.MONDAY }
         db.transaction {
             // 4/27~5/4 는 302호로(분할 지점에 걸침), 5/18 은 취소(분할 지점 이후)
-            addException(RoomOccupancyDelta.modify(mon.id, d("2026-04-27"), d("2026-05-04"), newClassroomId = room302.id))
+            addException(RoomOccupancyDeltaEntity.modify(mon.id, d("2026-04-27"), d("2026-05-04"), newClassroomId = room302.id))
             cancelOccurrence(mon.id, d("2026-05-18"))
         }
 
@@ -190,7 +190,7 @@ class SqliteConnectorTest {
     fun updateUsageInfoChangesOnlyBasicInfoAndPrograms() {
         val usageId = createDbClass()
         val before = db.findUsage(usageId)!!
-        val office = db.insertProgram(Program(name = "Office"))
+        val office = db.insertProgram(ProgramEntity(name = "Office"))
 
         db.updateUsageInfo(
             before.copy(
@@ -263,7 +263,7 @@ class SqliteConnectorTest {
         // 엔티티 단계 검증: 기간 안에 해당 요일이 없음 / 취소 예외에 변경값
         assertFailsWith<IllegalArgumentException> { rule(DayOfWeek.TUESDAY, room301, "09:00", "10:00", "2026-03-02", "2026-03-02") }
         assertFailsWith<IllegalArgumentException> {
-            RoomOccupancyDelta(occupancyId = RoomOccupancyId(1), type = ExceptionType.CANCEL,
+            RoomOccupancyDeltaEntity(occupancyId = RoomOccupancyId(1), type = ExceptionType.CANCEL,
                 startDate = d("2026-03-02"), endDate = d("2026-03-02"), newClassroomId = room302.id)
         }
         // FK: 존재하지 않는 강의실로는 바꿀 수 없다
@@ -276,7 +276,7 @@ class SqliteConnectorTest {
     fun fileDatabaseKeepsSchemaAndData() {
         val dir = Files.createTempDirectory("pclectmng")
         val file = dir.resolve("test.db")
-        SqliteConnector.open(file).use { it.insertClassroom(Classroom(campus = Campus.CAMPUS_2, name = "101", capacity = 20)) }
+        SqliteConnector.open(file).use { it.insertClassroom(ClassroomEntity(campus = Campus.CAMPUS_2, name = "101", capacity = 20)) }
         SqliteConnector.open(file).use { assertEquals(listOf("101"), it.classrooms(Campus.CAMPUS_2).map { c -> c.name }) }
         file.toFile().delete()
         dir.toFile().delete()

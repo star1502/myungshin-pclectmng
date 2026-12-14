@@ -24,11 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.db.entity.Campus
-import com.example.pclectmng.occupy.db.entity.Classroom
+import com.example.pclectmng.occupy.db.entity.ClassroomEntity
 import com.example.pclectmng.occupy.db.entity.ClassroomId
-import com.example.pclectmng.occupy.db.entity.ClassroomProgram
+import com.example.pclectmng.occupy.db.entity.ClassroomProgramEntity
 import com.example.pclectmng.occupy.db.entity.InstallType
-import com.example.pclectmng.occupy.db.entity.Program
+import com.example.pclectmng.occupy.db.entity.ProgramEntity
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.Badge
 import com.example.pclectmng.occupy.ui.common.Btn
@@ -114,10 +114,10 @@ fun RoomsScreen(s: AppState) {
 @Composable
 private fun RoomDetail(
     s: AppState,
-    room: Classroom?,
-    programs: List<Program>,
-    installs: List<ClassroomProgram>,
-    upcoming: List<com.example.pclectmng.occupy.db.entity.Occurrence>,
+    room: ClassroomEntity?,
+    programs: List<ProgramEntity>,
+    installs: List<ClassroomProgramEntity>,
+    upcoming: List<com.example.pclectmng.occupy.db.entity.OccurrenceView>,
     onSelect: (ClassroomId?) -> Unit,
 ) {
     val c = LocalPalette.current
@@ -125,7 +125,7 @@ private fun RoomDetail(
     var campus by remember { mutableStateOf(room?.campus ?: Campus.CAMPUS_1) }
     var capacity by remember { mutableStateOf(room?.capacity?.toString() ?: "") }
     var confirmDelete by remember { mutableStateOf(false) }
-    var addProgram by remember { mutableStateOf<Program?>(null) }
+    var addProgram by remember { mutableStateOf<ProgramEntity?>(null) }
     var addType by remember { mutableStateOf(InstallType.DEFAULT) }
     var addDate by remember { mutableStateOf(today().input()) }
     var addBy by remember { mutableStateOf("") }
@@ -162,7 +162,7 @@ private fun RoomDetail(
                     CrButton("추가", {
                         val p = addProgram ?: return@CrButton
                         s.write("${room.name}에 ${withJosa(p.name, "이", "가")} 추가됐어요") {
-                            installProgram(ClassroomProgram(room.id, p.id, addType, parseDate(addDate), addBy.trim().ifEmpty { null }))
+                            installProgram(ClassroomProgramEntity(room.id, p.id, addType, parseDate(addDate), addBy.trim().ifEmpty { null }))
                         }
                     }, enabled = addProgram != null && parseDate(addDate) != null && (addType == InstallType.DEFAULT || addBy.isNotBlank()))
                 }
@@ -188,7 +188,7 @@ private fun RoomDetail(
             onRevert = { name = room?.name ?: ""; campus = room?.campus ?: Campus.CAMPUS_1; capacity = room?.capacity?.toString() ?: "" },
             onSave = {
                 if (room == null) {
-                    s.write("강의실 ${quoted(name.trim(), "이", "가")} 추가됐어요") { insertClassroom(Classroom(campus = campus, name = name.trim(), capacity = cap!!)) }
+                    s.write("강의실 ${quoted(name.trim(), "이", "가")} 추가됐어요") { insertClassroom(ClassroomEntity(campus = campus, name = name.trim(), capacity = cap!!)) }
                         ?.let { onSelect(it.id) }
                 } else {
                     s.write("강의실 ${quoted(name.trim(), "이", "가")} 저장됐어요") { updateClassroom(room.copy(name = name.trim(), campus = campus, capacity = cap!!)) }

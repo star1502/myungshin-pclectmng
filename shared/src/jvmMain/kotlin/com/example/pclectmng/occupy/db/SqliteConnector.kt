@@ -8,17 +8,17 @@ import com.example.pclectmng.occupy.db.entity.RoomOccupancyDeltaId
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.db.entity.SemesterId
-import com.example.pclectmng.occupy.db.entity.Classroom
-import com.example.pclectmng.occupy.db.entity.ClassroomProgram
-import com.example.pclectmng.occupy.db.entity.Conflict
-import com.example.pclectmng.occupy.db.entity.RoomOccupancyDelta
-import com.example.pclectmng.occupy.db.entity.Occurrence
-import com.example.pclectmng.occupy.db.entity.SuppressDuplicateOccupancy
-import com.example.pclectmng.occupy.db.entity.Program
-import com.example.pclectmng.occupy.db.entity.RoomOccupancy
-import com.example.pclectmng.occupy.db.entity.RoomUsage
-import com.example.pclectmng.occupy.db.entity.RoomUsageProgram
-import com.example.pclectmng.occupy.db.entity.Semester
+import com.example.pclectmng.occupy.db.entity.ClassroomEntity
+import com.example.pclectmng.occupy.db.entity.ClassroomProgramEntity
+import com.example.pclectmng.occupy.db.entity.ConflictView
+import com.example.pclectmng.occupy.db.entity.RoomOccupancyDeltaEntity
+import com.example.pclectmng.occupy.db.entity.OccurrenceView
+import com.example.pclectmng.occupy.db.entity.SuppressDuplicateOccupancyEntity
+import com.example.pclectmng.occupy.db.entity.ProgramEntity
+import com.example.pclectmng.occupy.db.entity.RoomOccupancyEntity
+import com.example.pclectmng.occupy.db.entity.RoomUsageEntity
+import com.example.pclectmng.occupy.db.entity.RoomUsageProgramEntity
+import com.example.pclectmng.occupy.db.entity.SemesterEntity
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -56,7 +56,7 @@ data class ScheduleChange(
         require(dayOfWeek != null || classroomId != null || startTime != null || endTime != null) { "바꿀 값이 없습니다." }
     }
 
-    fun applyTo(o: RoomOccupancy, startDate: LocalDate = o.startDate): RoomOccupancy = o.copy(
+    fun applyTo(o: RoomOccupancyEntity, startDate: LocalDate = o.startDate): RoomOccupancyEntity = o.copy(
         dayOfWeek = dayOfWeek ?: o.dayOfWeek,
         startDate = startDate,
         classroomId = classroomId ?: o.classroomId,
@@ -71,8 +71,8 @@ data class ScheduleChange(
  * 아무것도 저장하지 않고 [Conflicted] 를 돌려준다. 사유를 넣어 다시 호출하면 저장하고 중복 쌍을 무시 처리한다.
  */
 sealed interface SaveResult<out T> {
-    data class Saved<T>(val value: T, val ignoredConflicts: List<Conflict>) : SaveResult<T>
-    data class Conflicted(val conflicts: List<Conflict>) : SaveResult<Nothing>
+    data class Saved<T>(val value: T, val ignoredConflicts: List<ConflictView>) : SaveResult<T>
+    data class Conflicted(val conflicts: List<ConflictView>) : SaveResult<Nothing>
 }
 
 /**
@@ -85,7 +85,7 @@ sealed interface SaveResult<out T> {
  *
  * ```
  * SqliteConnector.open(Path.of("data/pclectmng.db")).use { db ->
- *     val room = db.insertClassroom(Classroom(campus = Campus.CAMPUS_1, name = "301", capacity = 40))
+ *     val room = db.insertClassroom(ClassroomEntity(campus = Campus.CAMPUS_1, name = "301", capacity = 40))
  *     ...
  * }
  * ```
@@ -166,7 +166,7 @@ class SqliteConnector private constructor(private val connection: Connection) : 
     //  기준 정보: 학기 / 강의실 / 프로그램
     // =====================================================================
 
-    fun insertSemester(s: Semester): Semester {
+    fun insertSemester(s: SemesterEntity): SemesterEntity {
         require(s.id.value == 0L) { "이미 저장된 학기입니다: ${s.id}" }
         val id = insert(
             """INSERT INTO semester (name, regular_start_date, regular_end_date, seasonal_start_date, seasonal_end_date,
@@ -178,28 +178,28 @@ class SqliteConnector private constructor(private val connection: Connection) : 
         return s.copy(id = id)
     }
 
-    fun findSemester(id: SemesterId): Semester? =
+    fun findSemester(id: SemesterId): SemesterEntity? =
         query("SELECT * FROM semester WHERE id = ?", id) { it.toSemester() }.singleOrNull()
 
-    fun insertClassroom(c: Classroom): Classroom {
+    fun insertClassroom(c: ClassroomEntity): ClassroomEntity {
         require(c.id.value == 0L) { "이미 저장된 강의실입니다: ${c.id}" }
         val id = insert("INSERT INTO classroom (campus, name, capacity) VALUES (?, ?, ?)", c.campus, c.name, c.capacity) { ClassroomId(it) }
         return c.copy(id = id)
     }
 
-    fun classrooms(campus: Campus? = null): List<Classroom> =
+    fun classrooms(campus: Campus? = null): List<ClassroomEntity> =
         query(
             "SELECT * FROM classroom WHERE ?1 IS NULL OR campus = ?1 ORDER BY campus, name",
             campus,
         ) { it.toClassroom() }
 
-    fun insertProgram(p: Program): Program {
+    fun insertProgram(p: ProgramEntity): ProgramEntity {
         require(p.id.value == 0L) { "이미 저장된 프로그램입니다: ${p.id}" }
         return p.copy(id = insert("INSERT INTO program (name) VALUES (?)", p.name) { ProgramId(it) })
     }
 
     /** 강의실에 프로그램을 설치(등록)한다. 이미 있으면 설치 정보를 덮어쓴다. */
-    fun installProgram(cp: ClassroomProgram) {
+    fun installProgram(cp: ClassroomProgramEntity) {
         execute(
             """INSERT INTO classroom_program (classroom_id, program_id, install_type, installed_on, installer_name)
                VALUES (?, ?, ?, ?, ?)
@@ -211,17 +211,17 @@ class SqliteConnector private constructor(private val connection: Connection) : 
         )
     }
 
-    fun installedPrograms(classroomId: ClassroomId): List<Pair<Program, ClassroomProgram>> =
+    fun installedPrograms(classroomId: ClassroomId): List<Pair<ProgramEntity, ClassroomProgramEntity>> =
         query(
             """SELECT p.id, p.name, cp.*
                  FROM classroom_program cp JOIN program p ON p.id = cp.program_id
                 WHERE cp.classroom_id = ?
                 ORDER BY p.name""",
             classroomId,
-        ) { Program(ProgramId(it.getLong("id")), it.getString("name")) to it.toClassroomProgram() }
+        ) { ProgramEntity(ProgramId(it.getLong("id")), it.getString("name")) to it.toClassroomProgram() }
 
     /** [programIds] 를 모두 설치했고 정원이 [minCapacity] 이상인 강의실. 수업 입력 시 강의실 후보로 쓴다. */
-    fun classroomsHavingAll(programIds: Set<ProgramId>, minCapacity: Int = 0): List<Classroom> {
+    fun classroomsHavingAll(programIds: Set<ProgramId>, minCapacity: Int = 0): List<ClassroomEntity> {
         if (programIds.isEmpty()) {
             return query("SELECT * FROM classroom WHERE capacity >= ? ORDER BY campus, name", minCapacity) { it.toClassroom() }
         }
@@ -243,11 +243,11 @@ class SqliteConnector private constructor(private val connection: Connection) : 
     /**
      * 장소사용 1건과 세부내역들을 한 번에 저장한다. 저장된 장소사용 id 를 돌려준다.
      * 새 중복이 생기면 [overlapReason] 이 없을 때 저장하지 않고 [SaveResult.Conflicted] 를 돌려준다.
-     * ([RoomOccupancy.usageId] 는 무시하고 새 장소사용 id 로 채운다.)
+     * ([RoomOccupancyEntity.usageId] 는 무시하고 새 장소사용 id 로 채운다.)
      */
     fun createUsage(
-        usage: RoomUsage,
-        occupancies: List<RoomOccupancy>,
+        usage: RoomUsageEntity,
+        occupancies: List<RoomOccupancyEntity>,
         programIds: Set<ProgramId> = emptySet(),
         overlapReason: String? = null,
     ): SaveResult<RoomUsageId> {
@@ -270,10 +270,10 @@ class SqliteConnector private constructor(private val connection: Connection) : 
         }
     }
 
-    fun findUsage(id: RoomUsageId): RoomUsage? =
+    fun findUsage(id: RoomUsageId): RoomUsageEntity? =
         query("SELECT * FROM room_usage WHERE id = ?", id) { it.toRoomUsage() }.singleOrNull()
 
-    fun usagesOf(semesterId: SemesterId, includeCanceled: Boolean = false): List<RoomUsage> =
+    fun usagesOf(semesterId: SemesterId, includeCanceled: Boolean = false): List<RoomUsageEntity> =
         query(
             "SELECT * FROM room_usage WHERE semester_id = ? AND (? OR is_canceled = 0) ORDER BY start_date, id",
             semesterId, includeCanceled,
@@ -294,7 +294,7 @@ class SqliteConnector private constructor(private val connection: Connection) : 
      * 학기·기간·취소 여부는 바꾸지 않는다 — 기간은 세부내역이 정하고, 취소는 [cancelUsage] 로 한다.
      * 기본 정보는 중복 계산에 쓰이지 않으므로 중복 검사 없이 저장한다.
      */
-    fun updateUsageInfo(usage: RoomUsage, programIds: Set<ProgramId>? = null) {
+    fun updateUsageInfo(usage: RoomUsageEntity, programIds: Set<ProgramId>? = null) {
         require(usage.id.value != 0L) { "아직 저장되지 않은 장소사용입니다." }
         transaction {
             val updated = execute(
@@ -322,15 +322,15 @@ class SqliteConnector private constructor(private val connection: Connection) : 
         execute("UPDATE room_usage SET is_pending = 0 WHERE id = ?", usageId)
     }
 
-    fun findOccupancy(id: RoomOccupancyId): RoomOccupancy? =
+    fun findOccupancy(id: RoomOccupancyId): RoomOccupancyEntity? =
         query("SELECT * FROM room_occupancy WHERE id = ?", id) { it.toRoomOccupancy() }.singleOrNull()
 
-    fun occupanciesOf(usageId: RoomUsageId): List<RoomOccupancy> =
+    fun occupanciesOf(usageId: RoomUsageId): List<RoomOccupancyEntity> =
         query("SELECT * FROM room_occupancy WHERE usage_id = ? ORDER BY start_date, day_of_week, start_time, id", usageId) {
             it.toRoomOccupancy()
         }
 
-    fun exceptionsOf(occupancyId: RoomOccupancyId): List<RoomOccupancyDelta> =
+    fun exceptionsOf(occupancyId: RoomOccupancyId): List<RoomOccupancyDeltaEntity> =
         query("SELECT * FROM room_occupancy_delta WHERE occupancy_id = ? ORDER BY start_date", occupancyId) {
             it.toOccupancyException()
         }
@@ -362,7 +362,7 @@ class SqliteConnector private constructor(private val connection: Connection) : 
                 require(change.dayOfWeek == null) { "하루치 변경으로는 요일을 옮길 수 없습니다. 그 날짜를 취소하고 새 세부내역을 추가하세요." }
                 requireNoExceptionOn(old, scope.date)
                 insertException(
-                    RoomOccupancyDelta.modify(
+                    RoomOccupancyDeltaEntity.modify(
                         occupancyId = occupancyId,
                         startDate = scope.date,
                         newStartTime = change.startTime,
@@ -378,7 +378,7 @@ class SqliteConnector private constructor(private val connection: Connection) : 
      * 기간 단위 예외를 추가한다 (예: 시험 주간 전체 취소, 공사 기간 동안 다른 강의실 사용).
      * 기간은 세부내역 기간 안이어야 하고, 같은 세부내역의 다른 예외와 겹칠 수 없다(트리거).
      */
-    fun addException(x: RoomOccupancyDelta, overlapReason: String? = null): SaveResult<RoomOccupancyDeltaId> {
+    fun addException(x: RoomOccupancyDeltaEntity, overlapReason: String? = null): SaveResult<RoomOccupancyDeltaId> {
         require(x.id.value == 0L) { "이미 저장된 예외입니다: ${x.id}" }
         return saveCheckingOverlaps(overlapReason) { insertException(x) }
     }
@@ -388,7 +388,7 @@ class SqliteConnector private constructor(private val connection: Connection) : 
         transaction {
             val occupancy = findOccupancy(occupancyId) ?: throw NoSuchElementException("세부내역이 없습니다: $occupancyId")
             requireNoExceptionOn(occupancy, date)
-            insertException(RoomOccupancyDelta.cancel(occupancyId, date))
+            insertException(RoomOccupancyDeltaEntity.cancel(occupancyId, date))
         }
     }
 
@@ -396,13 +396,13 @@ class SqliteConnector private constructor(private val connection: Connection) : 
         check(execute("DELETE FROM room_occupancy_delta WHERE id = ?", exceptionId) == 1) { "예외가 없습니다: $exceptionId" }
     }
 
-    private fun requireNoExceptionOn(occupancy: RoomOccupancy, date: LocalDate) {
+    private fun requireNoExceptionOn(occupancy: RoomOccupancyEntity, date: LocalDate) {
         require(occupancy.occursOn(date)) { "$date 은(는) 세부내역 ${occupancy.id} 의 사용 날짜가 아닙니다." }
         val existing = exceptionsOf(occupancy.id).firstOrNull { date >= it.startDate && date <= it.endDate }
         require(existing == null) { "$date 에는 이미 예외(id=${existing?.id})가 있습니다. 기존 예외를 지운 뒤 다시 지정하세요." }
     }
 
-    private fun splitOccupancy(old: RoomOccupancy, from: LocalDate, change: ScheduleChange) {
+    private fun splitOccupancy(old: RoomOccupancyEntity, from: LocalDate, change: ScheduleChange) {
         require(from <= old.endDate) { "$from 은(는) 세부내역 종료일(${old.endDate}) 이후입니다." }
         if (from <= old.firstOccurrence) {
             updateOccupancy(change.applyTo(old))
@@ -426,13 +426,13 @@ class SqliteConnector private constructor(private val connection: Connection) : 
         execute("UPDATE room_occupancy SET end_date = ? WHERE id = ?", dayBefore, old.id)
     }
 
-    private fun insertOccupancy(o: RoomOccupancy): RoomOccupancyId = insert(
+    private fun insertOccupancy(o: RoomOccupancyEntity): RoomOccupancyId = insert(
         """INSERT INTO room_occupancy (usage_id, day_of_week, start_date, end_date, classroom_id, start_time, end_time)
            VALUES (?, ?, ?, ?, ?, ?, ?)""",
         o.usageId, o.dayOfWeek, o.startDate, o.endDate, o.classroomId, o.startTime, o.endTime,
     ) { RoomOccupancyId(it) }
 
-    private fun updateOccupancy(o: RoomOccupancy) {
+    private fun updateOccupancy(o: RoomOccupancyEntity) {
         execute(
             """UPDATE room_occupancy
                   SET usage_id = ?, day_of_week = ?, start_date = ?, end_date = ?, classroom_id = ?, start_time = ?, end_time = ?
@@ -441,7 +441,7 @@ class SqliteConnector private constructor(private val connection: Connection) : 
         )
     }
 
-    private fun insertException(x: RoomOccupancyDelta): RoomOccupancyDeltaId = insert(
+    private fun insertException(x: RoomOccupancyDeltaEntity): RoomOccupancyDeltaId = insert(
         """INSERT INTO room_occupancy_delta (occupancy_id, exception_type, start_date, end_date,
                                             new_start_time, new_end_time, new_classroom_id)
            VALUES (?, ?, ?, ?, ?, ?, ?)""",
@@ -453,7 +453,7 @@ class SqliteConnector private constructor(private val connection: Connection) : 
     // =====================================================================
 
     /** [classroomId] 강의실의 [from]~[to] 실제 사용분 (예외 적용, 취소 제외). 사용현황표의 원본 데이터. */
-    fun occurrences(classroomId: ClassroomId, from: LocalDate, to: LocalDate): List<Occurrence> =
+    fun occurrences(classroomId: ClassroomId, from: LocalDate, to: LocalDate): List<OccurrenceView> =
         query(
             """SELECT * FROM v_occurrence
                 WHERE classroom_id = ? AND occurrence_date BETWEEN ? AND ?
@@ -462,13 +462,13 @@ class SqliteConnector private constructor(private val connection: Connection) : 
         ) { it.toOccurrence() }
 
     /** [anyDayInWeek] 가 속한 주(월~일)의 사용분 — 주간 사용현황표. */
-    fun weekOccurrences(classroomId: ClassroomId, anyDayInWeek: LocalDate): List<Occurrence> {
+    fun weekOccurrences(classroomId: ClassroomId, anyDayInWeek: LocalDate): List<OccurrenceView> {
         val monday = anyDayInWeek.minus(anyDayInWeek.dayOfWeek.isoDayNumber - 1, DateTimeUnit.DAY)
         return occurrences(classroomId, monday, monday.plus(6, DateTimeUnit.DAY))
     }
 
     /** 무시 처리되지 않은 중복. 인자를 주면 그 강의실/기간으로 좁힌다. */
-    fun conflicts(classroomId: ClassroomId? = null, from: LocalDate? = null, to: LocalDate? = null): List<Conflict> =
+    fun conflicts(classroomId: ClassroomId? = null, from: LocalDate? = null, to: LocalDate? = null): List<ConflictView> =
         query(
             """SELECT * FROM v_conflict
                 WHERE (?1 IS NULL OR classroom_id = ?1)
@@ -479,7 +479,7 @@ class SqliteConnector private constructor(private val connection: Connection) : 
         ) { it.toConflict() }
 
     /** 두 세부내역의 중복 경고를 사유와 함께 무시한다. */
-    fun ignoreOverlap(ignore: SuppressDuplicateOccupancy) {
+    fun ignoreOverlap(ignore: SuppressDuplicateOccupancyEntity) {
         execute(
             """INSERT INTO overlap_ignore (occupancy_id_1, occupancy_id_2, reason) VALUES (?, ?, ?)
                ON CONFLICT (occupancy_id_1, occupancy_id_2) DO UPDATE SET reason = excluded.reason""",
@@ -487,9 +487,9 @@ class SqliteConnector private constructor(private val connection: Connection) : 
         )
     }
 
-    fun overlapIgnores(): List<SuppressDuplicateOccupancy> =
+    fun overlapIgnores(): List<SuppressDuplicateOccupancyEntity> =
         query("SELECT * FROM overlap_ignore ORDER BY occupancy_id_1, occupancy_id_2") {
-            SuppressDuplicateOccupancy(RoomOccupancyId(it.getLong("occupancy_id_1")), RoomOccupancyId(it.getLong("occupancy_id_2")), it.getString("reason"))
+            SuppressDuplicateOccupancyEntity(RoomOccupancyId(it.getLong("occupancy_id_1")), RoomOccupancyId(it.getLong("occupancy_id_2")), it.getString("reason"))
         }
 
     /**
@@ -507,7 +507,7 @@ class SqliteConnector private constructor(private val connection: Connection) : 
                 if (introduced.isNotEmpty()) {
                     if (overlapReason == null) throw OverlapDetected(introduced)
                     introduced.map { it.occupancyId1 to it.occupancyId2 }.distinct().forEach { (a, b) ->
-                        ignoreOverlap(SuppressDuplicateOccupancy(a, b, overlapReason))
+                        ignoreOverlap(SuppressDuplicateOccupancyEntity(a, b, overlapReason))
                     }
                 }
                 SaveResult.Saved(value, introduced)
@@ -517,16 +517,16 @@ class SqliteConnector private constructor(private val connection: Connection) : 
         }
     }
 
-    private class OverlapDetected(val conflicts: List<Conflict>) : RuntimeException(null, null, false, false)
+    private class OverlapDetected(val conflicts: List<ConflictView>) : RuntimeException(null, null, false, false)
 
     // =====================================================================
     //  화면용 목록·수정 (설정 화면, 사용 목록, 전체 현황)
     // =====================================================================
 
-    fun semesters(): List<Semester> =
+    fun semesters(): List<SemesterEntity> =
         query("SELECT * FROM semester ORDER BY regular_start_date DESC") { it.toSemester() }
 
-    fun updateSemester(s: Semester) {
+    fun updateSemester(s: SemesterEntity) {
         execute(
             """UPDATE semester SET name = ?, regular_start_date = ?, regular_end_date = ?, seasonal_start_date = ?,
                       seasonal_end_date = ?, vacation_start_date = ?, vacation_end_date = ?
@@ -541,7 +541,7 @@ class SqliteConnector private constructor(private val connection: Connection) : 
         execute("DELETE FROM semester WHERE id = ?", id)
     }
 
-    fun updateClassroom(c: Classroom) {
+    fun updateClassroom(c: ClassroomEntity) {
         execute("UPDATE classroom SET campus = ?, name = ?, capacity = ? WHERE id = ?", c.campus, c.name, c.capacity, c.id)
     }
 
@@ -550,10 +550,10 @@ class SqliteConnector private constructor(private val connection: Connection) : 
         execute("DELETE FROM classroom WHERE id = ?", id)
     }
 
-    fun programs(): List<Program> = query("SELECT * FROM program ORDER BY name") { Program(ProgramId(it.getLong("id")), it.getString("name")) }
+    fun programs(): List<ProgramEntity> = query("SELECT * FROM program ORDER BY name") { ProgramEntity(ProgramId(it.getLong("id")), it.getString("name")) }
 
     fun renameProgram(id: ProgramId, name: String) {
-        execute("UPDATE program SET name = ? WHERE id = ?", Program(id, name).name, id)
+        execute("UPDATE program SET name = ? WHERE id = ?", ProgramEntity(id, name).name, id)
     }
 
     fun deleteProgram(id: ProgramId) {
@@ -564,15 +564,15 @@ class SqliteConnector private constructor(private val connection: Connection) : 
         execute("DELETE FROM classroom_program WHERE classroom_id = ? AND program_id = ?", classroomId, programId)
     }
 
-    fun classroomPrograms(): List<ClassroomProgram> = query("SELECT * FROM classroom_program") { it.toClassroomProgram() }
+    fun classroomPrograms(): List<ClassroomProgramEntity> = query("SELECT * FROM classroom_program") { it.toClassroomProgram() }
 
-    fun usagePrograms(): List<RoomUsageProgram> =
-        query("SELECT * FROM room_usage_program") { RoomUsageProgram(RoomUsageId(it.getLong("usage_id")), ProgramId(it.getLong("program_id"))) }
+    fun usagePrograms(): List<RoomUsageProgramEntity> =
+        query("SELECT * FROM room_usage_program") { RoomUsageProgramEntity(RoomUsageId(it.getLong("usage_id")), ProgramId(it.getLong("program_id"))) }
 
-    fun allOccupancies(): List<RoomOccupancy> = query("SELECT * FROM room_occupancy ORDER BY id") { it.toRoomOccupancy() }
+    fun allOccupancies(): List<RoomOccupancyEntity> = query("SELECT * FROM room_occupancy ORDER BY id") { it.toRoomOccupancy() }
 
     /** 모든 강의실의 [from]~[to] 실제 사용분. */
-    fun occurrencesBetween(from: LocalDate, to: LocalDate): List<Occurrence> =
+    fun occurrencesBetween(from: LocalDate, to: LocalDate): List<OccurrenceView> =
         query(
             "SELECT * FROM v_occurrence WHERE occurrence_date BETWEEN ? AND ? ORDER BY occurrence_date, start_time",
             from, to,
@@ -586,8 +586,8 @@ class SqliteConnector private constructor(private val connection: Connection) : 
     }
 
     /** 등록하기 전에 생길 중복을 미리 본다. 아무것도 저장하지 않는다. */
-    fun previewUsageConflicts(usage: RoomUsage, occupancies: List<RoomOccupancy>): List<Conflict> {
-        var found = emptyList<Conflict>()
+    fun previewUsageConflicts(usage: RoomUsageEntity, occupancies: List<RoomOccupancyEntity>): List<ConflictView> {
+        var found = emptyList<ConflictView>()
         try {
             transaction {
                 found = (createUsage(usage, occupancies) as? SaveResult.Conflicted)?.conflicts.orEmpty()
@@ -655,7 +655,7 @@ private fun ResultSet.longOrNull(column: String): Long? = getLong(column).takeUn
 private fun ResultSet.bool(column: String): Boolean = getInt(column) != 0
 private inline fun <reified E : Enum<E>> ResultSet.enum(column: String): E = enumValueOf(getString(column))
 
-private fun ResultSet.toSemester() = Semester(
+private fun ResultSet.toSemester() = SemesterEntity(
     id = SemesterId(getLong("id")),
     name = getString("name"),
     regularStartDate = date("regular_start_date"),
@@ -666,14 +666,14 @@ private fun ResultSet.toSemester() = Semester(
     vacationEndDate = date("vacation_end_date"),
 )
 
-private fun ResultSet.toClassroom() = Classroom(
+private fun ResultSet.toClassroom() = ClassroomEntity(
     id = ClassroomId(getLong("id")),
     campus = enum("campus"),
     name = getString("name"),
     capacity = getInt("capacity"),
 )
 
-private fun ResultSet.toClassroomProgram() = ClassroomProgram(
+private fun ResultSet.toClassroomProgram() = ClassroomProgramEntity(
     classroomId = ClassroomId(getLong("classroom_id")),
     programId = ProgramId(getLong("program_id")),
     installType = enum("install_type"),
@@ -681,7 +681,7 @@ private fun ResultSet.toClassroomProgram() = ClassroomProgram(
     installerName = getString("installer_name"),
 )
 
-private fun ResultSet.toRoomUsage() = RoomUsage(
+private fun ResultSet.toRoomUsage() = RoomUsageEntity(
     id = RoomUsageId(getLong("id")),
     usageType = enum("usage_type"),
     isPending = bool("is_pending"),
@@ -698,7 +698,7 @@ private fun ResultSet.toRoomUsage() = RoomUsage(
     memo = getString("memo"),
 )
 
-private fun ResultSet.toRoomOccupancy() = RoomOccupancy(
+private fun ResultSet.toRoomOccupancy() = RoomOccupancyEntity(
     id = RoomOccupancyId(getLong("id")),
     usageId = RoomUsageId(getLong("usage_id")),
     dayOfWeek = DayOfWeek(getInt("day_of_week")),
@@ -709,7 +709,7 @@ private fun ResultSet.toRoomOccupancy() = RoomOccupancy(
     endTime = time("end_time"),
 )
 
-private fun ResultSet.toOccupancyException() = RoomOccupancyDelta(
+private fun ResultSet.toOccupancyException() = RoomOccupancyDeltaEntity(
     id = RoomOccupancyDeltaId(getLong("id")),
     occupancyId = RoomOccupancyId(getLong("occupancy_id")),
     type = enum("exception_type"),
@@ -720,7 +720,7 @@ private fun ResultSet.toOccupancyException() = RoomOccupancyDelta(
     newClassroomId = longOrNull("new_classroom_id")?.let(::ClassroomId),
 )
 
-private fun ResultSet.toOccurrence() = Occurrence(
+private fun ResultSet.toOccurrence() = OccurrenceView(
     occupancyId = RoomOccupancyId(getLong("occupancy_id")),
     usageId = RoomUsageId(getLong("usage_id")),
     date = date("occurrence_date"),
@@ -736,7 +736,7 @@ private fun ResultSet.toOccurrence() = Occurrence(
     isPending = bool("is_pending"),
 )
 
-private fun ResultSet.toConflict() = Conflict(
+private fun ResultSet.toConflict() = ConflictView(
     classroomId = ClassroomId(getLong("classroom_id")),
     date = date("occurrence_date"),
     occupancyId1 = RoomOccupancyId(getLong("occupancy_id_1")),

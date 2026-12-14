@@ -8,15 +8,15 @@ import com.example.pclectmng.occupy.db.SaveResult
 import com.example.pclectmng.occupy.db.ScheduleChange
 import com.example.pclectmng.occupy.db.SqliteConnector
 import com.example.pclectmng.occupy.db.entity.Campus
-import com.example.pclectmng.occupy.db.entity.Classroom
-import com.example.pclectmng.occupy.db.entity.ClassroomProgram
+import com.example.pclectmng.occupy.db.entity.ClassroomEntity
+import com.example.pclectmng.occupy.db.entity.ClassroomProgramEntity
 import com.example.pclectmng.occupy.db.entity.InstallType
-import com.example.pclectmng.occupy.db.entity.Program
+import com.example.pclectmng.occupy.db.entity.ProgramEntity
 import com.example.pclectmng.occupy.db.entity.ProgramId
-import com.example.pclectmng.occupy.db.entity.RoomOccupancy
-import com.example.pclectmng.occupy.db.entity.RoomUsage
+import com.example.pclectmng.occupy.db.entity.RoomOccupancyEntity
+import com.example.pclectmng.occupy.db.entity.RoomUsageEntity
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
-import com.example.pclectmng.occupy.db.entity.Semester
+import com.example.pclectmng.occupy.db.entity.SemesterEntity
 import com.example.pclectmng.occupy.db.entity.UsageType
 import com.example.pclectmng.occupy.ui.common.PrintPalette
 import com.example.pclectmng.occupy.ui.export.PrintSheet
@@ -125,14 +125,14 @@ class UiSmokeTest {
 
     private fun seed(db: SqliteConnector) {
         val sem = db.insertSemester(
-            Semester(
+            SemesterEntity(
                 name = "2026학년도 2학기", regularStartDate = d("2026-09-01"), regularEndDate = d("2026-12-16"),
                 seasonalStartDate = d("2026-12-22"), seasonalEndDate = d("2027-01-13"),
                 vacationStartDate = d("2026-12-17"), vacationEndDate = d("2027-02-28"),
             ),
         )
         db.insertSemester(
-            Semester(
+            SemesterEntity(
                 name = "2026학년도 1학기", regularStartDate = d("2026-03-02"), regularEndDate = d("2026-06-19"),
                 seasonalStartDate = d("2026-06-25"), seasonalEndDate = d("2026-07-15"),
                 vacationStartDate = d("2026-06-20"), vacationEndDate = d("2026-08-31"),
@@ -144,26 +144,26 @@ class UiSmokeTest {
             Campus.CAMPUS_1 to ("새힘관 401 PC실" to 50), Campus.CAMPUS_2 to ("프라임관 205" to 30),
             Campus.CAMPUS_2 to ("프라임관 206" to 30), Campus.CAMPUS_2 to ("백주년기념관 601 PC실" to 60),
             Campus.CAMPUS_2 to ("과학관 B101 GIS실" to 24),
-        ).map { (campus, nc) -> db.insertClassroom(Classroom(campus = campus, name = nc.first, capacity = nc.second)) }
+        ).map { (campus, nc) -> db.insertClassroom(ClassroomEntity(campus = campus, name = nc.first, capacity = nc.second)) }
         val r = rooms.associateBy { it.name }
         val p = listOf("Visual Studio Code", "Python 3.12", "SPSS 29", "Microsoft Office 2021", "Eclipse", "Power BI Desktop")
-            .map { db.insertProgram(Program(name = it)) }.associateBy { it.name }
+            .map { db.insertProgram(ProgramEntity(name = it)) }.associateBy { it.name }
         listOf("Visual Studio Code", "Python 3.12", "Microsoft Office 2021").forEach {
-            db.installProgram(ClassroomProgram(r.getValue("명신관 301 PC실").id, p.getValue(it).id, InstallType.DEFAULT, d("2026-02-20")))
+            db.installProgram(ClassroomProgramEntity(r.getValue("명신관 301 PC실").id, p.getValue(it).id, InstallType.DEFAULT, d("2026-02-20")))
         }
-        db.installProgram(ClassroomProgram(r.getValue("명신관 301 PC실").id, p.getValue("SPSS 29").id, InstallType.USER_INSTALLED, d("2026-03-02"), "정보전산팀"))
-        rooms.drop(1).forEach { room -> db.installProgram(ClassroomProgram(room.id, p.getValue("Microsoft Office 2021").id, InstallType.DEFAULT, d("2026-02-20"))) }
+        db.installProgram(ClassroomProgramEntity(r.getValue("명신관 301 PC실").id, p.getValue("SPSS 29").id, InstallType.USER_INSTALLED, d("2026-03-02"), "정보전산팀"))
+        rooms.drop(1).forEach { room -> db.installProgram(ClassroomProgramEntity(room.id, p.getValue("Microsoft Office 2021").id, InstallType.DEFAULT, d("2026-02-20"))) }
 
         fun usage(name: String, user: String, dept: String?, people: Int, type: UsageType = UsageType.REGULAR_CLASS, pending: Boolean = false, from: String = "2026-09-01", to: String = "2026-12-16") =
-            RoomUsage(usageType = type, isPending = pending, semesterId = sem.id, appliedOn = d("2026-08-12"), headcount = people, usageName = name, userName = user, department = dept, userContact = "027109312", startDate = d(from), endDate = d(to))
+            RoomUsageEntity(usageType = type, isPending = pending, semesterId = sem.id, appliedOn = d("2026-08-12"), headcount = people, usageName = name, userName = user, department = dept, userContact = "027109312", startDate = d(from), endDate = d(to))
 
         fun weekly(room: String, from: String, to: String, vararg days: DayOfWeek) =
-            days.map { RoomOccupancy(usageId = RoomUsageId(0), dayOfWeek = it, startDate = d("2026-09-01"), endDate = d("2026-12-16"), classroomId = r.getValue(room).id, startTime = t(from), endTime = t(to)) }
+            days.map { RoomOccupancyEntity(usageId = RoomUsageId(0), dayOfWeek = it, startDate = d("2026-09-01"), endDate = d("2026-12-16"), classroomId = r.getValue(room).id, startTime = t(from), endTime = t(to)) }
 
         fun once(room: String, date: String, from: String, to: String) =
-            listOf(RoomOccupancy(usageId = RoomUsageId(0), dayOfWeek = d(date).dayOfWeek, startDate = d(date), endDate = d(date), classroomId = r.getValue(room).id, startTime = t(from), endTime = t(to)))
+            listOf(RoomOccupancyEntity(usageId = RoomUsageId(0), dayOfWeek = d(date).dayOfWeek, startDate = d(date), endDate = d(date), classroomId = r.getValue(room).id, startTime = t(from), endTime = t(to)))
 
-        fun add(u: RoomUsage, o: List<RoomOccupancy>, programs: Set<ProgramId> = emptySet(), reason: String? = null) =
+        fun add(u: RoomUsageEntity, o: List<RoomOccupancyEntity>, programs: Set<ProgramId> = emptySet(), reason: String? = null) =
             (db.createUsage(u, o, programs, reason) as SaveResult.Saved).value
 
         val mon = DayOfWeek.MONDAY

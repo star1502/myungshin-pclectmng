@@ -21,10 +21,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
-import com.example.pclectmng.occupy.db.entity.Classroom
+import com.example.pclectmng.occupy.db.entity.ClassroomEntity
 import com.example.pclectmng.occupy.db.entity.ClassroomId
-import com.example.pclectmng.occupy.db.entity.Conflict
-import com.example.pclectmng.occupy.db.entity.RoomUsage
+import com.example.pclectmng.occupy.db.entity.ConflictView
+import com.example.pclectmng.occupy.db.entity.RoomUsageEntity
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.Sheet
@@ -60,7 +60,7 @@ import com.example.pclectmng.occupy.ui.common.withJosa
 
 /** 블록·행을 고르면 오른쪽에 열리는 상세. Esc 로 닫는다. */
 @Composable
-fun Peek(s: AppState, rooms: List<Classroom>, modifier: Modifier) {
+fun Peek(s: AppState, rooms: List<ClassroomEntity>, modifier: Modifier) {
     val c = LocalPalette.current
     val t = s.peek ?: return
     val d = remember(s.revision, t) { loadPeek(s, t) }
@@ -174,13 +174,13 @@ fun Peek(s: AppState, rooms: List<Classroom>, modifier: Modifier) {
 }
 
 private class PeekData(
-    val usage: RoomUsage,
+    val usage: RoomUsageEntity,
     val roomId: ClassroomId?,
-    val rules: List<com.example.pclectmng.occupy.db.entity.RoomOccupancy>,
+    val rules: List<com.example.pclectmng.occupy.db.entity.RoomOccupancyEntity>,
     val repeatLabel: String?,
     val when_: String?,
     val term: String,
-    val conflicts: List<Pair<Conflict, RoomUsage>>,
+    val conflicts: List<Pair<ConflictView, RoomUsageEntity>>,
     val required: List<Pair<String, Boolean>>,
 )
 

@@ -34,8 +34,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.pclectmng.occupy.db.entity.Campus
-import com.example.pclectmng.occupy.db.entity.Classroom
-import com.example.pclectmng.occupy.db.entity.Conflict
+import com.example.pclectmng.occupy.db.entity.ClassroomEntity
+import com.example.pclectmng.occupy.db.entity.ConflictView
 import com.example.pclectmng.occupy.ui.booking.BookingSheet
 import com.example.pclectmng.occupy.ui.common.Badge
 import com.example.pclectmng.occupy.ui.common.Btn
@@ -147,7 +147,7 @@ fun MainWindow(s: AppState, onOpen: (Path) -> Unit) {
 }
 
 @Composable
-private fun Body(s: AppState, rooms: List<Classroom>, conflicts: List<Conflict>, compact: Boolean) {
+private fun Body(s: AppState, rooms: List<ClassroomEntity>, conflicts: List<ConflictView>, compact: Boolean) {
     when (s.view) {
         View.Week -> WeekScreen(s, rooms, compact)
         View.Overview -> OverviewScreen(s, rooms)
@@ -165,7 +165,7 @@ private fun Body(s: AppState, rooms: List<Classroom>, conflicts: List<Conflict>,
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun TopBar(s: AppState, rooms: List<Classroom>, showMenu: Boolean, onMenu: () -> Unit) {
+private fun TopBar(s: AppState, rooms: List<ClassroomEntity>, showMenu: Boolean, onMenu: () -> Unit) {
     val c = LocalPalette.current
     val room = rooms.firstOrNull { it.id == s.roomId }
     val path: List<String> = when (s.view) {
@@ -204,7 +204,7 @@ private fun TopBar(s: AppState, rooms: List<Classroom>, showMenu: Boolean, onMen
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun Sidebar(s: AppState, rooms: List<Classroom>, conflicts: List<Conflict>, onOpen: (Path) -> Unit, onCollapse: () -> Unit) {
+private fun Sidebar(s: AppState, rooms: List<ClassroomEntity>, conflicts: List<ConflictView>, onOpen: (Path) -> Unit, onCollapse: () -> Unit) {
     val c = LocalPalette.current
     val pairs = conflicts.map { it.occupancyId1 to it.occupancyId2 }.distinct().size
     val roomPairs = conflicts.groupBy { it.classroomId }.mapValues { (_, list) -> list.map { it.occupancyId1 to it.occupancyId2 }.distinct().size }

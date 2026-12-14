@@ -17,8 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.db.EditScope
 import com.example.pclectmng.occupy.db.ScheduleChange
-import com.example.pclectmng.occupy.db.entity.Classroom
-import com.example.pclectmng.occupy.db.entity.Conflict
+import com.example.pclectmng.occupy.db.entity.ClassroomEntity
+import com.example.pclectmng.occupy.db.entity.ConflictView
 import com.example.pclectmng.occupy.db.entity.ExceptionType
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.ui.AppState
@@ -55,7 +55,7 @@ import com.example.pclectmng.occupy.ui.common.withRo
  * 이 날짜만 / 이 날짜부터 이후 모두 / 모든 날짜. 각 선택지에 바뀌는 횟수를 먼저 보여 준다.
  */
 @Composable
-fun EditDialog(s: AppState, t: PeekTarget, rooms: List<Classroom>) {
+fun EditDialog(s: AppState, t: PeekTarget, rooms: List<ClassroomEntity>) {
     val c = LocalPalette.current
     val date = t.date ?: return
     val loaded = remember(t) {
@@ -74,7 +74,7 @@ fun EditDialog(s: AppState, t: PeekTarget, rooms: List<Classroom>) {
     var roomId by remember { mutableStateOf(current?.newClassroomId ?: occ.classroomId) }
     var scope by remember { mutableStateOf(0) } // 0 이 날짜만, 1 이후 모두, 2 모든 날짜
     var alignModified by remember { mutableStateOf(false) }
-    var conflicts by remember { mutableStateOf<List<Conflict>>(emptyList()) }
+    var conflicts by remember { mutableStateOf<List<ConflictView>>(emptyList()) }
     var reason by remember { mutableStateOf("") }
 
     val single = all.size <= 1
@@ -175,7 +175,7 @@ fun RadioLine(selected: Boolean, text: String, onClick: () -> Unit) {
 
 /** 저장하려는 변경이 만든 중복 + 사유 입력. 사유를 쓰면 저장할 수 있다. */
 @Composable
-fun OverlapReason(conflicts: List<Conflict>, reason: String, onReason: (String) -> Unit) {
+fun OverlapReason(conflicts: List<ConflictView>, reason: String, onReason: (String) -> Unit) {
     val c = LocalPalette.current
     val pairs = conflicts.map { it.occupancyId1 to it.occupancyId2 }.distinct().size
     val days = conflicts.map { it.date }.distinct().sorted()

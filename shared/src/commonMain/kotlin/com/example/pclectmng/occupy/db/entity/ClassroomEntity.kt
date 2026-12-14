@@ -4,9 +4,9 @@ import kotlinx.datetime.LocalDate
 
 /**
  * 강의실 (classroom). (campus, name) 은 UNIQUE.
- * 설치된 프로그램(1:N)은 [ClassroomProgram] 으로 표현한다.
+ * 설치된 프로그램(1:N)은 [ClassroomProgramEntity] 으로 표현한다.
  */
-data class Classroom(
+data class ClassroomEntity(
     val id: ClassroomId = ClassroomId(0),
     val campus: Campus,
     val name: String,

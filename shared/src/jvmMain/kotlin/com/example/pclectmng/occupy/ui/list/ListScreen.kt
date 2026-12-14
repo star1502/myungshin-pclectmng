@@ -28,10 +28,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import com.example.pclectmng.occupy.db.entity.Classroom
-import com.example.pclectmng.occupy.db.entity.Conflict
-import com.example.pclectmng.occupy.db.entity.RoomOccupancy
-import com.example.pclectmng.occupy.db.entity.RoomUsage
+import com.example.pclectmng.occupy.db.entity.ClassroomEntity
+import com.example.pclectmng.occupy.db.entity.ConflictView
+import com.example.pclectmng.occupy.db.entity.RoomOccupancyEntity
+import com.example.pclectmng.occupy.db.entity.RoomUsageEntity
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.PeekTarget
@@ -64,13 +64,13 @@ import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.ui.common.today
 import com.example.pclectmng.occupy.ui.common.weekly
 
-private class UsageRow(val usage: RoomUsage, val rules: List<RoomOccupancy>, val count: Int) {
+private class UsageRow(val usage: RoomUsageEntity, val rules: List<RoomOccupancyEntity>, val count: Int) {
     val kind = kindOf(usage.usageType, usage.isPending)
 }
 
 /** 사용 목록 — 검색·유형 필터·일괄 선택 */
 @Composable
-fun ListScreen(s: AppState, rooms: List<Classroom>, conflicts: List<Conflict>) {
+fun ListScreen(s: AppState, rooms: List<ClassroomEntity>, conflicts: List<ConflictView>) {
     val c = LocalPalette.current
     val semesters = remember(s.revision) { s.db.semesters() }
     var semesterId by remember { mutableStateOf(semesterOf(semesters, today())?.id ?: semesters.firstOrNull()?.id) }
@@ -226,7 +226,7 @@ fun ListScreen(s: AppState, rooms: List<Classroom>, conflicts: List<Conflict>) {
 }
 
 /** 일정 칸: 규칙이 하나면 그 규칙, 같은 시간이면 요일을 묶고, 아니면 개수 */
-fun scheduleLabel(rules: List<RoomOccupancy>): String {
+fun scheduleLabel(rules: List<RoomOccupancyEntity>): String {
     if (rules.isEmpty()) return "—"
     if (rules.size == 1) return rules.single().ruleLabel()
     val sameTime = rules.map { it.startTime to it.endTime }.distinct().singleOrNull()

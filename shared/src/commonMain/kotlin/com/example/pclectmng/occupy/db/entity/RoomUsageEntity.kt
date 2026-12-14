@@ -4,9 +4,9 @@ import kotlinx.datetime.LocalDate
 
 /**
  * 장소사용 신청 1건 (room_usage).
- * 세부 장소 점유(1:N)는 [RoomOccupancy.usageId] 로, 필요한 프로그램(N:M)은 [RoomUsageProgram] 으로 표현한다.
+ * 세부 장소 점유(1:N)는 [RoomOccupancyEntity.usageId] 로, 필요한 프로그램(N:M)은 [RoomUsageProgramEntity] 으로 표현한다.
  */
-data class RoomUsage(
+data class RoomUsageEntity(
     val id: RoomUsageId = RoomUsageId(0),
     /** 정규수업/정규수업이외/시험대여/외부대여 */
     val usageType: UsageType,
@@ -41,7 +41,7 @@ data class RoomUsage(
 }
 
 /** 장소사용-프로그램 매핑 (room_usage_program). PK = (usageId, programId) */
-data class RoomUsageProgram(
+data class RoomUsageProgramEntity(
     val usageId: RoomUsageId,
     val programId: ProgramId,
 )

@@ -148,7 +148,7 @@ CREATE INDEX idx_room_occupancy_classroom ON room_occupancy (classroom_id, day_o
 
 
 -- ---------------------------------------------------------------------
--- 장소점유 세부내역의 예외적 변경 (Kotlin: RoomOccupancyDelta)
+-- 장소점유 세부내역의 예외적 변경 (Kotlin: RoomOccupancyDeltaEntity)
 --   start_date ~ end_date 에 해당하는 occupancy 의 발생분을
 --   CANCEL : 취소
 --   MODIFY : new_start_time / new_end_time / new_classroom_id 중 NULL 이 아닌 값으로

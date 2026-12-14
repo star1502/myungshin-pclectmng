@@ -10,9 +10,9 @@ import kotlinx.datetime.plus
  * 장소점유 세부내역 (room_occupancy) — 하나의 주 단위 반복 규칙.
  *
  * [startDate]~[endDate] 사이의 모든 [dayOfWeek] 에 [classroomId] 강의실을 [startTime]~[endTime] 동안 점유한다.
- * 단발성 사용은 startDate == endDate 로 표현한다. 기간은 소속 [RoomUsage] 기간 안에 있어야 한다(트리거).
+ * 단발성 사용은 startDate == endDate 로 표현한다. 기간은 소속 [RoomUsageEntity] 기간 안에 있어야 한다(트리거).
  */
-data class RoomOccupancy(
+data class RoomOccupancyEntity(
     val id: RoomOccupancyId = RoomOccupancyId(0),
     val usageId: RoomUsageId,
     /** 반복요일 */
@@ -51,7 +51,7 @@ data class RoomOccupancy(
  *  - [ExceptionType.MODIFY]: 지정한 값(new*)으로 변경. null 인 값은 원래 값을 유지한다.
  * 같은 세부내역의 예외 기간끼리는 겹칠 수 없다(트리거).
  */
-data class RoomOccupancyDelta(
+data class RoomOccupancyDeltaEntity(
     val id: RoomOccupancyDeltaId = RoomOccupancyDeltaId(0),
     /** target_ID */
     val occupancyId: RoomOccupancyId,
@@ -78,7 +78,7 @@ data class RoomOccupancyDelta(
 
     companion object {
         fun cancel(occupancyId: RoomOccupancyId, startDate: LocalDate, endDate: LocalDate = startDate) =
-            RoomOccupancyDelta(occupancyId = occupancyId, type = ExceptionType.CANCEL, startDate = startDate, endDate = endDate)
+            RoomOccupancyDeltaEntity(occupancyId = occupancyId, type = ExceptionType.CANCEL, startDate = startDate, endDate = endDate)
 
         fun modify(
             occupancyId: RoomOccupancyId,
@@ -87,7 +87,7 @@ data class RoomOccupancyDelta(
             newStartTime: LocalTime? = null,
             newEndTime: LocalTime? = null,
             newClassroomId: ClassroomId? = null,
-        ) = RoomOccupancyDelta(
+        ) = RoomOccupancyDeltaEntity(
             occupancyId = occupancyId,
             type = ExceptionType.MODIFY,
             startDate = startDate,

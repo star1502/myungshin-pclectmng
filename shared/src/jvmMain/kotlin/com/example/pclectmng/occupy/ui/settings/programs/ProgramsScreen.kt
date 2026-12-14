@@ -21,9 +21,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.pclectmng.occupy.db.entity.Classroom
+import com.example.pclectmng.occupy.db.entity.ClassroomEntity
 import com.example.pclectmng.occupy.db.entity.InstallType
-import com.example.pclectmng.occupy.db.entity.Program
+import com.example.pclectmng.occupy.db.entity.ProgramEntity
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.CrButton
@@ -49,7 +49,7 @@ import com.example.pclectmng.occupy.ui.settings.SettingsHeader
 import com.example.pclectmng.occupy.ui.settings.leftLine
 
 @Composable
-fun ProgramsScreen(s: AppState, rooms: List<Classroom>) {
+fun ProgramsScreen(s: AppState, rooms: List<ClassroomEntity>) {
     val c = LocalPalette.current
     val programs = remember(s.revision) { s.db.programs() }
     val installs = remember(s.revision) { s.db.classroomPrograms() }
@@ -146,7 +146,7 @@ fun ProgramsScreen(s: AppState, rooms: List<Classroom>) {
             Spacer(Modifier.weight(1f))
             CrButton("닫기", { newName = null })
             CrButton("추가", {
-                s.write("프로그램 ${quoted(value.trim(), "이", "가")} 추가됐어요") { insertProgram(Program(name = value.trim())) }?.let {
+                s.write("프로그램 ${quoted(value.trim(), "이", "가")} 추가됐어요") { insertProgram(ProgramEntity(name = value.trim())) }?.let {
                     selected = it.id
                     newName = null
                 }
