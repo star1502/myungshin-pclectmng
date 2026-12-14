@@ -1,0 +1,263 @@
+package com.example.pclectmng.occupy.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.pclectmng.occupy.db.EditScope
+import com.example.pclectmng.occupy.db.ScheduleChange
+import com.example.pclectmng.occupy.db.entity.Classroom
+import com.example.pclectmng.occupy.db.entity.Conflict
+import com.example.pclectmng.occupy.db.entity.OverlapIgnore
+import com.example.pclectmng.occupy.db.entity.RoomOccupancy
+import com.example.pclectmng.occupy.db.entity.RoomUsage
+
+/** 일정 쌍 하나의 중복 (여러 날짜에 걸칠 수 있다) */
+private class Pair2(val ids: Pair<Long, Long>, val dates: List<Conflict>)
+
+/** 중복 — 처리할 것 · 무시한 것 */
+@Composable
+fun ConflictsScreen(s: AppState, rooms: List<Classroom>, conflicts: List<Conflict>) {
+    val c = LocalPalette.current
+    val ignores = remember(s.revision) { s.db.overlapIgnores() }
+    val rules = remember(s.revision) { s.db.allOccupancies().associateBy { it.id } }
+    val usages = remember(s.revision) { mutableMapOf<Long, RoomUsage?>() }
+    fun usageOf(occupancyId: Long) = rules[occupancyId]?.let { r -> usages.getOrPut(r.usageId) { s.db.findUsage(r.usageId) } }
+    var tab by remember { mutableStateOf(0) }
+
+    val open = conflicts.groupBy { it.occupancyId1 to it.occupancyId2 }.map { (k, v) -> Pair2(k, v.sortedBy { it.date }) }
+        .sortedBy { it.dates.first().date }
+    val selected = s.conflictPair
+    val roomName = rooms.associate { it.id to it.name }
+
+    Column(Modifier.fillMaxSize().background(c.surface)) {
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Txt("중복", CrType.title1)
+            CrSegmented(listOf("처리할 중복 ${open.size}", "무시한 중복 ${ignores.size}"), tab, { tab = it; s.conflictPair = null }, large = true)
+        }
+        CrDivider(color = c.line)
+        Row(Modifier.weight(1f)) {
+            // 왼쪽: 쌍 목록
+            Column(
+                Modifier.width(320.dp).fillMaxHeight().background(c.surfaceWindow)
+                    .drawBehind { drawLine(c.line, Offset(size.width, 0f), Offset(size.width, size.height), 1f) }
+                    .verticalScroll(rememberScrollState()).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (tab == 0) {
+                    Txt("목록은 가까운 날짜 순이에요. 정원 초과와 프로그램 없음 안내는 등록할 때 따로 나와요.", CrType.caption, c.textSecondary)
+                    if (open.isEmpty()) CrEmpty("처리할 중복이 없어요", "겹치는 일정이 생기면 여기에 모여요.")
+                    open.forEach { p ->
+                        val first = p.dates.first()
+                        PairCard(
+                            on = selected == p.ids || (selected == null && p == open.first()),
+                            room = roomName[first.classroomId].orEmpty(),
+                            count = "${p.dates.size}회",
+                            a = usageOf(p.ids.first)?.usageName.orEmpty(),
+                            b = usageOf(p.ids.second)?.usageName.orEmpty(),
+                            sub = "${p.dates.take(3).joinToString(", ") { it.date.short() }}${if (p.dates.size > 3) " 외" else ""} · ${timeRange(first.startTime1, first.endTime1)}",
+                        ) { s.conflictPair = p.ids }
+                    }
+                } else {
+                    if (ignores.isEmpty()) CrEmpty("무시한 중복이 없어요", "사유를 쓰고 무시한 중복이 여기에 남아요.")
+                    ignores.forEach { ig ->
+                        val ids = ig.occupancyId1 to ig.occupancyId2
+                        PairCard(
+                            on = selected == ids || (selected == null && ig == ignores.first()),
+                            room = rules[ig.occupancyId1]?.let { roomName[it.classroomId] }.orEmpty(),
+                            count = null,
+                            a = usageOf(ig.occupancyId1)?.usageName.orEmpty(),
+                            b = usageOf(ig.occupancyId2)?.usageName.orEmpty(),
+                            sub = "사유: ${ig.reason}",
+                        ) { s.conflictPair = ids }
+                    }
+                }
+            }
+            // 오른쪽: 상세
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                if (tab == 0) {
+                    val p = open.firstOrNull { it.ids == selected } ?: open.firstOrNull()
+                    val a = p?.let { rules[it.ids.first] }
+                    val b = p?.let { rules[it.ids.second] }
+                    val ua = p?.let { usageOf(it.ids.first) }
+                    val ub = p?.let { usageOf(it.ids.second) }
+                    if (p != null && a != null && b != null && ua != null && ub != null) {
+                        OpenDetail(s, rooms, p, a, b, ua, ub)
+                    }
+                } else {
+                    val ig = ignores.firstOrNull { (it.occupancyId1 to it.occupancyId2) == selected } ?: ignores.firstOrNull()
+                    if (ig != null) IgnoredDetail(s, ig, usageOf(ig.occupancyId1), usageOf(ig.occupancyId2))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PairCard(on: Boolean, room: String, count: String?, a: String, b: String, sub: String, onClick: () -> Unit) {
+    val c = LocalPalette.current
+    val shape = RoundedCornerShape(8.dp)
+    Column(
+        Modifier.fillMaxWidth().interactive(onClick, shape, if (on) c.surfaceSelectedMuted else c.surface)
+            .border(if (on) 2.dp else 1.dp, if (on) c.accent else c.line, shape).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Txt(room, CrType.caption, c.textSecondary, Modifier.weight(1f), 1)
+            if (count != null) CrBadge(count, Badge.Warning)
+        }
+        Txt(a, CrType.bodyStrong, maxLines = 1)
+        Txt("↔ $b", CrType.bodyStrong, maxLines = 1)
+        Txt(sub, CrType.caption, c.textSecondary, maxLines = 2)
+    }
+}
+
+@Composable
+private fun OpenDetail(s: AppState, rooms: List<Classroom>, p: Pair2, a: RoomOccupancy, b: RoomOccupancy, ua: RoomUsage, ub: RoomUsage) {
+    val c = LocalPalette.current
+    val first = p.dates.first()
+    val date = first.date
+    var reason by remember(p.ids) { mutableStateOf("") }
+    val room = rooms.firstOrNull { it.id == first.classroomId }
+    val busy = remember(s.revision, date) { s.db.occurrencesBetween(date, date) }
+    val from = minOf(first.startTime1, first.startTime2)
+    val to = maxOf(first.endTime1, first.endTime2)
+    val need = maxOf(ua.headcount, ub.headcount)
+    val free = rooms.filter { r -> r.id != first.classroomId && r.capacity >= need && busy.none { it.classroomId == r.id && it.startTime < to && from < it.endTime } }
+    val overlapMinutes = (minOf(first.endTime1, first.endTime2).toSecondOfDay() - maxOf(first.startTime1, first.startTime2).toSecondOfDay()) / 60
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Txt("${room?.name.orEmpty()} · ${date.label()}", CrType.caption, c.textSecondary)
+            Txt("${quoted(ua.usageName, "과", "와")} ${quoted(ub.usageName, "이", "가")} 겹쳐요", CrType.title2)
+            Txt("두 일정이 ${p.dates.size}회 겹쳐요: ${p.dates.take(5).joinToString(", ") { it.date.short() }}" + if (p.dates.size > 5) " 외 ${p.dates.size - 5}회" else "", CrType.body, c.textSecondary)
+        }
+        Timeline(first, ua, ub, overlapMinutes)
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            listOf(Triple(a, ua, first.occupancyId1), Triple(b, ub, first.occupancyId2)).forEach { (rule, u, occId) ->
+                CrPanel(Modifier.weight(1f)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CrTag(kindOf(u.usageType, u.isPending))
+                        Txt(u.usageName, CrType.title3)
+                        DlRow("일정") {
+                            Column {
+                                Txt(rule.ruleLabel(), CrType.table.tnum())
+                                Txt("${period(rule.startDate, rule.endDate)} · ${rule.occurrenceDates().count()}회", CrType.table.tnum(), c.textSecondary)
+                            }
+                        }
+                        DlRow("사용자", listOfNotNull(u.userName, u.department).joinToString(" · "))
+                        DlRow("연락처", phone(u.userContact))
+                        DlRow("인원", "${u.headcount}명")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CrButton("이 날짜만 취소", {
+                                s.write("${date.label()} ‘${u.usageName}’ 사용이 취소됐어요") { cancelOccurrence(occId, date) }
+                            }, size = BtnSize.Sm)
+                            free.firstOrNull()?.let { r ->
+                                CrButton("이 날짜만 ${withRo(r.name)} 옮기기", {
+                                    s.save("${date.label()} ‘${u.usageName}’ 사용이 ${withRo(r.name)} 옮겨졌어요") {
+                                        editOccupancy(occId, EditScope.Only(date), ScheduleChange(classroomId = r.id))
+                                    }
+                                }, size = BtnSize.Sm)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (free.isNotEmpty()) {
+            CrBannerText(Tone.Info, "이 시간(${timeRange(from, to)})에는 ${free.take(3).joinToString(", ") { "${it.name}(${it.capacity}석)" }}${if (free.size > 3) " 외 ${free.size - 3}곳" else ""}이 비어 있어요. 두 사용의 인원이 모두 들어가요.")
+        }
+        CrPanel(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Txt("두 일정을 모두 그대로 두기", CrType.title3)
+                    Txt("사유를 남기면 이 두 일정에는 경고가 다시 뜨지 않아요. 사유는 기록으로 남아 다음 사람이 봐요.", CrType.table, c.textSecondary)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("기말고사 대체", "담당 교수 협의 완료", "같은 시험 분반", "합반 수업").forEach { preset ->
+                        CrChip(preset, reason == preset, { reason = preset })
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CrInput(reason, { reason = it }, Modifier.weight(1f), placeholder = "사유 (예: 기말고사 대체로 이날 자료구조 수업 없음)")
+                    CrButton("사유를 쓰고 무시하기", {
+                        s.write("두 일정의 중복이 무시됐어요") { ignoreOverlap(OverlapIgnore.of(p.ids.first, p.ids.second, reason.trim())) }
+                            ?.let { s.conflictPair = null }
+                    }, kind = Btn.Primary, enabled = reason.isNotBlank())
+                }
+            }
+        }
+    }
+}
+
+/** 두 일정의 시간 막대와 겹친 구간 */
+@Composable
+private fun Timeline(cf: Conflict, ua: RoomUsage, ub: RoomUsage, overlapMinutes: Int) {
+    val c = LocalPalette.current
+    val startH = minOf(cf.startTime1.hour, cf.startTime2.hour) - 1
+    val endH = maxOf(cf.endTime1.hour, cf.endTime2.hour) + 2
+    val span = (endH - startH).toFloat()
+    CrPanel(Modifier.fillMaxWidth()) {
+        BoxWithConstraints(Modifier.fillMaxWidth().height(120.dp).padding(horizontal = 16.dp, vertical = 12.dp)) {
+            fun x(t: kotlinx.datetime.LocalTime) = maxWidth * ((t.toSecondOfDay() / 3600f - startH) / span)
+            for (h in startH..endH) {
+                Box(Modifier.offset(x = maxWidth * ((h - startH) / span)).width(1.dp).fillMaxHeight().background(c.lineSubtle))
+                Txt("%02d:00".format(h), CrType.caption.tnum(), c.textSecondary, Modifier.offset(x = maxWidth * ((h - startH) / span) + 4.dp))
+            }
+            val os = maxOf(cf.startTime1, cf.startTime2)
+            val oe = minOf(cf.endTime1, cf.endTime2)
+            Box(Modifier.offset(x = x(os), y = 20.dp).width(x(oe) - x(os)).height(60.dp).background(c.warningTint).border(1.dp, c.warningStrong))
+            listOf(Triple(cf.startTime1, cf.endTime1, ua), Triple(cf.startTime2, cf.endTime2, ub)).forEachIndexed { i, (st, et, u) ->
+                val k = c.of(kindOf(u.usageType, u.isPending))
+                Box(
+                    Modifier.offset(x = x(st), y = 26.dp + 26.dp * i).size(x(et) - x(st), 22.dp)
+                        .background(k.bg, RoundedCornerShape(4.dp)).border(1.dp, k.line, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) { Txt("${u.usageName}  ${timeRange(st, et)}", CrType.blockTitle.tnum(), k.fg, maxLines = 1) }
+            }
+            Txt("${overlapMinutes}분 겹침", CrType.caption.copy(fontWeight = FontWeight.Bold), c.warningText, Modifier.offset(x = x(os), y = 84.dp))
+        }
+    }
+}
+
+@Composable
+private fun IgnoredDetail(s: AppState, ig: OverlapIgnore, ua: RoomUsage?, ub: RoomUsage?) {
+    val c = LocalPalette.current
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Txt("${quoted(ua?.usageName.orEmpty(), "과", "와")} ${quoted(ub?.usageName.orEmpty(), "은", "는")} 겹쳐도 그대로 둬요", CrType.title2)
+        ConflictCard("무시한 사유", ignored = true) { Txt(ig.reason, CrType.body) }
+        Row {
+            Spacer(Modifier.weight(1f))
+            CrButton("무시 풀기", {
+                s.write("두 일정에 중복 경고가 다시 떠요") { unignoreOverlap(ig.occupancyId1, ig.occupancyId2) }?.let { s.conflictPair = null }
+            })
+        }
+        Txt("무시를 풀면 이 두 일정은 다시 ‘처리할 중복’에 나와요.", CrType.table, c.textSecondary)
+    }
+}

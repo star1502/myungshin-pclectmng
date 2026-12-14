@@ -1,0 +1,697 @@
+package com.example.pclectmng.occupy.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.TooltipArea
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import kotlinx.datetime.DayOfWeek
+
+// ---------------------------------------------------------------------------
+//  기본 요소
+// ---------------------------------------------------------------------------
+
+@Composable
+fun Ic(icon: ImageVector, tint: Color, modifier: Modifier = Modifier, size: Dp = 16.dp) {
+    Image(icon, contentDescription = null, modifier = modifier.size(size), colorFilter = ColorFilter.tint(tint))
+}
+
+@Composable
+fun Txt(
+    text: String,
+    style: TextStyle = CrType.body,
+    color: Color = Color.Unspecified,
+    modifier: Modifier = Modifier,
+    maxLines: Int = Int.MAX_VALUE,
+    decoration: TextDecoration? = null,
+    align: TextAlign? = null,
+) {
+    Text(
+        text,
+        modifier,
+        color = if (color == Color.Unspecified) LocalPalette.current.text else color,
+        style = style,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        textDecoration = decoration,
+        textAlign = align,
+    )
+}
+
+/** hover·누름 바탕색이 바뀌는 클릭 영역 (움직임은 배경색 전환뿐). */
+@Composable
+fun Modifier.interactive(
+    onClick: (() -> Unit)?,
+    shape: Shape = RoundedCornerShape(6.dp),
+    base: Color = Color.Transparent,
+    hover: Color = LocalPalette.current.surfaceHover,
+    pressed: Color = LocalPalette.current.surfacePressed,
+    enabled: Boolean = true,
+): Modifier {
+    val source = remember { MutableInteractionSource() }
+    val isHovered by source.collectIsHoveredAsState()
+    val isPressed by source.collectIsPressedAsState()
+    val bg = when {
+        !enabled || onClick == null -> base
+        isPressed -> pressed
+        isHovered -> hover
+        else -> base
+    }
+    val click = if (onClick != null && enabled) {
+        Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(source, indication = null, onClick = onClick)
+    } else Modifier
+    return this.clip(shape).background(bg).hoverable(source, enabled).then(click)
+}
+
+@Composable
+fun CrDivider(modifier: Modifier = Modifier, color: Color = LocalPalette.current.lineSubtle) {
+    Box(modifier.fillMaxWidth().height(1.dp).background(color))
+}
+
+@Composable
+fun Kbd(text: String) {
+    val c = LocalPalette.current
+    Box(
+        Modifier.height(18.dp).clip(RoundedCornerShape(4.dp)).background(c.surface)
+            .border(1.dp, c.line, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp),
+        contentAlignment = Alignment.Center,
+    ) { Txt(text, CrType.caption.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold), c.textSecondary) }
+}
+
+// ---------------------------------------------------------------------------
+//  버튼
+// ---------------------------------------------------------------------------
+
+enum class Btn { Primary, Secondary, Quiet, Plain, Danger, DangerWeak }
+
+enum class BtnSize(val height: Dp, val padding: Dp, val font: TextUnit) {
+    Sm(28.dp, 10.dp, 13.sp),
+    Md(32.dp, 14.dp, 14.sp),
+    Lg(40.dp, 20.dp, 15.sp),
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun CrButton(
+    text: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    kind: Btn = Btn.Secondary,
+    size: BtnSize = BtnSize.Md,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    tooltip: String? = null,
+) {
+    val c = LocalPalette.current
+    // base, hover, pressed, 글자, 테두리
+    val colors = when {
+        !enabled -> listOf(c.surfaceWindow, c.surfaceWindow, c.surfaceWindow, c.textDisabled, c.line)
+        kind == Btn.Primary -> listOf(c.accent, c.accentHover, c.accentPressed, c.textOnAccent, Color.Transparent)
+        kind == Btn.Secondary -> listOf(c.surface, c.surfaceHover, c.surfacePressed, c.text, c.lineStrong)
+        kind == Btn.Quiet -> listOf(Color.Transparent, c.surfaceHover, c.surfacePressed, c.text, Color.Transparent)
+        kind == Btn.Plain -> listOf(Color.Transparent, c.surfaceHover, c.surfacePressed, c.textLink, Color.Transparent)
+        kind == Btn.Danger -> listOf(c.danger, c.dangerHover, c.dangerHover, c.textOnAccent, Color.Transparent)
+        else -> listOf(c.surface, c.dangerTint, c.dangerTint, c.danger, c.danger)
+    }
+    val shape = RoundedCornerShape(6.dp)
+    val iconOnly = text == null
+    val pad = if (kind == Btn.Plain) 8.dp else size.padding
+    val button = @Composable {
+        Row(
+            modifier.height(size.height)
+                .then(if (iconOnly) Modifier.width(size.height) else Modifier.widthIn(min = size.height))
+                .interactive(onClick, shape, colors[0], colors[1], colors[2], enabled)
+                .border(1.dp, colors[4], shape)
+                .padding(horizontal = if (iconOnly) 0.dp else pad),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) Ic(icon, colors[3])
+            if (text != null) {
+                Txt(text, CrType.bodyStrong.copy(fontSize = size.font, lineHeight = 20.sp), colors[3], maxLines = 1)
+            }
+        }
+    }
+    if (tooltip == null) button() else {
+        TooltipArea(tooltip = { Tooltip(tooltip) }, delayMillis = 500) { button() }
+    }
+}
+
+@Composable
+fun Tooltip(text: String) {
+    val c = LocalPalette.current
+    Box(
+        Modifier.shadow(4.dp, RoundedCornerShape(6.dp)).background(c.text, RoundedCornerShape(6.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    ) { Txt(text, CrType.caption, c.surface) }
+}
+
+// ---------------------------------------------------------------------------
+//  입력
+// ---------------------------------------------------------------------------
+
+@Composable
+fun CrInput(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "",
+    invalid: Boolean = false,
+    enabled: Boolean = true,
+    suffix: String? = null,
+    leading: ImageVector? = null,
+    center: Boolean = false,
+) {
+    val c = LocalPalette.current
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(6.dp)
+    val border = when {
+        !enabled -> c.line
+        invalid -> c.danger
+        focused -> c.accent
+        else -> c.lineStrong
+    }
+    // 값 기반 BasicTextField 는 이 Compose 버전에서 deprecated 지만, 바깥 상태와 바로 묶이는 가장 단순한 형태라 그대로 쓴다.
+    @Suppress("DEPRECATION")
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.onFocusChanged { focused = it.isFocused },
+        enabled = enabled,
+        singleLine = true,
+        textStyle = CrType.body.tnum().copy(
+            color = if (enabled) c.text else c.textDisabled,
+            textAlign = if (center) TextAlign.Center else TextAlign.Start,
+        ),
+        cursorBrush = SolidColor(c.text),
+        decorationBox = { inner ->
+            Row(
+                Modifier.fillMaxWidth().height(32.dp).clip(shape)
+                    .background(if (enabled) c.surface else c.surfaceWindow)
+                    .border(if ((focused || invalid) && enabled) 2.dp else 1.dp, border, shape)
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (leading != null) Ic(leading, c.textSecondary)
+                Box(Modifier.weight(1f), contentAlignment = if (center) Alignment.Center else Alignment.CenterStart) {
+                    if (value.isEmpty()) Txt(placeholder, CrType.body, c.textPlaceholder, maxLines = 1)
+                    inner()
+                }
+                if (suffix != null) Txt(suffix, CrType.table, c.textSecondary)
+            }
+        },
+    )
+}
+
+/** 시간 입력 (76dp, 가운데 정렬, HH:MM) */
+@Composable
+fun TimeInput(value: String, onValueChange: (String) -> Unit, invalid: Boolean = false) {
+    CrInput(value, onValueChange, Modifier.width(76.dp), placeholder = "00:00", invalid = invalid, center = true)
+}
+
+@Composable
+fun CrField(
+    label: String,
+    modifier: Modifier = Modifier,
+    optional: Boolean = false,
+    help: String? = null,
+    error: String? = null,
+    content: @Composable () -> Unit,
+) {
+    val c = LocalPalette.current
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Txt(label, CrType.tableStrong.copy(lineHeight = 18.sp))
+            if (optional) Txt("(선택)", CrType.table.copy(lineHeight = 18.sp), c.textSecondary)
+        }
+        content()
+        when {
+            error != null -> HelpText(error, c.danger, Lucide.circleAlert)
+            help != null -> HelpText(help, c.textSecondary, null)
+        }
+    }
+}
+
+@Composable
+fun HelpText(text: String, color: Color, icon: ImageVector? = null) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (icon != null) Ic(icon, color, Modifier.padding(top = 1.dp), 14.dp)
+        Txt(text, CrType.caption.copy(fontWeight = FontWeight.Normal), color)
+    }
+}
+
+/** 체크박스. checked = null 이면 일부 선택(가로줄). */
+@Composable
+fun CrCheckbox(checked: Boolean?, onClick: () -> Unit, label: String? = null, enabled: Boolean = true) {
+    val c = LocalPalette.current
+    val on = checked != false
+    Row(
+        Modifier.heightIn(min = 24.dp).pointerHoverIcon(PointerIcon.Hand)
+            .clickable(remember { MutableInteractionSource() }, null, enabled = enabled, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            Modifier.size(16.dp).clip(RoundedCornerShape(4.dp))
+                .background(if (!enabled) c.surfaceWindow else if (on) c.accent else c.surface)
+                .border(1.dp, if (!enabled) c.line else if (on) c.accent else c.lineStrong, RoundedCornerShape(4.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            when (checked) {
+                true -> Ic(Lucide.check, c.textOnAccent, size = 12.dp)
+                null -> Box(Modifier.size(width = 8.dp, height = 2.dp).background(c.textOnAccent))
+                false -> Unit
+            }
+        }
+        if (label != null) Txt(label, CrType.body, if (enabled) c.text else c.textDisabled)
+    }
+}
+
+@Composable
+fun CrRadio(selected: Boolean) {
+    val c = LocalPalette.current
+    Box(
+        Modifier.size(16.dp).clip(CircleShape).background(if (selected) c.accent else c.surface)
+            .border(1.dp, if (selected) c.accent else c.lineStrong, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) { if (selected) Box(Modifier.size(8.dp).clip(CircleShape).background(c.surface)) }
+}
+
+/** 고르기 카드 (cr-option). */
+@Composable
+fun CrOption(
+    selected: Boolean,
+    title: String,
+    description: String?,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    extra: (@Composable () -> Unit)? = null,
+) {
+    val c = LocalPalette.current
+    val shape = RoundedCornerShape(8.dp)
+    Row(
+        Modifier.fillMaxWidth()
+            .interactive(onClick, shape, if (!enabled) c.surfaceWindow else if (selected) c.surfaceSelectedMuted else c.surface, c.surfaceWindow, c.surfaceWindow, enabled)
+            .border(if (selected) 2.dp else 1.dp, if (selected) c.accent else c.line, shape)
+            .padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.padding(top = 3.dp)) { CrRadio(selected) }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Txt(title, CrType.bodyStrong, if (enabled) c.text else c.textDisabled)
+            if (description != null) Txt(description, CrType.table, if (enabled) c.textSecondary else c.textDisabled)
+            extra?.invoke()
+        }
+    }
+}
+
+@Composable
+fun CrSegmented(items: List<String>, selected: Int, onSelect: (Int) -> Unit, large: Boolean = false) {
+    val c = LocalPalette.current
+    Row(
+        Modifier.clip(RoundedCornerShape(6.dp)).background(c.surfaceWindow)
+            .border(1.dp, c.line, RoundedCornerShape(6.dp)).padding(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        items.forEachIndexed { i, item ->
+            val on = i == selected
+            Box(
+                Modifier.height(if (large) 30.dp else 26.dp)
+                    .interactive({ onSelect(i) }, RoundedCornerShape(4.dp), if (on) c.surface else Color.Transparent)
+                    .border(1.dp, if (on) c.lineStrong else Color.Transparent, RoundedCornerShape(4.dp))
+                    .padding(horizontal = if (large) 16.dp else 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Txt(
+                    item,
+                    CrType.table.copy(
+                        fontSize = if (large) 14.sp else 13.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                    ),
+                    if (on) c.text else c.textSecondary,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun CrWeekdays(selected: Set<DayOfWeek>, onToggle: (DayOfWeek) -> Unit) {
+    val c = LocalPalette.current
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        DayOfWeek.entries.forEach { d ->
+            val on = d in selected
+            Box(
+                Modifier.size(32.dp)
+                    .interactive({ onToggle(d) }, RoundedCornerShape(6.dp), if (on) c.accent else c.surface, if (on) c.accentHover else c.surfaceHover)
+                    .border(1.dp, if (on) c.accent else c.lineStrong, RoundedCornerShape(6.dp)),
+                contentAlignment = Alignment.Center,
+            ) { Txt(dayName(d), CrType.tableStrong, if (on) c.textOnAccent else c.text) }
+        }
+    }
+}
+
+@Composable
+fun CrChip(text: String, selected: Boolean, onClick: () -> Unit, onRemove: (() -> Unit)? = null) {
+    val c = LocalPalette.current
+    val shape = RoundedCornerShape(999.dp)
+    Row(
+        Modifier.height(26.dp)
+            .interactive(onClick, shape, if (selected) c.surfaceSelectedMuted else c.surface)
+            .border(1.dp, if (selected) c.accent else c.lineStrong, shape)
+            .padding(start = 10.dp, end = if (onRemove != null) 6.dp else 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Txt(
+            text,
+            CrType.table.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
+            if (selected) c.textLink else c.text,
+            maxLines = 1,
+        )
+        if (onRemove != null) {
+            Box(Modifier.size(16.dp).interactive(onRemove, CircleShape), contentAlignment = Alignment.Center) {
+                Ic(Lucide.x, c.textSecondary, size = 12.dp)
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+//  표시
+// ---------------------------------------------------------------------------
+
+/** 사용 유형 태그 (cr-tag) */
+@Composable
+fun CrTag(kind: Kind) {
+    val p = LocalPalette.current
+    val k = p.of(kind)
+    Box(
+        Modifier.height(20.dp).clip(RoundedCornerShape(4.dp)).background(k.bg)
+            .border(1.dp, k.line, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Txt(
+            kind.tag,
+            CrType.caption.copy(fontWeight = if (kind == Kind.Regular) FontWeight.Bold else FontWeight.SemiBold),
+            k.fg,
+            maxLines = 1,
+        )
+    }
+}
+
+enum class Badge { Warning, Neutral, Muted, Danger, Info }
+
+@Composable
+fun CrBadge(text: String, style: Badge, icon: ImageVector? = null, count: Boolean = false) {
+    val c = LocalPalette.current
+    val (bg, fg, line) = when (style) {
+        Badge.Warning -> Triple(c.warning, c.onWarning, Color.Transparent)
+        Badge.Neutral -> Triple(c.surface, c.textSecondary, c.lineStrong)
+        Badge.Muted -> Triple(c.surfaceWindow, c.textSecondary, c.line)
+        Badge.Danger -> Triple(c.surface, c.danger, c.danger)
+        Badge.Info -> Triple(c.surfaceSelectedMuted, c.textLink, c.accent)
+    }
+    val shape = RoundedCornerShape(if (count) 999.dp else 4.dp)
+    Row(
+        Modifier.height(if (count) 18.dp else 20.dp).widthIn(min = if (count) 18.dp else 0.dp)
+            .clip(shape).background(bg).border(1.dp, line, shape)
+            .padding(horizontal = if (count) 5.dp else 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+    ) {
+        if (icon != null) Ic(icon, fg, size = 12.dp)
+        Txt(
+            text,
+            CrType.caption.copy(
+                fontSize = if (count) 11.sp else 12.sp,
+                lineHeight = if (count) 14.sp else 16.sp,
+                fontWeight = FontWeight.SemiBold,
+            ).tnum(),
+            fg,
+            maxLines = 1,
+        )
+    }
+}
+
+enum class Tone { Info, Warning, Danger }
+
+@Composable
+fun CrBanner(tone: Tone, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    val c = LocalPalette.current
+    val (bg, line, icon) = when (tone) {
+        Tone.Info -> Triple(c.surfaceSelectedMuted, c.accent, c.textLink)
+        Tone.Warning -> Triple(c.warningTint, c.warningStrong, c.warningStrong)
+        Tone.Danger -> Triple(c.dangerTint, c.danger, c.danger)
+    }
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(bg)
+            .border(1.dp, line, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Ic(if (tone == Tone.Info) Lucide.info else Lucide.triangleAlert, icon, Modifier.padding(top = 2.dp))
+        content()
+    }
+}
+
+@Composable
+fun CrBannerText(tone: Tone, text: String, modifier: Modifier = Modifier) {
+    CrBanner(tone, modifier) { Txt(text, CrType.table, modifier = Modifier.weight(1f)) }
+}
+
+/** 설명 목록 한 줄 (cr-dl) */
+@Composable
+fun DlRow(label: String, value: String, valueColor: Color = Color.Unspecified) {
+    DlRow(label) { Txt(value, CrType.table.tnum(), valueColor) }
+}
+
+@Composable
+fun DlRow(label: String, content: @Composable () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Txt(label, CrType.table, LocalPalette.current.textSecondary, Modifier.width(72.dp))
+        Box(Modifier.weight(1f)) { content() }
+    }
+}
+
+@Composable
+fun CrPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val c = LocalPalette.current
+    Column(
+        modifier.clip(RoundedCornerShape(8.dp)).background(c.surface).border(1.dp, c.line, RoundedCornerShape(8.dp)),
+        content = content,
+    )
+}
+
+@Composable
+fun SectionTitle(text: String, trailing: String? = null) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Txt(text, CrType.title3)
+        if (trailing != null) Txt(trailing, CrType.table, LocalPalette.current.textSecondary)
+    }
+}
+
+@Composable
+fun CrEmpty(title: String, description: String, modifier: Modifier = Modifier) {
+    val c = LocalPalette.current
+    Column(
+        modifier.padding(horizontal = 24.dp, vertical = 40.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Txt(title, CrType.title3)
+        Txt(description, CrType.table, c.textSecondary, Modifier.widthIn(max = 360.dp), align = TextAlign.Center)
+    }
+}
+
+// ---------------------------------------------------------------------------
+//  떠 있는 것: 메뉴, 대화상자, 시트, 토스트 — 그림자와 line 테두리를 함께 쓴다
+// ---------------------------------------------------------------------------
+
+@Composable
+fun CrMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    alignment: Alignment = Alignment.TopEnd,
+    offsetY: Dp = 36.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (!expanded) return
+    val c = LocalPalette.current
+    val y = with(LocalDensity.current) { offsetY.roundToPx() }
+    Popup(alignment = alignment, offset = IntOffset(0, y), onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
+        Column(
+            Modifier.widthIn(min = 200.dp).shadow(8.dp, RoundedCornerShape(8.dp))
+                .background(c.surface, RoundedCornerShape(8.dp))
+                .border(1.dp, c.line, RoundedCornerShape(8.dp)).padding(4.dp),
+            content = content,
+        )
+    }
+}
+
+@Composable
+fun CrMenuItem(text: String, onClick: () -> Unit, danger: Boolean = false, trailing: String? = null) {
+    val c = LocalPalette.current
+    val source = remember { MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
+    Row(
+        Modifier.fillMaxWidth().height(32.dp).clip(RoundedCornerShape(4.dp))
+            .background(if (hovered) c.surfaceSelected else Color.Transparent)
+            .hoverable(source).pointerHoverIcon(PointerIcon.Hand).clickable(source, null, onClick = onClick)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Txt(text, CrType.body, if (hovered) c.textOnAccent else if (danger) c.danger else c.text, Modifier.weight(1f), 1)
+        if (trailing != null) Txt(trailing, CrType.caption, if (hovered) c.textOnAccent else c.textSecondary, maxLines = 1)
+    }
+}
+
+/** 드롭다운 입력 (cr-input--select) */
+@Composable
+fun CrSelect(value: String, options: List<String>, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val c = LocalPalette.current
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Row(
+            Modifier.fillMaxWidth().height(32.dp)
+                .interactive({ open = true }, RoundedCornerShape(6.dp), if (enabled) c.surface else c.surfaceWindow, enabled = enabled)
+                .border(1.dp, if (enabled) c.lineStrong else c.line, RoundedCornerShape(6.dp))
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Txt(value, CrType.body, if (enabled) c.text else c.textDisabled, Modifier.weight(1f), 1)
+            Ic(Lucide.chevronDown, c.textSecondary, size = 14.dp)
+        }
+        CrMenu(open, { open = false }, Alignment.TopStart) {
+            options.forEachIndexed { i, o -> CrMenuItem(o, { open = false; onSelect(i) }) }
+        }
+    }
+}
+
+/** 창 가운데 모달. 바깥(scrim)을 눌러도 닫히지 않고, 닫기 버튼이나 Esc 로 닫는다. */
+@Composable
+fun CrModal(width: Dp, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val c = LocalPalette.current
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(c.scrim)
+            .clickable(remember { MutableInteractionSource() }, null) {},
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier.width(minOf(width, maxWidth - 48.dp)).heightIn(max = maxHeight - 80.dp)
+                .shadow(24.dp, RoundedCornerShape(12.dp))
+                .background(c.surface, RoundedCornerShape(12.dp))
+                .border(1.dp, c.line, RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(12.dp)),
+            content = content,
+        )
+    }
+}
+
+/** 확인·오류 대화상자 (cr-dialog) */
+@Composable
+fun CrDialog(
+    title: String,
+    subtitle: String? = null,
+    width: Dp = 480.dp,
+    footer: @Composable RowScope.() -> Unit,
+    content: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    val c = LocalPalette.current
+    CrModal(width) {
+        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Txt(title, CrType.title2)
+            if (subtitle != null) Txt(subtitle, CrType.body, c.textSecondary)
+        }
+        if (content != null) {
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+                    .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                content = content,
+            )
+        } else Spacer(Modifier.height(8.dp))
+        CrDivider()
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+            content = footer,
+        )
+    }
+}
+
+@Composable
+fun CrToast(text: String) {
+    val c = LocalPalette.current
+    Row(
+        Modifier.heightIn(min = 44.dp).shadow(12.dp, RoundedCornerShape(12.dp))
+            .background(c.text, RoundedCornerShape(12.dp)).padding(start = 16.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Ic(Lucide.check, c.accentOnDark)
+        Txt(text, CrType.body.copy(lineHeight = 20.sp), c.surface)
+    }
+}

@@ -1,0 +1,174 @@
+package com.example.pclectmng.occupy.ui
+
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.unit.Density
+import com.example.pclectmng.occupy.db.EditScope
+import com.example.pclectmng.occupy.db.SaveResult
+import com.example.pclectmng.occupy.db.ScheduleChange
+import com.example.pclectmng.occupy.db.SqliteConnector
+import com.example.pclectmng.occupy.db.entity.Campus
+import com.example.pclectmng.occupy.db.entity.Classroom
+import com.example.pclectmng.occupy.db.entity.ClassroomProgram
+import com.example.pclectmng.occupy.db.entity.InstallType
+import com.example.pclectmng.occupy.db.entity.Program
+import com.example.pclectmng.occupy.db.entity.RoomOccupancy
+import com.example.pclectmng.occupy.db.entity.RoomUsage
+import com.example.pclectmng.occupy.db.entity.Semester
+import com.example.pclectmng.occupy.db.entity.UsageType
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import org.jetbrains.skia.EncodedImageFormat
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/**
+ * 모든 화면을 창 없이 그려 보는 연기 시험. 그리다가 예외가 나면 실패한다.
+ * UI_SNAPSHOT_DIR 환경 변수를 주면 화면마다 PNG 를 그 폴더에 남긴다.
+ */
+class UiSmokeTest {
+    private lateinit var file: Path
+    private lateinit var state: AppState
+    private val out = System.getenv("UI_SNAPSHOT_DIR")?.let { Path.of(it).also(Files::createDirectories) }
+
+    @BeforeTest
+    fun setUp() {
+        file = Files.createTempFile("pclectmng-ui", ".sqlite")
+        Files.delete(file)
+        SqliteConnector.open(file).use { seed(it) }
+        state = AppState(SqliteConnector.open(file), file) // AppState.open 은 최근 파일 목록(사용자 설정)에 남기므로 쓰지 않는다
+    }
+
+    @AfterTest
+    fun tearDown() {
+        state.close()
+        Files.deleteIfExists(file)
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    private fun render(name: String, width: Int = 1600, height: Int = 900) {
+        val scene = ImageComposeScene(width, height, Density(1f)) { App(state, {}) }
+        try {
+            val png = scene.render().encodeToData(EncodedImageFormat.PNG)?.bytes
+            assertTrue(png != null && png.isNotEmpty(), "$name 화면이 그려지지 않았어요")
+            out?.let { Files.write(it.resolve("$name.png"), png) }
+        } finally {
+            scene.close()
+        }
+    }
+
+    private val room301 get() = state.db.classrooms().first { it.name == "명신관 301 PC실" }
+
+    @Test
+    fun everyScreenRenders() {
+        state.day = d("2026-12-16")
+        state.go(View.Week, room301.id)
+        val dataStructure = state.db.semesters().first().let { sem -> state.db.usagesOf(sem.id).first { it.usageName == "자료구조 (02분반)" } }
+        val wed = state.db.occupanciesOf(dataStructure.id).first { it.dayOfWeek == DayOfWeek.WEDNESDAY }
+        state.peek = PeekTarget(dataStructure.id, wed.id, d("2026-12-16"))
+        render("01-week-peek")
+        render("02-week-narrow", 1024, 720)
+        state.peek = null
+        render("03-day-compact", 720, 720)
+        state.sheet = Sheet.Edit(PeekTarget(dataStructure.id, wed.id, d("2026-12-16")))
+        render("04-edit-scope")
+        state.sheet = Sheet.Cancel(PeekTarget(dataStructure.id, wed.id, d("2026-12-16")))
+        render("05-cancel-scope")
+        state.sheet = Sheet.NewBooking
+        render("06-booking")
+        state.sheet = Sheet.Export
+        render("07-export")
+        state.sheet = null
+        val week = state.db.occurrencesBetween(d("2026-12-14"), d("2026-12-19")).filter { it.classroomId == room301.id }
+        val ignored = state.db.overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet()
+        val print = renderPng { PrintSheet(room301, d("2026-12-14"), week, ignored, "2026학년도 2학기 · 16주차", "", PrintPalette) }
+        out?.let { Files.write(it.resolve("15-print.png"), print) }
+        listOf(View.Overview, View.List, View.Conflicts, View.Rooms, View.Programs, View.Semesters, View.About).forEachIndexed { i, v ->
+            state.go(v)
+            render("%02d-%s".format(i + 8, v.name.lowercase()))
+        }
+    }
+
+    @Test
+    fun startScreenRenders() {
+        @OptIn(ExperimentalComposeUiApi::class)
+        val scene = ImageComposeScene(1600, 900, Density(1f)) { App(null, {}) }
+        try {
+            val png = scene.render().encodeToData(EncodedImageFormat.PNG)?.bytes
+            out?.let { if (png != null) Files.write(it.resolve("00-start.png"), png) }
+        } finally {
+            scene.close()
+        }
+    }
+
+    // ---- 화면 설계와 비슷한 예시 데이터 ----
+
+    private fun d(s: String) = LocalDate.parse(s)
+    private fun t(s: String) = LocalTime.parse(s)
+
+    private fun seed(db: SqliteConnector) {
+        val sem = db.insertSemester(
+            Semester(
+                name = "2026학년도 2학기", regularStartDate = d("2026-09-01"), regularEndDate = d("2026-12-16"),
+                seasonalStartDate = d("2026-12-22"), seasonalEndDate = d("2027-01-13"),
+                vacationStartDate = d("2026-12-17"), vacationEndDate = d("2027-02-28"),
+            ),
+        )
+        db.insertSemester(Semester(name = "2026학년도 1학기", regularStartDate = d("2026-03-02"), regularEndDate = d("2026-06-19"), vacationStartDate = d("2026-06-20"), vacationEndDate = d("2026-08-31")))
+        val rooms = listOf(
+            Campus.CAMPUS_1 to ("명신관 301 PC실" to 45), Campus.CAMPUS_1 to ("명신관 302 PC실" to 40),
+            Campus.CAMPUS_1 to ("순헌관 B104 멀티미디어실" to 30), Campus.CAMPUS_1 to ("진리관 210 실습실" to 36),
+            Campus.CAMPUS_1 to ("새힘관 401 PC실" to 50), Campus.CAMPUS_2 to ("프라임관 205" to 30),
+            Campus.CAMPUS_2 to ("프라임관 206" to 30), Campus.CAMPUS_2 to ("백주년기념관 601 PC실" to 60),
+            Campus.CAMPUS_2 to ("과학관 B101 GIS실" to 24),
+        ).map { (campus, nc) -> db.insertClassroom(Classroom(campus = campus, name = nc.first, capacity = nc.second)) }
+        val r = rooms.associateBy { it.name }
+        val p = listOf("Visual Studio Code", "Python 3.12", "SPSS 29", "Microsoft Office 2021", "Eclipse", "Power BI Desktop")
+            .map { db.insertProgram(Program(name = it)) }.associateBy { it.name }
+        listOf("Visual Studio Code", "Python 3.12", "Microsoft Office 2021").forEach {
+            db.installProgram(ClassroomProgram(r.getValue("명신관 301 PC실").id, p.getValue(it).id, InstallType.DEFAULT, d("2026-02-20")))
+        }
+        db.installProgram(ClassroomProgram(r.getValue("명신관 301 PC실").id, p.getValue("SPSS 29").id, InstallType.USER_INSTALLED, d("2026-03-02"), "정보전산팀"))
+        rooms.drop(1).forEach { room -> db.installProgram(ClassroomProgram(room.id, p.getValue("Microsoft Office 2021").id, InstallType.DEFAULT, d("2026-02-20"))) }
+
+        fun usage(name: String, user: String, dept: String?, people: Int, type: UsageType = UsageType.REGULAR_CLASS, pending: Boolean = false, from: String = "2026-09-01", to: String = "2026-12-16") =
+            RoomUsage(usageType = type, isPending = pending, semesterId = sem.id, appliedOn = d("2026-08-12"), headcount = people, usageName = name, userName = user, department = dept, userContact = "027109312", startDate = d(from), endDate = d(to))
+
+        fun weekly(room: String, from: String, to: String, vararg days: DayOfWeek) =
+            days.map { RoomOccupancy(usageId = 0, dayOfWeek = it, startDate = d("2026-09-01"), endDate = d("2026-12-16"), classroomId = r.getValue(room).id, startTime = t(from), endTime = t(to)) }
+
+        fun once(room: String, date: String, from: String, to: String) =
+            listOf(RoomOccupancy(usageId = 0, dayOfWeek = d(date).dayOfWeek, startDate = d(date), endDate = d(date), classroomId = r.getValue(room).id, startTime = t(from), endTime = t(to)))
+
+        fun add(u: RoomUsage, o: List<RoomOccupancy>, programs: Set<Long> = emptySet(), reason: String? = null) =
+            (db.createUsage(u, o, programs, reason) as SaveResult.Saved).value
+
+        val mon = DayOfWeek.MONDAY
+        val wed = DayOfWeek.WEDNESDAY
+        add(usage("데이터베이스설계 (01분반)", "박지현", "컴퓨터과학전공", 42), weekly("명신관 301 PC실", "09:00", "10:15", mon, wed))
+        add(usage("자료구조 (02분반)", "김숙명", "컴퓨터과학전공", 40), weekly("명신관 301 PC실", "10:30", "11:45", mon, wed), setOf(p.getValue("Visual Studio Code").id, p.getValue("Python 3.12").id, p.getValue("Eclipse").id))
+        val web = add(usage("웹프로그래밍", "최수진", "소프트웨어융합전공", 38), weekly("명신관 301 PC실", "13:00", "14:15", mon, wed))
+        val python = add(usage("파이썬 프로그래밍", "정하늘", "데이터사이언스전공", 40), weekly("명신관 301 PC실", "09:00", "11:50", DayOfWeek.TUESDAY, DayOfWeek.THURSDAY))
+        add(usage("인공지능개론", "이지은", "인공지능공학부", 36), weekly("명신관 301 PC실", "14:00", "15:15", DayOfWeek.THURSDAY))
+        add(usage("통계학", "문하린", "통계학과", 36), weekly("명신관 302 PC실", "12:00", "13:15", DayOfWeek.TUESDAY))
+        add(usage("회계원리", "배서연", "경영학부", 28), weekly("프라임관 205", "15:00", "16:15", mon))
+        add(usage("TOEIC Speaking 모의시험", "이수민", "외국어교육원", 45, UsageType.EXAM_RENTAL, from = "2026-12-16", to = "2026-12-16"), once("명신관 301 PC실", "2026-12-16", "10:30", "12:00"), reason = "시험 준비")
+        val webExam = add(usage("웹프로그래밍 기말고사", "최수진", "소프트웨어융합전공", 38, UsageType.EXAM_RENTAL, from = "2026-12-16", to = "2026-12-16"), once("명신관 301 PC실", "2026-12-16", "13:00", "15:00"), reason = "기말고사 대체")
+        add(usage("컴퓨터활용 기말고사 (교양)", "윤가은", "교양교육원", 45, UsageType.EXAM_RENTAL, from = "2026-12-14", to = "2026-12-14"), once("명신관 301 PC실", "2026-12-14", "15:00", "16:50"))
+        add(usage("교직원 엑셀 실무 교육", "오민지", "총무팀", 20, UsageType.NON_REGULAR_CLASS, from = "2026-12-15", to = "2026-12-15"), once("명신관 301 PC실", "2026-12-15", "13:30", "15:00"))
+        add(usage("서울시 디지털 직무교육", "강도윤", "서울시인재개발원", 60, UsageType.EXTERNAL_RENTAL, from = "2026-12-14", to = "2026-12-19"), once("명신관 301 PC실", "2026-12-14", "18:00", "20:00") + once("명신관 301 PC실", "2026-12-19", "09:00", "17:00"))
+        add(usage("동아리연합회 송년 행사", "유채원", "동아리연합회", 40, UsageType.EXTERNAL_RENTAL, pending = true, from = "2026-12-17", to = "2026-12-17"), once("명신관 301 PC실", "2026-12-17", "18:00", "20:00"))
+        add(usage("ITQ 자격시험 대비반", "한지수", "한국생산성본부", 30, UsageType.EXTERNAL_RENTAL, from = "2026-12-14", to = "2026-12-14"), once("프라임관 205", "2026-12-14", "15:30", "17:00"), reason = "시험 일정 확인 중")
+
+        // 날짜별 변경 1건, 무시한 중복 1건은 남기고, 중복 2건은 처리할 것으로 둔다
+        db.editOccupancy(db.occupanciesOf(python).first { it.dayOfWeek == DayOfWeek.TUESDAY }.id, EditScope.Only(d("2026-12-15")), ScheduleChange(classroomId = r.getValue("명신관 302 PC실").id))
+        db.overlapIgnores().filter { ig -> db.occupanciesOf(webExam).none { it.id == ig.occupancyId1 || it.id == ig.occupancyId2 } }
+            .forEach { db.unignoreOverlap(it.occupancyId1, it.occupancyId2) }
+        check(db.overlapIgnores().size == 1 && db.occupanciesOf(web).isNotEmpty())
+    }
+}

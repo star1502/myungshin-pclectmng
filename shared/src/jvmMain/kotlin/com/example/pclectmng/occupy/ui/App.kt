@@ -1,0 +1,293 @@
+package com.example.pclectmng.occupy.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.pclectmng.occupy.db.entity.Campus
+import com.example.pclectmng.occupy.db.entity.Classroom
+import com.example.pclectmng.occupy.db.entity.Conflict
+import kotlinx.coroutines.delay
+import java.nio.file.Path
+
+/**
+ * 앱 화면의 뿌리. 파일이 열려 있지 않으면 시작 화면, 열려 있으면 사이드바 + 본문 + 사이드 피크.
+ * [onOpen] 은 파일을 열어 달라는 요청이다 (main 에서 [AppState] 를 바꿔 끼운다).
+ */
+@Composable
+fun App(state: AppState?, onOpen: (Path) -> Unit, openError: String? = null) {
+    CompositionLocalProvider(LocalPalette provides ScreenPalette) {
+        if (state == null) StartScreen(onOpen, openError) else MainWindow(state, onOpen)
+    }
+}
+
+/** 창 폭에 따른 구조 — 1280 이상: 사이드바 펼침·피크가 본문을 밀어냄 / 960–1279: 접힘·피크 겹침 / 720–959: 하루 보기 */
+@Composable
+fun MainWindow(s: AppState, onOpen: (Path) -> Unit) {
+    val c = LocalPalette.current
+    val rooms = remember(s.revision) { s.db.classrooms() }
+    val conflicts = remember(s.revision) { s.db.conflicts() }
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
+        val wide = maxWidth >= 1280.dp
+        val compact = maxWidth < 960.dp
+        val pinned = wide && !s.sidebarCollapsed
+        Row(Modifier.fillMaxSize()) {
+            if (pinned) Sidebar(s, rooms, conflicts, onOpen) { s.toggleSidebar(true) }
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                TopBar(s, rooms, showMenu = !pinned, onMenu = { s.toggleSidebar(wide) })
+                Row(Modifier.weight(1f)) {
+                    Box(Modifier.weight(1f).fillMaxHeight()) { Body(s, rooms, conflicts, compact) }
+                    if (wide && s.peek != null) Peek(s, rooms, Modifier.width(PeekWidth).fillMaxHeight())
+                }
+            }
+        }
+        if (!wide && s.peek != null) {
+            Box(Modifier.fillMaxSize().padding(top = TopbarHeight), contentAlignment = Alignment.TopEnd) {
+                Peek(s, rooms, if (compact) Modifier.fillMaxSize() else Modifier.width(PeekWidth).fillMaxHeight())
+            }
+        }
+        if (!pinned && s.sidebarOverlay) {
+            Box(
+                Modifier.fillMaxSize().background(c.scrim)
+                    .clickable(remember { MutableInteractionSource() }, null) { s.sidebarOverlay = false },
+            ) { Sidebar(s, rooms, conflicts, onOpen) { s.sidebarOverlay = false } }
+        }
+
+        when (val sheet = s.sheet) {
+            Sheet.NewBooking -> BookingSheet(s, rooms)
+            Sheet.Export -> ExportSheet(s, rooms)
+            is Sheet.Edit -> EditDialog(s, sheet.target, rooms)
+            is Sheet.Cancel -> CancelDialog(s, sheet.target)
+            is Sheet.BulkCancel -> BulkCancelDialog(s, sheet.usageIds)
+            null -> Unit
+        }
+
+        s.toast?.let { message ->
+            LaunchedEffect(message) {
+                delay(6_000)
+                s.toast = null
+            }
+            Box(Modifier.fillMaxSize().padding(bottom = 24.dp), contentAlignment = Alignment.BottomCenter) { CrToast(message) }
+        }
+        s.error?.let { message ->
+            CrDialog("변경 내용이 저장되지 않았어요", message, footer = {
+                CrButton("닫기", { s.error = null })
+            })
+        }
+    }
+}
+
+@Composable
+private fun Body(s: AppState, rooms: List<Classroom>, conflicts: List<Conflict>, compact: Boolean) {
+    when (s.view) {
+        View.Week -> WeekScreen(s, rooms, compact)
+        View.Overview -> OverviewScreen(s, rooms)
+        View.List -> ListScreen(s, rooms, conflicts)
+        View.Conflicts -> ConflictsScreen(s, rooms, conflicts)
+        View.Rooms -> RoomsScreen(s)
+        View.Programs -> ProgramsScreen(s, rooms)
+        View.Semesters -> SemestersScreen(s)
+        View.About -> AboutScreen(s, rooms)
+    }
+}
+
+// ---------------------------------------------------------------------------
+//  위 막대: 경로 · 그 화면의 동작 · [＋ 사용 등록] · ⋯
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun TopBar(s: AppState, rooms: List<Classroom>, showMenu: Boolean, onMenu: () -> Unit) {
+    val c = LocalPalette.current
+    val room = rooms.firstOrNull { it.id == s.roomId }
+    val path: List<String> = when (s.view) {
+        View.Week -> listOfNotNull(room?.let { it.campus.label }, room?.name ?: "강의실 시간표")
+        View.Rooms, View.Programs, View.Semesters, View.About -> listOf("설정", s.view.title)
+        else -> listOf(s.view.title)
+    }
+    var more by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().height(TopbarHeight).background(c.surface).padding(start = 16.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (showMenu) CrButton(null, onMenu, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.menu, tooltip = "사이드바 열기 (Ctrl+\\)")
+        path.forEachIndexed { i, part ->
+            if (i > 0) Txt("/", CrType.table, c.textSecondary)
+            Txt(part, if (i == path.lastIndex) CrType.tableStrong else CrType.table, if (i == path.lastIndex) c.text else c.textSecondary, maxLines = 1)
+        }
+        Spacer(Modifier.weight(1f))
+        if (s.view == View.Week || s.view == View.Overview) {
+            CrButton("내보내기", { s.sheet = Sheet.Export }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.download)
+        }
+        CrButton("사용 등록", { s.sheet = Sheet.NewBooking }, kind = Btn.Primary, size = BtnSize.Sm, icon = Lucide.plus)
+        Box {
+            CrButton(null, { more = true }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.ellipsis, tooltip = "더 보기")
+            CrMenu(more, { more = false }) {
+                CrMenuItem("내보내기…", { more = false; s.sheet = Sheet.Export }, trailing = "Ctrl P")
+                CrMenuItem("프로그램 정보", { more = false; s.go(View.About) })
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+//  사이드바 = 내비게이션
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun Sidebar(s: AppState, rooms: List<Classroom>, conflicts: List<Conflict>, onOpen: (Path) -> Unit, onCollapse: () -> Unit) {
+    val c = LocalPalette.current
+    val pairs = conflicts.map { it.occupancyId1 to it.occupancyId2 }.distinct().size
+    val roomPairs = conflicts.groupBy { it.classroomId }.mapValues { (_, list) -> list.map { it.occupancyId1 to it.occupancyId2 }.distinct().size }
+    var folded by remember { mutableStateOf(setOf<Campus>()) }
+    Column(
+        Modifier.width(SidebarWidth).fillMaxHeight().background(c.surfaceWindow)
+            .clickable(remember { MutableInteractionSource() }, null) {}
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(1.dp),
+    ) {
+        FileButton(s, onOpen)
+        NavItem("검색", Lucide.search, false, { s.go(View.List) }, trailing = { Kbd("Ctrl F") })
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            NavSection("보기")
+            NavItem("전체 현황", Lucide.table, s.view == View.Overview, { s.go(View.Overview) })
+            NavItem("사용 목록", Lucide.list, s.view == View.List, { s.go(View.List) })
+            NavItem("중복", Lucide.triangleAlert, s.view == View.Conflicts, { s.go(View.Conflicts) }, trailing = {
+                if (pairs > 0) CrBadge("$pairs", Badge.Warning, count = true)
+            })
+            NavSection("강의실 시간표")
+            Campus.entries.forEach { campus ->
+                val inCampus = rooms.filter { it.campus == campus }
+                if (inCampus.isEmpty()) return@forEach
+                Row(
+                    Modifier.fillMaxWidth().height(26.dp).interactive({ folded = if (campus in folded) folded - campus else folded + campus })
+                        .padding(start = 4.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Ic(if (campus in folded) Lucide.chevronRight else Lucide.chevronDown, c.textSecondary, size = 14.dp)
+                    Txt(campus.label, CrType.tableStrong, c.textSecondary)
+                }
+                if (campus !in folded) inCampus.forEach { room ->
+                    NavItem(room.name, null, s.view == View.Week && s.roomId == room.id, { s.go(View.Week, room.id) }, child = true, trailing = {
+                        roomPairs[room.id]?.let { CrBadge("$it", Badge.Warning, count = true) }
+                    })
+                }
+            }
+            NavSection("설정")
+            NavItem("강의실", Lucide.building, s.view == View.Rooms, { s.go(View.Rooms) })
+            NavItem("프로그램", Lucide.monitor, s.view == View.Programs, { s.go(View.Programs) })
+            NavItem("학기", Lucide.calendarRange, s.view == View.Semesters, { s.go(View.Semesters) })
+            NavItem("프로그램 정보", Lucide.info, s.view == View.About, { s.go(View.About) })
+        }
+        NavItem("사이드바 접기", Lucide.chevronsLeft, false, onCollapse, quiet = true, trailing = { Kbd("Ctrl \\") })
+    }
+}
+
+@Composable
+private fun FileButton(s: AppState, onOpen: (Path) -> Unit) {
+    val c = LocalPalette.current
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 4.dp).interactive({ open = true }).padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Txt(s.file.fileName.toString(), CrType.bodyStrong.copy(fontWeight = FontWeight.Bold), maxLines = 1)
+                Txt("저장됨 ${s.savedAt.hm()}", CrType.caption.copy(fontWeight = FontWeight.Normal), c.textSecondary)
+            }
+            Ic(Lucide.chevronDown, c.textSecondary, size = 14.dp)
+        }
+        CrMenu(open, { open = false }, Alignment.TopStart, offsetY = 48.dp) {
+            CrMenuItem("다른 파일 열기…", { open = false; chooseFile(save = false)?.let(onOpen) })
+            CrMenuItem("새 파일 만들기…", { open = false; chooseFile(save = true)?.let(onOpen) })
+            val recent = Recent.list().filter { it != s.file.toAbsolutePath() }.take(5)
+            if (recent.isNotEmpty()) {
+                CrDivider(Modifier.padding(vertical = 4.dp))
+                recent.forEach { p -> CrMenuItem(p.fileName.toString(), { open = false; onOpen(p) }) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavSection(text: String) {
+    Txt(text, CrType.caption.copy(fontWeight = FontWeight.SemiBold), LocalPalette.current.textSecondary, Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 4.dp))
+}
+
+@Composable
+private fun NavItem(
+    text: String,
+    icon: ImageVector?,
+    current: Boolean,
+    onClick: () -> Unit,
+    child: Boolean = false,
+    quiet: Boolean = false,
+    trailing: @Composable () -> Unit = {},
+) {
+    val c = LocalPalette.current
+    val shape = RoundedCornerShape(6.dp)
+    Row(
+        Modifier.fillMaxWidth().height(if (child) 28.dp else 30.dp)
+            .interactive(onClick, shape, if (current) c.surface else Color.Transparent)
+            .border(1.dp, if (current) c.line else Color.Transparent, shape)
+            .padding(start = if (child) 26.dp else 8.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (icon != null) Ic(icon, if (current) c.brand else c.textSecondary)
+        Txt(
+            text,
+            CrType.body.copy(fontSize = if (child) 13.sp else 14.sp, fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal),
+            when {
+                current -> c.brand
+                quiet -> c.textSecondary
+                else -> c.text
+            },
+            Modifier.weight(1f),
+            maxLines = 1,
+        )
+        trailing()
+    }
+}
+
+/** Windows 기본 파일 대화상자. */
+fun chooseFile(save: Boolean): Path? {
+    val dialog = java.awt.FileDialog(null as java.awt.Frame?, if (save) "새 파일 만들기" else "파일 열기", if (save) java.awt.FileDialog.SAVE else java.awt.FileDialog.LOAD)
+    if (save) dialog.file = "강의실.sqlite"
+    dialog.isVisible = true
+    val name = dialog.file ?: return null
+    return Path.of(dialog.directory, if (save && !name.contains('.')) "$name.sqlite" else name)
+}
