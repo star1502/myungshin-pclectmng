@@ -58,6 +58,10 @@ import com.example.pclectmng.occupy.ui.common.TopbarHeight
 import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.ui.common.hm
 import com.example.pclectmng.occupy.ui.common.interactive
+import com.example.pclectmng.occupy.ui.settings.about.AboutScreen
+import com.example.pclectmng.occupy.ui.settings.programs.ProgramsScreen
+import com.example.pclectmng.occupy.ui.settings.rooms.RoomsScreen
+import com.example.pclectmng.occupy.ui.settings.semesters.SemestersScreen
 import com.example.pclectmng.occupy.ui.week.WeekScreen
 import kotlinx.coroutines.delay
 import java.nio.file.Path
