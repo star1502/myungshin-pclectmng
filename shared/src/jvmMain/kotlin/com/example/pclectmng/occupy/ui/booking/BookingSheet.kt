@@ -1,4 +1,4 @@
-package com.example.pclectmng.occupy.ui
+package com.example.pclectmng.occupy.ui.booking
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,6 +43,7 @@ import com.example.pclectmng.occupy.db.entity.RoomUsage
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.db.entity.UsageType
 import com.example.pclectmng.occupy.db.entity.firstOnOrAfter
+import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.BtnSize
 import com.example.pclectmng.occupy.ui.common.ConflictCard

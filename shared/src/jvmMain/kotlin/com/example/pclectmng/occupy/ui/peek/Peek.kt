@@ -1,4 +1,4 @@
-package com.example.pclectmng.occupy.ui
+package com.example.pclectmng.occupy.ui.peek
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +25,10 @@ import com.example.pclectmng.occupy.db.entity.Classroom
 import com.example.pclectmng.occupy.db.entity.ClassroomId
 import com.example.pclectmng.occupy.db.entity.Conflict
 import com.example.pclectmng.occupy.db.entity.RoomUsage
+import com.example.pclectmng.occupy.ui.AppState
+import com.example.pclectmng.occupy.ui.PeekTarget
+import com.example.pclectmng.occupy.ui.Sheet
+import com.example.pclectmng.occupy.ui.View
 import com.example.pclectmng.occupy.ui.common.Badge
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.BtnSize

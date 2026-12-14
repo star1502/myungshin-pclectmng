@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.example.pclectmng.occupy.db.entity.Campus
 import com.example.pclectmng.occupy.db.entity.Classroom
 import com.example.pclectmng.occupy.db.entity.Conflict
+import com.example.pclectmng.occupy.ui.booking.BookingSheet
 import com.example.pclectmng.occupy.ui.common.Badge
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.BtnSize
@@ -59,8 +60,13 @@ import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.ui.common.hm
 import com.example.pclectmng.occupy.ui.common.interactive
 import com.example.pclectmng.occupy.ui.conflicts.ConflictsScreen
+import com.example.pclectmng.occupy.ui.edit.BulkCancelDialog
+import com.example.pclectmng.occupy.ui.edit.CancelDialog
+import com.example.pclectmng.occupy.ui.edit.EditDialog
+import com.example.pclectmng.occupy.ui.export.ExportSheet
 import com.example.pclectmng.occupy.ui.list.ListScreen
 import com.example.pclectmng.occupy.ui.overview.OverviewScreen
+import com.example.pclectmng.occupy.ui.peek.Peek
 import com.example.pclectmng.occupy.ui.settings.about.AboutScreen
 import com.example.pclectmng.occupy.ui.settings.programs.ProgramsScreen
 import com.example.pclectmng.occupy.ui.settings.rooms.RoomsScreen

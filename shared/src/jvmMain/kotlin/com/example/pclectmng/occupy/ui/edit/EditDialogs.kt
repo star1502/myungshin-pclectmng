@@ -1,4 +1,4 @@
-package com.example.pclectmng.occupy.ui
+package com.example.pclectmng.occupy.ui.edit
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,6 +21,8 @@ import com.example.pclectmng.occupy.db.entity.Classroom
 import com.example.pclectmng.occupy.db.entity.Conflict
 import com.example.pclectmng.occupy.db.entity.ExceptionType
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
+import com.example.pclectmng.occupy.ui.AppState
+import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.CrBanner
 import com.example.pclectmng.occupy.ui.common.CrButton
