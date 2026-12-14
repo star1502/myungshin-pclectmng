@@ -53,6 +53,9 @@ import com.example.pclectmng.occupy.ui.common.of
 import com.example.pclectmng.occupy.ui.common.parseTime
 import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.ui.common.today
+import com.example.pclectmng.occupy.ui.week.Legend
+import com.example.pclectmng.occupy.ui.week.WeekNav
+import com.example.pclectmng.occupy.ui.week.hourRange
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.minus
