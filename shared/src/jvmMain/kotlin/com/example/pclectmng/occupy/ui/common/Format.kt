@@ -1,4 +1,4 @@
-package com.example.pclectmng.occupy.ui
+package com.example.pclectmng.occupy.ui.common
 
 import com.example.pclectmng.occupy.db.entity.RoomOccupancy
 import com.example.pclectmng.occupy.db.entity.Semester
@@ -132,4 +132,32 @@ fun CrPalette.of(kind: Kind): KindColors = when (kind) {
     Kind.Exam -> KindColors(catExamBg, catExamFg, catExamLine)
     Kind.NonRegular, Kind.External -> KindColors(catRentalBg, catRentalFg, catRentalLine)
     Kind.Reserved -> KindColors(catReservedBg, catReservedFg, catReservedLine)
+}
+
+// 조사 — 받침에 따라 이/가, 을/를, 로/으로를 고른다
+
+/** 받침에 따라 조사를 붙인다: withJosa("SPSS 29", "이", "가") */
+fun withJosa(word: String, withBatchim: String, without: String): String {
+    val last = word.lastOrNull { it.isLetterOrDigit() } ?: return word + without
+    val batchim = when (last) {
+        in '가'..'힣' -> (last - '가') % 28 != 0
+        in '0'..'9' -> last in "0136789"
+        else -> last.lowercaseChar() in "lmnr"
+    }
+    return word + if (batchim) withBatchim else without
+}
+
+/** ‘이름’과 — 따옴표로 묶고 조사를 붙인다. */
+fun quoted(word: String, withBatchim: String, without: String): String =
+    "‘$word’" + withJosa(word, withBatchim, without).removePrefix(word)
+
+/** 로/으로: 받침이 없거나 ㄹ 받침이면 ‘로’ */
+fun withRo(word: String): String {
+    val last = word.lastOrNull { it.isLetterOrDigit() } ?: return word + "로"
+    val ro = when (last) {
+        in '가'..'힣' -> (last - '가') % 28 == 0 || (last - '가') % 28 == 8
+        in '0'..'9' -> last in "1789"
+        else -> true
+    }
+    return word + if (ro) "로" else "으로"
 }

@@ -1,4 +1,4 @@
-package com.example.pclectmng.occupy.ui
+package com.example.pclectmng.occupy.ui.common
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -561,6 +561,29 @@ fun CrEmpty(title: String, description: String, modifier: Modifier = Modifier) {
     ) {
         Txt(title, CrType.title3)
         Txt(description, CrType.table, c.textSecondary, Modifier.widthIn(max = 360.dp), align = TextAlign.Center)
+    }
+}
+
+@Composable
+fun Head(text: String, modifier: Modifier, align: TextAlign = TextAlign.Start) {
+    Txt(text, CrType.caption.copy(fontWeight = FontWeight.SemiBold), LocalPalette.current.textSecondary, modifier, 1, align = align)
+}
+
+@Composable
+fun ConflictCard(title: String, ignored: Boolean = false, content: @Composable () -> Unit) {
+    val c = LocalPalette.current
+    val shape = RoundedCornerShape(8.dp)
+    Column(Modifier.fillMaxWidth().background(c.surface, shape).border(1.dp, if (ignored) c.line else c.warningStrong, shape)) {
+        Row(
+            Modifier.fillMaxWidth().background(if (ignored) c.surfaceWindow else c.warningTint, RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Ic(Lucide.triangleAlert, if (ignored) c.textSecondary else c.warningStrong)
+            Txt(title, CrType.bodyStrong, modifier = Modifier.weight(1f))
+        }
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
     }
 }
 

@@ -21,6 +21,32 @@ import com.example.pclectmng.occupy.db.entity.Classroom
 import com.example.pclectmng.occupy.db.entity.Conflict
 import com.example.pclectmng.occupy.db.entity.ExceptionType
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
+import com.example.pclectmng.occupy.ui.common.Btn
+import com.example.pclectmng.occupy.ui.common.CrBanner
+import com.example.pclectmng.occupy.ui.common.CrButton
+import com.example.pclectmng.occupy.ui.common.CrDialog
+import com.example.pclectmng.occupy.ui.common.CrField
+import com.example.pclectmng.occupy.ui.common.CrInput
+import com.example.pclectmng.occupy.ui.common.CrOption
+import com.example.pclectmng.occupy.ui.common.CrPanel
+import com.example.pclectmng.occupy.ui.common.CrRadio
+import com.example.pclectmng.occupy.ui.common.CrSelect
+import com.example.pclectmng.occupy.ui.common.CrType
+import com.example.pclectmng.occupy.ui.common.HelpText
+import com.example.pclectmng.occupy.ui.common.LocalPalette
+import com.example.pclectmng.occupy.ui.common.Lucide
+import com.example.pclectmng.occupy.ui.common.TimeInput
+import com.example.pclectmng.occupy.ui.common.Tone
+import com.example.pclectmng.occupy.ui.common.Txt
+import com.example.pclectmng.occupy.ui.common.hm
+import com.example.pclectmng.occupy.ui.common.interactive
+import com.example.pclectmng.occupy.ui.common.label
+import com.example.pclectmng.occupy.ui.common.parseTime
+import com.example.pclectmng.occupy.ui.common.ruleLabel
+import com.example.pclectmng.occupy.ui.common.short
+import com.example.pclectmng.occupy.ui.common.timeRange
+import com.example.pclectmng.occupy.ui.common.today
+import com.example.pclectmng.occupy.ui.common.withRo
 
 /**
  * 반복 일정 수정 — 새 값(시간·강의실)을 정하고 범위를 고른다.

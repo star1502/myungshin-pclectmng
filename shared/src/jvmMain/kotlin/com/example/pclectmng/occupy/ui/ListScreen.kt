@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -33,6 +33,33 @@ import com.example.pclectmng.occupy.db.entity.Conflict
 import com.example.pclectmng.occupy.db.entity.RoomOccupancy
 import com.example.pclectmng.occupy.db.entity.RoomUsage
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
+import com.example.pclectmng.occupy.ui.common.Badge
+import com.example.pclectmng.occupy.ui.common.Btn
+import com.example.pclectmng.occupy.ui.common.BtnSize
+import com.example.pclectmng.occupy.ui.common.CrBadge
+import com.example.pclectmng.occupy.ui.common.CrButton
+import com.example.pclectmng.occupy.ui.common.CrCheckbox
+import com.example.pclectmng.occupy.ui.common.CrChip
+import com.example.pclectmng.occupy.ui.common.CrDivider
+import com.example.pclectmng.occupy.ui.common.CrEmpty
+import com.example.pclectmng.occupy.ui.common.CrInput
+import com.example.pclectmng.occupy.ui.common.CrSelect
+import com.example.pclectmng.occupy.ui.common.CrTag
+import com.example.pclectmng.occupy.ui.common.CrType
+import com.example.pclectmng.occupy.ui.common.Head
+import com.example.pclectmng.occupy.ui.common.Kind
+import com.example.pclectmng.occupy.ui.common.LocalPalette
+import com.example.pclectmng.occupy.ui.common.Lucide
+import com.example.pclectmng.occupy.ui.common.Txt
+import com.example.pclectmng.occupy.ui.common.interactive
+import com.example.pclectmng.occupy.ui.common.kindOf
+import com.example.pclectmng.occupy.ui.common.period
+import com.example.pclectmng.occupy.ui.common.ruleLabel
+import com.example.pclectmng.occupy.ui.common.semesterOf
+import com.example.pclectmng.occupy.ui.common.timeRange
+import com.example.pclectmng.occupy.ui.common.tnum
+import com.example.pclectmng.occupy.ui.common.today
+import com.example.pclectmng.occupy.ui.common.weekly
 
 private class UsageRow(val usage: RoomUsage, val rules: List<RoomOccupancy>, val count: Int) {
     val kind = kindOf(usage.usageType, usage.isPending)
@@ -207,9 +234,4 @@ private fun TableRow(modifier: Modifier, content: @Composable RowScope.() -> Uni
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         content = content,
     )
-}
-
-@Composable
-fun Head(text: String, modifier: Modifier, align: TextAlign = TextAlign.Start) {
-    Txt(text, CrType.caption.copy(fontWeight = FontWeight.SemiBold), LocalPalette.current.textSecondary, modifier, 1, align = align)
 }

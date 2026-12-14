@@ -1,7 +1,6 @@
 package com.example.pclectmng.occupy.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,6 +25,34 @@ import com.example.pclectmng.occupy.db.entity.Classroom
 import com.example.pclectmng.occupy.db.entity.ClassroomId
 import com.example.pclectmng.occupy.db.entity.Conflict
 import com.example.pclectmng.occupy.db.entity.RoomUsage
+import com.example.pclectmng.occupy.ui.common.Badge
+import com.example.pclectmng.occupy.ui.common.Btn
+import com.example.pclectmng.occupy.ui.common.BtnSize
+import com.example.pclectmng.occupy.ui.common.ConflictCard
+import com.example.pclectmng.occupy.ui.common.CrBadge
+import com.example.pclectmng.occupy.ui.common.CrButton
+import com.example.pclectmng.occupy.ui.common.CrDivider
+import com.example.pclectmng.occupy.ui.common.CrMenu
+import com.example.pclectmng.occupy.ui.common.CrMenuItem
+import com.example.pclectmng.occupy.ui.common.CrTag
+import com.example.pclectmng.occupy.ui.common.CrType
+import com.example.pclectmng.occupy.ui.common.DlRow
+import com.example.pclectmng.occupy.ui.common.HelpText
+import com.example.pclectmng.occupy.ui.common.Ic
+import com.example.pclectmng.occupy.ui.common.Kind
+import com.example.pclectmng.occupy.ui.common.LocalPalette
+import com.example.pclectmng.occupy.ui.common.Lucide
+import com.example.pclectmng.occupy.ui.common.Txt
+import com.example.pclectmng.occupy.ui.common.kindOf
+import com.example.pclectmng.occupy.ui.common.label
+import com.example.pclectmng.occupy.ui.common.period
+import com.example.pclectmng.occupy.ui.common.phone
+import com.example.pclectmng.occupy.ui.common.quoted
+import com.example.pclectmng.occupy.ui.common.ruleLabel
+import com.example.pclectmng.occupy.ui.common.termKind
+import com.example.pclectmng.occupy.ui.common.timeRange
+import com.example.pclectmng.occupy.ui.common.tnum
+import com.example.pclectmng.occupy.ui.common.withJosa
 
 /** 블록·행을 고르면 오른쪽에 열리는 상세. Esc 로 닫는다. */
 @Composable
@@ -186,48 +212,4 @@ private fun loadPeek(s: AppState, t: PeekTarget): PeekData? {
         conflicts = conflicts,
         required = required,
     )
-}
-
-@Composable
-fun ConflictCard(title: String, ignored: Boolean = false, content: @Composable () -> Unit) {
-    val c = LocalPalette.current
-    val shape = RoundedCornerShape(8.dp)
-    Column(Modifier.fillMaxWidth().background(c.surface, shape).border(1.dp, if (ignored) c.line else c.warningStrong, shape)) {
-        Row(
-            Modifier.fillMaxWidth().background(if (ignored) c.surfaceWindow else c.warningTint, RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Ic(Lucide.triangleAlert, if (ignored) c.textSecondary else c.warningStrong)
-            Txt(title, CrType.bodyStrong, modifier = Modifier.weight(1f))
-        }
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
-    }
-}
-
-/** 받침에 따라 조사를 붙인다: withJosa("SPSS 29", "이", "가") */
-fun withJosa(word: String, withBatchim: String, without: String): String {
-    val last = word.lastOrNull { it.isLetterOrDigit() } ?: return word + without
-    val batchim = when (last) {
-        in '가'..'힣' -> (last - '가') % 28 != 0
-        in '0'..'9' -> last in "0136789"
-        else -> last.lowercaseChar() in "lmnr"
-    }
-    return word + if (batchim) withBatchim else without
-}
-
-/** ‘이름’과 — 따옴표로 묶고 조사를 붙인다. */
-fun quoted(word: String, withBatchim: String, without: String): String =
-    "‘$word’" + withJosa(word, withBatchim, without).removePrefix(word)
-
-/** 로/으로: 받침이 없거나 ㄹ 받침이면 ‘로’ */
-fun withRo(word: String): String {
-    val last = word.lastOrNull { it.isLetterOrDigit() } ?: return word + "로"
-    val ro = when (last) {
-        in '가'..'힣' -> (last - '가') % 28 == 0 || (last - '가') % 28 == 8
-        in '0'..'9' -> last in "1789"
-        else -> true
-    }
-    return word + if (ro) "로" else "으로"
 }

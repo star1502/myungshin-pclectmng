@@ -18,6 +18,7 @@ import com.example.pclectmng.occupy.db.entity.RoomUsage
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.db.entity.Semester
 import com.example.pclectmng.occupy.db.entity.UsageType
+import com.example.pclectmng.occupy.ui.common.PrintPalette
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime

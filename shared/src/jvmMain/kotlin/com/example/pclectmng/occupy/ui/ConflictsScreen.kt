@@ -34,11 +34,42 @@ import com.example.pclectmng.occupy.db.EditScope
 import com.example.pclectmng.occupy.db.ScheduleChange
 import com.example.pclectmng.occupy.db.entity.Classroom
 import com.example.pclectmng.occupy.db.entity.Conflict
+import com.example.pclectmng.occupy.db.entity.RoomOccupancy
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
+import com.example.pclectmng.occupy.db.entity.RoomUsage
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.db.entity.SuppressDuplicateOccupancy
-import com.example.pclectmng.occupy.db.entity.RoomOccupancy
-import com.example.pclectmng.occupy.db.entity.RoomUsage
+import com.example.pclectmng.occupy.ui.common.Badge
+import com.example.pclectmng.occupy.ui.common.Btn
+import com.example.pclectmng.occupy.ui.common.BtnSize
+import com.example.pclectmng.occupy.ui.common.ConflictCard
+import com.example.pclectmng.occupy.ui.common.CrBadge
+import com.example.pclectmng.occupy.ui.common.CrBannerText
+import com.example.pclectmng.occupy.ui.common.CrButton
+import com.example.pclectmng.occupy.ui.common.CrChip
+import com.example.pclectmng.occupy.ui.common.CrDivider
+import com.example.pclectmng.occupy.ui.common.CrEmpty
+import com.example.pclectmng.occupy.ui.common.CrInput
+import com.example.pclectmng.occupy.ui.common.CrPanel
+import com.example.pclectmng.occupy.ui.common.CrSegmented
+import com.example.pclectmng.occupy.ui.common.CrTag
+import com.example.pclectmng.occupy.ui.common.CrType
+import com.example.pclectmng.occupy.ui.common.DlRow
+import com.example.pclectmng.occupy.ui.common.LocalPalette
+import com.example.pclectmng.occupy.ui.common.Tone
+import com.example.pclectmng.occupy.ui.common.Txt
+import com.example.pclectmng.occupy.ui.common.interactive
+import com.example.pclectmng.occupy.ui.common.kindOf
+import com.example.pclectmng.occupy.ui.common.label
+import com.example.pclectmng.occupy.ui.common.of
+import com.example.pclectmng.occupy.ui.common.period
+import com.example.pclectmng.occupy.ui.common.phone
+import com.example.pclectmng.occupy.ui.common.quoted
+import com.example.pclectmng.occupy.ui.common.ruleLabel
+import com.example.pclectmng.occupy.ui.common.short
+import com.example.pclectmng.occupy.ui.common.timeRange
+import com.example.pclectmng.occupy.ui.common.tnum
+import com.example.pclectmng.occupy.ui.common.withRo
 
 /** 일정 쌍 하나의 중복 (여러 날짜에 걸칠 수 있다) */
 private class Pair2(val ids: Pair<RoomOccupancyId, RoomOccupancyId>, val dates: List<Conflict>)
