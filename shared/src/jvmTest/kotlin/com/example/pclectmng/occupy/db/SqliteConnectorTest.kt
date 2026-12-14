@@ -2,13 +2,16 @@ package com.example.pclectmng.occupy.db
 
 import com.example.pclectmng.occupy.db.entity.Campus
 import com.example.pclectmng.occupy.db.entity.Classroom
+import com.example.pclectmng.occupy.db.entity.ClassroomId
 import com.example.pclectmng.occupy.db.entity.ClassroomProgram
 import com.example.pclectmng.occupy.db.entity.ExceptionType
 import com.example.pclectmng.occupy.db.entity.InstallType
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyDelta
 import com.example.pclectmng.occupy.db.entity.Program
 import com.example.pclectmng.occupy.db.entity.RoomOccupancy
+import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
 import com.example.pclectmng.occupy.db.entity.RoomUsage
+import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.db.entity.Semester
 import com.example.pclectmng.occupy.db.entity.UsageType
 import kotlinx.datetime.DayOfWeek
@@ -62,16 +65,16 @@ class SqliteConnectorTest {
         )
 
     private fun rule(day: DayOfWeek, room: Classroom, from: String, to: String, start: String = "2026-03-02", end: String = "2026-06-19") =
-        RoomOccupancy(usageId = 0, dayOfWeek = day, startDate = d(start), endDate = d(end), classroomId = room.id, startTime = t(from), endTime = t(to))
+        RoomOccupancy(usageId = RoomUsageId(0), dayOfWeek = day, startDate = d(start), endDate = d(end), classroomId = room.id, startTime = t(from), endTime = t(to))
 
     /** 월/수 09:00-12:00, 301호 */
-    private fun createDbClass(): Long {
+    private fun createDbClass(): RoomUsageId {
         val result = db.createUsage(
             usage("데이터베이스"),
             listOf(rule(DayOfWeek.MONDAY, room301, "09:00", "12:00"), rule(DayOfWeek.WEDNESDAY, room301, "09:00", "12:00")),
             programIds = setOf(python.id),
         )
-        return assertIs<SaveResult.Saved<Long>>(result).value
+        return assertIs<SaveResult.Saved<RoomUsageId>>(result).value
     }
 
     @Test
@@ -103,7 +106,7 @@ class SqliteConnectorTest {
         assertEquals(1, db.usagesOf(semester.id).size)
 
         // 사유를 넣어 저장 → 저장 + 무시 기록
-        val saved = assertIs<SaveResult.Saved<Long>>(db.createUsage(exam, examRule, overlapReason = "시험 시간에 수업 공동 진행"))
+        val saved = assertIs<SaveResult.Saved<RoomUsageId>>(db.createUsage(exam, examRule, overlapReason = "시험 시간에 수업 공동 진행"))
         assertEquals(1, saved.ignoredConflicts.size)
         assertEquals(emptyList(), db.conflicts())
         assertEquals("시험 시간에 수업 공동 진행", db.overlapIgnores().single().reason)
@@ -172,7 +175,7 @@ class SqliteConnectorTest {
             .filter { it.dayOfWeek == DayOfWeek.WEDNESDAY }.all { it.startTime == t("13:00") })
 
         // 302호 화요일 수업을 301호 월요일로 옮기면 중복 → 사유 없으면 되돌림
-        val other = assertIs<SaveResult.Saved<Long>>(
+        val other = assertIs<SaveResult.Saved<RoomUsageId>>(
             db.createUsage(usage("운영체제"), listOf(rule(DayOfWeek.TUESDAY, room302, "10:00", "11:00"))),
         ).value
         val tue = db.occupanciesOf(other).single()
@@ -199,12 +202,12 @@ class SqliteConnectorTest {
         // 엔티티 단계 검증: 기간 안에 해당 요일이 없음 / 취소 예외에 변경값
         assertFailsWith<IllegalArgumentException> { rule(DayOfWeek.TUESDAY, room301, "09:00", "10:00", "2026-03-02", "2026-03-02") }
         assertFailsWith<IllegalArgumentException> {
-            RoomOccupancyDelta(occupancyId = 1, type = ExceptionType.CANCEL,
+            RoomOccupancyDelta(occupancyId = RoomOccupancyId(1), type = ExceptionType.CANCEL,
                 startDate = d("2026-03-02"), endDate = d("2026-03-02"), newClassroomId = room302.id)
         }
         // FK: 존재하지 않는 강의실로는 바꿀 수 없다
         assertFailsWith<SQLException> {
-            db.editOccupancy(db.occupanciesOf(usageId).first().id, EditScope.All, ScheduleChange(classroomId = 999))
+            db.editOccupancy(db.occupanciesOf(usageId).first().id, EditScope.All, ScheduleChange(classroomId = ClassroomId(999)))
         }
     }
 

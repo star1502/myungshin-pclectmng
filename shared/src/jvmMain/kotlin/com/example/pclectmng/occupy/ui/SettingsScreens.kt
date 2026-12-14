@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.db.entity.Campus
 import com.example.pclectmng.occupy.db.entity.Classroom
+import com.example.pclectmng.occupy.db.entity.ClassroomId
 import com.example.pclectmng.occupy.db.entity.ClassroomProgram
 import com.example.pclectmng.occupy.db.entity.InstallType
 import com.example.pclectmng.occupy.db.entity.Program
@@ -164,7 +165,7 @@ private fun RoomDetail(
     programs: List<Program>,
     installs: List<ClassroomProgram>,
     upcoming: List<com.example.pclectmng.occupy.db.entity.Occurrence>,
-    onSelect: (Long?) -> Unit,
+    onSelect: (ClassroomId?) -> Unit,
 ) {
     val c = LocalPalette.current
     var name by remember { mutableStateOf(room?.name ?: "") }

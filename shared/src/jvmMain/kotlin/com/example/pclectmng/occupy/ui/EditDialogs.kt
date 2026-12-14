@@ -20,6 +20,7 @@ import com.example.pclectmng.occupy.db.ScheduleChange
 import com.example.pclectmng.occupy.db.entity.Classroom
 import com.example.pclectmng.occupy.db.entity.Conflict
 import com.example.pclectmng.occupy.db.entity.ExceptionType
+import com.example.pclectmng.occupy.db.entity.RoomUsageId
 
 /**
  * 반복 일정 수정 — 새 값(시간·강의실)을 정하고 범위를 고른다.
@@ -30,7 +31,7 @@ fun EditDialog(s: AppState, t: PeekTarget, rooms: List<Classroom>) {
     val c = LocalPalette.current
     val date = t.date ?: return
     val loaded = remember(t) {
-        val occ = s.db.findOccupancy(t.occupancyId ?: -1)
+        val occ = t.occupancyId?.let { s.db.findOccupancy(it) }
         val usage = s.db.findUsage(t.usageId)
         if (occ == null || usage == null) null else Triple(occ, usage, s.db.exceptionsOf(occ.id))
     } ?: run { s.sheet = null; return }
@@ -203,7 +204,7 @@ fun CancelDialog(s: AppState, t: PeekTarget) {
 
 /** 여러 건을 한 번에 취소 — 되돌릴 수 없는 일괄 작업이라 확인을 받는다. */
 @Composable
-fun BulkCancelDialog(s: AppState, usageIds: List<Long>) {
+fun BulkCancelDialog(s: AppState, usageIds: List<RoomUsageId>) {
     val c = LocalPalette.current
     val usages = remember(usageIds) { usageIds.mapNotNull { s.db.findUsage(it) } }
     CrDialog(

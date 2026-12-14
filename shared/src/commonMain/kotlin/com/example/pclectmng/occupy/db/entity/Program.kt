@@ -5,7 +5,7 @@ import kotlinx.datetime.LocalDate
 
 /** 프로그램 (program). name 은 대소문자 무시 UNIQUE. */
 data class Program(
-    val id: Long = 0,
+    val id: ProgramId = ProgramId(0),
     val name: String,
 ) {
     init {
@@ -15,8 +15,8 @@ data class Program(
 
 /** 강의실-프로그램 매핑 (classroom_program). PK = (classroomId, programId) */
 data class ClassroomProgram(
-    val classroomId: Long,
-    val programId: Long,
+    val classroomId: ClassroomId,
+    val programId: ProgramId,
     val installType: InstallType,
     /** 설치일 */
     val installedOn: LocalDate? = null,

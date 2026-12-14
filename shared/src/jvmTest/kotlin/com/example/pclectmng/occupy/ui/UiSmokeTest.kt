@@ -12,8 +12,10 @@ import com.example.pclectmng.occupy.db.entity.Classroom
 import com.example.pclectmng.occupy.db.entity.ClassroomProgram
 import com.example.pclectmng.occupy.db.entity.InstallType
 import com.example.pclectmng.occupy.db.entity.Program
+import com.example.pclectmng.occupy.db.entity.ProgramId
 import com.example.pclectmng.occupy.db.entity.RoomOccupancy
 import com.example.pclectmng.occupy.db.entity.RoomUsage
+import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.db.entity.Semester
 import com.example.pclectmng.occupy.db.entity.UsageType
 import kotlinx.datetime.DayOfWeek
@@ -146,12 +148,12 @@ class UiSmokeTest {
             RoomUsage(usageType = type, isPending = pending, semesterId = sem.id, appliedOn = d("2026-08-12"), headcount = people, usageName = name, userName = user, department = dept, userContact = "027109312", startDate = d(from), endDate = d(to))
 
         fun weekly(room: String, from: String, to: String, vararg days: DayOfWeek) =
-            days.map { RoomOccupancy(usageId = 0, dayOfWeek = it, startDate = d("2026-09-01"), endDate = d("2026-12-16"), classroomId = r.getValue(room).id, startTime = t(from), endTime = t(to)) }
+            days.map { RoomOccupancy(usageId = RoomUsageId(0), dayOfWeek = it, startDate = d("2026-09-01"), endDate = d("2026-12-16"), classroomId = r.getValue(room).id, startTime = t(from), endTime = t(to)) }
 
         fun once(room: String, date: String, from: String, to: String) =
-            listOf(RoomOccupancy(usageId = 0, dayOfWeek = d(date).dayOfWeek, startDate = d(date), endDate = d(date), classroomId = r.getValue(room).id, startTime = t(from), endTime = t(to)))
+            listOf(RoomOccupancy(usageId = RoomUsageId(0), dayOfWeek = d(date).dayOfWeek, startDate = d(date), endDate = d(date), classroomId = r.getValue(room).id, startTime = t(from), endTime = t(to)))
 
-        fun add(u: RoomUsage, o: List<RoomOccupancy>, programs: Set<Long> = emptySet(), reason: String? = null) =
+        fun add(u: RoomUsage, o: List<RoomOccupancy>, programs: Set<ProgramId> = emptySet(), reason: String? = null) =
             (db.createUsage(u, o, programs, reason) as SaveResult.Saved).value
 
         val mon = DayOfWeek.MONDAY

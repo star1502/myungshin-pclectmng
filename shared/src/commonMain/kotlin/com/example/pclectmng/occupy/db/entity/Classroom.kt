@@ -7,7 +7,7 @@ import kotlinx.datetime.LocalDate
  * 설치된 프로그램(1:N)은 [ClassroomProgram] 으로 표현한다.
  */
 data class Classroom(
-    val id: Long = 0,
+    val id: ClassroomId = ClassroomId(0),
     val campus: Campus,
     val name: String,
     /** 수용정원 */

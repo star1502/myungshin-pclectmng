@@ -32,6 +32,7 @@ import com.example.pclectmng.occupy.db.entity.Classroom
 import com.example.pclectmng.occupy.db.entity.Conflict
 import com.example.pclectmng.occupy.db.entity.RoomOccupancy
 import com.example.pclectmng.occupy.db.entity.RoomUsage
+import com.example.pclectmng.occupy.db.entity.RoomUsageId
 
 private class UsageRow(val usage: RoomUsage, val rules: List<RoomOccupancy>, val count: Int) {
     val kind = kindOf(usage.usageType, usage.isPending)
@@ -47,7 +48,7 @@ fun ListScreen(s: AppState, rooms: List<Classroom>, conflicts: List<Conflict>) {
     var kinds by remember { mutableStateOf(setOf<Kind>()) }
     var onlyConflicts by remember { mutableStateOf(false) }
     var withCanceled by remember { mutableStateOf(false) }
-    var checked by remember { mutableStateOf(setOf<Long>()) }
+    var checked by remember { mutableStateOf(setOf<RoomUsageId>()) }
 
     val all = remember(s.revision, semesterId) {
         val id = semesterId ?: return@remember emptyList()

@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.db.entity.Classroom
+import com.example.pclectmng.occupy.db.entity.ClassroomId
 import com.example.pclectmng.occupy.db.entity.Conflict
 import com.example.pclectmng.occupy.db.entity.RoomUsage
 
@@ -138,7 +139,7 @@ fun Peek(s: AppState, rooms: List<Classroom>, modifier: Modifier) {
 
 private class PeekData(
     val usage: RoomUsage,
-    val roomId: Long?,
+    val roomId: ClassroomId?,
     val rules: List<com.example.pclectmng.occupy.db.entity.RoomOccupancy>,
     val repeatLabel: String?,
     val when_: String?,

@@ -35,9 +35,12 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.db.entity.Classroom
+import com.example.pclectmng.occupy.db.entity.ClassroomId
 import com.example.pclectmng.occupy.db.entity.Conflict
+import com.example.pclectmng.occupy.db.entity.ProgramId
 import com.example.pclectmng.occupy.db.entity.RoomOccupancy
 import com.example.pclectmng.occupy.db.entity.RoomUsage
+import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.db.entity.UsageType
 import com.example.pclectmng.occupy.db.entity.firstOnOrAfter
 import kotlinx.datetime.DateTimeUnit
@@ -52,10 +55,10 @@ private data class RuleDraft(
     val days: Set<DayOfWeek> = emptySet(),
     val start: String = "09:00",
     val end: String = "10:15",
-    val rooms: List<Long> = emptyList(),
+    val rooms: List<ClassroomId> = emptyList(),
 )
 
-private data class DateDraft(val start: String, val end: String, val room: Long?)
+private data class DateDraft(val start: String, val end: String, val room: ClassroomId?)
 
 /** 사용 등록 — 매주 반복(강의실 여러 곳) 또는 날짜 지정(부정기). 오른쪽에 등록 결과와 중복을 미리 보여 준다. */
 @Composable
@@ -81,14 +84,14 @@ fun BookingSheet(s: AppState, rooms: List<Classroom>) {
     var defaults by remember { mutableStateOf(DateDraft("10:00", "12:00", s.roomId)) }
     var perDate by remember { mutableStateOf(mapOf<LocalDate, DateDraft>()) }
     var month by remember { mutableStateOf(s.day.minus(s.day.day - 1, DateTimeUnit.DAY)) }
-    var required by remember { mutableStateOf(setOf<Long>()) }
+    var required by remember { mutableStateOf(setOf<ProgramId>()) }
     var reason by remember { mutableStateOf("") }
 
     // ---- 입력 → 일정 목록 + 고칠 곳 ----
     val problems = mutableListOf<String>()
     val occupancies = mutableListOf<RoomOccupancy>()
-    fun add(day: DayOfWeek, a: LocalDate, b: LocalDate, room: Long, st: kotlinx.datetime.LocalTime, et: kotlinx.datetime.LocalTime) {
-        runCatching { RoomOccupancy(usageId = 0, dayOfWeek = day, startDate = a, endDate = b, classroomId = room, startTime = st, endTime = et) }
+    fun add(day: DayOfWeek, a: LocalDate, b: LocalDate, room: ClassroomId, st: kotlinx.datetime.LocalTime, et: kotlinx.datetime.LocalTime) {
+        runCatching { RoomOccupancy(usageId = RoomUsageId(0), dayOfWeek = day, startDate = a, endDate = b, classroomId = room, startTime = st, endTime = et) }
             .onSuccess { occupancies += it }.onFailure { problems += it.message.orEmpty() }
     }
     if (mode == 0) {

@@ -13,7 +13,10 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import com.example.pclectmng.occupy.db.SaveResult
 import com.example.pclectmng.occupy.db.SqliteConnector
+import com.example.pclectmng.occupy.db.entity.ClassroomId
 import com.example.pclectmng.occupy.db.entity.Conflict
+import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
+import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
@@ -34,7 +37,7 @@ enum class View(val title: String) {
 }
 
 /** 사이드 피크로 여는 대상: 사용 1건. 시간표에서 골랐다면 그 일정과 날짜도 함께. */
-data class PeekTarget(val usageId: Long, val occupancyId: Long? = null, val date: LocalDate? = null)
+data class PeekTarget(val usageId: RoomUsageId, val occupancyId: RoomOccupancyId? = null, val date: LocalDate? = null)
 
 /** 창 가운데에 뜨는 시트·대화상자. 한 번에 하나만 뜬다. */
 sealed interface Sheet {
@@ -42,7 +45,7 @@ sealed interface Sheet {
     data object Export : Sheet
     data class Edit(val target: PeekTarget) : Sheet
     data class Cancel(val target: PeekTarget) : Sheet
-    data class BulkCancel(val usageIds: List<Long>) : Sheet
+    data class BulkCancel(val usageIds: List<RoomUsageId>) : Sheet
 }
 
 /** 열린 파일 하나에 대한 화면 상태. 화면들은 [revision] 이 바뀔 때마다 DB 를 다시 읽는다. */
@@ -50,7 +53,7 @@ class AppState(val db: SqliteConnector, val file: Path) {
     var revision by mutableIntStateOf(0)
         private set
     var view by mutableStateOf(View.Week)
-    var roomId by mutableStateOf<Long?>(null)
+    var roomId by mutableStateOf<ClassroomId?>(null)
 
     /** 시간표·전체 현황이 보여 주는 날. 주간 보기는 이 날이 속한 주. */
     var day by mutableStateOf(today())
@@ -58,7 +61,7 @@ class AppState(val db: SqliteConnector, val file: Path) {
     var sheet by mutableStateOf<Sheet?>(null)
     var sidebarCollapsed by mutableStateOf(false)
     var sidebarOverlay by mutableStateOf(false)
-    var conflictPair by mutableStateOf<Pair<Long, Long>?>(null)
+    var conflictPair by mutableStateOf<Pair<RoomOccupancyId, RoomOccupancyId>?>(null)
     var toast by mutableStateOf<String?>(null)
     var error by mutableStateOf<String?>(null)
     var savedAt by mutableStateOf(nowTime())
@@ -68,7 +71,7 @@ class AppState(val db: SqliteConnector, val file: Path) {
         if (roomId == null) view = View.Rooms
     }
 
-    fun go(to: View, room: Long? = roomId) {
+    fun go(to: View, room: ClassroomId? = roomId) {
         view = to
         roomId = room
         peek = null

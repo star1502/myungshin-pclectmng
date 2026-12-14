@@ -6,8 +6,8 @@ package com.example.pclectmng.occupy.db.entity
  * 같은 쌍이 두 번 저장되지 않도록 항상 occupancyId1 < occupancyId2 이다. [of] 로 만들면 순서를 맞춰 준다.
  */
 data class SuppressDuplicateOccupancy(
-    val occupancyId1: Long,
-    val occupancyId2: Long,
+    val occupancyId1: RoomOccupancyId,
+    val occupancyId2: RoomOccupancyId,
     /** 사유메모 (필수) */
     val reason: String,
 ) {
@@ -17,7 +17,7 @@ data class SuppressDuplicateOccupancy(
     }
 
     companion object {
-        fun of(occupancyIdA: Long, occupancyIdB: Long, reason: String) =
+        fun of(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId, reason: String) =
             SuppressDuplicateOccupancy(minOf(occupancyIdA, occupancyIdB), maxOf(occupancyIdA, occupancyIdB), reason)
     }
 }

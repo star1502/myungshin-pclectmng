@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.pclectmng.occupy.db.entity.Classroom
 import com.example.pclectmng.occupy.db.entity.Occurrence
+import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -122,7 +123,7 @@ fun WeekScreen(s: AppState, rooms: List<Classroom>, compact: Boolean) {
 
 private class WeekData(
     val occurrences: List<Occurrence>,
-    val ignored: Set<Pair<Long, Long>>,
+    val ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>,
     val semesters: List<com.example.pclectmng.occupy.db.entity.Semester>,
     val programCount: Int,
 )
@@ -163,10 +164,10 @@ fun Legend(hidden: Set<Kind> = emptySet(), onToggle: ((Kind) -> Unit)? = null) {
 /** 하루 열 안에서 자리 잡은 블록 */
 class Placed(val o: Occurrence, val lane: Int, val lanes: Int, val conflict: Boolean, val ignored: Boolean)
 
-fun layoutDay(items: List<Occurrence>, ignored: Set<Pair<Long, Long>>): List<Placed> {
+fun layoutDay(items: List<Occurrence>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>): List<Placed> {
     val sorted = items.sortedWith(compareBy({ it.startTime }, { it.endTime }))
-    val conflict = mutableSetOf<Long>()
-    val ignoredIds = mutableSetOf<Long>()
+    val conflict = mutableSetOf<RoomOccupancyId>()
+    val ignoredIds = mutableSetOf<RoomOccupancyId>()
     for (i in sorted.indices) for (j in i + 1 until sorted.size) {
         val a = sorted[i]
         val b = sorted[j]
@@ -211,7 +212,7 @@ private val Gutter = 56.dp
 fun WeekGrid(
     days: List<LocalDate>,
     occurrences: List<Occurrence>,
-    ignored: Set<Pair<Long, Long>>,
+    ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>,
     selected: PeekTarget?,
     onSelect: ((Occurrence) -> Unit)?,
     modifier: Modifier = Modifier,
@@ -392,7 +393,7 @@ private fun Flag(text: String, warning: Boolean = false) {
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun DayList(s: AppState, days: List<LocalDate>, occurrences: List<Occurrence>, ignored: Set<Pair<Long, Long>>) {
+private fun DayList(s: AppState, days: List<LocalDate>, occurrences: List<Occurrence>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>) {
     val c = LocalPalette.current
     val day = s.day
     val items = layoutDay(occurrences.filter { it.date == day }, ignored).sortedBy { it.o.startTime }

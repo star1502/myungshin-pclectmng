@@ -34,12 +34,14 @@ import com.example.pclectmng.occupy.db.EditScope
 import com.example.pclectmng.occupy.db.ScheduleChange
 import com.example.pclectmng.occupy.db.entity.Classroom
 import com.example.pclectmng.occupy.db.entity.Conflict
+import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
+import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.db.entity.SuppressDuplicateOccupancy
 import com.example.pclectmng.occupy.db.entity.RoomOccupancy
 import com.example.pclectmng.occupy.db.entity.RoomUsage
 
 /** 일정 쌍 하나의 중복 (여러 날짜에 걸칠 수 있다) */
-private class Pair2(val ids: Pair<Long, Long>, val dates: List<Conflict>)
+private class Pair2(val ids: Pair<RoomOccupancyId, RoomOccupancyId>, val dates: List<Conflict>)
 
 /** 중복 — 처리할 것 · 무시한 것 */
 @Composable
@@ -47,8 +49,8 @@ fun ConflictsScreen(s: AppState, rooms: List<Classroom>, conflicts: List<Conflic
     val c = LocalPalette.current
     val ignores = remember(s.revision) { s.db.overlapIgnores() }
     val rules = remember(s.revision) { s.db.allOccupancies().associateBy { it.id } }
-    val usages = remember(s.revision) { mutableMapOf<Long, RoomUsage?>() }
-    fun usageOf(occupancyId: Long) = rules[occupancyId]?.let { r -> usages.getOrPut(r.usageId) { s.db.findUsage(r.usageId) } }
+    val usages = remember(s.revision) { mutableMapOf<RoomUsageId, RoomUsage?>() }
+    fun usageOf(occupancyId: RoomOccupancyId) = rules[occupancyId]?.let { r -> usages.getOrPut(r.usageId) { s.db.findUsage(r.usageId) } }
     var tab by remember { mutableStateOf(0) }
 
     val open = conflicts.groupBy { it.occupancyId1 to it.occupancyId2 }.map { (k, v) -> Pair2(k, v.sortedBy { it.date }) }

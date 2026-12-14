@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.db.entity.Classroom
 import com.example.pclectmng.occupy.db.entity.Occurrence
+import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
@@ -161,7 +162,7 @@ fun ExportSheet(s: AppState, rooms: List<Classroom>) {
 
 /** 인쇄용 주간표 한 장 (A4 가로, 여백 10mm). [palette] 가 PrintPalette 면 흑백. */
 @Composable
-fun PrintSheet(room: Classroom, monday: LocalDate, list: List<Occurrence>, ignored: Set<Pair<Long, Long>>, term: String, footnote: String, palette: CrPalette) {
+fun PrintSheet(room: Classroom, monday: LocalDate, list: List<Occurrence>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>, term: String, footnote: String, palette: CrPalette) {
     CompositionLocalProvider(LocalPalette provides palette) {
         val c = palette
         val days = (0..5).map { monday.plus(it, DateTimeUnit.DAY) }

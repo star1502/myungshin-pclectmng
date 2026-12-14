@@ -10,14 +10,14 @@ import kotlinx.datetime.LocalTime
  * 주간/전체 사용현황표는 이 목록으로 그린다.
  */
 data class Occurrence(
-    val occupancyId: Long,
-    val usageId: Long,
+    val occupancyId: RoomOccupancyId,
+    val usageId: RoomUsageId,
     val date: LocalDate,
-    val classroomId: Long,
+    val classroomId: ClassroomId,
     val startTime: LocalTime,
     val endTime: LocalTime,
     /** 이 날짜에 적용된 MODIFY 예외. 없으면 null. */
-    val exceptionId: Long?,
+    val exceptionId: RoomOccupancyDeltaId?,
     val usageType: UsageType,
     val usageName: String,
     val userName: String,
@@ -34,14 +34,14 @@ data class Occurrence(
  * [SuppressDuplicateOccupancy] 로 무시 처리된 쌍은 나오지 않는다. 항상 occupancyId1 < occupancyId2.
  */
 data class Conflict(
-    val classroomId: Long,
+    val classroomId: ClassroomId,
     val date: LocalDate,
-    val occupancyId1: Long,
-    val usageId1: Long,
+    val occupancyId1: RoomOccupancyId,
+    val usageId1: RoomUsageId,
     val startTime1: LocalTime,
     val endTime1: LocalTime,
-    val occupancyId2: Long,
-    val usageId2: Long,
+    val occupancyId2: RoomOccupancyId,
+    val usageId2: RoomUsageId,
     val startTime2: LocalTime,
     val endTime2: LocalTime,
 )

@@ -13,14 +13,14 @@ import kotlinx.datetime.plus
  * 단발성 사용은 startDate == endDate 로 표현한다. 기간은 소속 [RoomUsage] 기간 안에 있어야 한다(트리거).
  */
 data class RoomOccupancy(
-    val id: Long = 0,
-    val usageId: Long,
+    val id: RoomOccupancyId = RoomOccupancyId(0),
+    val usageId: RoomUsageId,
     /** 반복요일 */
     val dayOfWeek: DayOfWeek,
     val startDate: LocalDate,
     val endDate: LocalDate,
     /** 사용강의실 */
-    val classroomId: Long,
+    val classroomId: ClassroomId,
     val startTime: LocalTime,
     val endTime: LocalTime,
 ) {
@@ -52,15 +52,15 @@ data class RoomOccupancy(
  * 같은 세부내역의 예외 기간끼리는 겹칠 수 없다(트리거).
  */
 data class RoomOccupancyDelta(
-    val id: Long = 0,
+    val id: RoomOccupancyDeltaId = RoomOccupancyDeltaId(0),
     /** target_ID */
-    val occupancyId: Long,
+    val occupancyId: RoomOccupancyId,
     val type: ExceptionType,
     val startDate: LocalDate,
     val endDate: LocalDate,
     val newStartTime: LocalTime? = null,
     val newEndTime: LocalTime? = null,
-    val newClassroomId: Long? = null,
+    val newClassroomId: ClassroomId? = null,
 ) {
     init {
         requirePeriod(startDate, endDate, "예외")
@@ -77,16 +77,16 @@ data class RoomOccupancyDelta(
     }
 
     companion object {
-        fun cancel(occupancyId: Long, startDate: LocalDate, endDate: LocalDate = startDate) =
+        fun cancel(occupancyId: RoomOccupancyId, startDate: LocalDate, endDate: LocalDate = startDate) =
             RoomOccupancyDelta(occupancyId = occupancyId, type = ExceptionType.CANCEL, startDate = startDate, endDate = endDate)
 
         fun modify(
-            occupancyId: Long,
+            occupancyId: RoomOccupancyId,
             startDate: LocalDate,
             endDate: LocalDate = startDate,
             newStartTime: LocalTime? = null,
             newEndTime: LocalTime? = null,
-            newClassroomId: Long? = null,
+            newClassroomId: ClassroomId? = null,
         ) = RoomOccupancyDelta(
             occupancyId = occupancyId,
             type = ExceptionType.MODIFY,
