@@ -36,6 +36,6 @@ value class RoomOccupancyId(override val value: Long) : EntityId, Comparable<Roo
     override fun compareTo(other: RoomOccupancyId): Int = value.compareTo(other.value)
 }
 
-/** occupancy_exception.id */
+/** room_occupancy_delta.id */
 @JvmInline
 value class RoomOccupancyDeltaId(override val value: Long) : EntityId

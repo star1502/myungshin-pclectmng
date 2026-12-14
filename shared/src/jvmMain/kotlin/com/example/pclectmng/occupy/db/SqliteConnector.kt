@@ -296,7 +296,7 @@ class SqliteConnector private constructor(private val connection: Connection) : 
         }
 
     fun exceptionsOf(occupancyId: RoomOccupancyId): List<RoomOccupancyDelta> =
-        query("SELECT * FROM occupancy_exception WHERE occupancy_id = ? ORDER BY start_date", occupancyId) {
+        query("SELECT * FROM room_occupancy_delta WHERE occupancy_id = ? ORDER BY start_date", occupancyId) {
             it.toOccupancyException()
         }
 
@@ -358,7 +358,7 @@ class SqliteConnector private constructor(private val connection: Connection) : 
     }
 
     fun deleteException(exceptionId: RoomOccupancyDeltaId) {
-        check(execute("DELETE FROM occupancy_exception WHERE id = ?", exceptionId) == 1) { "예외가 없습니다: $exceptionId" }
+        check(execute("DELETE FROM room_occupancy_delta WHERE id = ?", exceptionId) == 1) { "예외가 없습니다: $exceptionId" }
     }
 
     private fun requireNoExceptionOn(occupancy: RoomOccupancy, date: LocalDate) {
@@ -380,9 +380,9 @@ class SqliteConnector private constructor(private val connection: Connection) : 
         for (x in exceptionsOf(old.id)) {
             when {
                 x.endDate < from -> Unit
-                x.startDate >= from -> execute("UPDATE occupancy_exception SET occupancy_id = ? WHERE id = ?", newId, x.id)
+                x.startDate >= from -> execute("UPDATE room_occupancy_delta SET occupancy_id = ? WHERE id = ?", newId, x.id)
                 else -> {
-                    execute("UPDATE occupancy_exception SET end_date = ? WHERE id = ?", dayBefore, x.id)
+                    execute("UPDATE room_occupancy_delta SET end_date = ? WHERE id = ?", dayBefore, x.id)
                     insertException(x.copy(id = RoomOccupancyDeltaId(0), occupancyId = newId, startDate = from))
                 }
             }
@@ -407,7 +407,7 @@ class SqliteConnector private constructor(private val connection: Connection) : 
     }
 
     private fun insertException(x: RoomOccupancyDelta): RoomOccupancyDeltaId = insert(
-        """INSERT INTO occupancy_exception (occupancy_id, exception_type, start_date, end_date,
+        """INSERT INTO room_occupancy_delta (occupancy_id, exception_type, start_date, end_date,
                                             new_start_time, new_end_time, new_classroom_id)
            VALUES (?, ?, ?, ?, ?, ?, ?)""",
         x.occupancyId, x.type, x.startDate, x.endDate, x.newStartTime, x.newEndTime, x.newClassroomId,

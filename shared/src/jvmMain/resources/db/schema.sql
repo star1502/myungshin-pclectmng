@@ -148,14 +148,15 @@ CREATE INDEX idx_room_occupancy_classroom ON room_occupancy (classroom_id, day_o
 
 
 -- ---------------------------------------------------------------------
--- 장소점유 세부내역의 예외적 변경
+-- 장소점유 세부내역의 예외적 변경 (Kotlin: RoomOccupancyDelta)
 --   start_date ~ end_date 에 해당하는 occupancy 의 발생분을
 --   CANCEL : 취소
---   MODIFY : 시작시각/종료시각/강의실 중 지정한 값으로 변경 (NULL = 원래 값 유지)
+--   MODIFY : new_start_time / new_end_time / new_classroom_id 중 NULL 이 아닌 값으로
+--            원래 값을 덮어쓴다. NULL 인 값은 덮어쓰지 않고 room_occupancy 의 값을 그대로 쓴다.
 --   * 같은 occupancy 에 대한 예외 기간은 서로 겹칠 수 없다 (트리거).
 --   * 예외 기간은 occupancy 기간 안에 있어야 한다 (트리거).
 -- ---------------------------------------------------------------------
-CREATE TABLE occupancy_exception (
+CREATE TABLE room_occupancy_delta (
     id               INTEGER PRIMARY KEY,
     occupancy_id     INTEGER NOT NULL REFERENCES room_occupancy (id) ON DELETE CASCADE,  -- target_ID
     exception_type   TEXT    NOT NULL CHECK (exception_type IN ('CANCEL', 'MODIFY')),
@@ -174,8 +175,8 @@ CREATE TABLE occupancy_exception (
     CHECK (new_start_time IS NULL OR new_end_time IS NULL OR new_start_time < new_end_time)
 ) STRICT;
 
-CREATE INDEX idx_occupancy_exception_target    ON occupancy_exception (occupancy_id, start_date);
-CREATE INDEX idx_occupancy_exception_classroom ON occupancy_exception (new_classroom_id);
+CREATE INDEX idx_room_occupancy_delta_target    ON room_occupancy_delta (occupancy_id, start_date);
+CREATE INDEX idx_room_occupancy_delta_classroom ON room_occupancy_delta (new_classroom_id);
 
 
 -- ---------------------------------------------------------------------
@@ -235,42 +236,42 @@ END;
 CREATE TRIGGER trg_occupancy_period_update
 BEFORE UPDATE OF start_date, end_date ON room_occupancy
 FOR EACH ROW
-WHEN EXISTS (SELECT 1 FROM occupancy_exception x
+WHEN EXISTS (SELECT 1 FROM room_occupancy_delta x
               WHERE x.occupancy_id = NEW.id
                 AND (x.start_date < NEW.start_date OR x.end_date > NEW.end_date))
 BEGIN
-    SELECT RAISE(ABORT, 'room_occupancy: period must contain all of its occupancy_exception periods');
+    SELECT RAISE(ABORT, 'room_occupancy: period must contain all of its room_occupancy_delta periods');
 END;
 
 -- 세부내역 시각을 바꿀 때, 시각 중 하나만 바꾼 MODIFY 예외의 실제 시각이 뒤집히면 안 된다.
 CREATE TRIGGER trg_occupancy_time_update
 BEFORE UPDATE OF start_time, end_time ON room_occupancy
 FOR EACH ROW
-WHEN EXISTS (SELECT 1 FROM occupancy_exception x
+WHEN EXISTS (SELECT 1 FROM room_occupancy_delta x
               WHERE x.occupancy_id = NEW.id
                 AND x.exception_type = 'MODIFY'
                 AND COALESCE(x.new_start_time, NEW.start_time) >= COALESCE(x.new_end_time, NEW.end_time))
 BEGIN
-    SELECT RAISE(ABORT, 'room_occupancy: time change makes an occupancy_exception start >= end');
+    SELECT RAISE(ABORT, 'room_occupancy: time change makes a room_occupancy_delta start >= end');
 END;
 
 -- 예외 기간/시각 검증 (INSERT)
-CREATE TRIGGER trg_exception_validate_insert
-BEFORE INSERT ON occupancy_exception
+CREATE TRIGGER trg_delta_validate_insert
+BEFORE INSERT ON room_occupancy_delta
 FOR EACH ROW
 BEGIN
-    SELECT RAISE(ABORT, 'occupancy_exception: period must be within room_occupancy period')
+    SELECT RAISE(ABORT, 'room_occupancy_delta: period must be within room_occupancy period')
      WHERE EXISTS (SELECT 1 FROM room_occupancy o
                     WHERE o.id = NEW.occupancy_id
                       AND (NEW.start_date < o.start_date OR NEW.end_date > o.end_date));
 
-    SELECT RAISE(ABORT, 'occupancy_exception: overlaps another exception of the same room_occupancy')
-     WHERE EXISTS (SELECT 1 FROM occupancy_exception x
+    SELECT RAISE(ABORT, 'room_occupancy_delta: overlaps another exception of the same room_occupancy')
+     WHERE EXISTS (SELECT 1 FROM room_occupancy_delta x
                     WHERE x.occupancy_id = NEW.occupancy_id
                       AND x.start_date <= NEW.end_date
                       AND NEW.start_date <= x.end_date);
 
-    SELECT RAISE(ABORT, 'occupancy_exception: effective start_time must be before end_time')
+    SELECT RAISE(ABORT, 'room_occupancy_delta: effective start_time must be before end_time')
      WHERE EXISTS (SELECT 1 FROM room_occupancy o
                     WHERE o.id = NEW.occupancy_id
                       AND NEW.exception_type = 'MODIFY'
@@ -278,23 +279,23 @@ BEGIN
 END;
 
 -- 예외 기간/시각 검증 (UPDATE)
-CREATE TRIGGER trg_exception_validate_update
-BEFORE UPDATE ON occupancy_exception
+CREATE TRIGGER trg_delta_validate_update
+BEFORE UPDATE ON room_occupancy_delta
 FOR EACH ROW
 BEGIN
-    SELECT RAISE(ABORT, 'occupancy_exception: period must be within room_occupancy period')
+    SELECT RAISE(ABORT, 'room_occupancy_delta: period must be within room_occupancy period')
      WHERE EXISTS (SELECT 1 FROM room_occupancy o
                     WHERE o.id = NEW.occupancy_id
                       AND (NEW.start_date < o.start_date OR NEW.end_date > o.end_date));
 
-    SELECT RAISE(ABORT, 'occupancy_exception: overlaps another exception of the same room_occupancy')
-     WHERE EXISTS (SELECT 1 FROM occupancy_exception x
+    SELECT RAISE(ABORT, 'room_occupancy_delta: overlaps another exception of the same room_occupancy')
+     WHERE EXISTS (SELECT 1 FROM room_occupancy_delta x
                     WHERE x.occupancy_id = NEW.occupancy_id
                       AND x.id <> OLD.id
                       AND x.start_date <= NEW.end_date
                       AND NEW.start_date <= x.end_date);
 
-    SELECT RAISE(ABORT, 'occupancy_exception: effective start_time must be before end_time')
+    SELECT RAISE(ABORT, 'room_occupancy_delta: effective start_time must be before end_time')
      WHERE EXISTS (SELECT 1 FROM room_occupancy o
                     WHERE o.id = NEW.occupancy_id
                       AND NEW.exception_type = 'MODIFY'
@@ -341,7 +342,7 @@ SELECT e.occupancy_id,
   FROM expanded e
   JOIN room_occupancy o ON o.id = e.occupancy_id
   JOIN room_usage     u ON u.id = o.usage_id
-  LEFT JOIN occupancy_exception x
+  LEFT JOIN room_occupancy_delta x
          ON x.occupancy_id = e.occupancy_id
         AND e.occurrence_date BETWEEN x.start_date AND x.end_date
  WHERE e.occurrence_date <= e.last_date

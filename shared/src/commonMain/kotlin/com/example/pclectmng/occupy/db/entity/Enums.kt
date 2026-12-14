@@ -20,7 +20,7 @@ enum class UsageType(val label: String) {
     EXTERNAL_RENTAL("외부 대여"),
 }
 
-/** occupancy_exception.exception_type */
+/** room_occupancy_delta.exception_type */
 enum class ExceptionType(val label: String) {
     CANCEL("취소"),
     MODIFY("변경"),

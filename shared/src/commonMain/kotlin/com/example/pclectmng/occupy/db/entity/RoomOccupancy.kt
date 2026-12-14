@@ -44,7 +44,7 @@ data class RoomOccupancy(
 }
 
 /**
- * 장소점유 세부내역의 예외적 변경 (occupancy_exception).
+ * 장소점유 세부내역의 예외적 변경 (room_occupancy_delta).
  *
  * [startDate]~[endDate] 에 해당하는 [occupancyId] 의 사용분을
  *  - [ExceptionType.CANCEL]: 취소
