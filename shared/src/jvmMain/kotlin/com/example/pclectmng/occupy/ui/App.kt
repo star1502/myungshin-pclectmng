@@ -63,6 +63,7 @@ import com.example.pclectmng.occupy.ui.conflicts.ConflictsScreen
 import com.example.pclectmng.occupy.ui.edit.BulkCancelDialog
 import com.example.pclectmng.occupy.ui.edit.CancelDialog
 import com.example.pclectmng.occupy.ui.edit.EditDialog
+import com.example.pclectmng.occupy.ui.edit.UsageInfoDialog
 import com.example.pclectmng.occupy.ui.export.ExportSheet
 import com.example.pclectmng.occupy.ui.list.ListScreen
 import com.example.pclectmng.occupy.ui.overview.OverviewScreen
@@ -124,6 +125,7 @@ fun MainWindow(s: AppState, onOpen: (Path) -> Unit) {
             Sheet.NewBooking -> BookingSheet(s, rooms)
             Sheet.Export -> ExportSheet(s, rooms)
             is Sheet.Edit -> EditDialog(s, sheet.target, rooms)
+            is Sheet.EditInfo -> UsageInfoDialog(s, sheet.usageId, rooms)
             is Sheet.Cancel -> CancelDialog(s, sheet.target)
             is Sheet.BulkCancel -> BulkCancelDialog(s, sheet.usageIds)
             null -> Unit

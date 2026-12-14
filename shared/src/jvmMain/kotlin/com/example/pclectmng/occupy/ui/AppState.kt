@@ -46,6 +46,7 @@ sealed interface Sheet {
     data object NewBooking : Sheet
     data object Export : Sheet
     data class Edit(val target: PeekTarget) : Sheet
+    data class EditInfo(val usageId: RoomUsageId) : Sheet
     data class Cancel(val target: PeekTarget) : Sheet
     data class BulkCancel(val usageIds: List<RoomUsageId>) : Sheet
 }

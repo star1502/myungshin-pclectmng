@@ -151,14 +151,20 @@ fun Peek(s: AppState, rooms: List<Classroom>, modifier: Modifier) {
         }
         CrDivider()
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (t.occupancyId != null && t.date != null && !u.isCanceled) {
-                CrButton("수정", { s.sheet = Sheet.Edit(t) }, Modifier.weight(1f))
+            // 시간표에서 고른 일정이면 ‘일정 수정’이 앞에 오고, 정보 수정은 더 보기 메뉴로 간다.
+            val canEditSchedule = t.occupancyId != null && t.date != null && !u.isCanceled
+            if (u.isPending && !u.isCanceled) {
+                CrButton("확정", { s.write("‘${u.usageName}’ 사용이 확정됐어요") { confirmUsage(u.id) } }, Modifier.weight(1f), kind = Btn.Primary)
+            }
+            if (canEditSchedule) {
+                CrButton("일정 수정", { s.sheet = Sheet.Edit(t) }, Modifier.weight(1f))
             } else {
-                Spacer(Modifier.weight(1f))
+                CrButton("정보 수정", { s.sheet = Sheet.EditInfo(u.id) }, Modifier.weight(1f))
             }
             if (!u.isCanceled) Box {
                 CrButton(null, { more = true }, icon = Lucide.ellipsis, tooltip = "더 보기")
                 CrMenu(more, { more = false }, Alignment.BottomEnd, offsetY = (-36).dp) {
+                    if (canEditSchedule) CrMenuItem("정보 수정…", { more = false; s.sheet = Sheet.EditInfo(u.id) })
                     if (t.date != null) CrMenuItem("이 날짜 취소…", { more = false; s.sheet = Sheet.Cancel(t) })
                     CrMenuItem("사용 취소…", { more = false; s.sheet = Sheet.Cancel(PeekTarget(u.id)) }, danger = true)
                 }

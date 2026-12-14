@@ -102,6 +102,7 @@ fun ListScreen(s: AppState, rooms: List<Classroom>, conflicts: List<Conflict>) {
     val visibleIds = rows.map { it.usage.id }.toSet()
     val outside = checked - visibleIds
     val cancelable = all.filter { it.usage.id in checked && !it.usage.isCanceled }
+    val confirmable = cancelable.filter { it.usage.isPending }
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -140,6 +141,13 @@ fun ListScreen(s: AppState, rooms: List<Classroom>, conflicts: List<Conflict>) {
                 if (notes.isNotEmpty()) Txt(notes.joinToString(" · "), CrType.table, c.textSecondary)
                 CrButton("선택 해제", { checked = emptySet() }, kind = Btn.Plain, size = BtnSize.Sm)
                 Spacer(Modifier.weight(1f))
+                if (confirmable.isNotEmpty()) {
+                    CrButton(
+                        "확정 (${confirmable.size}건)",
+                        { s.write("사용 ${confirmable.size}건이 확정됐어요") { confirmable.forEach { confirmUsage(it.usage.id) } } },
+                        size = BtnSize.Sm,
+                    )
+                }
                 CrButton(
                     "사용 취소 (${cancelable.size}건)",
                     { s.sheet = Sheet.BulkCancel(cancelable.map { it.usage.id }) },

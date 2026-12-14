@@ -97,6 +97,13 @@ class UiSmokeTest {
             state.go(v)
             render("%02d-%s".format(i + 8, v.name.lowercase()))
         }
+        // 확정 전 예약을 목록에서 열면 ‘확정’·‘정보 수정’ 버튼이 보인다
+        val pending = state.db.semesters().first().let { sem -> state.db.usagesOf(sem.id).first { it.isPending } }
+        state.go(View.List)
+        state.peek = PeekTarget(pending.id)
+        render("16-list-pending-peek")
+        state.sheet = Sheet.EditInfo(pending.id)
+        render("17-usage-info")
     }
 
     @Test
