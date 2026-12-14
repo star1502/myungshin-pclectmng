@@ -5,7 +5,7 @@ import com.example.pclectmng.occupy.db.entity.Classroom
 import com.example.pclectmng.occupy.db.entity.ClassroomProgram
 import com.example.pclectmng.occupy.db.entity.ExceptionType
 import com.example.pclectmng.occupy.db.entity.InstallType
-import com.example.pclectmng.occupy.db.entity.OccupancyException
+import com.example.pclectmng.occupy.db.entity.RoomOccupancyDelta
 import com.example.pclectmng.occupy.db.entity.Program
 import com.example.pclectmng.occupy.db.entity.RoomOccupancy
 import com.example.pclectmng.occupy.db.entity.RoomUsage
@@ -133,7 +133,7 @@ class SqliteConnectorTest {
         val mon = db.occupanciesOf(usageId).single { it.dayOfWeek == DayOfWeek.MONDAY }
         db.transaction {
             // 4/27~5/4 는 302호로(분할 지점에 걸침), 5/18 은 취소(분할 지점 이후)
-            addException(OccupancyException.modify(mon.id, d("2026-04-27"), d("2026-05-04"), newClassroomId = room302.id))
+            addException(RoomOccupancyDelta.modify(mon.id, d("2026-04-27"), d("2026-05-04"), newClassroomId = room302.id))
             cancelOccurrence(mon.id, d("2026-05-18"))
         }
 
@@ -192,7 +192,7 @@ class SqliteConnectorTest {
         // 엔티티 단계 검증: 기간 안에 해당 요일이 없음 / 취소 예외에 변경값
         assertFailsWith<IllegalArgumentException> { rule(DayOfWeek.TUESDAY, room301, "09:00", "10:00", "2026-03-02", "2026-03-02") }
         assertFailsWith<IllegalArgumentException> {
-            OccupancyException(occupancyId = 1, type = ExceptionType.CANCEL,
+            RoomOccupancyDelta(occupancyId = 1, type = ExceptionType.CANCEL,
                 startDate = d("2026-03-02"), endDate = d("2026-03-02"), newClassroomId = room302.id)
         }
         // FK: 존재하지 않는 강의실로는 바꿀 수 없다

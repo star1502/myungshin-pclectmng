@@ -4,9 +4,9 @@ import com.example.pclectmng.occupy.db.entity.Campus
 import com.example.pclectmng.occupy.db.entity.Classroom
 import com.example.pclectmng.occupy.db.entity.ClassroomProgram
 import com.example.pclectmng.occupy.db.entity.Conflict
-import com.example.pclectmng.occupy.db.entity.OccupancyException
+import com.example.pclectmng.occupy.db.entity.RoomOccupancyDelta
 import com.example.pclectmng.occupy.db.entity.Occurrence
-import com.example.pclectmng.occupy.db.entity.OverlapIgnore
+import com.example.pclectmng.occupy.db.entity.SuppressDuplicateOccupancy
 import com.example.pclectmng.occupy.db.entity.Program
 import com.example.pclectmng.occupy.db.entity.RoomOccupancy
 import com.example.pclectmng.occupy.db.entity.RoomUsage
@@ -288,7 +288,7 @@ class SqliteConnector private constructor(private val connection: Connection) : 
             it.toRoomOccupancy()
         }
 
-    fun exceptionsOf(occupancyId: Long): List<OccupancyException> =
+    fun exceptionsOf(occupancyId: Long): List<RoomOccupancyDelta> =
         query("SELECT * FROM occupancy_exception WHERE occupancy_id = ? ORDER BY start_date", occupancyId) {
             it.toOccupancyException()
         }
@@ -320,7 +320,7 @@ class SqliteConnector private constructor(private val connection: Connection) : 
                 require(change.dayOfWeek == null) { "하루치 변경으로는 요일을 옮길 수 없습니다. 그 날짜를 취소하고 새 세부내역을 추가하세요." }
                 requireNoExceptionOn(old, scope.date)
                 insertException(
-                    OccupancyException.modify(
+                    RoomOccupancyDelta.modify(
                         occupancyId = occupancyId,
                         startDate = scope.date,
                         newStartTime = change.startTime,
@@ -336,7 +336,7 @@ class SqliteConnector private constructor(private val connection: Connection) : 
      * 기간 단위 예외를 추가한다 (예: 시험 주간 전체 취소, 공사 기간 동안 다른 강의실 사용).
      * 기간은 세부내역 기간 안이어야 하고, 같은 세부내역의 다른 예외와 겹칠 수 없다(트리거).
      */
-    fun addException(x: OccupancyException, overlapReason: String? = null): SaveResult<Long> {
+    fun addException(x: RoomOccupancyDelta, overlapReason: String? = null): SaveResult<Long> {
         require(x.id == 0L) { "이미 저장된 예외입니다: ${x.id}" }
         return saveCheckingOverlaps(overlapReason) { insertException(x) }
     }
@@ -346,7 +346,7 @@ class SqliteConnector private constructor(private val connection: Connection) : 
         transaction {
             val occupancy = findOccupancy(occupancyId) ?: throw NoSuchElementException("세부내역이 없습니다: $occupancyId")
             requireNoExceptionOn(occupancy, date)
-            insertException(OccupancyException.cancel(occupancyId, date))
+            insertException(RoomOccupancyDelta.cancel(occupancyId, date))
         }
     }
 
@@ -399,7 +399,7 @@ class SqliteConnector private constructor(private val connection: Connection) : 
         )
     }
 
-    private fun insertException(x: OccupancyException): Long = insert(
+    private fun insertException(x: RoomOccupancyDelta): Long = insert(
         """INSERT INTO occupancy_exception (occupancy_id, exception_type, start_date, end_date,
                                             new_start_time, new_end_time, new_classroom_id)
            VALUES (?, ?, ?, ?, ?, ?, ?)""",
@@ -437,7 +437,7 @@ class SqliteConnector private constructor(private val connection: Connection) : 
         ) { it.toConflict() }
 
     /** 두 세부내역의 중복 경고를 사유와 함께 무시한다. */
-    fun ignoreOverlap(ignore: OverlapIgnore) {
+    fun ignoreOverlap(ignore: SuppressDuplicateOccupancy) {
         execute(
             """INSERT INTO overlap_ignore (occupancy_id_1, occupancy_id_2, reason) VALUES (?, ?, ?)
                ON CONFLICT (occupancy_id_1, occupancy_id_2) DO UPDATE SET reason = excluded.reason""",
@@ -445,9 +445,9 @@ class SqliteConnector private constructor(private val connection: Connection) : 
         )
     }
 
-    fun overlapIgnores(): List<OverlapIgnore> =
+    fun overlapIgnores(): List<SuppressDuplicateOccupancy> =
         query("SELECT * FROM overlap_ignore ORDER BY occupancy_id_1, occupancy_id_2") {
-            OverlapIgnore(it.getLong("occupancy_id_1"), it.getLong("occupancy_id_2"), it.getString("reason"))
+            SuppressDuplicateOccupancy(it.getLong("occupancy_id_1"), it.getLong("occupancy_id_2"), it.getString("reason"))
         }
 
     /**
@@ -465,7 +465,7 @@ class SqliteConnector private constructor(private val connection: Connection) : 
                 if (introduced.isNotEmpty()) {
                     if (overlapReason == null) throw OverlapDetected(introduced)
                     introduced.map { it.occupancyId1 to it.occupancyId2 }.distinct().forEach { (a, b) ->
-                        ignoreOverlap(OverlapIgnore(a, b, overlapReason))
+                        ignoreOverlap(SuppressDuplicateOccupancy(a, b, overlapReason))
                     }
                 }
                 SaveResult.Saved(value, introduced)
@@ -665,7 +665,7 @@ private fun ResultSet.toRoomOccupancy() = RoomOccupancy(
     endTime = time("end_time"),
 )
 
-private fun ResultSet.toOccupancyException() = OccupancyException(
+private fun ResultSet.toOccupancyException() = RoomOccupancyDelta(
     id = getLong("id"),
     occupancyId = getLong("occupancy_id"),
     type = enum("exception_type"),

@@ -51,7 +51,7 @@ data class RoomOccupancy(
  *  - [ExceptionType.MODIFY]: 지정한 값(new*)으로 변경. null 인 값은 원래 값을 유지한다.
  * 같은 세부내역의 예외 기간끼리는 겹칠 수 없다(트리거).
  */
-data class OccupancyException(
+data class RoomOccupancyDelta(
     val id: Long = 0,
     /** target_ID */
     val occupancyId: Long,
@@ -78,7 +78,7 @@ data class OccupancyException(
 
     companion object {
         fun cancel(occupancyId: Long, startDate: LocalDate, endDate: LocalDate = startDate) =
-            OccupancyException(occupancyId = occupancyId, type = ExceptionType.CANCEL, startDate = startDate, endDate = endDate)
+            RoomOccupancyDelta(occupancyId = occupancyId, type = ExceptionType.CANCEL, startDate = startDate, endDate = endDate)
 
         fun modify(
             occupancyId: Long,
@@ -87,7 +87,7 @@ data class OccupancyException(
             newStartTime: LocalTime? = null,
             newEndTime: LocalTime? = null,
             newClassroomId: Long? = null,
-        ) = OccupancyException(
+        ) = RoomOccupancyDelta(
             occupancyId = occupancyId,
             type = ExceptionType.MODIFY,
             startDate = startDate,
@@ -96,26 +96,5 @@ data class OccupancyException(
             newEndTime = newEndTime,
             newClassroomId = newClassroomId,
         )
-    }
-}
-
-/**
- * 겹치는 장소사용 무시 Case (overlap_ignore).
- * 같은 쌍이 두 번 저장되지 않도록 항상 occupancyId1 < occupancyId2 이다. [of] 로 만들면 순서를 맞춰 준다.
- */
-data class OverlapIgnore(
-    val occupancyId1: Long,
-    val occupancyId2: Long,
-    /** 사유메모 (필수) */
-    val reason: String,
-) {
-    init {
-        require(occupancyId1 < occupancyId2) { "occupancyId1 < occupancyId2 여야 합니다: $occupancyId1, $occupancyId2" }
-        require(reason.isNotBlank()) { "무시 사유를 입력해야 합니다." }
-    }
-
-    companion object {
-        fun of(occupancyIdA: Long, occupancyIdB: Long, reason: String) =
-            OverlapIgnore(minOf(occupancyIdA, occupancyIdB), maxOf(occupancyIdA, occupancyIdB), reason)
     }
 }

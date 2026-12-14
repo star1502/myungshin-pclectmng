@@ -31,7 +31,7 @@ data class Occurrence(
 
 /**
  * 같은 강의실·같은 날짜에 시간이 겹치는 발생분 쌍 (뷰 v_conflict 의 1행, 읽기 전용).
- * [OverlapIgnore] 로 무시 처리된 쌍은 나오지 않는다. 항상 occupancyId1 < occupancyId2.
+ * [SuppressDuplicateOccupancy] 로 무시 처리된 쌍은 나오지 않는다. 항상 occupancyId1 < occupancyId2.
  */
 data class Conflict(
     val classroomId: Long,

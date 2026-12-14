@@ -34,7 +34,7 @@ import com.example.pclectmng.occupy.db.EditScope
 import com.example.pclectmng.occupy.db.ScheduleChange
 import com.example.pclectmng.occupy.db.entity.Classroom
 import com.example.pclectmng.occupy.db.entity.Conflict
-import com.example.pclectmng.occupy.db.entity.OverlapIgnore
+import com.example.pclectmng.occupy.db.entity.SuppressDuplicateOccupancy
 import com.example.pclectmng.occupy.db.entity.RoomOccupancy
 import com.example.pclectmng.occupy.db.entity.RoomUsage
 
@@ -207,7 +207,7 @@ private fun OpenDetail(s: AppState, rooms: List<Classroom>, p: Pair2, a: RoomOcc
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     CrInput(reason, { reason = it }, Modifier.weight(1f), placeholder = "사유 (예: 기말고사 대체로 이날 자료구조 수업 없음)")
                     CrButton("사유를 쓰고 무시하기", {
-                        s.write("두 일정의 중복이 무시됐어요") { ignoreOverlap(OverlapIgnore.of(p.ids.first, p.ids.second, reason.trim())) }
+                        s.write("두 일정의 중복이 무시됐어요") { ignoreOverlap(SuppressDuplicateOccupancy.of(p.ids.first, p.ids.second, reason.trim())) }
                             ?.let { s.conflictPair = null }
                     }, kind = Btn.Primary, enabled = reason.isNotBlank())
                 }
@@ -247,7 +247,7 @@ private fun Timeline(cf: Conflict, ua: RoomUsage, ub: RoomUsage, overlapMinutes:
 }
 
 @Composable
-private fun IgnoredDetail(s: AppState, ig: OverlapIgnore, ua: RoomUsage?, ub: RoomUsage?) {
+private fun IgnoredDetail(s: AppState, ig: SuppressDuplicateOccupancy, ua: RoomUsage?, ub: RoomUsage?) {
     val c = LocalPalette.current
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Txt("${quoted(ua?.usageName.orEmpty(), "과", "와")} ${quoted(ub?.usageName.orEmpty(), "은", "는")} 겹쳐도 그대로 둬요", CrType.title2)
