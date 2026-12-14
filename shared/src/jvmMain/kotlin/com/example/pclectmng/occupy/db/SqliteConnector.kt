@@ -10,6 +10,7 @@ import com.example.pclectmng.occupy.db.entity.OverlapIgnore
 import com.example.pclectmng.occupy.db.entity.Program
 import com.example.pclectmng.occupy.db.entity.RoomOccupancy
 import com.example.pclectmng.occupy.db.entity.RoomUsage
+import com.example.pclectmng.occupy.db.entity.RoomUsageProgram
 import com.example.pclectmng.occupy.db.entity.Semester
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
@@ -475,6 +476,87 @@ class SqliteConnector private constructor(private val connection: Connection) : 
     }
 
     private class OverlapDetected(val conflicts: List<Conflict>) : RuntimeException(null, null, false, false)
+
+    // =====================================================================
+    //  화면용 목록·수정 (설정 화면, 사용 목록, 전체 현황)
+    // =====================================================================
+
+    fun semesters(): List<Semester> =
+        query("SELECT * FROM semester ORDER BY regular_start_date DESC") { it.toSemester() }
+
+    fun updateSemester(s: Semester) {
+        execute(
+            """UPDATE semester SET name = ?, regular_start_date = ?, regular_end_date = ?, seasonal_start_date = ?,
+                      seasonal_end_date = ?, vacation_start_date = ?, vacation_end_date = ?
+                WHERE id = ?""",
+            s.name, s.regularStartDate, s.regularEndDate, s.seasonalStartDate, s.seasonalEndDate,
+            s.vacationStartDate, s.vacationEndDate, s.id,
+        )
+    }
+
+    /** 사용이 남아 있으면 FK(RESTRICT) 때문에 실패한다. */
+    fun deleteSemester(id: Long) {
+        execute("DELETE FROM semester WHERE id = ?", id)
+    }
+
+    fun updateClassroom(c: Classroom) {
+        execute("UPDATE classroom SET campus = ?, name = ?, capacity = ? WHERE id = ?", c.campus, c.name, c.capacity, c.id)
+    }
+
+    /** 일정이 남아 있으면 FK(RESTRICT) 때문에 실패한다. */
+    fun deleteClassroom(id: Long) {
+        execute("DELETE FROM classroom WHERE id = ?", id)
+    }
+
+    fun programs(): List<Program> = query("SELECT * FROM program ORDER BY name") { Program(it.getLong("id"), it.getString("name")) }
+
+    fun renameProgram(id: Long, name: String) {
+        execute("UPDATE program SET name = ? WHERE id = ?", Program(id, name).name, id)
+    }
+
+    fun deleteProgram(id: Long) {
+        execute("DELETE FROM program WHERE id = ?", id)
+    }
+
+    fun uninstallProgram(classroomId: Long, programId: Long) {
+        execute("DELETE FROM classroom_program WHERE classroom_id = ? AND program_id = ?", classroomId, programId)
+    }
+
+    fun classroomPrograms(): List<ClassroomProgram> = query("SELECT * FROM classroom_program") { it.toClassroomProgram() }
+
+    fun usagePrograms(): List<RoomUsageProgram> =
+        query("SELECT * FROM room_usage_program") { RoomUsageProgram(it.getLong("usage_id"), it.getLong("program_id")) }
+
+    fun allOccupancies(): List<RoomOccupancy> = query("SELECT * FROM room_occupancy ORDER BY id") { it.toRoomOccupancy() }
+
+    /** 모든 강의실의 [from]~[to] 실제 사용분. */
+    fun occurrencesBetween(from: LocalDate, to: LocalDate): List<Occurrence> =
+        query(
+            "SELECT * FROM v_occurrence WHERE occurrence_date BETWEEN ? AND ? ORDER BY occurrence_date, start_time",
+            from, to,
+        ) { it.toOccurrence() }
+
+    fun unignoreOverlap(occupancyIdA: Long, occupancyIdB: Long) {
+        execute(
+            "DELETE FROM overlap_ignore WHERE occupancy_id_1 = ? AND occupancy_id_2 = ?",
+            minOf(occupancyIdA, occupancyIdB), maxOf(occupancyIdA, occupancyIdB),
+        )
+    }
+
+    /** 등록하기 전에 생길 중복을 미리 본다. 아무것도 저장하지 않는다. */
+    fun previewUsageConflicts(usage: RoomUsage, occupancies: List<RoomOccupancy>): List<Conflict> {
+        var found = emptyList<Conflict>()
+        try {
+            transaction {
+                found = (createUsage(usage, occupancies) as? SaveResult.Conflicted)?.conflicts.orEmpty()
+                throw PreviewRollback()
+            }
+        } catch (_: PreviewRollback) {
+        }
+        return found
+    }
+
+    private class PreviewRollback : RuntimeException(null, null, false, false)
 
     // =====================================================================
     //  JDBC 도우미
