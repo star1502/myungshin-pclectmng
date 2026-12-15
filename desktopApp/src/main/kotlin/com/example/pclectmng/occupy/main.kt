@@ -5,6 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -12,6 +15,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.example.pclectmng.occupy.ui.App
 import com.example.pclectmng.occupy.ui.AppState
+import org.jetbrains.skia.Image
 import java.awt.Dimension
 import java.nio.file.Path
 import kotlin.system.exitProcess
@@ -29,6 +33,12 @@ fun main(args: Array<String>) {
         e.printStackTrace()
         exitProcess(1)
     }
+}
+
+/** 창 제목 표시줄·작업 표시줄에 보이는 아이콘. 패키지의 exe/app 아이콘과 같은 그림(scripts/make-icons.sh 가 만든다). */
+private val appIcon: Painter by lazy {
+    val bytes = object {}.javaClass.getResourceAsStream("/app-icon.png")!!.use { it.readAllBytes() }
+    BitmapPainter(Image.makeFromEncoded(bytes).toComposeImageBitmap())
 }
 
 private fun runApp(args: Array<String>) = application {
@@ -57,6 +67,7 @@ private fun runApp(args: Array<String>) = application {
             exitApplication()
         },
         title = "강의실 사용관리" + (app?.let { " — ${it.file.fileName}" } ?: ""),
+        icon = appIcon,
         state = windowState,
         onKeyEvent = { e -> app?.onKey(e, wide = windowState.size.width >= 1280.dp) ?: false },
     ) {

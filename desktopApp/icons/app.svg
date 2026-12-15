@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="_레이어_2" data-name="레이어 2" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024">
+  <defs>
+    <clipPath id="clippath">
+      <rect width="1024" height="1024" fill="none"/>
+    </clipPath>
+  </defs>
+  <g id="_레이어_2-2" data-name="레이어 2">
+    <g clip-path="url(#clippath)">
+      <g>
+        <g>
+          <rect x="78.1" y="-200.29" width="394.39" height="469.86" rx="46.52" ry="46.52" fill="#f2f2f2"/>
+          <rect x="78.1" y="348.59" width="394.39" height="326.82" rx="46.52" ry="46.52" fill="#c6efcd"/>
+          <rect x="111.95" y="382.44" width="213.69" height="58.18" rx="12.67" ry="12.67" fill="#016100"/>
+          <rect x="111.95" y="451.3" width="153.23" height="32.08" rx="8.06" ry="8.06" fill="#016100"/>
+          <g>
+            <rect x="78.1" y="754.43" width="394.39" height="469.86" rx="46.52" ry="46.52" fill="#f2f2f2"/>
+            <rect x="111.95" y="788.28" width="193.6" height="58.18" rx="12.67" ry="12.67" fill="#fa7d00"/>
+            <rect x="111.95" y="857.15" width="86.19" height="32.08" rx="7.33" ry="7.33" fill="#fa7d00"/>
+          </g>
+        </g>
+        <g>
+          <rect x="551.51" width="394.39" height="315.58" rx="46.52" ry="46.52" fill="#ffeb9c"/>
+          <rect x="551.51" y="394.6" width="394.39" height="629.4" rx="46.52" ry="46.52" fill="#f2f2f2"/>
+          <rect x="585.36" y="428.45" width="279.87" height="58.18" rx="12.67" ry="12.67" fill="#fa7d00"/>
+          <rect x="585.36" y="497.32" width="126.83" height="32.08" rx="7.33" ry="7.33" fill="#fa7d00"/>
+          <rect x="585.36" y="33.85" width="163.34" height="58.18" rx="12.67" ry="12.67" fill="#9c5700"/>
+          <rect x="585.36" y="102.72" width="113.95" height="32.08" rx="8.06" ry="8.06" fill="#9c5700"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

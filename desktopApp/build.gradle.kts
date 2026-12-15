@@ -29,10 +29,15 @@ compose.desktop {
             // java.sql 은 sqlite-jdbc, java.prefs 는 최근 파일 목록에 쓴다. 빠지면 run 에서는 되던 앱이 패키지에서만 죽는다.
             modules("java.instrument", "java.prefs", "java.sql", "jdk.unsupported")
 
+            // 아이콘 원본은 icons/app.svg. 바꾼 뒤 scripts/make-icons.sh 로 아래 파일들을 다시 만든다.
             windows {
-                // 아이콘 파일을 두면 exe 아이콘으로 쓰고, 없으면 Java 기본 아이콘
-                val icon = project.file("icons/app.ico")
-                if (icon.exists()) iconFile.set(icon)
+                iconFile.set(project.file("icons/app.ico"))
+            }
+            macOS {
+                iconFile.set(project.file("icons/app.icns"))
+            }
+            linux {
+                iconFile.set(project.file("icons/app.png"))
             }
         }
     }
