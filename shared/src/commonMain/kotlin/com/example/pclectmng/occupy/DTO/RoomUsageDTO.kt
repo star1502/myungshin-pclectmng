@@ -14,7 +14,7 @@ import kotlinx.datetime.LocalDate
  */
 data class RoomUsageDTO(
     val id: RoomUsageId = RoomUsageId(0),
-    /** 정규수업/정규수업이외/시험대여/외부대여 */
+    /** 정규수업/정규수업이외/시험대여/외부대여/사용블락 */
     val usageType: UsageType,
     val isPending: Boolean = false,
     val semesterId: SemesterId,

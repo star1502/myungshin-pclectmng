@@ -83,7 +83,8 @@ CREATE TABLE room_usage (
                      'REGULAR_CLASS',      -- 정규수업
                      'NON_REGULAR_CLASS',  -- 정규수업 이외
                      'EXAM_RENTAL',        -- 시험대여
-                     'EXTERNAL_RENTAL'     -- 외부대여
+                     'EXTERNAL_RENTAL',    -- 외부대여
+                     'BLOCK'               -- 사용 블락 (대여불가 기간 등)
                  )),
     is_pending   INTEGER NOT NULL DEFAULT 0 CHECK (is_pending IN (0, 1)),
     semester_id  INTEGER NOT NULL REFERENCES semester (id) ON DELETE RESTRICT,
@@ -373,4 +374,4 @@ SELECT a.classroom_id,
                       AND i.occupancy_id_2 = b.occupancy_id);
 
 
-PRAGMA user_version = 2;
+PRAGMA user_version = 3;

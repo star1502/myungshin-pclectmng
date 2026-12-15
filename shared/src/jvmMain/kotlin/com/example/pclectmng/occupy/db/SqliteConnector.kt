@@ -107,7 +107,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     companion object {
-        const val SCHEMA_VERSION = 2
+        const val SCHEMA_VERSION = 3
         private const val SCHEMA_RESOURCE = "/db/schema.sql"
 
         /** 파일 DB 를 연다. 파일이 없으면 만들고 스키마를 생성한다. */
@@ -167,10 +167,29 @@ class SqliteConnector private constructor(private val connection: Connection, fi
             version == SCHEMA_VERSION -> Unit
             version == 0 -> transaction { runScript(SCHEMA_RESOURCE) }
             // 이전 버전 DB 는 /db/migrate_<다음 버전>.sql 을 차례로 실행해 올린다. 각 스크립트가 user_version 을 올린다.
-            version in 1 until SCHEMA_VERSION -> transaction {
-                for (next in version + 1..SCHEMA_VERSION) runScript("/db/migrate_$next.sql")
+            // 테이블을 새로 만들어 옮기는 스크립트가 있으므로 외래 키를 끈 채로 실행하고, 커밋 전에 참조가 맞는지 확인한다.
+            version in 1 until SCHEMA_VERSION -> withoutForeignKeys {
+                transaction {
+                    for (next in version + 1..SCHEMA_VERSION) runScript("/db/migrate_$next.sql")
+                    val broken = query("PRAGMA foreign_key_check") { it.getString("table") }.distinct()
+                    check(broken.isEmpty()) { "DB 를 새 버전으로 올린 뒤 외래 키가 맞지 않습니다: $broken" }
+                }
             }
             else -> error("지원하지 않는 DB 스키마 버전입니다: $version (앱: $SCHEMA_VERSION)")
+        }
+    }
+
+    /**
+     * 외래 키를 끈 채로 [block] 을 실행하고 다시 켠다.
+     * SQLite 는 트랜잭션 안에서 foreign_keys 를 바꿀 수 없으므로 트랜잭션 밖에서 불러야 한다.
+     */
+    private fun <T> withoutForeignKeys(block: () -> T): T {
+        check(connection.autoCommit) { "트랜잭션 안에서는 외래 키를 끌 수 없습니다." }
+        connection.createStatement().use { it.execute("PRAGMA foreign_keys = OFF") }
+        try {
+            return block()
+        } finally {
+            connection.createStatement().use { it.execute("PRAGMA foreign_keys = ON") }
         }
     }
 

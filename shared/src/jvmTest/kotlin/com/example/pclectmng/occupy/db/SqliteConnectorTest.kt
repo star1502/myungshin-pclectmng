@@ -13,6 +13,7 @@ import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
 import com.example.pclectmng.occupy.db.entity.RoomUsageEntity
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.db.entity.SemesterEntity
+import com.example.pclectmng.occupy.db.entity.SemesterId
 import com.example.pclectmng.occupy.db.entity.UsageType
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -308,6 +309,73 @@ class SqliteConnectorTest {
                 val views = st.executeQuery("SELECT name FROM sqlite_master WHERE type = 'view' ORDER BY name")
                     .use { rs -> buildList { while (rs.next()) add(rs.getString(1)) } }
                 assertEquals(listOf("v_conflict", "v_effective_occupancy"), views)
+            }
+        }
+        file.toFile().delete()
+        dir.toFile().delete()
+    }
+
+    @Test
+    fun schemaVersion2DatabaseGetsBlockTypeAndKeepsData() {
+        val dir = Files.createTempDirectory("pclectmng")
+        val file = dir.resolve("v2.db")
+        val url = "jdbc:sqlite:${file.toAbsolutePath()}"
+        data class Snapshot(val occurrences: Any, val ignores: Any, val programs: Any, val exceptions: Any)
+        fun SqliteConnector.snapshot() = Snapshot(
+            effectiveOccupanciesBetween(d("2026-03-01"), d("2026-06-30")), overlapIgnores(), usagePrograms(), allExceptions(),
+        )
+
+        // 스키마 3 으로 만들고 사용·세부내역·예외·필요한 프로그램·중복 무시를 넣는다.
+        val before = SqliteConnector.open(file).use { f ->
+            val sem = f.insertSemester(semester.copy(id = SemesterId(0)))
+            val room = f.insertClassroom(ClassroomEntity(campus = Campus.CAMPUS_1, name = "301", capacity = 40))
+            val prog = f.insertProgram(ProgramEntity(name = "Python"))
+            fun u(name: String) = usage(name).copy(semesterId = sem.id)
+            val a = assertIs<SaveResult.Saved<RoomUsageId>>(
+                f.createUsage(u("데이터베이스"), listOf(rule(DayOfWeek.MONDAY, room, "09:00", "12:00")), setOf(prog.id)),
+            ).value
+            assertIs<SaveResult.Saved<RoomUsageId>>(
+                f.createUsage(u("특강"), listOf(rule(DayOfWeek.MONDAY, room, "11:00", "13:00")), overlapReason = "합반"),
+            )
+            f.cancelOccurrence(f.occupanciesOf(a).single().id, d("2026-03-09"))
+            f.snapshot()
+        }
+        // 스키마 2 로 되돌린다: room_usage 의 CHECK 에서 'BLOCK' 을 빼고 user_version = 2.
+        DriverManager.getConnection(url).use { c ->
+            c.createStatement().use {
+                it.execute("PRAGMA writable_schema = ON")
+                it.executeUpdate("UPDATE sqlite_schema SET sql = replace(sql, '''BLOCK''', '''EXTERNAL_RENTAL''') WHERE type = 'table' AND name = 'room_usage'")
+                it.execute("PRAGMA writable_schema = OFF")
+                it.execute("PRAGMA user_version = 2")
+            }
+        }
+        DriverManager.getConnection(url).use { c ->
+            val e = assertFailsWith<SQLException> {
+                c.createStatement().use { it.executeUpdate("UPDATE room_usage SET usage_type = 'BLOCK'") }
+            }
+            assertTrue("CHECK" in e.message.orEmpty(), "스키마 2 에서는 BLOCK 이 거부되어야 합니다: ${e.message}")
+        }
+
+        SqliteConnector.open(file).use { f ->
+            assertEquals(before, f.snapshot(), "올린 뒤에도 사용·예외·중복 무시·프로그램이 그대로여야 합니다")
+            val sem = f.semesters().single()
+            val room = f.classrooms().single()
+            assertIs<SaveResult.Saved<RoomUsageId>>(
+                f.createUsage(
+                    usage("[대여불가] 입학시험", start = "2026-03-02", end = "2026-03-02", type = UsageType.BLOCK).copy(semesterId = sem.id),
+                    listOf(rule(DayOfWeek.MONDAY, room, "13:00", "22:00", start = "2026-03-02", end = "2026-03-02")),
+                ),
+            )
+            assertEquals(UsageType.BLOCK, f.effectiveOccupancies(room.id, d("2026-03-02"), d("2026-03-02")).last().usageType)
+            // 외래 키가 다시 켜졌다: 없는 사용을 가리키는 세부내역은 거부된다.
+            assertFailsWith<SQLException> {
+                f.createUsage(usage("없는 학기").copy(semesterId = SemesterId(999)), listOf(rule(DayOfWeek.TUESDAY, room, "09:00", "10:00")))
+            }
+        }
+        DriverManager.getConnection(url).use { c ->
+            c.createStatement().use { st ->
+                assertEquals(SqliteConnector.SCHEMA_VERSION, st.executeQuery("PRAGMA user_version").use { it.getInt(1) })
+                assertEquals("ok", st.executeQuery("PRAGMA integrity_check").use { it.getString(1) })
             }
         }
         file.toFile().delete()
