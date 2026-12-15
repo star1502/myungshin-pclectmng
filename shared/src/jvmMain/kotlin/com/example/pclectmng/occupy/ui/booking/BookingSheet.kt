@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,6 +25,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -50,6 +53,7 @@ import com.example.pclectmng.occupy.ui.common.ConflictCard
 import com.example.pclectmng.occupy.ui.common.CrBannerText
 import com.example.pclectmng.occupy.ui.common.CrButton
 import com.example.pclectmng.occupy.ui.common.CrCheckbox
+import com.example.pclectmng.occupy.ui.common.CrDialog
 import com.example.pclectmng.occupy.ui.common.CrChip
 import com.example.pclectmng.occupy.ui.common.CrDivider
 import com.example.pclectmng.occupy.ui.common.CrField
@@ -63,6 +67,7 @@ import com.example.pclectmng.occupy.ui.common.CrSelect
 import com.example.pclectmng.occupy.ui.common.CrType
 import com.example.pclectmng.occupy.ui.common.CrWeekdays
 import com.example.pclectmng.occupy.ui.common.HelpText
+import com.example.pclectmng.occupy.ui.common.Ic
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.SectionTitle
@@ -82,9 +87,9 @@ import com.example.pclectmng.occupy.ui.common.quoted
 import com.example.pclectmng.occupy.ui.common.semesterOf
 import com.example.pclectmng.occupy.ui.common.short
 import com.example.pclectmng.occupy.ui.common.termLabel
+import com.example.pclectmng.occupy.ui.common.timeRange
 import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.ui.common.today
-import com.example.pclectmng.occupy.ui.common.withJosa
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -131,52 +136,53 @@ fun BookingSheet(s: AppState, rooms: List<ClassroomDTO>) {
     // ---- 입력 → 일정 목록 + 고칠 곳 ----
     val problems = mutableListOf<String>()
     val occupancies = mutableListOf<RoomOccupancyDTO>()
-    fun add(day: DayOfWeek, a: LocalDate, b: LocalDate, room: ClassroomId, st: kotlinx.datetime.LocalTime, et: kotlinx.datetime.LocalTime) {
+    val occupancyLabels = mutableListOf<String>()
+    fun add(day: DayOfWeek, a: LocalDate, b: LocalDate, room: ClassroomId, st: kotlinx.datetime.LocalTime, et: kotlinx.datetime.LocalTime, label: String) {
         runCatching { RoomOccupancyDTO(usageId = RoomUsageId(0), dayOfWeek = day, startDate = a, endDate = b, classroomId = room, startTime = st, endTime = et, deltas = emptyList()) }
-            .onSuccess { occupancies += it }.onFailure { problems += it.message.orEmpty() }
+            .onSuccess { occupancies += it; occupancyLabels += label }.onFailure { problems += it.message.orEmpty() }
     }
     if (mode == 0) {
         val f = parseDate(from)
         val t = parseDate(to)
         when {
-            f == null || t == null -> problems += "기간을 2026. 9. 1. 꼴로 써 주세요."
-            f > t -> problems += "기간의 끝을 시작(${f.short()}) 뒤로 정해 주세요."
+            f == null || t == null -> problems += "기간은 2026. 9. 1. 꼴로 입력 필요."
+            f > t -> problems += "기간의 끝은 시작(${f.short()}) 이후여야 함."
         }
         rules.forEachIndexed { i, r ->
             val st = parseTime(r.start)
             val et = parseTime(r.end)
             when {
-                r.days.isEmpty() -> problems += "일정 ${i + 1}의 요일을 골라 주세요."
-                st == null || et == null -> problems += "일정 ${i + 1}의 시간을 10:30 꼴로 써 주세요."
-                st >= et -> problems += "일정 ${i + 1}의 종료 시간을 시작 시간(${st.hm()}) 뒤로 정해 주세요."
-                r.rooms.isEmpty() -> problems += "일정 ${i + 1}의 강의실을 골라 주세요."
+                r.days.isEmpty() -> problems += "일정 ${i + 1}의 요일을 하나 이상 선택 필요."
+                st == null || et == null -> problems += "일정 ${i + 1}의 시간은 10:30 꼴로 입력 필요."
+                st >= et -> problems += "일정 ${i + 1}의 종료 시간은 시작 시간(${st.hm()}) 이후여야 함."
+                r.rooms.isEmpty() -> problems += "일정 ${i + 1}의 강의실 선택 필요."
                 f != null && t != null && f <= t -> r.days.sorted().forEach { d ->
-                    if (firstOnOrAfter(f, d) > t) problems += "${period(f, t)}에는 ${dayName(d)}요일이 없어요. 기간을 늘리거나 요일을 바꿔 주세요."
-                    else r.rooms.forEach { room -> add(d, f, t, room, st, et) }
+                    if (firstOnOrAfter(f, d) > t) problems += "${period(f, t)}에 ${dayName(d)}요일 없음. 기간을 늘리거나 요일 변경 필요."
+                    else r.rooms.forEach { room -> add(d, f, t, room, st, et, "일정 ${i + 1}") }
                 }
             }
         }
     } else {
-        if (picked.isEmpty()) problems += "달력에서 날짜를 골라 주세요."
+        if (picked.isEmpty()) problems += "달력에서 날짜 선택 필요."
         picked.sorted().forEach { d ->
             val dd = perDate[d] ?: defaults
             val st = parseTime(dd.start)
             val et = parseTime(dd.end)
             when {
-                st == null || et == null -> problems += "${d.label()}의 시간을 10:30 꼴로 써 주세요."
-                st >= et -> problems += "${d.label()}의 종료 시간을 시작 시간(${st.hm()}) 뒤로 정해 주세요."
-                dd.room == null -> problems += "${d.label()}의 강의실을 골라 주세요."
-                else -> add(d.dayOfWeek, d, d, dd.room, st, et)
+                st == null || et == null -> problems += "${d.label()}의 시간은 10:30 꼴로 입력 필요."
+                st >= et -> problems += "${d.label()}의 종료 시간은 시작 시간(${st.hm()}) 이후여야 함."
+                dd.room == null -> problems += "${d.label()}의 강의실 선택 필요."
+                else -> add(d.dayOfWeek, d, d, dd.room, st, et, d.label())
             }
         }
     }
     val start = occupancies.minOfOrNull { it.startDate }
     val end = occupancies.maxOfOrNull { it.endDate }
     val semester = start?.let { semesterOf(semesters, it) } ?: current
-    if (semester == null) problems += "학기가 없어요. 설정의 ‘학기’에서 학기를 먼저 만들어 주세요."
-    if (name.isBlank()) problems += "사용 이름을 써 주세요."
-    if ((headcount.toIntOrNull() ?: 0) <= 0) problems += "사용 인원을 숫자로 써 주세요."
-    if (user.isBlank()) problems += "사용자를 써 주세요."
+    if (semester == null) problems += "학기 없음. 설정의 ‘학기’에서 학기 추가 필요."
+    if (name.isBlank()) problems += "사용 이름 입력 필요."
+    if ((headcount.toIntOrNull() ?: 0) <= 0) problems += "사용 인원은 숫자로 입력 필요."
+    if (user.isBlank()) problems += "사용자 입력 필요."
 
     val total = occupancies.sumOf { it.occurrenceDates().count() }
     val conflicts: List<ConflictDTO> = remember(occupancies.toList(), semester?.id, type, pending, s.revision) {
@@ -194,20 +200,32 @@ fun BookingSheet(s: AppState, rooms: List<ClassroomDTO>) {
     val people = headcount.toIntOrNull() ?: 0
     val usedRooms = occupancies.map { it.classroomId }.distinct().mapNotNull { id -> rooms.firstOrNull { it.id == id } }
     val notes = buildList {
-        usedRooms.filter { people > it.capacity }.forEach { add("사용 인원이 ${it.name} 정원 ${it.capacity}석보다 ${people - it.capacity}명 많아요.") }
+        usedRooms.filter { people > it.capacity }.forEach { add("사용 인원이 ${it.name} 정원 ${it.capacity}석보다 ${people - it.capacity}명 많음.") }
         usedRooms.forEach { r ->
             required.filter { pid -> r.programs.none { it.id == pid } }.forEach { pid ->
-                add("${r.name}에 ${withJosa(programs.first { it.id == pid }.name, "이", "가")} 없어요.")
+                add("${r.name}에 ${programs.first { it.id == pid }.name} 없음.")
             }
         }
         if (type == UsageType.REGULAR_CLASS && semester != null && start != null && end != null &&
             (start < semester.regularStartDate || end > semester.regularEndDate)
-        ) add("정규수업이 정규학기(${period(semester.regularStartDate, semester.regularEndDate)}) 밖으로 나가요.")
+        ) add("정규수업이 정규학기(${period(semester.regularStartDate, semester.regularEndDate)}) 밖으로 나감.")
     }
-    val canSave = problems.isEmpty() && (conflicts.isEmpty() || reason.isNotBlank())
+    // 입력 오류는 등록 버튼을 끄고, 중복은 등록을 누를 때 '처리하지 않은 중복' 경고 창으로 사유를 받는다.
+    val canSave = problems.isEmpty()
+    var warn by remember { mutableStateOf(false) }
+
+    /** 미리 본 중복에서 새 일정 쪽의 이름표 ('일정 2', '12월 28일 (월)') */
+    fun newSide(cf: ConflictDTO, other: RoomUsageDTO?): List<String> = listOfNotNull(
+        (cf.startTime1 to cf.endTime1).takeIf { other == null || cf.usageId1 != other.id },
+        (cf.startTime2 to cf.endTime2).takeIf { other == null || cf.usageId2 != other.id },
+    ).mapNotNull { (st, et) ->
+        occupancies.indexOfFirst { it.classroomId == cf.classroomId && it.occursOn(cf.date) && it.startTime == st && it.endTime == et }
+            .takeIf { it >= 0 }?.let { occupancyLabels[it] }
+    }.distinct()
 
     fun register() {
         if (!canSave || semester == null || start == null || end == null) return
+        if (conflicts.isNotEmpty() && reason.isBlank()) return
         val usage = RoomUsageDTO(
             usageType = type, isPending = pending, semesterId = semester.id, appliedOn = today(),
             headcount = people, usageName = name.trim(), userName = user.trim(),
@@ -224,11 +242,16 @@ fun BookingSheet(s: AppState, rooms: List<ClassroomDTO>) {
         }
     }
 
+    fun submit() {
+        if (!canSave) return
+        if (conflicts.isNotEmpty()) warn = true else register()
+    }
+
     CrModal(
         1120.dp,
         Modifier.onPreviewKeyEvent { e ->
             if (e.type == KeyEventType.KeyDown && e.key == Key.Enter && (e.isCtrlPressed || e.isMetaPressed)) {
-                register()
+                submit()
                 true
             } else false
         },
@@ -332,35 +355,110 @@ fun BookingSheet(s: AppState, rooms: List<ClassroomDTO>) {
                 if (conflicts.isNotEmpty()) {
                     Txt("확인할 중복 · ${conflictOthers.size}", CrType.caption, c.textSecondary)
                     conflictOthers.forEach { (other, list) ->
-                        val title = if (other == null) "새 일정끼리 ${list.size}회 겹쳐요"
-                        else "이 사용이 ${quoted(other.usageName, "과", "와")} ${list.map { it.date }.distinct().size}회 겹쳐요"
+                        val title = if (other == null) "새 일정끼리 ${list.size}회 겹침"
+                        else "이 사용이 ${quoted(other.usageName, "과", "와")} ${list.map { it.date }.distinct().size}회 겹침"
                         ConflictCard(title) {
                             Txt(list.map { it.date }.distinct().sorted().take(4).joinToString(", ") { it.short() }, CrType.table.tnum())
                             other?.let { Txt("${kindOf(it.usageType, it.isPending).tag} · ${listOfNotNull(it.userName, it.department).joinToString(" · ")}", CrType.table, c.textSecondary) }
+                            CrButton("사유 입력 후 무시", { if (canSave) warn = true }, kind = Btn.Plain, size = BtnSize.Sm, enabled = canSave)
                         }
                     }
-                    CrField("사유를 쓰고 그대로 두기", help = "사유를 쓰면 등록 버튼이 켜지고, 사유는 중복 기록으로 남아요.") {
-                        CrInput(reason, { reason = it }, Modifier.fillMaxWidth(), placeholder = "예: 담당 교수 협의 완료")
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Ic(Lucide.check, c.textLink)
+                        Txt("중복 없음", CrType.tableStrong)
                     }
-                } else if (problems.isEmpty()) {
-                    CrBannerText(Tone.Info, "겹치는 사용이 없어요.")
                 }
                 if (notes.isNotEmpty()) {
                     Txt("알아 두세요 · ${notes.size}", CrType.caption, c.textSecondary)
                     notes.forEach { CrBannerText(Tone.Warning, it) }
-                    Txt("‘알아 두세요’ 항목이 있어도 등록할 수 있어요.", CrType.caption, c.textSecondary)
+                    Txt("‘알아 두세요’ 항목은 등록을 막지 않아요. 처리하지 않은 중복이 남아 있으면 등록을 누를 때 경고 창이 한 번 더 떠요.", CrType.caption, c.textSecondary)
                 }
             }
         }
         CrDivider()
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
-                problems.isNotEmpty() -> HelpText("고칠 곳 ${problems.distinct().size}군데를 고치면 등록 버튼이 켜져요", c.danger, Lucide.circleAlert)
-                conflicts.isNotEmpty() && reason.isBlank() -> HelpText("중복에 사유를 쓰면 등록 버튼이 켜져요", c.warningText, Lucide.triangleAlert)
+                problems.isNotEmpty() -> HelpText("고칠 곳 ${problems.distinct().size}곳 수정 필요", c.danger, Lucide.circleAlert)
+                conflicts.isNotEmpty() -> HelpText("처리하지 않은 중복 ${conflictOthers.size}건", c.warningText, Lucide.triangleAlert)
             }
             Spacer(Modifier.weight(1f))
             CrButton("닫기", { s.sheet = null }, size = BtnSize.Lg)
-            CrButton("${total}회 등록", { register() }, kind = Btn.Primary, size = BtnSize.Lg, enabled = canSave)
+            CrButton("${total}회 등록", { submit() }, kind = Btn.Primary, size = BtnSize.Lg, enabled = canSave)
+        }
+    }
+
+    // 처리하지 않은 중복 경고 — 시트 위에 뜨는 유일한 대화상자
+    if (warn && conflicts.isNotEmpty()) {
+        val pairs = conflictOthers.entries.map { (other, list) ->
+            val first = list.minBy { it.date }
+            val labels = list.flatMap { newSide(it, other) }.distinct().joinToString(", ").ifEmpty { "새 일정" }
+            val (os, oe) = when {
+                other == null || first.usageId1 == other.id -> first.startTime1 to first.endTime1
+                else -> first.startTime2 to first.endTime2
+            }
+            val roomName = rooms.firstOrNull { it.id == first.classroomId }?.name.orEmpty()
+            val title = if (other == null) "$labels · 새 일정끼리" else "$labels  ↔  ‘${other.usageName}’ ${kindOf(other.usageType, other.isPending).tag}"
+            title to "$roomName · ${first.date.label()} ${timeRange(os, oe)} · ${list.map { it.date }.distinct().size}회"
+        }
+        UnresolvedConflictsDialog(pairs, total, reason, { reason = it }, onBack = { warn = false }, onRegister = { register() })
+    }
+}
+
+/**
+ * 처리하지 않은 중복 경고 (디자인 ‘NewBookingWarn’). 중복이 남은 채 등록을 누르면 시트 위에 뜬다.
+ * [pairs] 는 중복 쌍마다 (제목 줄, 강의실·날짜·시간 줄). 사유를 입력해야 등록할 수 있고, 그 사유는 남은 중복 모두에 기록된다.
+ */
+@Composable
+internal fun UnresolvedConflictsDialog(
+    pairs: List<Pair<String, String>>,
+    total: Int,
+    reason: String,
+    onReason: (String) -> Unit,
+    onBack: () -> Unit,
+    onRegister: () -> Unit,
+) {
+    val c = LocalPalette.current
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val shown = pairs.take(3)
+    CrDialog(
+        title = "처리하지 않은 중복 ${pairs.size}건",
+        subtitle = "이대로 등록하면 아래 ${if (pairs.size == 1) "두 사용이" else "사용들이"} 같은 강의실·같은 시간에 함께 남음.",
+        warning = true,
+        modifier = Modifier.onPreviewKeyEvent { e ->
+            when {
+                e.type != KeyEventType.KeyDown -> false
+                e.key == Key.Escape -> { onBack(); true }
+                e.key == Key.Enter -> { if (reason.isNotBlank()) onRegister(); true }
+                else -> false
+            }
+        },
+        footer = {
+            CrButton("돌아가기", onBack)
+            CrButton("무시하고 ${total}회 등록", onRegister, kind = Btn.Primary, enabled = reason.isNotBlank())
+        },
+    ) {
+        shown.forEach { (title, sub) ->
+            Column(
+                Modifier.fillMaxWidth().background(c.warningTint, RoundedCornerShape(8.dp))
+                    .border(1.dp, c.warningStrong, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Txt(title, CrType.tableStrong)
+                Txt(sub, CrType.table.tnum(), c.textSecondary)
+            }
+        }
+        if (pairs.size > shown.size) Txt("외 ${pairs.size - shown.size}건", CrType.table, c.textSecondary)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Txt("무시 사유", CrType.tableStrong)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("담당 교수 협의 완료", "해당 날짜 휴강", "같은 시험 분반", "합반 수업").forEach { preset ->
+                    CrChip(preset, reason.startsWith(preset), { onReason(preset) })
+                }
+            }
+            CrInput(reason, onReason, Modifier.fillMaxWidth().focusRequester(focus), placeholder = "예: 담당 교수 협의 완료 — 1월 8일 수업 휴강")
+            HelpText("사유는 ‘무시한 중복’ 목록과 두 사용의 상세에 기록됨. 사유 입력 전에는 등록 불가.", c.textSecondary)
         }
     }
 }
