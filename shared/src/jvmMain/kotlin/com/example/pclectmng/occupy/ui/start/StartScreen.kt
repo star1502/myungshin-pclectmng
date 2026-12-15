@@ -91,7 +91,7 @@ private fun RecentRow(path: Path, primary: Boolean, onOpen: () -> Unit, onForget
                 val modified = Files.getLastModifiedTime(path).toInstant().atZone(ZoneId.systemDefault())
                 Txt("${path.parent} · ${modified.format(DateTimeFormatter.ofPattern("M월 d일 HH:mm"))}에 저장됨", CrType.caption, c.textSecondary, maxLines = 1)
             } else {
-                HelpText("이 파일이 원래 위치에 없어요. 파일이 옮겨졌거나 이름이 바뀌었을 수 있어요.", c.warningText, Lucide.triangleAlert)
+                HelpText("이 파일이 원래 위치에 없음. 파일이 옮겨졌거나 이름이 바뀌었을 가능성 있음.", c.warningText, Lucide.triangleAlert)
             }
         }
         if (exists) CrButton("열기", onOpen, kind = if (primary) Btn.Primary else Btn.Secondary, size = BtnSize.Sm)

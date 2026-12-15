@@ -120,7 +120,7 @@ fun ProgramsScreen(s: AppState, rooms: List<ClassroomDTO>) {
                                 val missing = usedRooms.filter { r -> ins.none { it.classroomId == r } }
                                 Column {
                                     Txt("${u.usageName} · ${usedRooms.mapNotNull { r -> rooms.firstOrNull { it.id == r }?.name }.joinToString(", ")}", CrType.table)
-                                    if (missing.isNotEmpty()) HelpText("${missing.mapNotNull { r -> rooms.firstOrNull { it.id == r }?.name }.joinToString(", ")}에 이 프로그램이 없어요", c.warningText, Lucide.triangleAlert)
+                                    if (missing.isNotEmpty()) HelpText("${missing.mapNotNull { r -> rooms.firstOrNull { it.id == r }?.name }.joinToString(", ")}에 이 프로그램 없음", c.warningText, Lucide.triangleAlert)
                                 }
                             }
                         }
@@ -153,7 +153,7 @@ fun ProgramsScreen(s: AppState, rooms: List<ClassroomDTO>) {
         }) {
             CrInput(value, { newName = it }, Modifier.fillMaxWidth(), placeholder = "예: Python 3.12")
             val similar = programs.filter { value.isNotBlank() && (it.name.contains(value.trim(), true) || value.trim().contains(it.name, true)) }
-            if (similar.isNotEmpty()) HelpText("비슷한 이름이 있어요: ${similar.joinToString(", ") { it.name }}", c.warningText, Lucide.triangleAlert)
+            if (similar.isNotEmpty()) HelpText("비슷한 이름 있음: ${similar.joinToString(", ") { it.name }}", c.warningText, Lucide.triangleAlert)
         }
     }
 }

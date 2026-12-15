@@ -144,7 +144,7 @@ fun ExportSheet(s: AppState, rooms: List<ClassroomDTO>) {
                     SectionTitle("형식", "PNG 그림 · A4 가로")
                     CrCheckbox(mono, { mono = !mono }, "흑백 프린터용 색으로 바꾸기")
                     CrCheckbox(withContact, { withContact = !withContact }, "사용자 연락처 넣기")
-                    if (withContact) HelpText("문에 붙일 표라면 연락처를 빼 두세요. 개인정보예요.", c.warningText, Lucide.triangleAlert)
+                    if (withContact) HelpText("연락처는 개인정보라 문에 붙일 표에서는 빼야 함.", c.warningText, Lucide.triangleAlert)
                 }
             }
             Column(
@@ -186,7 +186,7 @@ fun ExportSheet(s: AppState, rooms: List<ClassroomDTO>) {
                 }.onSuccess {
                     s.toast = "주간표 ${pages.size}장이 저장됐어요"
                     s.sheet = null
-                }.onFailure { s.error = "주간표가 저장되지 않았어요. 저장할 폴더를 다시 골라 주세요. (${it.message})" }
+                }.onFailure { s.error = "주간표 저장 안 됨. 저장할 폴더 다시 선택 필요. (${it.message})" }
             }, kind = Btn.Primary, enabled = pages.isNotEmpty())
         }
     }

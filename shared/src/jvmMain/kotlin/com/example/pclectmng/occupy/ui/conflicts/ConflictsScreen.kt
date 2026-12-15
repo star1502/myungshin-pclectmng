@@ -189,8 +189,8 @@ private fun OpenDetail(s: AppState, rooms: List<ClassroomDTO>, p: Pair2, a: Room
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Txt("${room?.name.orEmpty()} · ${date.label()}", CrType.caption, c.textSecondary)
-            Txt("${quoted(ua.usageName, "과", "와")} ${quoted(ub.usageName, "이", "가")} 겹쳐요", CrType.title2)
-            Txt("두 일정이 ${p.dates.size}회 겹쳐요: ${p.dates.take(5).joinToString(", ") { it.date.short() }}" + if (p.dates.size > 5) " 외 ${p.dates.size - 5}회" else "", CrType.body, c.textSecondary)
+            Txt("${quoted(ua.usageName, "과", "와")} ${quoted(ub.usageName, "이", "가")} 겹침", CrType.title2)
+            Txt("두 일정이 ${p.dates.size}회 겹침: ${p.dates.take(5).joinToString(", ") { it.date.short() }}" + if (p.dates.size > 5) " 외 ${p.dates.size - 5}회" else "", CrType.body, c.textSecondary)
         }
         Timeline(first, ua, ub, overlapMinutes)
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -230,7 +230,7 @@ private fun OpenDetail(s: AppState, rooms: List<ClassroomDTO>, p: Pair2, a: Room
         CrPanel(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Txt("두 일정을 모두 그대로 두기", CrType.title3)
+                    Txt("사유 입력 후 무시", CrType.title3)
                     Txt("사유를 남기면 이 두 일정에는 경고가 다시 뜨지 않아요. 사유는 기록으로 남아 다음 사람이 봐요.", CrType.table, c.textSecondary)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -240,7 +240,7 @@ private fun OpenDetail(s: AppState, rooms: List<ClassroomDTO>, p: Pair2, a: Room
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     CrInput(reason, { reason = it }, Modifier.weight(1f), placeholder = "사유 (예: 기말고사 대체로 이날 자료구조 수업 없음)")
-                    CrButton("사유를 쓰고 무시하기", {
+                    CrButton("무시", {
                         s.write("두 일정의 중복이 무시됐어요") { ignoreOverlap(SuppressDuplicateOccupancyDTO.of(p.ids.first, p.ids.second, reason.trim())) }
                             ?.let { s.conflictPair = null }
                     }, kind = Btn.Primary, enabled = reason.isNotBlank())

@@ -84,9 +84,9 @@ fun EditDialog(s: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
     val st = parseTime(start)
     val et = parseTime(end)
     val timeError = when {
-        st == null -> "시작 시간을 10:30 꼴로 써 주세요."
-        et == null -> "종료 시간을 10:30 꼴로 써 주세요."
-        st >= et -> "종료 시간을 시작 시간(${st.hm()}) 뒤로 정해 주세요."
+        st == null -> "시작 시간은 10:30 꼴로 입력 필요."
+        et == null -> "종료 시간은 10:30 꼴로 입력 필요."
+        st >= et -> "종료 시간은 시작 시간(${st.hm()}) 이후여야 함."
         else -> null
     }
     val room = rooms.first { it.id == roomId }
@@ -101,7 +101,7 @@ fun EditDialog(s: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
             Spacer(Modifier.weight(1f))
             CrButton("닫기", { s.sheet = null })
             CrButton(
-                if (conflicts.isEmpty()) "바꾸기" else "사유를 쓰고 바꾸기",
+                if (conflicts.isEmpty()) "바꾸기" else "사유 입력 후 바꾸기",
                 onClick = {
                     val change = ScheduleChange(
                         classroomId = roomId.takeIf { it != occ.classroomId },
@@ -183,8 +183,8 @@ fun OverlapReason(conflicts: List<ConflictDTO>, reason: String, onReason: (Strin
     CrBanner(Tone.Warning) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Txt(
-                "이 변경으로 일정 ${pairs}쌍이 ${days.size}회 겹쳐요: ${days.take(3).joinToString(", ") { it.short() }}" + (if (days.size > 3) " 외 ${days.size - 3}회" else "") +
-                    ". 시간이나 강의실을 바꾸거나 사유를 남겨 주세요.",
+                "이 변경으로 일정 ${pairs}쌍이 ${days.size}회 겹침: ${days.take(3).joinToString(", ") { it.short() }}" + (if (days.size > 3) " 외 ${days.size - 3}회" else "") +
+                    ". 시간·강의실 변경 또는 사유 입력 필요.",
                 CrType.table,
                 c.warningText,
             )
@@ -237,8 +237,8 @@ fun BulkCancelDialog(s: AppState, usageIds: List<RoomUsageId>) {
     val c = LocalPalette.current
     val usages = remember(usageIds) { usageIds.mapNotNull { s.db.findUsage(it) } }
     CrDialog(
-        title = "선택한 사용 ${usages.size}건이 취소돼요",
-        subtitle = "앞으로 남은 날짜가 시간표에서 빠지고, 지난 날짜의 기록은 그대로 남아요.",
+        title = "선택한 사용 ${usages.size}건 취소",
+        subtitle = "앞으로 남은 날짜가 시간표에서 빠짐. 지난 날짜의 기록은 그대로 남음.",
         footer = {
             Spacer(Modifier.weight(1f))
             CrButton("닫기", { s.sheet = null })

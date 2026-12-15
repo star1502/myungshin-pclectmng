@@ -38,7 +38,6 @@ import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.Tone
 import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.ui.common.period
-import com.example.pclectmng.occupy.ui.common.withJosa
 
 private class UsageInfoData(
     val usage: RoomUsageDTO,
@@ -74,9 +73,9 @@ fun UsageInfoDialog(s: AppState, usageId: RoomUsageId, rooms: List<ClassroomDTO>
 
     val people = headcount.toIntOrNull() ?: 0
     val problem = when {
-        name.isBlank() -> "사용 이름을 써 주세요."
-        people <= 0 -> "사용 인원을 숫자로 써 주세요."
-        user.isBlank() -> "사용자를 써 주세요."
+        name.isBlank() -> "사용 이름 입력 필요."
+        people <= 0 -> "사용 인원은 숫자로 입력 필요."
+        user.isBlank() -> "사용자 입력 필요."
         else -> null
     }
     val updated = if (problem != null) null else u.copy(
@@ -88,10 +87,10 @@ fun UsageInfoDialog(s: AppState, usageId: RoomUsageId, rooms: List<ClassroomDTO>
     val unchanged = updated == u && required == d.required
     val programName = d.programs.associate { it.id to it.name }
     val notes = buildList {
-        d.rooms.filter { people > it.capacity }.forEach { add("사용 인원이 ${it.name} 정원 ${it.capacity}석보다 ${people - it.capacity}명 많아요.") }
+        d.rooms.filter { people > it.capacity }.forEach { add("사용 인원이 ${it.name} 정원 ${it.capacity}석보다 ${people - it.capacity}명 많음.") }
         d.rooms.forEach { r ->
             required.filter { pid -> r.programs.none { it.id == pid } }.forEach { pid ->
-                add("${r.name}에 ${withJosa(programName[pid].orEmpty(), "이", "가")} 없어요.")
+                add("${r.name}에 ${programName[pid].orEmpty()} 없음.")
             }
         }
     }
