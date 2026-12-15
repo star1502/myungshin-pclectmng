@@ -10,7 +10,7 @@ import kotlinx.datetime.LocalDate
 
 /**
  * 장소사용 신청 1건 (room_usage).
- * 세부 장소 점유(1:N)는 [RoomOccupancyDTO.usageId] 로, 필요한 프로그램(N:M)은 [RoomUsageProgramDTO] 으로 표현한다.
+ * 세부 장소 점유(1:N)는 [roomOccupancies] (예외는 각 [RoomOccupancyDTO.deltas]), 필요한 프로그램(N:M)은 [usingPrograms] 로 함께 담는다.
  */
 data class RoomUsageDTO(
     val id: RoomUsageId = RoomUsageId(0),
