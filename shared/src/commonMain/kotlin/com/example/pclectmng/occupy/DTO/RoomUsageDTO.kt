@@ -38,8 +38,6 @@ data class RoomUsageDTO(
 
     val roomOccupancies: List<RoomOccupancyDTO>,
 
-    val roomOccupancyDeltas: List<RoomOccupancyDeltaDTO>,
-
     val usingPrograms: List<ProgramDTO>
 ) {
     init {

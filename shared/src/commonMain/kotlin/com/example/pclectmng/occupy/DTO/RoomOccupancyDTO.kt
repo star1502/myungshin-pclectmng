@@ -31,6 +31,8 @@ data class RoomOccupancyDTO(
     val classroomId: ClassroomId,
     val startTime: LocalTime,
     val endTime: LocalTime,
+
+    val deltas: List<RoomOccupancyDeltaDTO>
 ) {
     init {
         requirePeriod(startDate, endDate, "세부내역")
@@ -61,8 +63,6 @@ data class RoomOccupancyDTO(
  */
 data class RoomOccupancyDeltaDTO(
     val id: RoomOccupancyDeltaId = RoomOccupancyDeltaId(0),
-    /** target_ID */
-    val occupancyId: RoomOccupancyId,
     val type: ExceptionType,
     val startDate: LocalDate,
     val endDate: LocalDate,
@@ -86,7 +86,7 @@ data class RoomOccupancyDeltaDTO(
 
     companion object {
         fun cancel(occupancyId: RoomOccupancyId, startDate: LocalDate, endDate: LocalDate = startDate) =
-            RoomOccupancyDeltaDTO(occupancyId = occupancyId, type = ExceptionType.CANCEL, startDate = startDate, endDate = endDate)
+            RoomOccupancyDeltaDTO(type = ExceptionType.CANCEL, startDate = startDate, endDate = endDate)
 
         fun modify(
             occupancyId: RoomOccupancyId,
@@ -96,7 +96,6 @@ data class RoomOccupancyDeltaDTO(
             newEndTime: LocalTime? = null,
             newClassroomId: ClassroomId? = null,
         ) = RoomOccupancyDeltaDTO(
-            occupancyId = occupancyId,
             type = ExceptionType.MODIFY,
             startDate = startDate,
             endDate = endDate,
