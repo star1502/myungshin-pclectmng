@@ -76,7 +76,7 @@ fun WeekNav(onPrev: () -> Unit, onToday: () -> Unit, onNext: () -> Unit, prevLab
 fun Legend(hidden: Set<Kind> = emptySet(), onToggle: ((Kind) -> Unit)? = null) {
     val p = LocalPalette.current
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf(Kind.Regular to "정규수업", Kind.Exam to "시험 대여", Kind.NonRegular to "대여 (정규 외 · 외부)", Kind.Reserved to "대여 예약").forEach { (kind, label) ->
+        listOf(Kind.Regular to "정규수업", Kind.Exam to "시험 대여", Kind.NonRegular to "대여 (정규 외 · 외부)", Kind.Reserved to "대여 예약", Kind.Block to "사용 블락").forEach { (kind, label) ->
             val k = p.of(kind)
             val off = kind in hidden
             Box(

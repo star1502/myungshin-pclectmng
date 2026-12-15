@@ -107,7 +107,7 @@ fun termKind(s: SemesterDTO?, date: LocalDate): String = when {
 fun dates(from: LocalDate, to: LocalDate): List<LocalDate> =
     generateSequence(from) { it.plus(1, DateTimeUnit.DAY) }.takeWhile { it <= to }.toList()
 
-// 사용 유형 코딩 — 정규 외·외부 대여는 같은 색, 확정 전이면 예약 색
+// 사용 유형 코딩 — 정규 외·외부 대여는 같은 색, 확정 전이면 예약 색, 사용 블락은 막힘을 뜻하는 진한 회색
 
 enum class Kind(val tag: String, val prefix: String) {
     Regular("정규수업", ""),
@@ -115,6 +115,7 @@ enum class Kind(val tag: String, val prefix: String) {
     NonRegular("정규 외", "정규 외 · "),
     External("외부 대여", "외부 · "),
     Reserved("대여 예약", "예약 · "),
+    Block("사용 블락", "블락 · "),
 }
 
 fun kindOf(type: UsageType, pending: Boolean): Kind = when {
@@ -122,7 +123,8 @@ fun kindOf(type: UsageType, pending: Boolean): Kind = when {
     type == UsageType.REGULAR_CLASS -> Kind.Regular
     type == UsageType.EXAM_RENTAL -> Kind.Exam
     type == UsageType.NON_REGULAR_CLASS -> Kind.NonRegular
-    else -> Kind.External
+    type == UsageType.EXTERNAL_RENTAL -> Kind.External
+    else -> Kind.Block
 }
 
 data class KindColors(val bg: androidx.compose.ui.graphics.Color, val fg: androidx.compose.ui.graphics.Color, val line: androidx.compose.ui.graphics.Color)
@@ -132,6 +134,7 @@ fun CrPalette.of(kind: Kind): KindColors = when (kind) {
     Kind.Exam -> KindColors(catExamBg, catExamFg, catExamLine)
     Kind.NonRegular, Kind.External -> KindColors(catRentalBg, catRentalFg, catRentalLine)
     Kind.Reserved -> KindColors(catReservedBg, catReservedFg, catReservedLine)
+    Kind.Block -> KindColors(catBlockBg, catBlockFg, catBlockLine)
 }
 
 // 조사 — 받침에 따라 이/가, 을/를, 로/으로를 고른다

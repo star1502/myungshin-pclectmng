@@ -113,7 +113,7 @@ fun ListScreen(s: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictD
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             CrInput(query, { query = it }, Modifier.width(260.dp), placeholder = "목록에서 찾기", leading = Lucide.search)
             Spacer(Modifier.width(6.dp))
-            listOf(Kind.Regular, Kind.Exam, Kind.NonRegular, Kind.External, Kind.Reserved).forEach { k ->
+            listOf(Kind.Regular, Kind.Exam, Kind.NonRegular, Kind.External, Kind.Reserved, Kind.Block).forEach { k ->
                 CrChip(k.tag, k in kinds, { kinds = if (k in kinds) kinds - k else kinds + k })
             }
             Spacer(Modifier.width(6.dp))
