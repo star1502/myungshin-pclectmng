@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: zulu
-          java-version: '21'
+          java-version: '27'   # gradle/gradle-daemon-jvm.properties 의 데몬 JDK(Azul 27)와 맞춘다. 패키지 런타임은 데몬 JDK 로 만든다
 
       - uses: gradle/actions/setup-gradle@v6
 
