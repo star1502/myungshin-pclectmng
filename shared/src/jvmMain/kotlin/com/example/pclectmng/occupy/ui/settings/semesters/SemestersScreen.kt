@@ -227,9 +227,9 @@ private fun SemesterChecks(sm: SemesterDTO) {
     val inside = ss >= vs && se <= ve
     val gap = sm.regularEndDate.daysUntil(vs) - 1
     val checks = buildList {
-        add((vs > sm.regularEndDate) to if (vs > sm.regularEndDate) "정규학기와 방학이 겹치지 않아요" else "정규학기와 방학이 겹쳐요. 방학 시작일을 정규학기 종료일 뒤로 정해 주세요.")
-        add(inside to if (inside) "계절학기가 방학 안에 있어요" else "계절학기가 방학 밖으로 나가요. 계절학기 기간을 방학 안으로 정해 주세요.")
-        if (gap > 0) add(false to "정규학기 끝(${sm.regularEndDate.short()})과 방학 시작(${vs.short()}) 사이에 어느 기간에도 속하지 않는 날이 ${gap}일 있어요")
+        add((vs > sm.regularEndDate) to if (vs > sm.regularEndDate) "정규학기와 방학 겹침 없음" else "정규학기와 방학이 겹침. 방학 시작일은 정규학기 종료일 이후여야 함.")
+        add(inside to if (inside) "계절학기가 방학 안에 있음" else "계절학기가 방학 밖으로 나감. 계절학기 기간을 방학 안으로 조정 필요.")
+        if (gap > 0) add(false to "정규학기 끝(${sm.regularEndDate.short()})과 방학 시작(${vs.short()}) 사이에 어느 기간에도 속하지 않는 날 ${gap}일 있음")
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         checks.forEach { (ok, text) ->

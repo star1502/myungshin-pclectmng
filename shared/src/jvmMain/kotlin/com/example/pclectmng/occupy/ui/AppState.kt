@@ -144,16 +144,16 @@ class AppState(val db: OccupyService, val file: Path) {
     }
 }
 
-/** DB 오류를 화면 문장으로. 무엇이 어떻게 됐는지 + 어떻게 하면 되는지. */
+/** DB 오류를 화면 문장으로. 무엇이 어떻게 됐는지 + 어떻게 하면 되는지 — 오류 문장이라 명사형으로 끝낸다. */
 fun friendly(e: Throwable): String {
     val m = e.message.orEmpty()
     return when {
-        "FOREIGN KEY" in m -> "다른 기록이 이 항목을 쓰고 있어서 변경이 저장되지 않았어요. 그 기록을 먼저 정리해 주세요."
-        "UNIQUE" in m -> "같은 이름이 이미 있어서 변경이 저장되지 않았어요. 다른 이름을 써 주세요."
-        "within room_usage period" in m -> "일정 기간이 사용 기간 밖으로 나가서 변경이 저장되지 않았어요. 기간을 맞춰 주세요."
-        "overlaps another exception" in m -> "이 날짜에는 이미 날짜별 변경이 있어요. 기존 변경을 먼저 지워 주세요."
+        "FOREIGN KEY" in m -> "다른 기록이 이 항목을 쓰고 있어 변경 내용 저장 안 됨. 그 기록을 먼저 정리해야 함."
+        "UNIQUE" in m -> "같은 이름이 이미 있어 변경 내용 저장 안 됨. 다른 이름 입력 필요."
+        "within room_usage period" in m -> "일정 기간이 사용 기간 밖으로 나가 변경 내용 저장 안 됨. 기간 조정 필요."
+        "overlaps another exception" in m -> "이 날짜에 이미 날짜별 변경 있음. 기존 변경을 먼저 지워야 함."
         e is IllegalArgumentException || e is IllegalStateException -> m
-        else -> "변경 내용이 파일에 저장되지 않았어요. ($m)"
+        else -> "변경 내용 저장 안 됨. ($m)"
     }
 }
 

@@ -148,7 +148,7 @@ private fun RoomDetail(
                 CrField("정원", Modifier.width(100.dp)) { CrInput(capacity, { capacity = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), suffix = "석", invalid = cap == null) }
             }
             if (room != null && cap != null && cap < room.capacity && over > 0) {
-                CrBannerText(Tone.Warning, "정원을 ${room.capacity}석에서 ${cap}석으로 줄이면, 사용 인원이 정원보다 많은 사용이 ${over}건 생겨요. 저장할 수는 있고, 그 사용에는 ‘정원 초과’ 안내가 떠요.")
+                CrBannerText(Tone.Warning, "정원을 ${room.capacity}석에서 ${cap}석으로 줄이면 사용 인원이 정원보다 많은 사용 ${over}건 생김. 이대로 저장 가능하며, 그 ${over}건에는 ‘정원 초과’ 안내가 표시됨.")
             }
             if (room != null) {
                 CrDivider()
@@ -202,9 +202,9 @@ private fun RoomDetail(
     }
     if (confirmDelete && room != null) {
         CrDialog(
-            if (usageCount > 0) "${room.name}에 남은 사용이 ${usageCount}건 있어요" else "‘${room.name}’ 강의실이 지워져요",
-            if (usageCount > 0) "사용이 남은 강의실은 지워지지 않아요. 사용을 다른 강의실로 옮기거나 취소한 뒤에 지워 주세요."
-            else "설치된 프로그램 목록도 함께 지워져요. 지난 사용 기록이 있으면 지워지지 않아요.",
+            if (usageCount > 0) "${room.name}에 남은 사용 ${usageCount}건 있음" else "강의실 ${quoted(room.name, "이", "가")} 지워짐",
+            if (usageCount > 0) "사용이 남은 강의실은 지워지지 않음. 사용을 다른 강의실로 옮기거나 취소한 뒤에 지워야 함."
+            else "설치된 프로그램 목록도 함께 지워짐. 지난 사용 기록이 있으면 지워지지 않음.",
             footer = {
                 Spacer(Modifier.weight(1f))
                 CrButton("닫기", { confirmDelete = false })

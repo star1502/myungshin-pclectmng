@@ -56,7 +56,6 @@ import com.example.pclectmng.occupy.ui.common.ruleLabel
 import com.example.pclectmng.occupy.ui.common.termKind
 import com.example.pclectmng.occupy.ui.common.timeRange
 import com.example.pclectmng.occupy.ui.common.tnum
-import com.example.pclectmng.occupy.ui.common.withJosa
 
 /** 블록·행을 고르면 오른쪽에 열리는 상세. Esc 로 닫는다. */
 @Composable
@@ -99,12 +98,12 @@ fun Peek(s: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                 val otherKind = kindOf(other.usageType, other.isPending)
                 val mine = conflict.occupancyId1 == t.occupancyId
                 val (os, oe) = if (mine) conflict.startTime2 to conflict.endTime2 else conflict.startTime1 to conflict.endTime1
-                ConflictCard("$subject ${quoted(other.usageName, "과", "와")} 겹쳐요") {
+                ConflictCard("$subject ${quoted(other.usageName, "과", "와")} 겹침") {
                     Txt("${otherKind.tag} · ${timeRange(os, oe)}", CrType.table.tnum())
                     Txt(listOfNotNull(other.department, other.userName).joinToString(" · "), CrType.table, c.textSecondary)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CrButton("이 날짜 취소…", { s.sheet = Sheet.Cancel(t) }, size = BtnSize.Sm)
-                        CrButton("사유를 쓰고 그대로 두기", {
+                        CrButton("사유 입력 후 무시", {
                             s.conflictPair = conflict.occupancyId1 to conflict.occupancyId2
                             s.go(View.Conflicts)
                         }, kind = Btn.Plain, size = BtnSize.Sm)
@@ -143,7 +142,7 @@ fun Peek(s: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                                 Txt(name, CrType.table)
                             }
                         } else {
-                            HelpText("이 강의실에는 ${withJosa(name, "이", "가")} 없어요", c.warningText, Lucide.triangleAlert)
+                            HelpText("이 강의실에 $name 없음", c.warningText, Lucide.triangleAlert)
                         }
                     }
                 }

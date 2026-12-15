@@ -44,7 +44,7 @@ private fun runApp(args: Array<String>) = application {
                 openError = null
             }
             .onFailure { e ->
-                val message = "${path.fileName} 파일이 열리지 않았어요. 강의실 사용관리 파일(.sqlite)인지 확인해 주세요. (${e.message})"
+                val message = "${path.fileName} 파일이 열리지 않음. 강의실 사용관리 파일(.sqlite)인지 확인 필요. (${e.message})"
                 app?.let { it.error = message } ?: run { openError = message }
             }
     }
