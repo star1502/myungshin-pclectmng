@@ -87,14 +87,36 @@ fun semesterOf(semesters: List<SemesterDTO>, date: LocalDate): SemesterDTO? = se
     date in it.regularStartDate..it.vacationEndDate
 }
 
+/**
+ * [date] 가 정규학기 몇 주차인지. 정규학기 밖이면 null.
+ * 주차는 달력의 주(월~일)가 아니라 개강일부터 7일씩 센다 — 개강이 수요일이면 1주차는 수요일 ~ 다음 주 화요일.
+ */
+fun weekOfTerm(s: SemesterDTO, date: LocalDate): Int? =
+    if (date in s.regularStartDate..s.regularEndDate) s.regularStartDate.daysUntil(date) / 7 + 1 else null
+
 fun termLabel(s: SemesterDTO?, date: LocalDate): String {
     if (s == null) return "학기 밖"
-    return when {
-        date in s.regularStartDate..s.regularEndDate ->
-            "${s.name} · ${s.regularStartDate.mondayOfWeek().daysUntil(date) / 7 + 1}주차"
-        date in s.seasonalStartDate..s.seasonalEndDate -> "${s.name} · 계절학기"
-        else -> "${s.name} · 방학"
-    }
+    return "${s.name} · ${weekOfTerm(s, date)?.let { "${it}주차" } ?: termKind(s, date)}"
+}
+
+/**
+ * 여러 날(주간표에 보이는 날들)의 기간 표시. 주간표는 월요일부터라 개강 요일이 월요일이 아니면
+ * 한 주에 두 주차가 걸친다: 2026-2 · 15–16주차. 정규학기 뒤 계절학기·방학이 섞이면 함께 적는다: 2026-2 · 16주차 · 계절학기.
+ * 학기가 둘 걸치면 더 많은 날이 속한 학기로 적는다.
+ */
+fun termLabel(semesters: List<SemesterDTO>, days: List<LocalDate>): String {
+    val s = days.mapNotNull { semesterOf(semesters, it) }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+        ?: return "학기 밖"
+    val inTerm = days.filter { semesterOf(semesters, it) == s }
+    val weeks = inTerm.mapNotNull { weekOfTerm(s, it) }.distinct().sorted()
+    val parts = listOfNotNull(
+        when (weeks.size) {
+            0 -> null
+            1 -> "${weeks.single()}주차"
+            else -> "${weeks.first()}–${weeks.last()}주차"
+        },
+    ) + inTerm.filter { weekOfTerm(s, it) == null }.map { termKind(s, it) }.distinct()
+    return "${s.name} · ${parts.joinToString(" · ")}"
 }
 
 fun termKind(s: SemesterDTO?, date: LocalDate): String = when {

@@ -49,7 +49,6 @@ import com.example.pclectmng.occupy.ui.common.kindOf
 import com.example.pclectmng.occupy.ui.common.label
 import com.example.pclectmng.occupy.ui.common.mondayOfWeek
 import com.example.pclectmng.occupy.ui.common.of
-import com.example.pclectmng.occupy.ui.common.semesterOf
 import com.example.pclectmng.occupy.ui.common.short
 import com.example.pclectmng.occupy.ui.common.termLabel
 import com.example.pclectmng.occupy.ui.common.timeRange
@@ -83,7 +82,6 @@ fun WeekScreen(s: AppState, rooms: List<ClassroomDTO>, compact: Boolean) {
     val visible = data.occurrences.filter { kindOf(it.usageType, it.isPending) !in hidden }
     val hasSunday = visible.any { it.date.dayOfWeek == DayOfWeek.SUNDAY }
     val days = (0 until if (hasSunday) 7 else 6).map { monday.plus(it, DateTimeUnit.DAY) }
-    val semester = semesterOf(data.semesters, s.day)
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
         // 머리: 제목 · 주 이동 · 범례
@@ -106,7 +104,7 @@ fun WeekScreen(s: AppState, rooms: List<ClassroomDTO>, compact: Boolean) {
             if (!compact) {
                 Column {
                     Txt("${days.first().short()} – ${days.last().day}일", CrType.title3.tnum())
-                    Txt(termLabel(semester, s.day), CrType.caption, c.textSecondary)
+                    Txt(termLabel(data.semesters, days), CrType.caption, c.textSecondary)
                 }
                 Spacer(Modifier.weight(1f))
                 Legend(hidden) { k -> hidden = if (k in hidden) hidden - k else hidden + k }

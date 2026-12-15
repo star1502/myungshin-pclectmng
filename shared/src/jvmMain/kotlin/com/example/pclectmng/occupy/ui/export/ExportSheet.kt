@@ -62,7 +62,6 @@ import com.example.pclectmng.occupy.ui.common.mondayOfWeek
 import com.example.pclectmng.occupy.ui.common.nowTime
 import com.example.pclectmng.occupy.ui.common.period
 import com.example.pclectmng.occupy.ui.common.phone
-import com.example.pclectmng.occupy.ui.common.semesterOf
 import com.example.pclectmng.occupy.ui.common.termLabel
 import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.ui.common.today
@@ -96,7 +95,8 @@ fun ExportSheet(s: AppState, rooms: List<ClassroomDTO>) {
     val contacts = remember(week) { week.map { it.usageId }.distinct().mapNotNull { s.db.findUsage(it) }.associateBy { it.id } }
     val pages = rooms.filter { it.id in chosen }
     val empty = pages.filter { r -> week.none { it.classroomId == r.id } }
-    val term = termLabel(semesterOf(semesters, monday), monday)
+    // 인쇄 주간표는 월~토 (PrintSheet)
+    val term = termLabel(semesters, (0..5).map { monday.plus(it, DateTimeUnit.DAY) })
     if (page >= pages.size) page = maxOf(0, pages.size - 1)
 
     @Composable
