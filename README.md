@@ -36,8 +36,17 @@ powershell -ExecutionPolicy Bypass -File scripts\package-windows.ps1 -CertThumbp
 - 준비물: JDK 17 이상(`JAVA_HOME`), Windows SDK 의 signtool, 코드 서명 인증서(USB 토큰이면 꽂아 둔다).
 - 서명 없이 시험해 보려면 `-SkipSign` (파일 이름에 `-unsigned` 가 붙는다).
 - 스크립트는 빌드 → 서명이 없는 exe/dll 에 서명·타임스탬프 → 서명 확인 → zip 순서로 진행한다.
-- 버전은 `desktopApp/build.gradle.kts` 의 `packageVersion`, exe 아이콘은 `desktopApp/icons/app.ico` 가 있으면 쓴다.
+- 버전은 `desktopApp/build.gradle.kts` 의 `packageVersion`, exe 아이콘은 `desktopApp/icons/app.ico` 를 쓴다.
 - 최근 파일 목록은 PC 의 레지스트리(`HKCU\Software\JavaSoft\Prefs\pclectmng`)에 남아서 폴더를 옮겨도 따라가지 않는다.
+
+### 앱 아이콘
+
+원본은 `desktopApp/icons/app.svg` (1024×1024). 바꾼 뒤 Mac 에서 아래를 실행하면 Windows(.ico)·macOS(.icns)·Linux(.png)
+아이콘과 창 아이콘(`desktopApp/src/main/resources/app-icon.png`)을 모두 다시 만든다. `rsvg-convert` 가 필요하다(`brew install librsvg`).
+
+```bash
+scripts/make-icons.sh
+```
 
 ---
 
