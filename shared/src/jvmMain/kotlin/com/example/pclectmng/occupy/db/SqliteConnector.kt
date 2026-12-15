@@ -343,6 +343,25 @@ class SqliteConnector private constructor(private val connection: Connection) : 
             it.toOccupancyException()
         }
 
+    /** 장소사용 [usageId] 의 모든 세부내역에 걸린 예외. */
+    fun exceptionsOfUsage(usageId: RoomUsageId): List<RoomOccupancyDeltaEntity> =
+        query(
+            """SELECT x.* FROM room_occupancy_delta x JOIN room_occupancy o ON o.id = x.occupancy_id
+                WHERE o.usage_id = ? ORDER BY x.start_date, x.id""",
+            usageId,
+        ) { it.toOccupancyException() }
+
+    fun allExceptions(): List<RoomOccupancyDeltaEntity> =
+        query("SELECT * FROM room_occupancy_delta ORDER BY start_date, id") { it.toOccupancyException() }
+
+    /** 장소사용 [usageId] 에 필요한 프로그램 (이름순). */
+    fun requiredPrograms(usageId: RoomUsageId): List<ProgramEntity> =
+        query(
+            """SELECT p.* FROM room_usage_program up JOIN program p ON p.id = up.program_id
+                WHERE up.usage_id = ? ORDER BY p.name""",
+            usageId,
+        ) { ProgramEntity(ProgramId(it.getLong("id")), it.getString("name")) }
+
     // =====================================================================
     //  강의실 사용 수정 (모든 건 / 특정일 이후 / 특정 날짜만) + 취소
     // =====================================================================
