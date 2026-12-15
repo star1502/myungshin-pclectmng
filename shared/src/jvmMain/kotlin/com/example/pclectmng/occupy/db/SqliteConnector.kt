@@ -79,6 +79,11 @@ sealed interface SaveResult<out T> {
  * pclectmng SQLite DB 예시 커넥터 (JDBC, org.xerial:sqlite-jdbc).
  *
  * - 연결 하나를 열어 두고 사용한다 (SQLite 는 쓰기 연결이 하나일 때 가장 단순하고 안전하다).
+ * - 파일 DB 는 프로그램이 끝날 때 반드시 연결을 닫는다. [close] 를 부르지 못하고 끝나도
+ *   (System.exit, 처리되지 않은 예외로 끝남, Ctrl+C·SIGTERM, 로그오프·시스템 종료) JVM 종료 훅이 닫는다.
+ *   닫을 때 끝나지 않은 트랜잭션은 SQLite 가 되돌린다.
+ *   강제 종료(SIGKILL, 작업 관리자의 프로세스 끝내기)나 전원 차단처럼 JVM 이 아무것도 실행하지 못하는 경우에는
+ *   운영체제가 파일 핸들과 잠금을 풀고, 남은 저널은 다음에 파일을 열 때 SQLite 가 되돌린다.
  * - 연결마다 foreign_keys 를 켠다.
  * - DB 가 비어 있으면(PRAGMA user_version = 0) 클래스패스의 /db/schema.sql 로 스키마를 만들고,
  *   이전 버전이면 /db/migrate_<버전>.sql 로 올린다.
@@ -91,34 +96,66 @@ sealed interface SaveResult<out T> {
  * }
  * ```
  */
-class SqliteConnector private constructor(private val connection: Connection) : AutoCloseable {
+class SqliteConnector private constructor(private val connection: Connection, file: Path?) : AutoCloseable {
+
+    /** 프로그램이 [close] 없이 끝날 때 연결을 닫는다. 메모리 DB 는 파일이 없으므로 null. */
+    private val shutdownHook: Thread? = file?.let { Thread(::closeConnection, "pclectmng-db-close ${it.fileName}") }
+    private var closed = false
+
+    init {
+        shutdownHook?.let { Runtime.getRuntime().addShutdownHook(it) }
+    }
 
     companion object {
         const val SCHEMA_VERSION = 2
         private const val SCHEMA_RESOURCE = "/db/schema.sql"
 
         /** 파일 DB 를 연다. 파일이 없으면 만들고 스키마를 생성한다. */
-        fun open(file: Path): SqliteConnector = connect("jdbc:sqlite:${file.toAbsolutePath()}")
+        fun open(file: Path): SqliteConnector = connect("jdbc:sqlite:${file.toAbsolutePath()}", file)
 
         /** 테스트용 메모리 DB. 연결을 닫으면 사라진다. */
-        fun openInMemory(): SqliteConnector = connect("jdbc:sqlite::memory:")
+        fun openInMemory(): SqliteConnector = connect("jdbc:sqlite::memory:", null)
 
-        private fun connect(url: String): SqliteConnector {
+        private fun connect(url: String, file: Path?): SqliteConnector {
             val config = SQLiteConfig().apply {
                 enforceForeignKeys(true)
                 setBusyTimeout(5_000)
             }
             val connection = DriverManager.getConnection(url, config.toProperties())
-            return try {
-                SqliteConnector(connection).apply { migrate() }
+            val db = try {
+                SqliteConnector(connection, file)
             } catch (e: Throwable) {
                 connection.close()
+                throw e
+            }
+            return try {
+                db.apply { migrate() }
+            } catch (e: Throwable) {
+                db.close()
                 throw e
             }
         }
     }
 
-    override fun close() = connection.close()
+    /** 연결을 닫는다. 여러 번 불러도 된다. 끝나지 않은 트랜잭션이 있으면 SQLite 가 되돌린다. */
+    override fun close() {
+        shutdownHook?.let {
+            try {
+                Runtime.getRuntime().removeShutdownHook(it)
+            } catch (_: IllegalStateException) {
+                // 이미 프로그램이 끝나는 중이다. 종료 훅이 닫거나 아래에서 닫는다.
+            }
+        }
+        closeConnection()
+    }
+
+    /** 종료 훅(다른 스레드)과 [close] 가 함께 불러도 한 번만 닫는다. */
+    @Synchronized
+    private fun closeConnection() {
+        if (closed) return
+        closed = true
+        connection.close()
+    }
 
     // =====================================================================
     //  스키마 / 트랜잭션
