@@ -12,7 +12,7 @@ import com.example.pclectmng.occupy.db.entity.ClassroomEntity
 import com.example.pclectmng.occupy.db.entity.ClassroomProgramEntity
 import com.example.pclectmng.occupy.db.entity.ConflictView
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyDeltaEntity
-import com.example.pclectmng.occupy.db.entity.OccurrenceView
+import com.example.pclectmng.occupy.db.entity.EffectiveOccupancyView
 import com.example.pclectmng.occupy.db.entity.SuppressDuplicateOccupancyEntity
 import com.example.pclectmng.occupy.db.entity.ProgramEntity
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyEntity
@@ -80,7 +80,8 @@ sealed interface SaveResult<out T> {
  *
  * - 연결 하나를 열어 두고 사용한다 (SQLite 는 쓰기 연결이 하나일 때 가장 단순하고 안전하다).
  * - 연결마다 foreign_keys 를 켠다.
- * - DB 가 비어 있으면(PRAGMA user_version = 0) 클래스패스의 /db/schema.sql 로 스키마를 만든다.
+ * - DB 가 비어 있으면(PRAGMA user_version = 0) 클래스패스의 /db/schema.sql 로 스키마를 만들고,
+ *   이전 버전이면 /db/migrate_<버전>.sql 로 올린다.
  * - 스레드 안전하지 않다. 한 스레드(또는 Dispatchers.IO 의 단일 코루틴)에서만 사용한다.
  *
  * ```
@@ -93,7 +94,7 @@ sealed interface SaveResult<out T> {
 class SqliteConnector private constructor(private val connection: Connection) : AutoCloseable {
 
     companion object {
-        const val SCHEMA_VERSION = 1
+        const val SCHEMA_VERSION = 2
         private const val SCHEMA_RESOURCE = "/db/schema.sql"
 
         /** 파일 DB 를 연다. 파일이 없으면 만들고 스키마를 생성한다. */
@@ -124,16 +125,23 @@ class SqliteConnector private constructor(private val connection: Connection) : 
     // =====================================================================
 
     private fun migrate() {
-        when (val version = query("PRAGMA user_version") { it.getInt(1) }.single()) {
-            SCHEMA_VERSION -> Unit
-            0 -> transaction {
-                val script = SqliteConnector::class.java.getResource(SCHEMA_RESOURCE)?.readText()
-                    ?: error("$SCHEMA_RESOURCE 리소스를 찾을 수 없습니다.")
-                // sqlite-jdbc 의 Statement.executeUpdate 는 sqlite3_exec 를 사용하므로 여러 문장(트리거 포함)을 한 번에 실행한다.
-                connection.createStatement().use { it.executeUpdate(script) }
+        val version = query("PRAGMA user_version") { it.getInt(1) }.single()
+        when {
+            version == SCHEMA_VERSION -> Unit
+            version == 0 -> transaction { runScript(SCHEMA_RESOURCE) }
+            // 이전 버전 DB 는 /db/migrate_<다음 버전>.sql 을 차례로 실행해 올린다. 각 스크립트가 user_version 을 올린다.
+            version in 1 until SCHEMA_VERSION -> transaction {
+                for (next in version + 1..SCHEMA_VERSION) runScript("/db/migrate_$next.sql")
             }
             else -> error("지원하지 않는 DB 스키마 버전입니다: $version (앱: $SCHEMA_VERSION)")
         }
+    }
+
+    private fun runScript(resource: String) {
+        val script = SqliteConnector::class.java.getResource(resource)?.readText()
+            ?: error("$resource 리소스를 찾을 수 없습니다.")
+        // sqlite-jdbc 의 Statement.executeUpdate 는 sqlite3_exec 를 사용하므로 여러 문장(트리거 포함)을 한 번에 실행한다.
+        connection.createStatement().use { it.executeUpdate(script) }
     }
 
     /**
@@ -453,18 +461,18 @@ class SqliteConnector private constructor(private val connection: Connection) : 
     // =====================================================================
 
     /** [classroomId] 강의실의 [from]~[to] 실제 사용분 (예외 적용, 취소 제외). 사용현황표의 원본 데이터. */
-    fun occurrences(classroomId: ClassroomId, from: LocalDate, to: LocalDate): List<OccurrenceView> =
+    fun effectiveOccupancies(classroomId: ClassroomId, from: LocalDate, to: LocalDate): List<EffectiveOccupancyView> =
         query(
-            """SELECT * FROM v_occurrence
+            """SELECT * FROM v_effective_occupancy
                 WHERE classroom_id = ? AND occurrence_date BETWEEN ? AND ?
                 ORDER BY occurrence_date, start_time, occupancy_id""",
             classroomId, from, to,
-        ) { it.toOccurrence() }
+        ) { it.toEffectiveOccupancy() }
 
     /** [anyDayInWeek] 가 속한 주(월~일)의 사용분 — 주간 사용현황표. */
-    fun weekOccurrences(classroomId: ClassroomId, anyDayInWeek: LocalDate): List<OccurrenceView> {
+    fun weekEffectiveOccupancies(classroomId: ClassroomId, anyDayInWeek: LocalDate): List<EffectiveOccupancyView> {
         val monday = anyDayInWeek.minus(anyDayInWeek.dayOfWeek.isoDayNumber - 1, DateTimeUnit.DAY)
-        return occurrences(classroomId, monday, monday.plus(6, DateTimeUnit.DAY))
+        return effectiveOccupancies(classroomId, monday, monday.plus(6, DateTimeUnit.DAY))
     }
 
     /** 무시 처리되지 않은 중복. 인자를 주면 그 강의실/기간으로 좁힌다. */
@@ -572,11 +580,11 @@ class SqliteConnector private constructor(private val connection: Connection) : 
     fun allOccupancies(): List<RoomOccupancyEntity> = query("SELECT * FROM room_occupancy ORDER BY id") { it.toRoomOccupancy() }
 
     /** 모든 강의실의 [from]~[to] 실제 사용분. */
-    fun occurrencesBetween(from: LocalDate, to: LocalDate): List<OccurrenceView> =
+    fun effectiveOccupanciesBetween(from: LocalDate, to: LocalDate): List<EffectiveOccupancyView> =
         query(
-            "SELECT * FROM v_occurrence WHERE occurrence_date BETWEEN ? AND ? ORDER BY occurrence_date, start_time",
+            "SELECT * FROM v_effective_occupancy WHERE occurrence_date BETWEEN ? AND ? ORDER BY occurrence_date, start_time",
             from, to,
-        ) { it.toOccurrence() }
+        ) { it.toEffectiveOccupancy() }
 
     fun unignoreOverlap(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId) {
         execute(
@@ -720,7 +728,7 @@ private fun ResultSet.toOccupancyException() = RoomOccupancyDeltaEntity(
     newClassroomId = longOrNull("new_classroom_id")?.let(::ClassroomId),
 )
 
-private fun ResultSet.toOccurrence() = OccurrenceView(
+private fun ResultSet.toEffectiveOccupancy() = EffectiveOccupancyView(
     occupancyId = RoomOccupancyId(getLong("occupancy_id")),
     usageId = RoomUsageId(getLong("usage_id")),
     date = date("occurrence_date"),

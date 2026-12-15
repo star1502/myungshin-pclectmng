@@ -179,7 +179,7 @@ private fun OpenDetail(s: AppState, rooms: List<ClassroomEntity>, p: Pair2, a: R
     val date = first.date
     var reason by remember(p.ids) { mutableStateOf("") }
     val room = rooms.firstOrNull { it.id == first.classroomId }
-    val busy = remember(s.revision, date) { s.db.occurrencesBetween(date, date) }
+    val busy = remember(s.revision, date) { s.db.effectiveOccupanciesBetween(date, date) }
     val from = minOf(first.startTime1, first.startTime2)
     val to = maxOf(first.endTime1, first.endTime2)
     val need = maxOf(ua.headcount, ub.headcount)

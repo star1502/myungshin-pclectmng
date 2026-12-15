@@ -18,6 +18,7 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import java.nio.file.Files
+import java.sql.DriverManager
 import java.sql.SQLException
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -88,9 +89,9 @@ class SqliteConnectorTest {
     fun createUsageAndWeeklyTimetable() {
         val usageId = createDbClass()
         assertEquals(setOf(python.id), db.requiredProgramIds(usageId))
-        val week = db.weekOccurrences(room301.id, d("2026-03-05"))
+        val week = db.weekEffectiveOccupancies(room301.id, d("2026-03-05"))
         assertEquals(listOf(d("2026-03-02"), d("2026-03-04")), week.map { it.date })
-        assertEquals(16 + 16, db.occurrences(room301.id, semester.regularStartDate, semester.regularEndDate).size)
+        assertEquals(16 + 16, db.effectiveOccupancies(room301.id, semester.regularStartDate, semester.regularEndDate).size)
     }
 
     @Test
@@ -113,7 +114,7 @@ class SqliteConnectorTest {
 
         // 장소사용 취소 → 사용현황에서 빠짐
         db.cancelUsage(saved.value)
-        assertTrue(db.weekOccurrences(room301.id, d("2026-04-20")).none { it.usageId == saved.value })
+        assertTrue(db.weekEffectiveOccupancies(room301.id, d("2026-04-20")).none { it.usageId == saved.value })
     }
 
     @Test
@@ -124,11 +125,11 @@ class SqliteConnectorTest {
         db.editOccupancy(wed.id, EditScope.Only(d("2026-04-22")), ScheduleChange(classroomId = room302.id))
         db.cancelOccurrence(wed.id, d("2026-04-29"))
 
-        assertTrue(db.weekOccurrences(room301.id, d("2026-04-22")).none { it.dayOfWeek == DayOfWeek.WEDNESDAY })
-        val moved = db.weekOccurrences(room302.id, d("2026-04-22")).single()
+        assertTrue(db.weekEffectiveOccupancies(room301.id, d("2026-04-22")).none { it.dayOfWeek == DayOfWeek.WEDNESDAY })
+        val moved = db.weekEffectiveOccupancies(room302.id, d("2026-04-22")).single()
         assertTrue(moved.isModified)
         assertEquals(t("09:00"), moved.startTime)
-        assertTrue(db.weekOccurrences(room301.id, d("2026-04-29")).none { it.dayOfWeek == DayOfWeek.WEDNESDAY })
+        assertTrue(db.weekEffectiveOccupancies(room301.id, d("2026-04-29")).none { it.dayOfWeek == DayOfWeek.WEDNESDAY })
 
         // 같은 날짜에 예외를 두 번 넣을 수 없다 / 사용 날짜가 아닌 날은 바꿀 수 없다
         assertFailsWith<IllegalArgumentException> { db.cancelOccurrence(wed.id, d("2026-04-22")) }
@@ -159,11 +160,11 @@ class SqliteConnectorTest {
         assertEquals(listOf(d("2026-04-27")), db.exceptionsOf(before.id).map { it.startDate })
         assertEquals(listOf(d("2026-05-04"), d("2026-05-18")), db.exceptionsOf(after.id).map { it.startDate })
 
-        val may4 = db.weekOccurrences(room302.id, d("2026-05-04")).single()
+        val may4 = db.weekEffectiveOccupancies(room302.id, d("2026-05-04")).single()
         assertEquals(t("10:00") to t("13:00"), may4.startTime to may4.endTime)
-        assertTrue(db.weekOccurrences(room301.id, d("2026-05-18")).none { it.dayOfWeek == DayOfWeek.MONDAY })
-        assertEquals(t("10:00"), db.weekOccurrences(room301.id, d("2026-05-11")).first().startTime)
-        assertEquals(t("09:00"), db.weekOccurrences(room301.id, d("2026-04-20")).first().startTime)
+        assertTrue(db.weekEffectiveOccupancies(room301.id, d("2026-05-18")).none { it.dayOfWeek == DayOfWeek.MONDAY })
+        assertEquals(t("10:00"), db.weekEffectiveOccupancies(room301.id, d("2026-05-11")).first().startTime)
+        assertEquals(t("09:00"), db.weekEffectiveOccupancies(room301.id, d("2026-04-20")).first().startTime)
     }
 
     @Test
@@ -171,7 +172,7 @@ class SqliteConnectorTest {
         val usageId = createDbClass()
         val wed = db.occupanciesOf(usageId).single { it.dayOfWeek == DayOfWeek.WEDNESDAY }
         db.editOccupancy(wed.id, EditScope.All, ScheduleChange(startTime = t("13:00"), endTime = t("15:00")))
-        assertTrue(db.occurrences(room301.id, semester.regularStartDate, semester.regularEndDate)
+        assertTrue(db.effectiveOccupancies(room301.id, semester.regularStartDate, semester.regularEndDate)
             .filter { it.dayOfWeek == DayOfWeek.WEDNESDAY }.all { it.startTime == t("13:00") })
 
         // 302호 화요일 수업을 301호 월요일로 옮기면 중복 → 사유 없으면 되돌림
@@ -214,7 +215,7 @@ class SqliteConnectorTest {
         assertEquals(before.startDate to before.endDate, after.startDate to after.endDate)
         assertEquals(false, after.isCanceled)
         assertEquals(setOf(office.id), db.requiredProgramIds(usageId))
-        assertEquals(32, db.occurrences(room301.id, semester.regularStartDate, semester.regularEndDate).size)
+        assertEquals(32, db.effectiveOccupancies(room301.id, semester.regularStartDate, semester.regularEndDate).size)
 
         // 프로그램을 주지 않으면 그대로, 빈 집합이면 모두 뺀다
         db.updateUsageInfo(after.copy(department = null, memo = null))
@@ -235,11 +236,11 @@ class SqliteConnectorTest {
         )
         val usageId = assertIs<SaveResult.Saved<RoomUsageId>>(result).value
         assertTrue(db.findUsage(usageId)!!.isPending)
-        assertTrue(db.occurrences(room302.id, d("2026-04-20"), d("2026-04-20")).single().isPending)
+        assertTrue(db.effectiveOccupancies(room302.id, d("2026-04-20"), d("2026-04-20")).single().isPending)
 
         db.confirmUsage(usageId)
         assertEquals(false, db.findUsage(usageId)!!.isPending)
-        assertEquals(false, db.occurrences(room302.id, d("2026-04-20"), d("2026-04-20")).single().isPending)
+        assertEquals(false, db.effectiveOccupancies(room302.id, d("2026-04-20"), d("2026-04-20")).single().isPending)
         db.confirmUsage(usageId) // 이미 확정된 건은 그대로
 
         db.cancelUsage(usageId)
@@ -278,6 +279,37 @@ class SqliteConnectorTest {
         val file = dir.resolve("test.db")
         SqliteConnector.open(file).use { it.insertClassroom(ClassroomEntity(campus = Campus.CAMPUS_2, name = "101", capacity = 20)) }
         SqliteConnector.open(file).use { assertEquals(listOf("101"), it.classrooms(Campus.CAMPUS_2).map { c -> c.name }) }
+        file.toFile().delete()
+        dir.toFile().delete()
+    }
+
+    @Test
+    fun schemaVersion1DatabaseIsMigrated() {
+        val dir = Files.createTempDirectory("pclectmng")
+        val file = dir.resolve("v1.db")
+        val url = "jdbc:sqlite:${file.toAbsolutePath()}"
+        SqliteConnector.open(file).use { it.insertClassroom(ClassroomEntity(campus = Campus.CAMPUS_1, name = "301", capacity = 40)) }
+        // 스키마 1 처럼 만든다: 뷰 이름이 v_occurrence 이고 user_version = 1.
+        DriverManager.getConnection(url).use { c ->
+            c.createStatement().use {
+                it.executeUpdate(
+                    """DROP VIEW v_conflict; DROP VIEW v_effective_occupancy;
+                       CREATE VIEW v_occurrence AS SELECT 1 AS x;
+                       PRAGMA user_version = 1;""",
+                )
+            }
+        }
+
+        SqliteConnector.open(file).use { assertEquals(listOf("301"), it.classrooms(Campus.CAMPUS_1).map { c -> c.name }) }
+
+        DriverManager.getConnection(url).use { c ->
+            c.createStatement().use { st ->
+                assertEquals(SqliteConnector.SCHEMA_VERSION, st.executeQuery("PRAGMA user_version").use { it.getInt(1) })
+                val views = st.executeQuery("SELECT name FROM sqlite_master WHERE type = 'view' ORDER BY name")
+                    .use { rs -> buildList { while (rs.next()) add(rs.getString(1)) } }
+                assertEquals(listOf("v_conflict", "v_effective_occupancy"), views)
+            }
+        }
         file.toFile().delete()
         dir.toFile().delete()
     }

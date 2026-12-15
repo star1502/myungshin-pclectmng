@@ -35,7 +35,7 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.db.entity.ClassroomEntity
-import com.example.pclectmng.occupy.db.entity.OccurrenceView
+import com.example.pclectmng.occupy.db.entity.EffectiveOccupancyView
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.Btn
@@ -92,7 +92,7 @@ fun ExportSheet(s: AppState, rooms: List<ClassroomEntity>) {
     var page by remember { mutableStateOf(0) }
     val semesters = remember { s.db.semesters() }
     val ignored = remember(s.revision) { s.db.overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet() }
-    val week = remember(s.revision, monday) { s.db.occurrencesBetween(monday, monday.plus(6, DateTimeUnit.DAY)) }
+    val week = remember(s.revision, monday) { s.db.effectiveOccupanciesBetween(monday, monday.plus(6, DateTimeUnit.DAY)) }
     val contacts = remember(week) { week.map { it.usageId }.distinct().mapNotNull { s.db.findUsage(it) }.associateBy { it.id } }
     val pages = rooms.filter { it.id in chosen }
     val empty = pages.filter { r -> week.none { it.classroomId == r.id } }
@@ -194,7 +194,7 @@ fun ExportSheet(s: AppState, rooms: List<ClassroomEntity>) {
 
 /** 인쇄용 주간표 한 장 (A4 가로, 여백 10mm). [palette] 가 PrintPalette 면 흑백. */
 @Composable
-fun PrintSheet(room: ClassroomEntity, monday: LocalDate, list: List<OccurrenceView>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>, term: String, footnote: String, palette: CrPalette) {
+fun PrintSheet(room: ClassroomEntity, monday: LocalDate, list: List<EffectiveOccupancyView>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>, term: String, footnote: String, palette: CrPalette) {
     CompositionLocalProvider(LocalPalette provides palette) {
         val c = palette
         val days = (0..5).map { monday.plus(it, DateTimeUnit.DAY) }

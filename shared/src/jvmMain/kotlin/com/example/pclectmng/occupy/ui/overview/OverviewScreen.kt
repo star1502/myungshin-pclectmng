@@ -71,7 +71,7 @@ fun OverviewScreen(s: AppState, rooms: List<ClassroomEntity>) {
     val day = s.day
     val monday = day.mondayOfWeek()
     val data = remember(s.revision, day) {
-        Triple(s.db.occurrencesBetween(day, day), s.db.programs(), s.db.classroomPrograms())
+        Triple(s.db.effectiveOccupanciesBetween(day, day), s.db.programs(), s.db.classroomPrograms())
     }
     val (occurrences, programs, installed) = data
     var campus by remember { mutableStateOf(0) }

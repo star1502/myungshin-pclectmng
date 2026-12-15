@@ -72,7 +72,7 @@ fun RoomsScreen(s: AppState) {
     val rooms = remember(s.revision) { s.db.classrooms() }
     val programs = remember(s.revision) { s.db.programs() }
     val installs = remember(s.revision) { s.db.classroomPrograms() }
-    val upcoming = remember(s.revision) { s.db.occurrencesBetween(today(), today().plus(2, DateTimeUnit.YEAR)) }
+    val upcoming = remember(s.revision) { s.db.effectiveOccupanciesBetween(today(), today().plus(2, DateTimeUnit.YEAR)) }
     var selected by remember { mutableStateOf(rooms.firstOrNull()?.id) }
     var query by remember { mutableStateOf("") }
     val shown = rooms.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
@@ -117,7 +117,7 @@ private fun RoomDetail(
     room: ClassroomEntity?,
     programs: List<ProgramEntity>,
     installs: List<ClassroomProgramEntity>,
-    upcoming: List<com.example.pclectmng.occupy.db.entity.OccurrenceView>,
+    upcoming: List<com.example.pclectmng.occupy.db.entity.EffectiveOccupancyView>,
     onSelect: (ClassroomId?) -> Unit,
 ) {
     val c = LocalPalette.current

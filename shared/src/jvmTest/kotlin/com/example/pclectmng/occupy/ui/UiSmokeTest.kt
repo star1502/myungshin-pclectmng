@@ -89,7 +89,7 @@ class UiSmokeTest {
         state.sheet = Sheet.Export
         render("07-export")
         state.sheet = null
-        val week = state.db.occurrencesBetween(d("2026-12-14"), d("2026-12-19")).filter { it.classroomId == room301.id }
+        val week = state.db.effectiveOccupanciesBetween(d("2026-12-14"), d("2026-12-19")).filter { it.classroomId == room301.id }
         val ignored = state.db.overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet()
         val print = renderPng { PrintSheet(room301, d("2026-12-14"), week, ignored, "2026학년도 2학기 · 16주차", "", PrintPalette) }
         out?.let { Files.write(it.resolve("15-print.png"), print) }

@@ -311,7 +311,7 @@ END;
 --   * 취소된 장소사용(is_canceled = 1)과 CANCEL 예외에 해당하는 날짜는 제외된다.
 --   * 승인 대기(is_pending = 1) 건은 포함하되 플래그로 구분한다.
 --   주간/전체 사용현황표는 이 뷰를 classroom_id + 날짜 범위로 조회해 만든다.
-CREATE VIEW v_occurrence AS
+CREATE VIEW v_effective_occupancy AS
 WITH RECURSIVE expanded (occupancy_id, occurrence_date, last_date) AS (
     SELECT o.id,
            date(o.start_date,
@@ -361,8 +361,8 @@ SELECT a.classroom_id,
        b.usage_id     AS usage_id_2,
        b.start_time   AS start_time_2,
        b.end_time     AS end_time_2
-  FROM v_occurrence a
-  JOIN v_occurrence b
+  FROM v_effective_occupancy a
+  JOIN v_effective_occupancy b
     ON b.classroom_id    = a.classroom_id
    AND b.occurrence_date = a.occurrence_date
    AND b.occupancy_id    > a.occupancy_id
@@ -373,4 +373,4 @@ SELECT a.classroom_id,
                       AND i.occupancy_id_2 = b.occupancy_id);
 
 
-PRAGMA user_version = 1;
+PRAGMA user_version = 2;

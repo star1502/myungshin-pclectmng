@@ -189,8 +189,8 @@ private fun loadPeek(s: AppState, t: PeekTarget): PeekData? {
     val usage = db.findUsage(t.usageId) ?: return null
     val rules = db.occupanciesOf(usage.id)
     val rule = rules.firstOrNull { it.id == t.occupancyId }
-    val occurrence = if (rule != null && t.date != null) db.occurrences(rule.classroomId, t.date, t.date).firstOrNull { it.occupancyId == rule.id }
-        ?: db.occurrencesBetween(t.date, t.date).firstOrNull { it.occupancyId == rule.id } else null
+    val occurrence = if (rule != null && t.date != null) db.effectiveOccupancies(rule.classroomId, t.date, t.date).firstOrNull { it.occupancyId == rule.id }
+        ?: db.effectiveOccupanciesBetween(t.date, t.date).firstOrNull { it.occupancyId == rule.id } else null
     val roomId = occurrence?.classroomId ?: rule?.classroomId ?: rules.map { it.classroomId }.distinct().singleOrNull()
     val dates = rule?.occurrenceDates()?.toList().orEmpty()
     val repeat = when {

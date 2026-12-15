@@ -29,7 +29,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.db.entity.ClassroomEntity
-import com.example.pclectmng.occupy.db.entity.OccurrenceView
+import com.example.pclectmng.occupy.db.entity.EffectiveOccupancyView
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.PeekTarget
@@ -73,7 +73,7 @@ fun WeekScreen(s: AppState, rooms: List<ClassroomEntity>, compact: Boolean) {
     val monday = s.day.mondayOfWeek()
     val data = remember(s.revision, room.id, monday) {
         WeekData(
-            occurrences = s.db.occurrences(room.id, monday, monday.plus(6, DateTimeUnit.DAY)),
+            occurrences = s.db.effectiveOccupancies(room.id, monday, monday.plus(6, DateTimeUnit.DAY)),
             ignored = s.db.overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet(),
             semesters = s.db.semesters(),
             programCount = s.db.installedPrograms(room.id).size,
@@ -129,7 +129,7 @@ fun WeekScreen(s: AppState, rooms: List<ClassroomEntity>, compact: Boolean) {
 }
 
 private class WeekData(
-    val occurrences: List<OccurrenceView>,
+    val occurrences: List<EffectiveOccupancyView>,
     val ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>,
     val semesters: List<com.example.pclectmng.occupy.db.entity.SemesterEntity>,
     val programCount: Int,
@@ -140,7 +140,7 @@ private class WeekData(
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun DayList(s: AppState, days: List<LocalDate>, occurrences: List<OccurrenceView>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>) {
+private fun DayList(s: AppState, days: List<LocalDate>, occurrences: List<EffectiveOccupancyView>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>) {
     val c = LocalPalette.current
     val day = s.day
     val items = layoutDay(occurrences.filter { it.date == day }, ignored).sortedBy { it.o.startTime }
