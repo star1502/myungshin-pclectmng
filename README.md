@@ -39,6 +39,13 @@ powershell -ExecutionPolicy Bypass -File scripts\package-windows.ps1 -CertThumbp
 - 버전은 `desktopApp/build.gradle.kts` 의 `packageVersion`, exe 아이콘은 `desktopApp/icons/app.ico` 를 쓴다.
 - 최근 파일 목록은 PC 의 레지스트리(`HKCU\Software\JavaSoft\Prefs\pclectmng`)에 남아서 폴더를 옮겨도 따라가지 않는다.
 
+Windows PC 가 없으면 GitHub Actions 의 **Windows Portable** 워크플로(`.github/workflows/windows-portable.yml`)로
+서명 없는 zip 을 만들 수 있다.
+
+- 시험 빌드: Actions 탭에서 Windows Portable → Run workflow. 끝나면 실행 페이지의 Artifacts 에서 zip 을 받는다.
+- 릴리스: `packageVersion` 과 같은 버전으로 `v1.0.0` 같은 태그를 푸시하면 zip 을 붙인 GitHub Release 를 만든다.
+  저장소가 공개라서 릴리스 zip 은 누구나 받을 수 있다.
+
 ### 앱 아이콘
 
 원본은 `desktopApp/icons/app.svg` (1024×1024). 바꾼 뒤 Mac 에서 아래를 실행하면 Windows(.ico)·macOS(.icns)·Linux(.png)
