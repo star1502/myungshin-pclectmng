@@ -129,7 +129,7 @@ fun termKind(s: SemesterDTO?, date: LocalDate): String = when {
 fun dates(from: LocalDate, to: LocalDate): List<LocalDate> =
     generateSequence(from) { it.plus(1, DateTimeUnit.DAY) }.takeWhile { it <= to }.toList()
 
-// 사용 유형 코딩 — 정규 외·외부 대여는 같은 색, 확정 전이면 예약 색, 사용 블락은 막힘을 뜻하는 진한 회색
+// 사용 유형 코딩 — 정규 외·외부 대여는 같은 색, 확정 전이면 예약 색(연한 파랑), 사용 블락은 실습실 엑셀의 '예약불가' 분홍
 
 enum class Kind(val tag: String, val prefix: String) {
     Regular("정규수업", ""),
