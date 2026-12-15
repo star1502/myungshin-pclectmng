@@ -672,20 +672,28 @@ fun CrModal(width: Dp, modifier: Modifier = Modifier, content: @Composable Colum
     }
 }
 
-/** 확인·오류 대화상자 (cr-dialog) */
+/**
+ * 확인·오류 대화상자 (cr-dialog).
+ * [warning] 이면 경고 대화상자(alertdialog)로, 제목 왼쪽에 경고 아이콘을 둔다. 경고 대화상자의 문장은 명사형으로 쓴다.
+ */
 @Composable
 fun CrDialog(
     title: String,
     subtitle: String? = null,
     width: Dp = 480.dp,
+    warning: Boolean = false,
+    modifier: Modifier = Modifier,
     footer: @Composable RowScope.() -> Unit,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val c = LocalPalette.current
-    CrModal(width) {
-        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Txt(title, CrType.title2)
-            if (subtitle != null) Txt(subtitle, CrType.body, c.textSecondary)
+    CrModal(width, modifier) {
+        Row(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (warning) Ic(Lucide.triangleAlert, c.warningStrong, Modifier.padding(top = 5.dp), 18.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Txt(title, CrType.title2)
+                if (subtitle != null) Txt(subtitle, CrType.body, c.textSecondary)
+            }
         }
         if (content != null) {
             Column(
