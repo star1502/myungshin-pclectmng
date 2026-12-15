@@ -1,9 +1,22 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlinJvm)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
+}
+
+// 빌드·패키지 런타임은 JDK 27 이지만 클래스 파일은 Java 25 용으로 만든다.
+// 핫 리로드(hotRun)가 앱을 JetBrains Runtime 25 로 띄워서, 27 용 클래스는 읽지 못한다.
+kotlin {
+    compilerOptions { jvmTarget.set(JvmTarget.JVM_25) }
+}
+
+// Kotlin 과 Java 의 대상 버전이 다르면 Kotlin Gradle 플러그인이 빌드를 멈추므로 Java 쪽도 맞춘다 (Java 소스는 없음)
+tasks.withType<JavaCompile>().configureEach {
+    sourceCompatibility = "25"
+    targetCompatibility = "25"
 }
 
 dependencies {
