@@ -14,9 +14,24 @@ import com.example.pclectmng.occupy.ui.App
 import com.example.pclectmng.occupy.ui.AppState
 import java.awt.Dimension
 import java.nio.file.Path
+import kotlin.system.exitProcess
 
-/** 실행 인자로 .sqlite 파일 경로를 주면 그 파일을 바로 연다. 없으면 시작 화면. */
-fun main(args: Array<String>) = application {
+/**
+ * 실행 인자로 .sqlite 파일 경로를 주면 그 파일을 바로 연다. 없으면 시작 화면.
+ *
+ * 화면에서 처리되지 않은 예외로 앱이 끝나면 프로세스도 끝내서, DB 커넥터의 종료 훅이 열린 파일을 닫게 한다.
+ * (예외 뒤에 남은 스레드 때문에 창 없이 프로세스만 살아 파일을 붙잡고 있지 않도록.)
+ */
+fun main(args: Array<String>) {
+    try {
+        runApp(args)
+    } catch (e: Throwable) {
+        e.printStackTrace()
+        exitProcess(1)
+    }
+}
+
+private fun runApp(args: Array<String>) = application {
     var app by remember { mutableStateOf<AppState?>(null) }
     var openError by remember { mutableStateOf<String?>(null) }
     val windowState = rememberWindowState(size = DpSize(1600.dp, 900.dp))
