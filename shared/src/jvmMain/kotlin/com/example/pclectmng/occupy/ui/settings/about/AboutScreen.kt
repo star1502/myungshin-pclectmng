@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.ui.AppState
@@ -41,8 +42,10 @@ import java.nio.file.Files
 
 const val AppVersion = "1.0.0"
 
-/** 만든 사람 — 배포 전에 실제 이름과 연락처로 바꿔 주세요. */
-private val Maker = listOf("이름" to "[만든 사람 이름]", "이메일" to "[이메일 주소]", "내선" to "[내선 번호]")
+/** 만든 사람 (디자인 ‘프로그램 정보’ 보드) */
+private const val MakerName = "신윤아"
+private const val MakerAffiliation = "교육대학원 컴퓨터교육전공 26 · 2026학년도 2학기 조교"
+private val MakerContacts = listOf("이메일" to "yunashin@sookmyung.ac.kr", "Github" to "https://www.github.com/star1502")
 
 private val OpenSource = listOf(
     Triple("Compose Multiplatform", "화면", "Apache License 2.0"),
@@ -76,8 +79,22 @@ fun AboutScreen(s: AppState, rooms: List<ClassroomDTO>) {
                 CrPanel(Modifier.weight(1f)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SectionTitle("만든 사람")
-                        Maker.forEach { (k, v) -> DlRow(k, v) }
-                        CrBannerText(Tone.Info, "프로그램에 문제가 생기면 만든 사람에게 알려 주세요. ‘버전 정보 복사’를 누르면 버전과 실행 환경이 함께 복사돼요.")
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Txt(MakerName, CrType.title2.copy(fontSize = 17.sp, lineHeight = 24.sp))
+                            Txt(MakerAffiliation, CrType.table, c.textSecondary)
+                        }
+                        MakerContacts.forEach { (k, v) ->
+                            DlRow(k) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Txt(v, CrType.table)
+                                    CrButton(null, {
+                                        Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(v), null)
+                                        s.toast = "${k}${if (k == "이메일") "이" else "가"} 복사됐어요"
+                                    }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.copy, tooltip = "$k 복사")
+                                }
+                            }
+                        }
+                        CrBannerText(Tone.Info, "프로그램에 문제가 생기면 ${MakerName}님께 알려 주세요. ‘버전 정보 복사’를 누르면 버전과 실행 환경이 함께 복사돼요.")
                     }
                 }
                 CrPanel(Modifier.weight(1f)) {
