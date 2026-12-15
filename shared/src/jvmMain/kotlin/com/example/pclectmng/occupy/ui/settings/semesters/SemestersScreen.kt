@@ -27,7 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.pclectmng.occupy.db.entity.SemesterEntity
+import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.BtnSize
@@ -76,7 +76,7 @@ fun SemestersScreen(s: AppState) {
                 while (semesters.any { it.name == "새 학기 $n" }) n++
                 s.write("학기 ‘새 학기 $n’이 추가됐어요") {
                     insertSemester(
-                        SemesterEntity(
+                        SemesterDTO(
                             name = "새 학기 $n",
                             regularStartDate = regularStart,
                             regularEndDate = regularEnd,
@@ -116,7 +116,7 @@ fun SemestersScreen(s: AppState) {
 }
 
 @Composable
-private fun SemesterDetail(s: AppState, sem: SemesterEntity, onDeleted: () -> Unit) {
+private fun SemesterDetail(s: AppState, sem: SemesterDTO, onDeleted: () -> Unit) {
     val c = LocalPalette.current
     val usageCount = remember(sem.id, s.revision) { s.db.usagesOf(sem.id, includeCanceled = true).size }
     var name by remember { mutableStateOf(sem.name) }
@@ -132,7 +132,7 @@ private fun SemesterDetail(s: AppState, sem: SemesterEntity, onDeleted: () -> Un
     val d = f.map { parseDate(it) }
     val invalid = f.indices.filter { d[it] == null }
     val candidate = runCatching {
-        SemesterEntity(
+        SemesterDTO(
             id = sem.id,
             name = name.trim(),
             regularStartDate = d[0]!!,
@@ -181,7 +181,7 @@ private fun SemesterDetail(s: AppState, sem: SemesterEntity, onDeleted: () -> Un
 
 /** 정규학기·방학·계절학기를 달 축 위에 막대로 */
 @Composable
-private fun SemesterTimeline(sm: SemesterEntity) {
+private fun SemesterTimeline(sm: SemesterDTO) {
     val c = LocalPalette.current
     val start = LocalDate(sm.regularStartDate.year, sm.regularStartDate.month.number, 1)
     val lastDay = listOf(sm.regularEndDate, sm.vacationEndDate, sm.seasonalEndDate).max()
@@ -218,7 +218,7 @@ private fun SemesterTimeline(sm: SemesterEntity) {
 }
 
 @Composable
-private fun SemesterChecks(sm: SemesterEntity) {
+private fun SemesterChecks(sm: SemesterDTO) {
     val c = LocalPalette.current
     val vs = sm.vacationStartDate
     val ve = sm.vacationEndDate

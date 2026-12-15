@@ -21,9 +21,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.pclectmng.occupy.db.entity.ClassroomEntity
+import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.db.entity.InstallType
-import com.example.pclectmng.occupy.db.entity.ProgramEntity
+import com.example.pclectmng.occupy.DTO.ProgramDTO
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.CrButton
@@ -49,13 +49,12 @@ import com.example.pclectmng.occupy.ui.settings.SettingsHeader
 import com.example.pclectmng.occupy.ui.settings.leftLine
 
 @Composable
-fun ProgramsScreen(s: AppState, rooms: List<ClassroomEntity>) {
+fun ProgramsScreen(s: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
     val programs = remember(s.revision) { s.db.programs() }
     val installs = remember(s.revision) { s.db.classroomPrograms() }
-    val needs = remember(s.revision) { s.db.usagePrograms() }
-    val usages = remember(s.revision) { needs.map { it.usageId }.distinct().mapNotNull { s.db.findUsage(it) }.associateBy { it.id } }
-    val rules = remember(s.revision) { s.db.allOccupancies().groupBy { it.usageId } }
+    /** 프로그램이 하나라도 필요한 사용 (취소된 것 포함) */
+    val needing = remember(s.revision) { s.db.allUsages().filter { it.usingPrograms.isNotEmpty() } }
     var selected by remember { mutableStateOf(programs.firstOrNull()?.id) }
     var query by remember { mutableStateOf("") }
     var newName by remember { mutableStateOf<String?>(null) }
@@ -88,7 +87,7 @@ fun ProgramsScreen(s: AppState, rooms: List<ClassroomEntity>) {
                                 },
                                 Modifier.width(120.dp),
                             )
-                            Cell("${needs.count { it.programId == p.id }}", Modifier.width(80.dp), align = TextAlign.End)
+                            Cell("${needing.count { u -> u.usingPrograms.any { it.id == p.id } }}", Modifier.width(80.dp), align = TextAlign.End)
                             Cell(ins.mapNotNull { it.installedOn }.maxOrNull()?.input() ?: "—", Modifier.width(100.dp))
                         }
                     }
@@ -101,7 +100,7 @@ fun ProgramsScreen(s: AppState, rooms: List<ClassroomEntity>) {
                     Column(Modifier.width(PeekWidth).fillMaxHeight().leftLine(c.line)) {
                         var rename by remember { mutableStateOf(p.name) }
                         val ins = installs.filter { it.programId == p.id }
-                        val needed = needs.filter { it.programId == p.id }.mapNotNull { usages[it.usageId] }.filter { !it.isCanceled }
+                        val needed = needing.filter { u -> !u.isCanceled && u.usingPrograms.any { it.id == p.id } }
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             Column {
                                 Txt("프로그램", CrType.caption, c.textSecondary)
@@ -117,7 +116,7 @@ fun ProgramsScreen(s: AppState, rooms: List<ClassroomEntity>) {
                             CrDivider()
                             Txt("필요한 사용 · ${needed.size}", CrType.tableStrong, c.textSecondary)
                             needed.forEach { u ->
-                                val usedRooms = rules[u.id].orEmpty().map { it.classroomId }.distinct()
+                                val usedRooms = u.roomOccupancies.map { it.classroomId }.distinct()
                                 val missing = usedRooms.filter { r -> ins.none { it.classroomId == r } }
                                 Column {
                                     Txt("${u.usageName} · ${usedRooms.mapNotNull { r -> rooms.firstOrNull { it.id == r }?.name }.joinToString(", ")}", CrType.table)
@@ -146,7 +145,7 @@ fun ProgramsScreen(s: AppState, rooms: List<ClassroomEntity>) {
             Spacer(Modifier.weight(1f))
             CrButton("닫기", { newName = null })
             CrButton("추가", {
-                s.write("프로그램 ${quoted(value.trim(), "이", "가")} 추가됐어요") { insertProgram(ProgramEntity(name = value.trim())) }?.let {
+                s.write("프로그램 ${quoted(value.trim(), "이", "가")} 추가됐어요") { insertProgram(ProgramDTO(name = value.trim())) }?.let {
                     selected = it.id
                     newName = null
                 }

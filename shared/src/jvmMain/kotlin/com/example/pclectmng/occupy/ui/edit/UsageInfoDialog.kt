@@ -14,11 +14,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.pclectmng.occupy.db.entity.ClassroomEntity
-import com.example.pclectmng.occupy.db.entity.ClassroomProgramEntity
-import com.example.pclectmng.occupy.db.entity.ProgramEntity
+import com.example.pclectmng.occupy.DTO.ClassroomDTO
+import com.example.pclectmng.occupy.DTO.ProgramDTO
 import com.example.pclectmng.occupy.db.entity.ProgramId
-import com.example.pclectmng.occupy.db.entity.RoomUsageEntity
+import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.db.entity.UsageType
 import com.example.pclectmng.occupy.ui.AppState
@@ -42,11 +41,10 @@ import com.example.pclectmng.occupy.ui.common.period
 import com.example.pclectmng.occupy.ui.common.withJosa
 
 private class UsageInfoData(
-    val usage: RoomUsageEntity,
+    val usage: RoomUsageDTO,
     val required: Set<ProgramId>,
-    val programs: List<ProgramEntity>,
-    val installed: List<ClassroomProgramEntity>,
-    val rooms: List<ClassroomEntity>,
+    val programs: List<ProgramDTO>,
+    val rooms: List<ClassroomDTO>,
 )
 
 /**
@@ -54,12 +52,12 @@ private class UsageInfoData(
  * 시간·강의실은 일정에 딸린 값이라 ‘일정 수정’([EditDialog])에서 바꾼다.
  */
 @Composable
-fun UsageInfoDialog(s: AppState, usageId: RoomUsageId, rooms: List<ClassroomEntity>) {
+fun UsageInfoDialog(s: AppState, usageId: RoomUsageId, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
     val d = remember(usageId) {
         s.db.findUsage(usageId)?.let { u ->
-            val used = s.db.occupanciesOf(u.id).map { it.classroomId }.toSet()
-            UsageInfoData(u, s.db.requiredProgramIds(u.id), s.db.programs(), s.db.classroomPrograms(), rooms.filter { it.id in used })
+            val used = u.roomOccupancies.map { it.classroomId }.toSet()
+            UsageInfoData(u, u.usingPrograms.map { it.id }.toSet(), s.db.programs(), rooms.filter { it.id in used })
         }
     } ?: run { s.sheet = null; return }
     val u = d.usage
@@ -92,7 +90,7 @@ fun UsageInfoDialog(s: AppState, usageId: RoomUsageId, rooms: List<ClassroomEnti
     val notes = buildList {
         d.rooms.filter { people > it.capacity }.forEach { add("사용 인원이 ${it.name} 정원 ${it.capacity}석보다 ${people - it.capacity}명 많아요.") }
         d.rooms.forEach { r ->
-            required.filter { pid -> d.installed.none { it.classroomId == r.id && it.programId == pid } }.forEach { pid ->
+            required.filter { pid -> r.programs.none { it.id == pid } }.forEach { pid ->
                 add("${r.name}에 ${withJosa(programName[pid].orEmpty(), "이", "가")} 없어요.")
             }
         }
@@ -110,8 +108,8 @@ fun UsageInfoDialog(s: AppState, usageId: RoomUsageId, rooms: List<ClassroomEnti
                 "저장",
                 onClick = {
                     if (updated != null) {
-                        val programs = required.takeIf { it != d.required }
-                        s.write("‘${updated.usageName}’ 사용 정보가 바뀌었어요") { updateUsageInfo(updated, programs) }?.let { s.sheet = null }
+                        val withPrograms = updated.copy(usingPrograms = d.programs.filter { it.id in required })
+                        s.write("‘${updated.usageName}’ 사용 정보가 바뀌었어요") { updateUsageInfo(withPrograms) }?.let { s.sheet = null }
                     }
                 },
                 kind = Btn.Primary,

@@ -30,7 +30,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.db.entity.Campus
-import com.example.pclectmng.occupy.db.entity.ClassroomEntity
+import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.View
@@ -66,7 +66,7 @@ import kotlinx.datetime.plus
 
 /** 전체 현황 — 강의실 × 시간. 빈 강의실 찾기. */
 @Composable
-fun OverviewScreen(s: AppState, rooms: List<ClassroomEntity>) {
+fun OverviewScreen(s: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
     val day = s.day
     val monday = day.mondayOfWeek()
@@ -88,7 +88,7 @@ fun OverviewScreen(s: AppState, rooms: List<ClassroomEntity>) {
     val shown = rooms.filter { campus == 0 || it.campus == Campus.entries[campus - 1] }
     val byRoom = occurrences.groupBy { it.classroomId }
 
-    fun why(room: ClassroomEntity): String? {
+    fun why(room: ClassroomDTO): String? {
         if (!searching) return null
         return when {
             byRoom[room.id].orEmpty().any { it.startTime < t && f < it.endTime } -> "그 시간에 사용 중"

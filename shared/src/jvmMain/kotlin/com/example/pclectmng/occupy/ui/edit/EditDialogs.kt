@@ -17,8 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.db.EditScope
 import com.example.pclectmng.occupy.db.ScheduleChange
-import com.example.pclectmng.occupy.db.entity.ClassroomEntity
-import com.example.pclectmng.occupy.db.entity.ConflictView
+import com.example.pclectmng.occupy.DTO.ClassroomDTO
+import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.db.entity.ExceptionType
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.ui.AppState
@@ -55,15 +55,16 @@ import com.example.pclectmng.occupy.ui.common.withRo
  * 이 날짜만 / 이 날짜부터 이후 모두 / 모든 날짜. 각 선택지에 바뀌는 횟수를 먼저 보여 준다.
  */
 @Composable
-fun EditDialog(s: AppState, t: PeekTarget, rooms: List<ClassroomEntity>) {
+fun EditDialog(s: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
     val date = t.date ?: return
     val loaded = remember(t) {
-        val occ = t.occupancyId?.let { s.db.findOccupancy(it) }
         val usage = s.db.findUsage(t.usageId)
-        if (occ == null || usage == null) null else Triple(occ, usage, s.db.exceptionsOf(occ.id))
+        val occ = usage?.roomOccupancies?.firstOrNull { it.id == t.occupancyId }
+        if (usage == null || occ == null) null else occ to usage
     } ?: run { s.sheet = null; return }
-    val (occ, usage, exceptions) = loaded
+    val (occ, usage) = loaded
+    val exceptions = occ.deltas
     val current = exceptions.firstOrNull { date >= it.startDate && date <= it.endDate }
     val all = remember(occ) { occ.occurrenceDates().toList() }
     val index = all.indexOf(date)
@@ -74,7 +75,7 @@ fun EditDialog(s: AppState, t: PeekTarget, rooms: List<ClassroomEntity>) {
     var roomId by remember { mutableStateOf(current?.newClassroomId ?: occ.classroomId) }
     var scope by remember { mutableStateOf(0) } // 0 이 날짜만, 1 이후 모두, 2 모든 날짜
     var alignModified by remember { mutableStateOf(false) }
-    var conflicts by remember { mutableStateOf<List<ConflictView>>(emptyList()) }
+    var conflicts by remember { mutableStateOf<List<ConflictDTO>>(emptyList()) }
     var reason by remember { mutableStateOf("") }
 
     val single = all.size <= 1
@@ -115,7 +116,7 @@ fun EditDialog(s: AppState, t: PeekTarget, rooms: List<ClassroomEntity>) {
                     val result = s.save("${if (scope == 0) date.label() + " 사용이" else "일정이"} ${withRo(newLabel)} 바뀌었어요") {
                         if (scope == 0) current?.let { deleteException(it.id) }
                         if (scope == 2 && alignModified) exceptions.filter { it.type == ExceptionType.MODIFY }.forEach { deleteException(it.id) }
-                        if (change == null) com.example.pclectmng.occupy.db.SaveResult.Saved(Unit, emptyList())
+                        if (change == null) com.example.pclectmng.occupy.service.SaveResult.Saved(Unit, emptyList())
                         else editOccupancy(occ.id, editScope, change, reason.ifBlank { null })
                     }
                     when {
@@ -175,7 +176,7 @@ fun RadioLine(selected: Boolean, text: String, onClick: () -> Unit) {
 
 /** 저장하려는 변경이 만든 중복 + 사유 입력. 사유를 쓰면 저장할 수 있다. */
 @Composable
-fun OverlapReason(conflicts: List<ConflictView>, reason: String, onReason: (String) -> Unit) {
+fun OverlapReason(conflicts: List<ConflictDTO>, reason: String, onReason: (String) -> Unit) {
     val c = LocalPalette.current
     val pairs = conflicts.map { it.occupancyId1 to it.occupancyId2 }.distinct().size
     val days = conflicts.map { it.date }.distinct().sorted()
@@ -199,7 +200,7 @@ fun CancelDialog(s: AppState, t: PeekTarget) {
     val canDate = t.occupancyId != null && t.date != null
     var scope by remember { mutableStateOf(if (canDate) 0 else 1) }
     val remaining = remember(t) {
-        s.db.occupanciesOf(usage.id).sumOf { o -> o.occurrenceDates().count { it >= today() } }
+        usage.roomOccupancies.sumOf { o -> o.occurrenceDates().count { it >= today() } }
     }
     CrDialog(
         title = "취소할 범위를 골라 주세요",

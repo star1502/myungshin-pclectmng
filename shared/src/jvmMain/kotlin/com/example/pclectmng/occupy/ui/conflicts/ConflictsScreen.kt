@@ -32,13 +32,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.db.EditScope
 import com.example.pclectmng.occupy.db.ScheduleChange
-import com.example.pclectmng.occupy.db.entity.ClassroomEntity
-import com.example.pclectmng.occupy.db.entity.ConflictView
-import com.example.pclectmng.occupy.db.entity.RoomOccupancyEntity
+import com.example.pclectmng.occupy.DTO.ClassroomDTO
+import com.example.pclectmng.occupy.DTO.ConflictDTO
+import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
-import com.example.pclectmng.occupy.db.entity.RoomUsageEntity
+import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
-import com.example.pclectmng.occupy.db.entity.SuppressDuplicateOccupancyEntity
+import com.example.pclectmng.occupy.DTO.SuppressDuplicateOccupancyDTO
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.Badge
 import com.example.pclectmng.occupy.ui.common.Btn
@@ -73,15 +73,15 @@ import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.ui.common.withRo
 
 /** 일정 쌍 하나의 중복 (여러 날짜에 걸칠 수 있다) */
-private class Pair2(val ids: Pair<RoomOccupancyId, RoomOccupancyId>, val dates: List<ConflictView>)
+private class Pair2(val ids: Pair<RoomOccupancyId, RoomOccupancyId>, val dates: List<ConflictDTO>)
 
 /** 중복 — 처리할 것 · 무시한 것 */
 @Composable
-fun ConflictsScreen(s: AppState, rooms: List<ClassroomEntity>, conflicts: List<ConflictView>) {
+fun ConflictsScreen(s: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>) {
     val c = LocalPalette.current
     val ignores = remember(s.revision) { s.db.overlapIgnores() }
     val rules = remember(s.revision) { s.db.allOccupancies().associateBy { it.id } }
-    val usages = remember(s.revision) { mutableMapOf<RoomUsageId, RoomUsageEntity?>() }
+    val usages = remember(s.revision) { mutableMapOf<RoomUsageId, RoomUsageDTO?>() }
     fun usageOf(occupancyId: RoomOccupancyId) = rules[occupancyId]?.let { r -> usages.getOrPut(r.usageId) { s.db.findUsage(r.usageId) } }
     var tab by remember { mutableStateOf(0) }
 
@@ -173,7 +173,7 @@ private fun PairCard(on: Boolean, room: String, count: String?, a: String, b: St
 }
 
 @Composable
-private fun OpenDetail(s: AppState, rooms: List<ClassroomEntity>, p: Pair2, a: RoomOccupancyEntity, b: RoomOccupancyEntity, ua: RoomUsageEntity, ub: RoomUsageEntity) {
+private fun OpenDetail(s: AppState, rooms: List<ClassroomDTO>, p: Pair2, a: RoomOccupancyDTO, b: RoomOccupancyDTO, ua: RoomUsageDTO, ub: RoomUsageDTO) {
     val c = LocalPalette.current
     val first = p.dates.first()
     val date = first.date
@@ -241,7 +241,7 @@ private fun OpenDetail(s: AppState, rooms: List<ClassroomEntity>, p: Pair2, a: R
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     CrInput(reason, { reason = it }, Modifier.weight(1f), placeholder = "사유 (예: 기말고사 대체로 이날 자료구조 수업 없음)")
                     CrButton("사유를 쓰고 무시하기", {
-                        s.write("두 일정의 중복이 무시됐어요") { ignoreOverlap(SuppressDuplicateOccupancyEntity.of(p.ids.first, p.ids.second, reason.trim())) }
+                        s.write("두 일정의 중복이 무시됐어요") { ignoreOverlap(SuppressDuplicateOccupancyDTO.of(p.ids.first, p.ids.second, reason.trim())) }
                             ?.let { s.conflictPair = null }
                     }, kind = Btn.Primary, enabled = reason.isNotBlank())
                 }
@@ -252,7 +252,7 @@ private fun OpenDetail(s: AppState, rooms: List<ClassroomEntity>, p: Pair2, a: R
 
 /** 두 일정의 시간 막대와 겹친 구간 */
 @Composable
-private fun Timeline(cf: ConflictView, ua: RoomUsageEntity, ub: RoomUsageEntity, overlapMinutes: Int) {
+private fun Timeline(cf: ConflictDTO, ua: RoomUsageDTO, ub: RoomUsageDTO, overlapMinutes: Int) {
     val c = LocalPalette.current
     val startH = minOf(cf.startTime1.hour, cf.startTime2.hour) - 1
     val endH = maxOf(cf.endTime1.hour, cf.endTime2.hour) + 2
@@ -281,7 +281,7 @@ private fun Timeline(cf: ConflictView, ua: RoomUsageEntity, ub: RoomUsageEntity,
 }
 
 @Composable
-private fun IgnoredDetail(s: AppState, ig: SuppressDuplicateOccupancyEntity, ua: RoomUsageEntity?, ub: RoomUsageEntity?) {
+private fun IgnoredDetail(s: AppState, ig: SuppressDuplicateOccupancyDTO, ua: RoomUsageDTO?, ub: RoomUsageDTO?) {
     val c = LocalPalette.current
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Txt("${quoted(ua?.usageName.orEmpty(), "과", "와")} ${quoted(ub?.usageName.orEmpty(), "은", "는")} 겹쳐도 그대로 둬요", CrType.title2)

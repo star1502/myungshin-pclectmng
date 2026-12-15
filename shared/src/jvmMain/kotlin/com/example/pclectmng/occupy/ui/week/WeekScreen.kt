@@ -28,8 +28,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.pclectmng.occupy.db.entity.ClassroomEntity
-import com.example.pclectmng.occupy.db.entity.EffectiveOccupancyView
+import com.example.pclectmng.occupy.DTO.ClassroomDTO
+import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.PeekTarget
@@ -63,7 +63,7 @@ import kotlinx.datetime.plus
 
 /** 강의실 주간 시간표 (창이 좁으면 하루 보기) */
 @Composable
-fun WeekScreen(s: AppState, rooms: List<ClassroomEntity>, compact: Boolean) {
+fun WeekScreen(s: AppState, rooms: List<ClassroomDTO>, compact: Boolean) {
     val c = LocalPalette.current
     val room = rooms.firstOrNull { it.id == s.roomId }
     if (room == null) {
@@ -76,7 +76,7 @@ fun WeekScreen(s: AppState, rooms: List<ClassroomEntity>, compact: Boolean) {
             occurrences = s.db.effectiveOccupancies(room.id, monday, monday.plus(6, DateTimeUnit.DAY)),
             ignored = s.db.overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet(),
             semesters = s.db.semesters(),
-            programCount = s.db.installedPrograms(room.id).size,
+            programCount = room.programs.size,
         )
     }
     var hidden by remember { mutableStateOf(setOf<Kind>()) }
@@ -129,9 +129,9 @@ fun WeekScreen(s: AppState, rooms: List<ClassroomEntity>, compact: Boolean) {
 }
 
 private class WeekData(
-    val occurrences: List<EffectiveOccupancyView>,
+    val occurrences: List<EffectiveOccupancyDTO>,
     val ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>,
-    val semesters: List<com.example.pclectmng.occupy.db.entity.SemesterEntity>,
+    val semesters: List<com.example.pclectmng.occupy.DTO.SemesterDTO>,
     val programCount: Int,
 )
 
@@ -140,7 +140,7 @@ private class WeekData(
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun DayList(s: AppState, days: List<LocalDate>, occurrences: List<EffectiveOccupancyView>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>) {
+private fun DayList(s: AppState, days: List<LocalDate>, occurrences: List<EffectiveOccupancyDTO>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>) {
     val c = LocalPalette.current
     val day = s.day
     val items = layoutDay(occurrences.filter { it.date == day }, ignored).sortedBy { it.o.startTime }

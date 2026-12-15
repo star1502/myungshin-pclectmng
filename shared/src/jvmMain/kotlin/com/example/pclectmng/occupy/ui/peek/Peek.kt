@@ -21,10 +21,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
-import com.example.pclectmng.occupy.db.entity.ClassroomEntity
+import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.db.entity.ClassroomId
-import com.example.pclectmng.occupy.db.entity.ConflictView
-import com.example.pclectmng.occupy.db.entity.RoomUsageEntity
+import com.example.pclectmng.occupy.DTO.ConflictDTO
+import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.Sheet
@@ -60,7 +60,7 @@ import com.example.pclectmng.occupy.ui.common.withJosa
 
 /** 블록·행을 고르면 오른쪽에 열리는 상세. Esc 로 닫는다. */
 @Composable
-fun Peek(s: AppState, rooms: List<ClassroomEntity>, modifier: Modifier) {
+fun Peek(s: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
     val c = LocalPalette.current
     val t = s.peek ?: return
     val d = remember(s.revision, t) { loadPeek(s, t) }
@@ -174,20 +174,20 @@ fun Peek(s: AppState, rooms: List<ClassroomEntity>, modifier: Modifier) {
 }
 
 private class PeekData(
-    val usage: RoomUsageEntity,
+    val usage: RoomUsageDTO,
     val roomId: ClassroomId?,
-    val rules: List<com.example.pclectmng.occupy.db.entity.RoomOccupancyEntity>,
+    val rules: List<com.example.pclectmng.occupy.DTO.RoomOccupancyDTO>,
     val repeatLabel: String?,
     val when_: String?,
     val term: String,
-    val conflicts: List<Pair<ConflictView, RoomUsageEntity>>,
+    val conflicts: List<Pair<ConflictDTO, RoomUsageDTO>>,
     val required: List<Pair<String, Boolean>>,
 )
 
 private fun loadPeek(s: AppState, t: PeekTarget): PeekData? {
     val db = s.db
     val usage = db.findUsage(t.usageId) ?: return null
-    val rules = db.occupanciesOf(usage.id)
+    val rules = usage.roomOccupancies
     val rule = rules.firstOrNull { it.id == t.occupancyId }
     val occurrence = if (rule != null && t.date != null) db.effectiveOccupancies(rule.classroomId, t.date, t.date).firstOrNull { it.occupancyId == rule.id }
         ?: db.effectiveOccupanciesBetween(t.date, t.date).firstOrNull { it.occupancyId == rule.id } else null
@@ -203,12 +203,11 @@ private fun loadPeek(s: AppState, t: PeekTarget): PeekData? {
             .filter { it.occupancyId1 == rule.id || it.occupancyId2 == rule.id }
             .mapNotNull { cf -> db.findUsage(if (cf.occupancyId1 == rule.id) cf.usageId2 else cf.usageId1)?.let { cf to it } }
     } else emptyList()
-    val programNames = db.programs().associate { it.id to it.name }
-    val installedRooms = db.classroomPrograms()
+    val roomPrograms = db.classrooms().associate { r -> r.id to r.programs.map { it.id }.toSet() }
     val usageRooms = rules.map { it.classroomId }.toSet()
-    val required = db.requiredProgramIds(usage.id).map { pid ->
+    val required = usage.usingPrograms.map { p ->
         val inRooms = if (roomId != null) setOf(roomId) else usageRooms
-        programNames[pid].orEmpty() to inRooms.all { r -> installedRooms.any { it.classroomId == r && it.programId == pid } }
+        p.name to inRooms.all { r -> p.id in roomPrograms[r].orEmpty() }
     }
     val semesters = db.semesters()
     val date = t.date ?: usage.startDate

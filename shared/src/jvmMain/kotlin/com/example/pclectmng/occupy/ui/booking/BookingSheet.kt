@@ -34,12 +34,12 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
-import com.example.pclectmng.occupy.db.entity.ClassroomEntity
+import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.db.entity.ClassroomId
-import com.example.pclectmng.occupy.db.entity.ConflictView
+import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.db.entity.ProgramId
-import com.example.pclectmng.occupy.db.entity.RoomOccupancyEntity
-import com.example.pclectmng.occupy.db.entity.RoomUsageEntity
+import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
+import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.db.entity.UsageType
 import com.example.pclectmng.occupy.db.entity.firstOnOrAfter
@@ -104,11 +104,10 @@ private data class DateDraft(val start: String, val end: String, val room: Class
 
 /** 사용 등록 — 매주 반복(강의실 여러 곳) 또는 날짜 지정(부정기). 오른쪽에 등록 결과와 중복을 미리 보여 준다. */
 @Composable
-fun BookingSheet(s: AppState, rooms: List<ClassroomEntity>) {
+fun BookingSheet(s: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
     val semesters = remember { s.db.semesters() }
     val programs = remember { s.db.programs() }
-    val installed = remember { s.db.classroomPrograms() }
     val current = semesterOf(semesters, s.day) ?: semesters.firstOrNull()
 
     var type by remember { mutableStateOf(UsageType.REGULAR_CLASS) }
@@ -131,9 +130,9 @@ fun BookingSheet(s: AppState, rooms: List<ClassroomEntity>) {
 
     // ---- 입력 → 일정 목록 + 고칠 곳 ----
     val problems = mutableListOf<String>()
-    val occupancies = mutableListOf<RoomOccupancyEntity>()
+    val occupancies = mutableListOf<RoomOccupancyDTO>()
     fun add(day: DayOfWeek, a: LocalDate, b: LocalDate, room: ClassroomId, st: kotlinx.datetime.LocalTime, et: kotlinx.datetime.LocalTime) {
-        runCatching { RoomOccupancyEntity(usageId = RoomUsageId(0), dayOfWeek = day, startDate = a, endDate = b, classroomId = room, startTime = st, endTime = et) }
+        runCatching { RoomOccupancyDTO(usageId = RoomUsageId(0), dayOfWeek = day, startDate = a, endDate = b, classroomId = room, startTime = st, endTime = et, deltas = emptyList()) }
             .onSuccess { occupancies += it }.onFailure { problems += it.message.orEmpty() }
     }
     if (mode == 0) {
@@ -180,11 +179,13 @@ fun BookingSheet(s: AppState, rooms: List<ClassroomEntity>) {
     if (user.isBlank()) problems += "사용자를 써 주세요."
 
     val total = occupancies.sumOf { it.occurrenceDates().count() }
-    val conflicts: List<ConflictView> = remember(occupancies.toList(), semester?.id, type, pending, s.revision) {
+    val conflicts: List<ConflictDTO> = remember(occupancies.toList(), semester?.id, type, pending, s.revision) {
         if (semester == null || start == null || end == null) emptyList()
         else s.db.previewUsageConflicts(
-            RoomUsageEntity(usageType = type, isPending = pending, semesterId = semester.id, appliedOn = today(), headcount = 1, usageName = "미리보기", userName = "미리보기", startDate = start, endDate = end),
-            occupancies,
+            RoomUsageDTO(
+                usageType = type, isPending = pending, semesterId = semester.id, appliedOn = today(), headcount = 1, usageName = "미리보기", userName = "미리보기",
+                startDate = start, endDate = end, roomOccupancies = occupancies.toList(), usingPrograms = emptyList(),
+            ),
         )
     }
     val conflictOthers = remember(conflicts) {
@@ -195,7 +196,7 @@ fun BookingSheet(s: AppState, rooms: List<ClassroomEntity>) {
     val notes = buildList {
         usedRooms.filter { people > it.capacity }.forEach { add("사용 인원이 ${it.name} 정원 ${it.capacity}석보다 ${people - it.capacity}명 많아요.") }
         usedRooms.forEach { r ->
-            required.filter { pid -> installed.none { it.classroomId == r.id && it.programId == pid } }.forEach { pid ->
+            required.filter { pid -> r.programs.none { it.id == pid } }.forEach { pid ->
                 add("${r.name}에 ${withJosa(programs.first { it.id == pid }.name, "이", "가")} 없어요.")
             }
         }
@@ -207,14 +208,15 @@ fun BookingSheet(s: AppState, rooms: List<ClassroomEntity>) {
 
     fun register() {
         if (!canSave || semester == null || start == null || end == null) return
-        val usage = RoomUsageEntity(
+        val usage = RoomUsageDTO(
             usageType = type, isPending = pending, semesterId = semester.id, appliedOn = today(),
             headcount = people, usageName = name.trim(), userName = user.trim(),
             department = dept.trim().ifEmpty { null }, userContact = contact.trim().ifEmpty { null },
             startDate = start, endDate = end,
+            roomOccupancies = occupancies.toList(), usingPrograms = programs.filter { it.id in required },
         )
         val result = s.save("‘${usage.usageName}’ 사용 ${total}회가 등록됐어요") {
-            createUsage(usage, occupancies, required, reason.trim().ifEmpty { null })
+            createUsage(usage, reason.trim().ifEmpty { null })
         }
         if (result != null && result.isEmpty()) {
             s.sheet = null
@@ -364,7 +366,7 @@ fun BookingSheet(s: AppState, rooms: List<ClassroomEntity>) {
 }
 
 @Composable
-private fun RuleRow(index: Int, r: RuleDraft, rooms: List<ClassroomEntity>, from: LocalDate?, to: LocalDate?, onChange: (RuleDraft) -> Unit, onRemove: (() -> Unit)?) {
+private fun RuleRow(index: Int, r: RuleDraft, rooms: List<ClassroomDTO>, from: LocalDate?, to: LocalDate?, onChange: (RuleDraft) -> Unit, onRemove: (() -> Unit)?) {
     val c = LocalPalette.current
     var picking by remember { mutableStateOf(false) }
     val count = if (from != null && to != null && from <= to) r.days.sumOf { d ->

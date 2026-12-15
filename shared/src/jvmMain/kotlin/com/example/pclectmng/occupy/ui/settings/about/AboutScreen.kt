@@ -17,8 +17,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.pclectmng.occupy.db.SqliteConnector
-import com.example.pclectmng.occupy.db.entity.ClassroomEntity
+import com.example.pclectmng.occupy.service.OccupyService
+import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.BtnSize
@@ -54,18 +54,18 @@ private val OpenSource = listOf(
 
 /** 프로그램 정보 — 만든 사람 · 버전 · 이 컴퓨터 · 오픈소스 */
 @Composable
-fun AboutScreen(s: AppState, rooms: List<ClassroomEntity>) {
+fun AboutScreen(s: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
     val usageCount = remember(s.revision) { s.db.semesters().sumOf { s.db.usagesOf(it.id, includeCanceled = true).size } }
     val size = Files.size(s.file)
     val env = "${System.getProperty("os.name")} · Java ${System.getProperty("java.version")}"
-    val version = "강의실 사용관리 $AppVersion · 파일 형식 v${SqliteConnector.SCHEMA_VERSION} · $env"
+    val version = "강의실 사용관리 $AppVersion · 파일 형식 v${OccupyService.SCHEMA_VERSION} · $env"
     Box(Modifier.fillMaxSize().background(c.surfaceWindow).verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.width(960.dp).padding(vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Txt("강의실 사용관리", CrType.title1)
-                    Txt("버전 $AppVersion · 파일 형식 v${SqliteConnector.SCHEMA_VERSION}", CrType.table, c.textSecondary)
+                    Txt("버전 $AppVersion · 파일 형식 v${OccupyService.SCHEMA_VERSION}", CrType.table, c.textSecondary)
                 }
                 CrButton("버전 정보 복사", {
                     Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(version), null)

@@ -34,8 +34,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.example.pclectmng.occupy.db.entity.ClassroomEntity
-import com.example.pclectmng.occupy.db.entity.EffectiveOccupancyView
+import com.example.pclectmng.occupy.DTO.ClassroomDTO
+import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.Btn
@@ -83,7 +83,7 @@ private const val PageH = 794
 
 /** 내보내기 — 강의실별 주간표를 A4 가로 PNG 로. 강의실 하나에 한 장. */
 @Composable
-fun ExportSheet(s: AppState, rooms: List<ClassroomEntity>) {
+fun ExportSheet(s: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
     var chosen by remember { mutableStateOf(setOfNotNull(s.roomId)) }
     var monday by remember { mutableStateOf(s.day.mondayOfWeek()) }
@@ -100,7 +100,7 @@ fun ExportSheet(s: AppState, rooms: List<ClassroomEntity>) {
     if (page >= pages.size) page = maxOf(0, pages.size - 1)
 
     @Composable
-    fun sheet(room: ClassroomEntity) {
+    fun sheet(room: ClassroomDTO) {
         val list = week.filter { it.classroomId == room.id }
         val contactNote = if (withContact) list.map { it.usageId }.distinct().mapNotNull { contacts[it] }
             .filter { it.userContact != null }.joinToString("   ") { "${it.usageName}: ${it.userName} ${phone(it.userContact)}" } else ""
@@ -194,7 +194,7 @@ fun ExportSheet(s: AppState, rooms: List<ClassroomEntity>) {
 
 /** 인쇄용 주간표 한 장 (A4 가로, 여백 10mm). [palette] 가 PrintPalette 면 흑백. */
 @Composable
-fun PrintSheet(room: ClassroomEntity, monday: LocalDate, list: List<EffectiveOccupancyView>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>, term: String, footnote: String, palette: CrPalette) {
+fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupancyDTO>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>, term: String, footnote: String, palette: CrPalette) {
     CompositionLocalProvider(LocalPalette provides palette) {
         val c = palette
         val days = (0..5).map { monday.plus(it, DateTimeUnit.DAY) }
@@ -239,7 +239,7 @@ fun renderSheet(scale: Float, content: @Composable () -> Unit): org.jetbrains.sk
 fun renderPng(content: @Composable () -> Unit): ByteArray =
     renderSheet(2f, content).encodeToData(EncodedImageFormat.PNG)?.bytes ?: error("PNG 로 바꾸지 못했어요")
 
-private fun chooseExport(monday: LocalDate, single: ClassroomEntity?): Path? {
+private fun chooseExport(monday: LocalDate, single: ClassroomDTO?): Path? {
     val dialog = java.awt.FileDialog(null as java.awt.Frame?, "주간표 저장", java.awt.FileDialog.SAVE)
     dialog.file = "주간표_${monday.input().replace(". ", "").removeSuffix(".")}${single?.let { "_${it.name}" } ?: ""}.png"
     dialog.isVisible = true

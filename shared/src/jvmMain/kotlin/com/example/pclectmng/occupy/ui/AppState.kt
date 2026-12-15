@@ -11,10 +11,10 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
-import com.example.pclectmng.occupy.db.SaveResult
-import com.example.pclectmng.occupy.db.SqliteConnector
+import com.example.pclectmng.occupy.service.SaveResult
+import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.db.entity.ClassroomId
-import com.example.pclectmng.occupy.db.entity.ConflictView
+import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.ui.common.nowTime
@@ -52,7 +52,7 @@ sealed interface Sheet {
 }
 
 /** 열린 파일 하나에 대한 화면 상태. 화면들은 [revision] 이 바뀔 때마다 DB 를 다시 읽는다. */
-class AppState(val db: SqliteConnector, val file: Path) {
+class AppState(val db: OccupyService, val file: Path) {
     var revision by mutableIntStateOf(0)
         private set
     var view by mutableStateOf(View.Week)
@@ -82,7 +82,7 @@ class AppState(val db: SqliteConnector, val file: Path) {
     }
 
     /** 사용자 동작 1개 = 트랜잭션 1개. 성공하면 화면을 다시 읽고 [done] 을 토스트로 보여 준다. */
-    fun <T> write(done: String? = null, block: SqliteConnector.() -> T): T? = try {
+    fun <T> write(done: String? = null, block: OccupyService.() -> T): T? = try {
         db.transaction(block).also {
             revision++
             savedAt = nowTime()
@@ -97,7 +97,7 @@ class AppState(val db: SqliteConnector, val file: Path) {
      * 중복 경고가 있을 수 있는 저장. 새 중복이 생기면 전부 되돌리고 그 중복 목록을 돌려준다(사유를 받아 다시 부르면 된다).
      * 저장되면 빈 목록, 오류면 null.
      */
-    fun save(done: String, block: SqliteConnector.() -> SaveResult<*>): List<ConflictView>? = try {
+    fun save(done: String, block: OccupyService.() -> SaveResult<*>): List<ConflictDTO>? = try {
         db.transaction {
             val result = block()
             if (result is SaveResult.Conflicted) throw ConflictAbort(result.conflicts)
@@ -113,7 +113,7 @@ class AppState(val db: SqliteConnector, val file: Path) {
         null
     }
 
-    private class ConflictAbort(val conflicts: List<ConflictView>) : RuntimeException(null, null, false, false)
+    private class ConflictAbort(val conflicts: List<ConflictDTO>) : RuntimeException(null, null, false, false)
 
     fun toggleSidebar(wide: Boolean) {
         if (wide) sidebarCollapsed = !sidebarCollapsed else sidebarOverlay = !sidebarOverlay
@@ -140,7 +140,7 @@ class AppState(val db: SqliteConnector, val file: Path) {
     fun close() = db.close()
 
     companion object {
-        fun open(path: Path): AppState = AppState(SqliteConnector.open(path), path).also { Recent.add(path) }
+        fun open(path: Path): AppState = AppState(OccupyService.open(path), path).also { Recent.add(path) }
     }
 }
 

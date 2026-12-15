@@ -18,6 +18,7 @@ import com.example.pclectmng.occupy.db.entity.RoomUsageEntity
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.db.entity.SemesterEntity
 import com.example.pclectmng.occupy.db.entity.UsageType
+import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.ui.common.PrintPalette
 import com.example.pclectmng.occupy.ui.export.PrintSheet
 import com.example.pclectmng.occupy.ui.export.renderPng
@@ -46,7 +47,7 @@ class UiSmokeTest {
         file = Files.createTempFile("pclectmng-ui", ".sqlite")
         Files.delete(file)
         SqliteConnector.open(file).use { seed(it) }
-        state = AppState(SqliteConnector.open(file), file) // AppState.open 은 최근 파일 목록(사용자 설정)에 남기므로 쓰지 않는다
+        state = AppState(OccupyService.open(file), file) // AppState.open 은 최근 파일 목록(사용자 설정)에 남기므로 쓰지 않는다
     }
 
     @AfterTest
@@ -74,7 +75,7 @@ class UiSmokeTest {
         state.day = d("2026-12-16")
         state.go(View.Week, room301.id)
         val dataStructure = state.db.semesters().first().let { sem -> state.db.usagesOf(sem.id).first { it.usageName == "자료구조 (02분반)" } }
-        val wed = state.db.occupanciesOf(dataStructure.id).first { it.dayOfWeek == DayOfWeek.WEDNESDAY }
+        val wed = dataStructure.roomOccupancies.first { it.dayOfWeek == DayOfWeek.WEDNESDAY }
         state.peek = PeekTarget(dataStructure.id, wed.id, d("2026-12-16"))
         render("01-week-peek")
         render("02-week-narrow", 1024, 720)

@@ -1,7 +1,7 @@
 package com.example.pclectmng.occupy.ui.common
 
-import com.example.pclectmng.occupy.db.entity.RoomOccupancyEntity
-import com.example.pclectmng.occupy.db.entity.SemesterEntity
+import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
+import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.db.entity.UsageType
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
@@ -62,7 +62,7 @@ fun parseTime(text: String): LocalTime? {
 fun weekly(days: Collection<DayOfWeek>) = "매주 " + days.sorted().joinToString("·") { dayName(it) }
 
 /** 일정(반복 규칙) 한 줄: 매주 월 10:30–11:45 또는 12월 16일 (수) 10:30–12:00 */
-fun RoomOccupancyEntity.ruleLabel(): String =
+fun RoomOccupancyDTO.ruleLabel(): String =
     if (startDate == endDate) "${startDate.label()} ${timeRange(startTime, endTime)}"
     else "${weekly(listOf(dayOfWeek))} ${timeRange(startTime, endTime)}"
 
@@ -83,11 +83,11 @@ fun phone(raw: String?): String {
 fun LocalDate.mondayOfWeek(): LocalDate = minus(dayOfWeek.isoDayNumber - 1, DateTimeUnit.DAY)
 
 /** 학기 안의 기간 표시: 2026학년도 2학기 · 16주차 / 계절학기 / 방학 */
-fun semesterOf(semesters: List<SemesterEntity>, date: LocalDate): SemesterEntity? = semesters.firstOrNull {
+fun semesterOf(semesters: List<SemesterDTO>, date: LocalDate): SemesterDTO? = semesters.firstOrNull {
     date in it.regularStartDate..it.vacationEndDate
 }
 
-fun termLabel(s: SemesterEntity?, date: LocalDate): String {
+fun termLabel(s: SemesterDTO?, date: LocalDate): String {
     if (s == null) return "학기 밖"
     return when {
         date in s.regularStartDate..s.regularEndDate ->
@@ -97,7 +97,7 @@ fun termLabel(s: SemesterEntity?, date: LocalDate): String {
     }
 }
 
-fun termKind(s: SemesterEntity?, date: LocalDate): String = when {
+fun termKind(s: SemesterDTO?, date: LocalDate): String = when {
     s == null -> "학기 밖"
     date in s.regularStartDate..s.regularEndDate -> "정규학기"
     date in s.seasonalStartDate..s.seasonalEndDate -> "계절학기"
