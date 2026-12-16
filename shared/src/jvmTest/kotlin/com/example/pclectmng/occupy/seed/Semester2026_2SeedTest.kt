@@ -246,17 +246,17 @@ class Semester2026_2SeedTest {
         state.go(View.Week, room(M103).id)
         render("s01-week-m103-block")
         val block = on(M103, "2026-11-19").single { it.usageType == UsageType.BLOCK }
-        state.peek = PeekTarget(block.usageId, block.occupancyId, date("2026-11-19"))
+        state.peekWhat = PeekTarget(block.usageId, block.occupancyId, date("2026-11-19"))
         render("s02-week-m103-block-peek")
-        state.peek = null
+        state.peekWhat = null
         // 기말고사 주간 (명신관 103): 날짜별 변경 + 논사소
         state.day = date("2026-12-14")
         state.go(View.Week, room(M103).id)
         render("s03-week-m103-finals")
         val mobile = on(M103, "2026-12-14").single { it.usageName == Semester2026_2.MOBILE }
-        state.peek = PeekTarget(mobile.usageId, mobile.occupancyId, date("2026-12-14"))
+        state.peekWhat = PeekTarget(mobile.usageId, mobile.occupancyId, date("2026-12-14"))
         render("s04-week-m103-modified-peek")
-        state.peek = null
+        state.peekWhat = null
         // 504: 토요일 겹침 + 논사소 × 청년취업 중복
         state.day = date("2026-12-09")
         state.go(View.Week, room(B504).id)
@@ -278,9 +278,9 @@ class Semester2026_2SeedTest {
         }
         // 취소된 사용과 블락의 목록 상세 · 정보 수정
         state.go(View.List)
-        state.peek = PeekTarget(usage("#21 사회복지조사론").id)
+        state.peekWhat = PeekTarget(usage("#21 사회복지조사론").id)
         render("s20-list-canceled-peek")
-        state.peek = PeekTarget(block.usageId)
+        state.peekWhat = PeekTarget(block.usageId)
         state.sheet = Sheet.EditInfo(block.usageId)
         render("s21-block-usage-info")
         state.sheet = Sheet.NewBooking

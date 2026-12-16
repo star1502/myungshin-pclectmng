@@ -52,7 +52,7 @@ import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.PeekTarget
-import com.example.pclectmng.occupy.ui.common.CrType
+import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.Ic
 import com.example.pclectmng.occupy.ui.common.Kind
 import com.example.pclectmng.occupy.ui.common.LocalPalette
@@ -143,7 +143,7 @@ private val Lane = 22.dp
 private val NumberRow = 24.dp
 
 @Composable
-fun MonthGrid(s: AppState, data: MonthData, modifier: Modifier = Modifier) {
+fun MonthGrid(appState: AppState, data: MonthData, modifier: Modifier = Modifier) {
     val c = LocalPalette.current
     val (spans, singles) = remember(data) { splitSpans(data.items) }
     val byDate = remember(singles) { singles.groupBy { it.date } }
@@ -153,7 +153,7 @@ fun MonthGrid(s: AppState, data: MonthData, modifier: Modifier = Modifier) {
             listOf("일", "월", "화", "수", "목", "금", "토").forEachIndexed { i, w ->
                 Txt(
                     w,
-                    CrType.caption.copy(fontWeight = FontWeight.SemiBold),
+                    MSType.caption.copy(fontWeight = FontWeight.SemiBold),
                     if (i == 0) c.danger else c.textSecondary,
                     Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 6.dp),
                     align = TextAlign.End,
@@ -173,7 +173,7 @@ fun MonthGrid(s: AppState, data: MonthData, modifier: Modifier = Modifier) {
                         val reserve = (covering.filter { it.lane < lanesShown }.maxOfOrNull { it.lane } ?: -1) + 1
                         val hiddenSpans = covering.count { it.lane >= lanesShown }
                         DayCell(
-                            s, d, col, data.first, notes[d], byDate[d].orEmpty(), covering.map { it.span },
+                            appState, d, col, data.first, notes[d], byDate[d].orEmpty(), covering.map { it.span },
                             reserve, hiddenSpans, slots - reserve, data.conflicts,
                             Modifier.weight(1f).fillMaxHeight(),
                         )
@@ -181,7 +181,7 @@ fun MonthGrid(s: AppState, data: MonthData, modifier: Modifier = Modifier) {
                 }
                 segments.filter { it.lane < lanesShown }.forEach { seg ->
                     SpanBar(
-                        s, seg.span, data.conflicts,
+                        appState, seg.span, data.conflicts,
                         Modifier.offset(x = cellW * seg.startCol + 4.dp, y = 4.dp + NumberRow + 2.dp + Lane * seg.lane)
                             .width(cellW * seg.len - 8.dp).height(20.dp),
                     )
@@ -220,7 +220,7 @@ private fun semesterNotes(semesters: List<SemesterDTO>): Map<LocalDate, String> 
 
 @Composable
 private fun DayCell(
-    s: AppState,
+    appState: AppState,
     d: LocalDate,
     col: Int,
     first: LocalDate,
@@ -250,16 +250,16 @@ private fun DayCell(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Box(Modifier.fillMaxWidth().height(NumberRow)) {
-            if (note != null) Txt(note, CrType.caption.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold), c.textSecondary, Modifier.align(Alignment.TopStart).padding(start = 4.dp, top = 4.dp), maxLines = 1)
+            if (note != null) Txt(note, MSType.caption.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold), c.textSecondary, Modifier.align(Alignment.TopStart).padding(start = 4.dp, top = 4.dp), maxLines = 1)
             DayNumber(d, out, Modifier.align(Alignment.CenterEnd)) {
                 // 날짜 숫자를 누르면 그 주의 주간 시간표로
-                s.day = d
-                s.monthView = false
+                appState.day = d
+                appState.monthView = false
             }
         }
         repeat(reserve) { Spacer(Modifier.height(20.dp)) }
-        events.take(shown).forEach { o -> MonthEvent(s, o, (o.occupancyId to o.date) in conflicts) }
-        if (more > 0) MoreButton(s, d, more, events, spansHere, conflicts)
+        events.take(shown).forEach { o -> MonthEvent(appState, o, (o.occupancyId to o.date) in conflicts) }
+        if (more > 0) MoreButton(appState, d, more, events, spansHere, conflicts)
     }
 }
 
@@ -275,7 +275,7 @@ private fun DayNumber(d: LocalDate, out: Boolean, modifier: Modifier, onClick: (
     ) {
         Txt(
             text,
-            CrType.title3.copy(lineHeight = 20.sp, fontWeight = if (out && !isToday) FontWeight.Medium else FontWeight.SemiBold).tnum(),
+            MSType.title3.copy(lineHeight = 20.sp, fontWeight = if (out && !isToday) FontWeight.Medium else FontWeight.SemiBold).tnum(),
             when {
                 isToday -> c.textOnAccent
                 out -> c.textDisabled
@@ -290,17 +290,17 @@ private fun DayNumber(d: LocalDate, out: Boolean, modifier: Modifier, onClick: (
 /** 하루짜리 대여 띠 (cr-month__ev): 유형 표기 · 이름 + 시작 시간. 중복이면 시간 앞에 경고 표. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MonthEvent(s: AppState, o: EffectiveOccupancyDTO, conflict: Boolean, withRange: Boolean = false, onOpen: () -> Unit = {}) {
+private fun MonthEvent(appState: AppState, o: EffectiveOccupancyDTO, conflict: Boolean, withRange: Boolean = false, onOpen: () -> Unit = {}) {
     val c = LocalPalette.current
     val kind = kindOf(o.usageType, o.isPending)
     val k = c.of(kind)
-    val selected = s.peek?.occupancyId == o.occupancyId && s.peek?.date == o.date
+    val selected = appState.peekWhat?.occupancyId == o.occupancyId && appState.peekWhat?.date == o.date
     val fg = tileText(k, selected)
     val time = if (withRange) timeRange(o.startTime, o.endTime) else o.startTime.hm()
     TooltipArea(tooltip = { Tooltip("${kind.prefix}${o.usageName} ${timeRange(o.startTime, o.endTime)}") }, delayMillis = 500) {
         Row(
             Modifier.fillMaxWidth().height(20.dp)
-                .kindTile(k, selected, { s.peek = PeekTarget(o.usageId, o.occupancyId, o.date); onOpen() })
+                .kindTile(k, selected, { appState.peekWhat = PeekTarget(o.usageId, o.occupancyId, o.date); onOpen() })
                 .padding(start = tilePaddingStart(), end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -308,12 +308,12 @@ private fun MonthEvent(s: AppState, o: EffectiveOccupancyDTO, conflict: Boolean,
             Text(
                 kind.prefix + o.usageName,
                 Modifier.weight(1f),
-                style = CrType.caption.copy(fontWeight = FontWeight.SemiBold, fontStyle = if (kind == Kind.Reserved) FontStyle.Italic else FontStyle.Normal, color = fg),
+                style = MSType.caption.copy(fontWeight = FontWeight.SemiBold, fontStyle = if (kind == Kind.Reserved) FontStyle.Italic else FontStyle.Normal, color = fg),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (conflict) WarnMark()
-            Txt(time, CrType.caption.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Normal).tnum(), fg, Modifier.padding(end = 2.dp), maxLines = 1)
+            Txt(time, MSType.caption.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Normal).tnum(), fg, Modifier.padding(end = 2.dp), maxLines = 1)
         }
     }
 }
@@ -321,18 +321,18 @@ private fun MonthEvent(s: AppState, o: EffectiveOccupancyDTO, conflict: Boolean,
 /** 여러 날 이어지는 대여 띠 (cr-month__span). 주가 바뀌면 다음 줄에서 이어 그린다. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SpanBar(s: AppState, span: Span, conflicts: Set<Pair<RoomOccupancyId, LocalDate>>, modifier: Modifier) {
+private fun SpanBar(appState: AppState, span: Span, conflicts: Set<Pair<RoomOccupancyId, LocalDate>>, modifier: Modifier) {
     val c = LocalPalette.current
     val o = span.first
     val kind = kindOf(o.usageType, o.isPending)
     val k = c.of(kind)
-    val selected = s.peek?.usageId == o.usageId && s.peek?.date in span.dates && span.items.any { it.occupancyId == s.peek?.occupancyId }
+    val selected = appState.peekWhat?.usageId == o.usageId && appState.peekWhat?.date in span.dates && span.items.any { it.occupancyId == appState.peekWhat?.occupancyId }
     val fg = tileText(k, selected)
     val conflict = span.items.any { (it.occupancyId to it.date) in conflicts }
     val detail = "${shortSpan(span.from, span.to)} 매일 ${timeRange(o.startTime, o.endTime)}"
     TooltipArea(tooltip = { Tooltip("${kind.prefix}${o.usageName} $detail") }, delayMillis = 500, modifier = modifier) {
         Row(
-            Modifier.fillMaxSize().kindTile(k, selected, { s.peek = PeekTarget(o.usageId, o.occupancyId, o.date) })
+            Modifier.fillMaxSize().kindTile(k, selected, { appState.peekWhat = PeekTarget(o.usageId, o.occupancyId, o.date) })
                 .padding(start = tilePaddingStart(), end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -343,7 +343,7 @@ private fun SpanBar(s: AppState, span: Span, conflicts: Set<Pair<RoomOccupancyId
                     withStyle(SpanStyle(fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum")) { append(" · $detail") }
                 },
                 Modifier.weight(1f, fill = false),
-                style = CrType.caption.copy(fontWeight = FontWeight.SemiBold, fontStyle = if (kind == Kind.Reserved) FontStyle.Italic else FontStyle.Normal, color = fg),
+                style = MSType.caption.copy(fontWeight = FontWeight.SemiBold, fontStyle = if (kind == Kind.Reserved) FontStyle.Italic else FontStyle.Normal, color = fg),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -365,7 +365,7 @@ private fun WarnMark() {
 /** ‘+n개 더’ — 누르면 그날의 대여 목록이 팝오버로 열린다 */
 @Composable
 private fun MoreButton(
-    s: AppState,
+    appState: AppState,
     d: LocalDate,
     more: Int,
     events: List<EffectiveOccupancyDTO>,
@@ -378,7 +378,7 @@ private fun MoreButton(
         Box(
             Modifier.height(18.dp).interactive({ open = true }, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp),
             contentAlignment = Alignment.CenterStart,
-        ) { Txt("+${more}개 더", CrType.caption.copy(fontWeight = FontWeight.SemiBold), c.textSecondary, maxLines = 1) }
+        ) { Txt("+${more}개 더", MSType.caption.copy(fontWeight = FontWeight.SemiBold), c.textSecondary, maxLines = 1) }
         if (open) {
             val y = with(LocalDensity.current) { 22.dp.roundToPx() }
             Popup(alignment = Alignment.TopStart, offset = IntOffset(0, y), onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
@@ -388,9 +388,9 @@ private fun MoreButton(
                         .verticalScroll(rememberScrollState()).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Txt(d.label(), CrType.title3, modifier = Modifier.padding(bottom = 4.dp))
+                    Txt(d.label(), MSType.title3, modifier = Modifier.padding(bottom = 4.dp))
                     val all = (spans.mapNotNull { sp -> sp.items.firstOrNull { it.date == d } } + events).sortedBy { it.startTime }
-                    all.forEach { o -> MonthEvent(s, o, (o.occupancyId to o.date) in conflicts, withRange = true) { open = false } }
+                    all.forEach { o -> MonthEvent(appState, o, (o.occupancyId to o.date) in conflicts, withRange = true) { open = false } }
                 }
             }
         }
@@ -411,7 +411,7 @@ fun MonthLegend() {
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Ic(Lucide.eyeOff, c.textSecondary, size = 12.dp)
-                Txt("정규수업 숨김", CrType.caption.copy(fontWeight = FontWeight.SemiBold), c.textSecondary, maxLines = 1)
+                Txt("정규수업 숨김", MSType.caption.copy(fontWeight = FontWeight.SemiBold), c.textSecondary, maxLines = 1)
             }
         }
     }

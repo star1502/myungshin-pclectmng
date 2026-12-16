@@ -26,12 +26,12 @@ import com.example.pclectmng.occupy.db.entity.InstallType
 import com.example.pclectmng.occupy.DTO.ProgramDTO
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.Btn
-import com.example.pclectmng.occupy.ui.common.CrButton
-import com.example.pclectmng.occupy.ui.common.CrDialog
-import com.example.pclectmng.occupy.ui.common.CrDivider
-import com.example.pclectmng.occupy.ui.common.CrEmpty
-import com.example.pclectmng.occupy.ui.common.CrInput
-import com.example.pclectmng.occupy.ui.common.CrType
+import com.example.pclectmng.occupy.ui.common.MSButton
+import com.example.pclectmng.occupy.ui.common.MSDialog
+import com.example.pclectmng.occupy.ui.common.MSDivider
+import com.example.pclectmng.occupy.ui.common.MSEmpty
+import com.example.pclectmng.occupy.ui.common.MSInput
+import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.Head
 import com.example.pclectmng.occupy.ui.common.HelpText
 import com.example.pclectmng.occupy.ui.common.LocalPalette
@@ -49,12 +49,12 @@ import com.example.pclectmng.occupy.ui.settings.SettingsHeader
 import com.example.pclectmng.occupy.ui.settings.leftLine
 
 @Composable
-fun ProgramsScreen(s: AppState, rooms: List<ClassroomDTO>) {
+fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
-    val programs = remember(s.revision) { s.db.programs() }
-    val installs = remember(s.revision) { s.db.classroomPrograms() }
+    val programs = remember(appState.revision) { appState.db.programs() }
+    val installs = remember(appState.revision) { appState.db.classroomPrograms() }
     /** 프로그램이 하나라도 필요한 사용 (취소된 것 포함) */
-    val needing = remember(s.revision) { s.db.allUsages().filter { it.usingPrograms.isNotEmpty() } }
+    val needing = remember(appState.revision) { appState.db.allUsages().filter { it.usingPrograms.isNotEmpty() } }
     var selected by remember { mutableStateOf(programs.firstOrNull()?.id) }
     var query by remember { mutableStateOf("") }
     var newName by remember { mutableStateOf<String?>(null) }
@@ -62,8 +62,8 @@ fun ProgramsScreen(s: AppState, rooms: List<ClassroomDTO>) {
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
         SettingsHeader("프로그램", "${programs.size}개") {
-            CrInput(query, { query = it }, Modifier.width(220.dp), placeholder = "프로그램 찾기", leading = Lucide.search)
-            CrButton("프로그램 추가", { newName = "" }, icon = Lucide.plus)
+            MSInput(query, { query = it }, Modifier.width(220.dp), placeholder = "프로그램 찾기", leading = Lucide.search)
+            MSButton("프로그램 추가", { newName = "" }, icon = Lucide.plus)
         }
         Row(Modifier.weight(1f)) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -91,48 +91,48 @@ fun ProgramsScreen(s: AppState, rooms: List<ClassroomDTO>) {
                             Cell(ins.mapNotNull { it.installedOn }.maxOrNull()?.input() ?: "—", Modifier.width(100.dp))
                         }
                     }
-                    if (programs.isEmpty()) CrEmpty("프로그램이 없어요", "‘프로그램 추가’로 강의실에 설치된 프로그램을 등록해 주세요.", Modifier.fillMaxWidth())
+                    if (programs.isEmpty()) MSEmpty("프로그램이 없어요", "‘프로그램 추가’로 강의실에 설치된 프로그램을 등록해 주세요.", Modifier.fillMaxWidth())
                 }
             }
             val p = programs.firstOrNull { it.id == selected }
             if (p != null) {
-                key(p.id, s.revision) {
+                key(p.id, appState.revision) {
                     Column(Modifier.width(PeekWidth).fillMaxHeight().leftLine(c.line)) {
                         var rename by remember { mutableStateOf(p.name) }
                         val ins = installs.filter { it.programId == p.id }
                         val needed = needing.filter { u -> !u.isCanceled && u.usingPrograms.any { it.id == p.id } }
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             Column {
-                                Txt("프로그램", CrType.caption, c.textSecondary)
-                                Txt(p.name, CrType.title2)
+                                Txt("프로그램", MSType.caption, c.textSecondary)
+                                Txt(p.name, MSType.title2)
                             }
-                            Txt("설치된 강의실 · ${ins.size}", CrType.tableStrong, c.textSecondary)
+                            Txt("설치된 강의실 · ${ins.size}", MSType.tableStrong, c.textSecondary)
                             ins.forEach { cp ->
                                 Row {
-                                    Txt(rooms.firstOrNull { it.id == cp.classroomId }?.name.orEmpty(), CrType.table, modifier = Modifier.weight(1f))
-                                    Txt("${if (cp.installType == InstallType.DEFAULT) "기본 제공" else "사용자 설치"} · ${cp.installedOn?.input() ?: "—"}", CrType.table.tnum(), c.textSecondary)
+                                    Txt(rooms.firstOrNull { it.id == cp.classroomId }?.name.orEmpty(), MSType.table, modifier = Modifier.weight(1f))
+                                    Txt("${if (cp.installType == InstallType.DEFAULT) "기본 제공" else "사용자 설치"} · ${cp.installedOn?.input() ?: "—"}", MSType.table.tnum(), c.textSecondary)
                                 }
                             }
-                            CrDivider()
-                            Txt("필요한 사용 · ${needed.size}", CrType.tableStrong, c.textSecondary)
+                            MSDivider()
+                            Txt("필요한 사용 · ${needed.size}", MSType.tableStrong, c.textSecondary)
                             needed.forEach { u ->
                                 val usedRooms = u.roomOccupancies.map { it.classroomId }.distinct()
                                 val missing = usedRooms.filter { r -> ins.none { it.classroomId == r } }
                                 Column {
-                                    Txt("${u.usageName} · ${usedRooms.mapNotNull { r -> rooms.firstOrNull { it.id == r }?.name }.joinToString(", ")}", CrType.table)
+                                    Txt("${u.usageName} · ${usedRooms.mapNotNull { r -> rooms.firstOrNull { it.id == r }?.name }.joinToString(", ")}", MSType.table)
                                     if (missing.isNotEmpty()) HelpText("${missing.mapNotNull { r -> rooms.firstOrNull { it.id == r }?.name }.joinToString(", ")}에 이 프로그램 없음", c.warningText, Lucide.triangleAlert)
                                 }
                             }
                         }
-                        CrDivider()
+                        MSDivider()
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                CrInput(rename, { rename = it }, Modifier.weight(1f))
-                                CrButton("이름 바꾸기", { s.write("프로그램 이름이 ‘${rename.trim()}’${withRo(rename.trim()).removePrefix(rename.trim())} 바뀌었어요") { renameProgram(p.id, rename.trim()) } }, enabled = rename.isNotBlank() && rename.trim() != p.name)
-                                CrButton("지우기", { s.write("프로그램 ${quoted(p.name, "이", "가")} 지워졌어요") { deleteProgram(p.id) }?.let { selected = null } }, kind = Btn.DangerWeak, enabled = ins.isEmpty() && needed.isEmpty())
+                                MSInput(rename, { rename = it }, Modifier.weight(1f))
+                                MSButton("이름 바꾸기", { appState.write("프로그램 이름이 ‘${rename.trim()}’${withRo(rename.trim()).removePrefix(rename.trim())} 바뀌었어요") { renameProgram(p.id, rename.trim()) } }, enabled = rename.isNotBlank() && rename.trim() != p.name)
+                                MSButton("지우기", { appState.write("프로그램 ${quoted(p.name, "이", "가")} 지워졌어요") { deleteProgram(p.id) }?.let { selected = null } }, kind = Btn.DangerWeak, enabled = ins.isEmpty() && needed.isEmpty())
                             }
                             if (ins.isNotEmpty() || needed.isNotEmpty()) {
-                                Txt("이 프로그램을 설치한 강의실이나 필요로 하는 사용이 있어서 지우기가 막혀 있어요.", CrType.caption, c.textSecondary)
+                                Txt("이 프로그램을 설치한 강의실이나 필요로 하는 사용이 있어서 지우기가 막혀 있어요.", MSType.caption, c.textSecondary)
                             }
                         }
                     }
@@ -141,17 +141,17 @@ fun ProgramsScreen(s: AppState, rooms: List<ClassroomDTO>) {
         }
     }
     newName?.let { value ->
-        CrDialog("새 프로그램의 이름을 써 주세요", "같은 프로그램이 두 이름으로 나뉘지 않도록, 이미 있는 이름과 비슷한지 확인해 주세요.", footer = {
+        MSDialog("새 프로그램의 이름을 써 주세요", "같은 프로그램이 두 이름으로 나뉘지 않도록, 이미 있는 이름과 비슷한지 확인해 주세요.", footer = {
             Spacer(Modifier.weight(1f))
-            CrButton("닫기", { newName = null })
-            CrButton("추가", {
-                s.write("프로그램 ${quoted(value.trim(), "이", "가")} 추가됐어요") { insertProgram(ProgramDTO(name = value.trim())) }?.let {
+            MSButton("닫기", { newName = null })
+            MSButton("추가", {
+                appState.write("프로그램 ${quoted(value.trim(), "이", "가")} 추가됐어요") { insertProgram(ProgramDTO(name = value.trim())) }?.let {
                     selected = it.id
                     newName = null
                 }
             }, kind = Btn.Primary, enabled = value.isNotBlank())
         }) {
-            CrInput(value, { newName = it }, Modifier.fillMaxWidth(), placeholder = "예: Python 3.12")
+            MSInput(value, { newName = it }, Modifier.fillMaxWidth(), placeholder = "예: Python 3.12")
             val similar = programs.filter { value.isNotBlank() && (it.name.contains(value.trim(), true) || value.trim().contains(it.name, true)) }
             if (similar.isNotEmpty()) HelpText("비슷한 이름 있음: ${similar.joinToString(", ") { it.name }}", c.warningText, Lucide.triangleAlert)
         }

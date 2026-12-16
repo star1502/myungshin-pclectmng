@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.sp
  * [boxedTiles] 가 false 면 사용 유형 타일(시간표 블록·태그)을 Apple 캘린더처럼 그린다: 테두리 없이 유형 바탕 + 왼쪽 3dp 세로 막대.
  * 흑백 인쇄는 종이에서 막대보다 상자가 잘 구분돼서 예전처럼 1dp 테두리 상자로 그린다.
  */
-data class CrPalette(
+data class MSPalette(
     val boxedTiles: Boolean,
     val surface: Color,
     val surfaceWindow: Color,
@@ -79,7 +79,7 @@ data class CrPalette(
     val gridNow: Color,
 )
 
-val ScreenPalette = CrPalette(
+val ScreenPalette = MSPalette(
     boxedTiles = false,
     surface = Color(0xFFFFFFFF),
     surfaceWindow = Color(0xFFEEF0F2),
@@ -181,13 +181,13 @@ val LocalPalette = staticCompositionLocalOf { ScreenPalette }
 
 /**
  * 글자 스타일. 디자인 시스템은 Pretendard 를 쓰지만 글꼴 파일이 아직 앱에 없어서 시스템 글꼴(맑은 고딕 등)로 그린다.
- * Pretendard 정적 굵기 4개를 리소스에 넣으면 [CrFont] 만 바꾸면 된다.
+ * Pretendard 정적 굵기 4개를 리소스에 넣으면 [MSFont] 만 바꾸면 된다.
  */
-val CrFont: FontFamily = FontFamily.Default
+val MSFont: FontFamily = FontFamily.Default
 
-object CrType {
+object MSType {
     private fun style(size: Int, line: Int, weight: FontWeight, spacing: Double = 0.0) = TextStyle(
-        fontFamily = CrFont,
+        fontFamily = MSFont,
         fontSize = size.sp,
         lineHeight = line.sp,
         fontWeight = weight,

@@ -1,7 +1,6 @@
 package com.example.pclectmng.occupy.ui.overview
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import com.example.pclectmng.occupy.ui.TimetableNav
 import com.example.pclectmng.occupy.ui.common.NowPill
@@ -45,13 +43,13 @@ import com.example.pclectmng.occupy.ui.View
 import com.example.pclectmng.occupy.ui.common.Badge
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.BtnSize
-import com.example.pclectmng.occupy.ui.common.CrBadge
-import com.example.pclectmng.occupy.ui.common.CrButton
-import com.example.pclectmng.occupy.ui.common.CrDivider
-import com.example.pclectmng.occupy.ui.common.CrInput
-import com.example.pclectmng.occupy.ui.common.CrSegmented
-import com.example.pclectmng.occupy.ui.common.CrSelect
-import com.example.pclectmng.occupy.ui.common.CrType
+import com.example.pclectmng.occupy.ui.common.MSBadge
+import com.example.pclectmng.occupy.ui.common.MSButton
+import com.example.pclectmng.occupy.ui.common.MSDivider
+import com.example.pclectmng.occupy.ui.common.MSInput
+import com.example.pclectmng.occupy.ui.common.MSSegmented
+import com.example.pclectmng.occupy.ui.common.MSSelect
+import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.TimeInput
@@ -68,17 +66,16 @@ import com.example.pclectmng.occupy.ui.week.Legend
 import com.example.pclectmng.occupy.ui.week.hourRange
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 
 /** 전체 현황 — 강의실 × 시간. 빈 강의실 찾기. */
 @Composable
-fun OverviewScreen(s: AppState, rooms: List<ClassroomDTO>) {
+fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
-    val day = s.day
+    val day = appState.day
     val monday = day.mondayOfWeek()
-    val data = remember(s.revision, day) {
-        Triple(s.db.effectiveOccupanciesBetween(day, day), s.db.programs(), s.db.classroomPrograms())
+    val data = remember(appState.revision, day) {
+        Triple(appState.db.effectiveOccupanciesBetween(day, day), appState.db.programs(), appState.db.classroomPrograms())
     }
     val (occurrences, programs, installed) = data
     var campus by remember { mutableStateOf(0) }
@@ -118,49 +115,49 @@ fun OverviewScreen(s: AppState, rooms: List<ClassroomDTO>) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Txt("전체 현황", CrType.title1)
-            TimetableNav(s)
+            Txt("전체 현황", MSType.title1)
+            TimetableNav(appState)
             val week = (0..5).map { monday.plus(it, DateTimeUnit.DAY) }
-            CrSegmented(week.map { "${it.day} ${dayName(it.dayOfWeek)}" }, week.indexOf(day), { s.day = week[it] })
-            CrSegmented(listOf("전체", "1캠퍼스", "2캠퍼스"), campus, { campus = it })
+            MSSegmented(week.map { "${it.day} ${dayName(it.dayOfWeek)}" }, week.indexOf(day), { appState.day = week[it] })
+            MSSegmented(listOf("전체", "1캠퍼스", "2캠퍼스"), campus, { campus = it })
             Spacer(Modifier.weight(1f))
             Legend()
         }
-        CrDivider(color = c.line)
+        MSDivider(color = c.line)
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Txt("빈 강의실 찾기", CrType.tableStrong)
+            Txt("빈 강의실 찾기", MSType.tableStrong)
             TimeInput(from, { from = it })
-            Txt("–", CrType.table, c.textSecondary)
+            Txt("–", MSType.table, c.textSecondary)
             TimeInput(to, { to = it }, invalid = f != null && t != null && f >= t)
-            Txt("인원", CrType.table, c.textSecondary, Modifier.padding(start = 8.dp))
-            CrInput(people, { people = it.filter(Char::isDigit) }, Modifier.width(64.dp), placeholder = "0", center = true)
-            Txt("명 이상", CrType.table, c.textSecondary)
-            Txt("프로그램", CrType.table, c.textSecondary, Modifier.padding(start = 8.dp))
-            CrSelect(program?.name ?: "상관없음", listOf("상관없음") + programs.map { it.name }, { programIndex = it - 1 }, Modifier.width(180.dp))
-            CrButton("조건 지우기", { from = ""; to = ""; people = ""; programIndex = -1 }, kind = Btn.Plain, size = BtnSize.Sm)
+            Txt("인원", MSType.table, c.textSecondary, Modifier.padding(start = 8.dp))
+            MSInput(people, { people = it.filter(Char::isDigit) }, Modifier.width(64.dp), placeholder = "0", center = true)
+            Txt("명 이상", MSType.table, c.textSecondary)
+            Txt("프로그램", MSType.table, c.textSecondary, Modifier.padding(start = 8.dp))
+            MSSelect(program?.name ?: "상관없음", listOf("상관없음") + programs.map { it.name }, { programIndex = it - 1 }, Modifier.width(180.dp))
+            MSButton("조건 지우기", { from = ""; to = ""; people = ""; programIndex = -1 }, kind = Btn.Plain, size = BtnSize.Sm)
             Spacer(Modifier.weight(1f))
             if (searching) {
                 Txt(
                     if (free.isEmpty()) "조건에 맞는 강의실이 없어요" else "${free.size}곳이 비어 있어요 · ${free.joinToString(", ") { it.name }}",
-                    CrType.tableStrong,
+                    MSType.tableStrong,
                     maxLines = 1,
                 )
             }
         }
-        CrDivider(color = c.line)
+        MSDivider(color = c.line)
 
         // 머리: 강의실 | 시간 축 | 사용 시간
         Row(Modifier.fillMaxWidth().height(32.dp).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-            Txt("강의실", CrType.caption, c.textSecondary, Modifier.width(220.dp))
+            Txt("강의실", MSType.caption, c.textSecondary, Modifier.width(220.dp))
             BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
                 if (searching) RangeBand(f, t, hours.first, span, maxWidth)
                 for (h in hours.first until hours.last) {
                     if (nowAt != null && h - nowAt in -0.75f..0.5f) continue
-                    Txt("%02d".format(h), CrType.caption.tnum(), c.textSecondary, Modifier.offset(x = maxWidth * ((h - hours.first) / span) + 2.dp, y = 8.dp))
+                    Txt("%02d".format(h), MSType.caption.tnum(), c.textSecondary, Modifier.offset(x = maxWidth * ((h - hours.first) / span) + 2.dp, y = 8.dp))
                 }
                 if (nowAt != null) {
                     val x = maxWidth * ((nowAt - hours.first) / span)
@@ -169,15 +166,15 @@ fun OverviewScreen(s: AppState, rooms: List<ClassroomDTO>) {
                     NowPill(now, Modifier.offset(x = x - 22.dp, y = 7.dp))
                 }
             }
-            Txt("사용 시간", CrType.caption, c.textSecondary, Modifier.width(90.dp).padding(start = 12.dp))
+            Txt("사용 시간", MSType.caption, c.textSecondary, Modifier.width(90.dp).padding(start = 12.dp))
         }
-        CrDivider(color = c.line)
+        MSDivider(color = c.line)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Campus.entries.forEach { cp ->
                 val inCampus = shown.filter { it.campus == cp }
                 if (inCampus.isEmpty()) return@forEach
                 Row(Modifier.fillMaxWidth().background(c.surfaceWindow).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Txt("${cp.label} · ${inCampus.size}", CrType.caption, c.textSecondary, Modifier.width(220.dp).padding(vertical = 6.dp))
+                    Txt("${cp.label} · ${inCampus.size}", MSType.caption, c.textSecondary, Modifier.width(220.dp).padding(vertical = 6.dp))
                     BoxWithConstraints(Modifier.weight(1f).height(28.dp)) { if (nowAt != null) NowLine(nowAt, hours.first, span, maxWidth) }
                     Spacer(Modifier.width(90.dp))
                 }
@@ -190,15 +187,15 @@ fun OverviewScreen(s: AppState, rooms: List<ClassroomDTO>) {
                         }.padding(horizontal = 24.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(Modifier.width(220.dp).padding(end = 12.dp).interactive({ s.day = day; s.go(View.Week, room.id) }).padding(4.dp)) {
+                        Column(Modifier.width(220.dp).padding(end = 12.dp).interactive({ appState.day = day; appState.go(View.Week, room.id) }).padding(4.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Txt(room.name, CrType.tableStrong, maxLines = 1)
-                                Txt("${room.capacity}석", CrType.caption, c.textSecondary)
+                                Txt(room.name, MSType.tableStrong, maxLines = 1)
+                                Txt("${room.capacity}석", MSType.caption, c.textSecondary)
                             }
                             when {
                                 !searching -> Unit
-                                reason == null -> CrBadge("조건 맞음", Badge.Info, Lucide.check)
-                                else -> Txt(reason, CrType.caption, c.warningText)
+                                reason == null -> MSBadge("조건 맞음", Badge.Info, Lucide.check)
+                                else -> Txt(reason, MSType.caption, c.warningText)
                             }
                         }
                         BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
@@ -211,20 +208,20 @@ fun OverviewScreen(s: AppState, rooms: List<ClassroomDTO>) {
                                 val w = maxWidth * ((o.endTime.toSecondOfDay() - o.startTime.toSecondOfDay()) / 3600f / span)
                                 val kind = kindOf(o.usageType, o.isPending)
                                 val k = c.of(kind)
-                                val selected = s.peek?.occupancyId == o.occupancyId && s.peek?.date == o.date
+                                val selected = appState.peekWhat?.occupancyId == o.occupancyId && appState.peekWhat?.date == o.date
                                 Box(
                                     Modifier.offset(x = x + 1.dp, y = 10.dp).size(w - 2.dp, 32.dp)
-                                        .kindTile(k, selected, { s.peek = PeekTarget(o.usageId, o.occupancyId, o.date) })
+                                        .kindTile(k, selected, { appState.peekWhat = PeekTarget(o.usageId, o.occupancyId, o.date) })
                                         .padding(start = tilePaddingStart(8.dp, 6.dp), end = 6.dp),
                                     contentAlignment = Alignment.CenterStart,
-                                ) { Txt(kind.prefix + o.usageName, CrType.blockTitle, tileText(k, selected), maxLines = 1) }
+                                ) { Txt(kind.prefix + o.usageName, MSType.blockTitle, tileText(k, selected), maxLines = 1) }
                             }
                             if (nowAt != null) NowLine(nowAt, hours.first, span, maxWidth)
                         }
                         val minutes = list.sumOf { (it.endTime.toSecondOfDay() - it.startTime.toSecondOfDay()) / 60 }
                         Txt(
                             if (minutes == 0) "없음" else "${minutes / 60}시간" + if (minutes % 60 > 0) " ${minutes % 60}분" else "",
-                            CrType.table.tnum(),
+                            MSType.table.tnum(),
                             if (minutes == 0) c.textSecondary else c.text,
                             Modifier.width(90.dp).padding(start = 12.dp),
                             align = androidx.compose.ui.text.style.TextAlign.End,
@@ -234,7 +231,7 @@ fun OverviewScreen(s: AppState, rooms: List<ClassroomDTO>) {
             }
             Txt(
                 "블록을 누르면 상세가, 강의실 이름을 누르면 그 강의실의 주간 시간표가 열려요.",
-                CrType.caption,
+                MSType.caption,
                 c.textSecondary,
                 Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
             )

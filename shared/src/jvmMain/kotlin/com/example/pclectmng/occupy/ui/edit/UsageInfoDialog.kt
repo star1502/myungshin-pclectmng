@@ -22,16 +22,16 @@ import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.db.entity.UsageType
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.Btn
-import com.example.pclectmng.occupy.ui.common.CrBannerText
-import com.example.pclectmng.occupy.ui.common.CrButton
-import com.example.pclectmng.occupy.ui.common.CrCheckbox
-import com.example.pclectmng.occupy.ui.common.CrChip
-import com.example.pclectmng.occupy.ui.common.CrDialog
-import com.example.pclectmng.occupy.ui.common.CrField
-import com.example.pclectmng.occupy.ui.common.CrInput
-import com.example.pclectmng.occupy.ui.common.CrSegmented
-import com.example.pclectmng.occupy.ui.common.CrSelect
-import com.example.pclectmng.occupy.ui.common.CrType
+import com.example.pclectmng.occupy.ui.common.MSBannerText
+import com.example.pclectmng.occupy.ui.common.MSButton
+import com.example.pclectmng.occupy.ui.common.MSCheckbox
+import com.example.pclectmng.occupy.ui.common.MSChip
+import com.example.pclectmng.occupy.ui.common.MSDialog
+import com.example.pclectmng.occupy.ui.common.MSField
+import com.example.pclectmng.occupy.ui.common.MSInput
+import com.example.pclectmng.occupy.ui.common.MSSegmented
+import com.example.pclectmng.occupy.ui.common.MSSelect
+import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.HelpText
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
@@ -51,14 +51,14 @@ private class UsageInfoData(
  * 시간·강의실은 일정에 딸린 값이라 ‘일정 수정’([EditDialog])에서 바꾼다.
  */
 @Composable
-fun UsageInfoDialog(s: AppState, usageId: RoomUsageId, rooms: List<ClassroomDTO>) {
+fun UsageInfoDialog(appState: AppState, usageId: RoomUsageId, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
     val d = remember(usageId) {
-        s.db.findUsage(usageId)?.let { u ->
+        appState.db.findUsage(usageId)?.let { u ->
             val used = u.roomOccupancies.map { it.classroomId }.toSet()
-            UsageInfoData(u, u.usingPrograms.map { it.id }.toSet(), s.db.programs(), rooms.filter { it.id in used })
+            UsageInfoData(u, u.usingPrograms.map { it.id }.toSet(), appState.db.programs(), rooms.filter { it.id in used })
         }
-    } ?: run { s.sheet = null; return }
+    } ?: run { appState.sheet = null; return }
     val u = d.usage
 
     var type by remember { mutableStateOf(u.usageType) }
@@ -95,20 +95,20 @@ fun UsageInfoDialog(s: AppState, usageId: RoomUsageId, rooms: List<ClassroomDTO>
         }
     }
 
-    CrDialog(
+    MSDialog(
         title = "사용 정보를 바꿔 주세요",
         subtitle = "‘${u.usageName}’ · ${period(u.startDate, u.endDate)}. 시간과 강의실은 시간표에서 일정을 골라 ‘일정 수정’으로 바꿔요.",
         width = 680.dp,
         footer = {
             problem?.let { HelpText(it, c.danger, Lucide.circleAlert) }
             Spacer(Modifier.weight(1f))
-            CrButton("닫기", { s.sheet = null })
-            CrButton(
+            MSButton("닫기", { appState.sheet = null })
+            MSButton(
                 "저장",
                 onClick = {
                     if (updated != null) {
                         val withPrograms = updated.copy(usingPrograms = d.programs.filter { it.id in required })
-                        s.write("‘${updated.usageName}’ 사용 정보가 바뀌었어요") { updateUsageInfo(withPrograms) }?.let { s.sheet = null }
+                        appState.write("‘${updated.usageName}’ 사용 정보가 바뀌었어요") { updateUsageInfo(withPrograms) }?.let { appState.sheet = null }
                     }
                 },
                 kind = Btn.Primary,
@@ -117,29 +117,29 @@ fun UsageInfoDialog(s: AppState, usageId: RoomUsageId, rooms: List<ClassroomDTO>
         },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            CrSegmented(UsageType.entries.map { it.label }, UsageType.entries.indexOf(type), { type = UsageType.entries[it] })
-            CrCheckbox(pending, { pending = !pending }, "확정 전 예약으로 두기")
+            MSSegmented(UsageType.entries.map { it.label }, UsageType.entries.indexOf(type), { type = UsageType.entries[it] })
+            MSCheckbox(pending, { pending = !pending }, "확정 전 예약으로 두기")
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            CrField("사용 이름", Modifier.weight(1f)) { CrInput(name, { name = it }, Modifier.fillMaxWidth(), invalid = name.isBlank()) }
-            CrField("사용 인원", Modifier.width(120.dp)) {
-                CrInput(headcount, { headcount = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), invalid = people <= 0, suffix = "명")
+            MSField("사용 이름", Modifier.weight(1f)) { MSInput(name, { name = it }, Modifier.fillMaxWidth(), invalid = name.isBlank()) }
+            MSField("사용 인원", Modifier.width(120.dp)) {
+                MSInput(headcount, { headcount = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), invalid = people <= 0, suffix = "명")
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            CrField("사용자", Modifier.weight(1f)) { CrInput(user, { user = it }, Modifier.fillMaxWidth(), invalid = user.isBlank()) }
-            CrField("사용 부서", Modifier.weight(1f), optional = true) { CrInput(dept, { dept = it }, Modifier.fillMaxWidth()) }
-            CrField("연락처", Modifier.weight(1f), optional = true) { CrInput(contact, { contact = it }, Modifier.fillMaxWidth(), placeholder = "02-710-9312") }
+            MSField("사용자", Modifier.weight(1f)) { MSInput(user, { user = it }, Modifier.fillMaxWidth(), invalid = user.isBlank()) }
+            MSField("사용 부서", Modifier.weight(1f), optional = true) { MSInput(dept, { dept = it }, Modifier.fillMaxWidth()) }
+            MSField("연락처", Modifier.weight(1f), optional = true) { MSInput(contact, { contact = it }, Modifier.fillMaxWidth(), placeholder = "02-710-9312") }
         }
-        CrField("메모", optional = true) { CrInput(memo, { memo = it }, Modifier.fillMaxWidth()) }
-        CrField("필요한 프로그램", optional = true) {
+        MSField("메모", optional = true) { MSInput(memo, { memo = it }, Modifier.fillMaxWidth()) }
+        MSField("필요한 프로그램", optional = true) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                required.forEach { pid -> CrChip(programName[pid].orEmpty(), true, {}, onRemove = { required = required - pid }) }
+                required.forEach { pid -> MSChip(programName[pid].orEmpty(), true, {}, onRemove = { required = required - pid }) }
                 val rest = d.programs.filter { it.id !in required }
-                if (rest.isNotEmpty()) CrSelect("프로그램 더하기", rest.map { it.name }, { required = required + rest[it].id }, Modifier.width(200.dp))
-                else if (d.programs.isEmpty()) Txt("등록된 프로그램이 없어요. 설정의 ‘프로그램’에서 추가할 수 있어요.", CrType.caption, c.textSecondary)
+                if (rest.isNotEmpty()) MSSelect("프로그램 더하기", rest.map { it.name }, { required = required + rest[it].id }, Modifier.width(200.dp))
+                else if (d.programs.isEmpty()) Txt("등록된 프로그램이 없어요. 설정의 ‘프로그램’에서 추가할 수 있어요.", MSType.caption, c.textSecondary)
             }
         }
-        notes.forEach { CrBannerText(Tone.Warning, it) }
+        notes.forEach { MSBannerText(Tone.Warning, it) }
     }
 }

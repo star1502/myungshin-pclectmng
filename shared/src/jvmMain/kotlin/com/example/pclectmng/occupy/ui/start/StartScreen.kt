@@ -23,11 +23,11 @@ import com.example.pclectmng.occupy.ui.Recent
 import com.example.pclectmng.occupy.ui.chooseFile
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.BtnSize
-import com.example.pclectmng.occupy.ui.common.CrBannerText
-import com.example.pclectmng.occupy.ui.common.CrButton
-import com.example.pclectmng.occupy.ui.common.CrDivider
-import com.example.pclectmng.occupy.ui.common.CrPanel
-import com.example.pclectmng.occupy.ui.common.CrType
+import com.example.pclectmng.occupy.ui.common.MSBannerText
+import com.example.pclectmng.occupy.ui.common.MSButton
+import com.example.pclectmng.occupy.ui.common.MSDivider
+import com.example.pclectmng.occupy.ui.common.MSPanel
+import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.HelpText
 import com.example.pclectmng.occupy.ui.common.Ic
 import com.example.pclectmng.occupy.ui.common.LocalPalette
@@ -47,14 +47,14 @@ fun StartScreen(onOpen: (Path) -> Unit, error: String?) {
     Box(Modifier.fillMaxSize().background(c.surfaceWindow).verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.width(600.dp).padding(top = 96.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Txt("시작할 파일을 골라 주세요", CrType.title1)
-                Txt("강의실 사용 기록은 파일 하나(.sqlite)에 저장돼요. 지난번에 쓴 파일을 열면 그동안의 기록이 그대로 이어져요.", CrType.body, c.textSecondary)
+                Txt("시작하기", MSType.title1)
+                Txt("강의실 사용 기록은 데이터베이스 파일 하나(.sqlite)에 저장돼요.", MSType.body, c.textSecondary)
             }
-            if (error != null) CrBannerText(Tone.Danger, error)
+            if (error != null) MSBannerText(Tone.Danger, error)
             if (recent.isNotEmpty()) {
-                CrPanel(Modifier.fillMaxWidth()) {
+                MSPanel(Modifier.fillMaxWidth()) {
                     recent.forEachIndexed { i, path ->
-                        if (i > 0) CrDivider()
+                        if (i > 0) MSDivider()
                         RecentRow(path, primary = i == 0, onOpen = { onOpen(path) }, onForget = {
                             Recent.remove(path)
                             recent = Recent.list()
@@ -63,13 +63,13 @@ fun StartScreen(onOpen: (Path) -> Unit, error: String?) {
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CrButton("다른 파일 열기…", { chooseFile(save = false)?.let(onOpen) }, Modifier.weight(1f), icon = Lucide.folderOpen)
-                CrButton("새 파일 만들기…", { chooseFile(save = true)?.let(onOpen) }, Modifier.weight(1f), icon = Lucide.plus)
+                MSButton("다른 파일 열기…", { chooseFile(save = false)?.let(onOpen) }, Modifier.weight(1f), icon = Lucide.folderOpen)
+                MSButton("새 데이터베이스 만들기", { chooseFile(save = true)?.let(onOpen) }, Modifier.weight(1f), icon = Lucide.plus)
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Ic(Lucide.lock, c.textSecondary, Modifier.padding(top = 2.dp), 14.dp)
-                    Txt("공유 폴더의 파일은 한 번에 한 사람만 고치는 것을 권해요. 다른 사람이 같은 파일을 고치고 있으면 변경이 서로 덮어쓰일 수 있어요.", CrType.table, c.textSecondary)
+                    Txt("공유 폴더의 파일이라면, 같은 데이터베이스를 동시에 여러 사람이 사용하지 않도록 주의하세요.", MSType.table, c.textSecondary)
                 }
             }
         }
@@ -86,15 +86,16 @@ private fun RecentRow(path: Path, primary: Boolean, onOpen: () -> Unit, onForget
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Txt(path.fileName.toString(), CrType.bodyStrong, if (exists) c.text else c.textSecondary, maxLines = 1)
+            Txt(path.fileName.toString(), MSType.bodyStrong, if (exists) c.text else c.textSecondary, maxLines = 1)
             if (exists) {
                 val modified = Files.getLastModifiedTime(path).toInstant().atZone(ZoneId.systemDefault())
-                Txt("${path.parent} · ${modified.format(DateTimeFormatter.ofPattern("M월 d일 HH:mm"))}에 저장됨", CrType.caption, c.textSecondary, maxLines = 1)
+                Txt("경로: ${path.parent}", MSType.caption, c.textSecondary, maxLines = 1)
+                Txt("마지막 저장: ${modified.format(DateTimeFormatter.ofPattern("M월 d일 HH:mm"))}", MSType.caption, c.textSecondary, maxLines = 1)
             } else {
                 HelpText("이 파일이 원래 위치에 없음. 파일이 옮겨졌거나 이름이 바뀌었을 가능성 있음.", c.warningText, Lucide.triangleAlert)
             }
         }
-        if (exists) CrButton("열기", onOpen, kind = if (primary) Btn.Primary else Btn.Secondary, size = BtnSize.Sm)
-        else CrButton("목록에서 빼기", onForget, kind = Btn.Quiet, size = BtnSize.Sm)
+        if (exists) MSButton("열기", onOpen, kind = if (primary) Btn.Primary else Btn.Secondary, size = BtnSize.Sm)
+        else MSButton("목록에서 빼기", onForget, kind = Btn.Quiet, size = BtnSize.Sm)
     }
 }

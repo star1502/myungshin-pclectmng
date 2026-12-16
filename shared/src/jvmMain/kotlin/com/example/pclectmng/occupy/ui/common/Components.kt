@@ -76,7 +76,7 @@ fun Ic(icon: ImageVector, tint: Color, modifier: Modifier = Modifier, size: Dp =
 @Composable
 fun Txt(
     text: String,
-    style: TextStyle = CrType.body,
+    style: TextStyle = MSType.body,
     color: Color = Color.Unspecified,
     modifier: Modifier = Modifier,
     maxLines: Int = Int.MAX_VALUE,
@@ -121,7 +121,7 @@ fun Modifier.interactive(
 }
 
 @Composable
-fun CrDivider(modifier: Modifier = Modifier, color: Color = LocalPalette.current.lineSubtle) {
+fun MSDivider(modifier: Modifier = Modifier, color: Color = LocalPalette.current.lineSubtle) {
     Box(modifier.fillMaxWidth().height(1.dp).background(color))
 }
 
@@ -132,7 +132,7 @@ fun Kbd(text: String) {
         Modifier.height(18.dp).clip(RoundedCornerShape(4.dp)).background(c.surface)
             .border(1.dp, c.line, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp),
         contentAlignment = Alignment.Center,
-    ) { Txt(text, CrType.caption.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold), c.textSecondary) }
+    ) { Txt(text, MSType.caption.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold), c.textSecondary) }
 }
 
 // ---------------------------------------------------------------------------
@@ -149,7 +149,7 @@ enum class BtnSize(val height: Dp, val padding: Dp, val font: TextUnit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun CrButton(
+fun MSButton(
     text: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -185,7 +185,7 @@ fun CrButton(
         ) {
             if (icon != null) Ic(icon, colors[3])
             if (text != null) {
-                Txt(text, CrType.bodyStrong.copy(fontSize = size.font, lineHeight = 20.sp), colors[3], maxLines = 1)
+                Txt(text, MSType.bodyStrong.copy(fontSize = size.font, lineHeight = 20.sp), colors[3], maxLines = 1)
             }
         }
     }
@@ -200,7 +200,7 @@ fun Tooltip(text: String) {
     Box(
         Modifier.shadow(4.dp, RoundedCornerShape(6.dp)).background(c.text, RoundedCornerShape(6.dp))
             .padding(horizontal = 8.dp, vertical = 4.dp),
-    ) { Txt(text, CrType.caption, c.surface) }
+    ) { Txt(text, MSType.caption, c.surface) }
 }
 
 // ---------------------------------------------------------------------------
@@ -208,7 +208,7 @@ fun Tooltip(text: String) {
 // ---------------------------------------------------------------------------
 
 @Composable
-fun CrInput(
+fun MSInput(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -236,7 +236,7 @@ fun CrInput(
         modifier = modifier.onFocusChanged { focused = it.isFocused },
         enabled = enabled,
         singleLine = true,
-        textStyle = CrType.body.tnum().copy(
+        textStyle = MSType.body.tnum().copy(
             color = if (enabled) c.text else c.textDisabled,
             textAlign = if (center) TextAlign.Center else TextAlign.Start,
         ),
@@ -252,10 +252,10 @@ fun CrInput(
             ) {
                 if (leading != null) Ic(leading, c.textSecondary)
                 Box(Modifier.weight(1f), contentAlignment = if (center) Alignment.Center else Alignment.CenterStart) {
-                    if (value.isEmpty()) Txt(placeholder, CrType.body, c.textPlaceholder, maxLines = 1)
+                    if (value.isEmpty()) Txt(placeholder, MSType.body, c.textPlaceholder, maxLines = 1)
                     inner()
                 }
-                if (suffix != null) Txt(suffix, CrType.table, c.textSecondary)
+                if (suffix != null) Txt(suffix, MSType.table, c.textSecondary)
             }
         },
     )
@@ -264,11 +264,11 @@ fun CrInput(
 /** 시간 입력 (76dp, 가운데 정렬, HH:MM) */
 @Composable
 fun TimeInput(value: String, onValueChange: (String) -> Unit, invalid: Boolean = false) {
-    CrInput(value, onValueChange, Modifier.width(76.dp), placeholder = "00:00", invalid = invalid, center = true)
+    MSInput(value, onValueChange, Modifier.width(76.dp), placeholder = "00:00", invalid = invalid, center = true)
 }
 
 @Composable
-fun CrField(
+fun MSField(
     label: String,
     modifier: Modifier = Modifier,
     optional: Boolean = false,
@@ -279,8 +279,8 @@ fun CrField(
     val c = LocalPalette.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Txt(label, CrType.tableStrong.copy(lineHeight = 18.sp))
-            if (optional) Txt("(선택)", CrType.table.copy(lineHeight = 18.sp), c.textSecondary)
+            Txt(label, MSType.tableStrong.copy(lineHeight = 18.sp))
+            if (optional) Txt("(선택)", MSType.table.copy(lineHeight = 18.sp), c.textSecondary)
         }
         content()
         when {
@@ -294,13 +294,13 @@ fun CrField(
 fun HelpText(text: String, color: Color, icon: ImageVector? = null) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         if (icon != null) Ic(icon, color, Modifier.padding(top = 1.dp), 14.dp)
-        Txt(text, CrType.caption.copy(fontWeight = FontWeight.Normal), color)
+        Txt(text, MSType.caption.copy(fontWeight = FontWeight.Normal), color)
     }
 }
 
 /** 체크박스. checked = null 이면 일부 선택(가로줄). */
 @Composable
-fun CrCheckbox(checked: Boolean?, onClick: () -> Unit, label: String? = null, enabled: Boolean = true) {
+fun MSCheckbox(checked: Boolean?, onClick: () -> Unit, label: String? = null, enabled: Boolean = true) {
     val c = LocalPalette.current
     val on = checked != false
     Row(
@@ -321,12 +321,12 @@ fun CrCheckbox(checked: Boolean?, onClick: () -> Unit, label: String? = null, en
                 false -> Unit
             }
         }
-        if (label != null) Txt(label, CrType.body, if (enabled) c.text else c.textDisabled)
+        if (label != null) Txt(label, MSType.body, if (enabled) c.text else c.textDisabled)
     }
 }
 
 @Composable
-fun CrRadio(selected: Boolean) {
+fun MSRadio(selected: Boolean) {
     val c = LocalPalette.current
     Box(
         Modifier.size(16.dp).clip(CircleShape).background(if (selected) c.accent else c.surface)
@@ -337,7 +337,7 @@ fun CrRadio(selected: Boolean) {
 
 /** 고르기 카드 (cr-option). */
 @Composable
-fun CrOption(
+fun MSOption(
     selected: Boolean,
     title: String,
     description: String?,
@@ -354,17 +354,17 @@ fun CrOption(
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.padding(top = 3.dp)) { CrRadio(selected) }
+        Box(Modifier.padding(top = 3.dp)) { MSRadio(selected) }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Txt(title, CrType.bodyStrong, if (enabled) c.text else c.textDisabled)
-            if (description != null) Txt(description, CrType.table, if (enabled) c.textSecondary else c.textDisabled)
+            Txt(title, MSType.bodyStrong, if (enabled) c.text else c.textDisabled)
+            if (description != null) Txt(description, MSType.table, if (enabled) c.textSecondary else c.textDisabled)
             extra?.invoke()
         }
     }
 }
 
 @Composable
-fun CrSegmented(items: List<String>, selected: Int, onSelect: (Int) -> Unit, large: Boolean = false) {
+fun MSSegmented(items: List<String>, selected: Int, onSelect: (Int) -> Unit, large: Boolean = false) {
     val c = LocalPalette.current
     Row(
         Modifier.clip(RoundedCornerShape(6.dp)).background(c.surfaceWindow)
@@ -382,7 +382,7 @@ fun CrSegmented(items: List<String>, selected: Int, onSelect: (Int) -> Unit, lar
             ) {
                 Txt(
                     item,
-                    CrType.table.copy(
+                    MSType.table.copy(
                         fontSize = if (large) 14.sp else 13.sp,
                         lineHeight = 18.sp,
                         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
@@ -396,7 +396,7 @@ fun CrSegmented(items: List<String>, selected: Int, onSelect: (Int) -> Unit, lar
 }
 
 @Composable
-fun CrWeekdays(selected: Set<DayOfWeek>, onToggle: (DayOfWeek) -> Unit) {
+fun MSWeekdays(selected: Set<DayOfWeek>, onToggle: (DayOfWeek) -> Unit) {
     val c = LocalPalette.current
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         DayOfWeek.entries.forEach { d ->
@@ -406,13 +406,13 @@ fun CrWeekdays(selected: Set<DayOfWeek>, onToggle: (DayOfWeek) -> Unit) {
                     .interactive({ onToggle(d) }, RoundedCornerShape(6.dp), if (on) c.accent else c.surface, if (on) c.accentHover else c.surfaceHover)
                     .border(1.dp, if (on) c.accent else c.lineStrong, RoundedCornerShape(6.dp)),
                 contentAlignment = Alignment.Center,
-            ) { Txt(dayName(d), CrType.tableStrong, if (on) c.textOnAccent else c.text) }
+            ) { Txt(dayName(d), MSType.tableStrong, if (on) c.textOnAccent else c.text) }
         }
     }
 }
 
 @Composable
-fun CrChip(text: String, selected: Boolean, onClick: () -> Unit, onRemove: (() -> Unit)? = null) {
+fun MSChip(text: String, selected: Boolean, onClick: () -> Unit, onRemove: (() -> Unit)? = null) {
     val c = LocalPalette.current
     val shape = RoundedCornerShape(999.dp)
     Row(
@@ -425,7 +425,7 @@ fun CrChip(text: String, selected: Boolean, onClick: () -> Unit, onRemove: (() -
     ) {
         Txt(
             text,
-            CrType.table.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
+            MSType.table.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
             if (selected) c.textLink else c.text,
             maxLines = 1,
         )
@@ -444,7 +444,7 @@ fun CrChip(text: String, selected: Boolean, onClick: () -> Unit, onRemove: (() -
 enum class Badge { Warning, Neutral, Muted, Danger, Info }
 
 @Composable
-fun CrBadge(text: String, style: Badge, icon: ImageVector? = null, count: Boolean = false) {
+fun MSBadge(text: String, style: Badge, icon: ImageVector? = null, count: Boolean = false) {
     val c = LocalPalette.current
     val (bg, fg, line) = when (style) {
         Badge.Warning -> Triple(c.warning, c.onWarning, Color.Transparent)
@@ -464,7 +464,7 @@ fun CrBadge(text: String, style: Badge, icon: ImageVector? = null, count: Boolea
         if (icon != null) Ic(icon, fg, size = 12.dp)
         Txt(
             text,
-            CrType.caption.copy(
+            MSType.caption.copy(
                 fontSize = if (count) 11.sp else 12.sp,
                 lineHeight = if (count) 14.sp else 16.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -478,7 +478,7 @@ fun CrBadge(text: String, style: Badge, icon: ImageVector? = null, count: Boolea
 enum class Tone { Info, Warning, Danger }
 
 @Composable
-fun CrBanner(tone: Tone, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+fun MSBanner(tone: Tone, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     val c = LocalPalette.current
     val (bg, line, icon) = when (tone) {
         Tone.Info -> Triple(c.surfaceSelectedMuted, c.accent, c.textLink)
@@ -489,7 +489,7 @@ fun CrBanner(tone: Tone, modifier: Modifier = Modifier, content: @Composable Row
         modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(bg)
             .border(1.dp, line, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.Top,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Ic(if (tone == Tone.Info) Lucide.info else Lucide.triangleAlert, icon, Modifier.padding(top = 2.dp))
         content()
@@ -497,26 +497,26 @@ fun CrBanner(tone: Tone, modifier: Modifier = Modifier, content: @Composable Row
 }
 
 @Composable
-fun CrBannerText(tone: Tone, text: String, modifier: Modifier = Modifier) {
-    CrBanner(tone, modifier) { Txt(text, CrType.table, modifier = Modifier.weight(1f)) }
+fun MSBannerText(tone: Tone, text: String, modifier: Modifier = Modifier) {
+    MSBanner(tone, modifier) { Txt(text, MSType.table, modifier = Modifier.weight(1f)) }
 }
 
 /** 설명 목록 한 줄 (cr-dl) */
 @Composable
 fun DlRow(label: String, value: String, valueColor: Color = Color.Unspecified) {
-    DlRow(label) { Txt(value, CrType.table.tnum(), valueColor) }
+    DlRow(label) { Txt(value, MSType.table.tnum(), valueColor) }
 }
 
 @Composable
 fun DlRow(label: String, content: @Composable () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Txt(label, CrType.table, LocalPalette.current.textSecondary, Modifier.width(72.dp))
+        Txt(label, MSType.table, LocalPalette.current.textSecondary, Modifier.width(72.dp))
         Box(Modifier.weight(1f)) { content() }
     }
 }
 
 @Composable
-fun CrPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun MSPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalPalette.current
     Column(
         modifier.clip(RoundedCornerShape(8.dp)).background(c.surface).border(1.dp, c.line, RoundedCornerShape(8.dp)),
@@ -527,27 +527,27 @@ fun CrPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -
 @Composable
 fun SectionTitle(text: String, trailing: String? = null) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Txt(text, CrType.title3)
-        if (trailing != null) Txt(trailing, CrType.table, LocalPalette.current.textSecondary)
+        Txt(text, MSType.title3)
+        if (trailing != null) Txt(trailing, MSType.table, LocalPalette.current.textSecondary)
     }
 }
 
 @Composable
-fun CrEmpty(title: String, description: String, modifier: Modifier = Modifier) {
+fun MSEmpty(title: String, description: String, modifier: Modifier = Modifier) {
     val c = LocalPalette.current
     Column(
         modifier.padding(horizontal = 24.dp, vertical = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Txt(title, CrType.title3)
-        Txt(description, CrType.table, c.textSecondary, Modifier.widthIn(max = 360.dp), align = TextAlign.Center)
+        Txt(title, MSType.title3)
+        Txt(description, MSType.table, c.textSecondary, Modifier.widthIn(max = 360.dp), align = TextAlign.Center)
     }
 }
 
 @Composable
 fun Head(text: String, modifier: Modifier, align: TextAlign = TextAlign.Start) {
-    Txt(text, CrType.caption.copy(fontWeight = FontWeight.SemiBold), LocalPalette.current.textSecondary, modifier, 1, align = align)
+    Txt(text, MSType.caption.copy(fontWeight = FontWeight.SemiBold), LocalPalette.current.textSecondary, modifier, 1, align = align)
 }
 
 @Composable
@@ -562,7 +562,7 @@ fun ConflictCard(title: String, ignored: Boolean = false, content: @Composable (
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Ic(Lucide.triangleAlert, if (ignored) c.textSecondary else c.warningStrong)
-            Txt(title, CrType.bodyStrong, modifier = Modifier.weight(1f))
+            Txt(title, MSType.bodyStrong, modifier = Modifier.weight(1f))
         }
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
     }
@@ -573,7 +573,7 @@ fun ConflictCard(title: String, ignored: Boolean = false, content: @Composable (
 // ---------------------------------------------------------------------------
 
 @Composable
-fun CrMenu(
+fun MSMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
     alignment: Alignment = Alignment.TopEnd,
@@ -594,7 +594,7 @@ fun CrMenu(
 }
 
 @Composable
-fun CrMenuItem(text: String, onClick: () -> Unit, danger: Boolean = false, trailing: String? = null) {
+fun MSMenuItem(text: String, onClick: () -> Unit, danger: Boolean = false, trailing: String? = null) {
     val c = LocalPalette.current
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
@@ -606,14 +606,14 @@ fun CrMenuItem(text: String, onClick: () -> Unit, danger: Boolean = false, trail
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Txt(text, CrType.body, if (hovered) c.textOnAccent else if (danger) c.danger else c.text, Modifier.weight(1f), 1)
-        if (trailing != null) Txt(trailing, CrType.caption, if (hovered) c.textOnAccent else c.textSecondary, maxLines = 1)
+        Txt(text, MSType.body, if (hovered) c.textOnAccent else if (danger) c.danger else c.text, Modifier.weight(1f), 1)
+        if (trailing != null) Txt(trailing, MSType.caption, if (hovered) c.textOnAccent else c.textSecondary, maxLines = 1)
     }
 }
 
 /** 드롭다운 입력 (cr-input--select) */
 @Composable
-fun CrSelect(value: String, options: List<String>, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun MSSelect(value: String, options: List<String>, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val c = LocalPalette.current
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
@@ -624,18 +624,18 @@ fun CrSelect(value: String, options: List<String>, onSelect: (Int) -> Unit, modi
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Txt(value, CrType.body, if (enabled) c.text else c.textDisabled, Modifier.weight(1f), 1)
+            Txt(value, MSType.body, if (enabled) c.text else c.textDisabled, Modifier.weight(1f), 1)
             Ic(Lucide.chevronDown, c.textSecondary, size = 14.dp)
         }
-        CrMenu(open, { open = false }, Alignment.TopStart) {
-            options.forEachIndexed { i, o -> CrMenuItem(o, { open = false; onSelect(i) }) }
+        MSMenu(open, { open = false }, Alignment.TopStart) {
+            options.forEachIndexed { i, o -> MSMenuItem(o, { open = false; onSelect(i) }) }
         }
     }
 }
 
 /** 창 가운데 모달. 바깥(scrim)을 눌러도 닫히지 않고, 닫기 버튼이나 Esc 로 닫는다. */
 @Composable
-fun CrModal(width: Dp, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun MSModal(width: Dp, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalPalette.current
     BoxWithConstraints(
         Modifier.fillMaxSize().background(c.scrim)
@@ -658,7 +658,7 @@ fun CrModal(width: Dp, modifier: Modifier = Modifier, content: @Composable Colum
  * [warning] 이면 경고 대화상자(alertdialog)로, 제목 왼쪽에 경고 아이콘을 둔다. 경고 대화상자의 문장은 명사형으로 쓴다.
  */
 @Composable
-fun CrDialog(
+fun MSDialog(
     title: String,
     subtitle: String? = null,
     width: Dp = 480.dp,
@@ -668,12 +668,12 @@ fun CrDialog(
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val c = LocalPalette.current
-    CrModal(width, modifier) {
+    MSModal(width, modifier) {
         Row(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (warning) Ic(Lucide.triangleAlert, c.warningStrong, Modifier.padding(top = 5.dp), 18.dp)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Txt(title, CrType.title2)
-                if (subtitle != null) Txt(subtitle, CrType.body, c.textSecondary)
+                Txt(title, MSType.title2)
+                if (subtitle != null) Txt(subtitle, MSType.body, c.textSecondary)
             }
         }
         if (content != null) {
@@ -684,7 +684,7 @@ fun CrDialog(
                 content = content,
             )
         } else Spacer(Modifier.height(8.dp))
-        CrDivider()
+        MSDivider()
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
@@ -695,7 +695,7 @@ fun CrDialog(
 }
 
 @Composable
-fun CrToast(text: String) {
+fun MSToast(text: String) {
     val c = LocalPalette.current
     Row(
         Modifier.heightIn(min = 44.dp).shadow(12.dp, RoundedCornerShape(12.dp))
@@ -704,6 +704,6 @@ fun CrToast(text: String) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Ic(Lucide.check, c.accentOnDark)
-        Txt(text, CrType.body.copy(lineHeight = 20.sp), c.surface)
+        Txt(text, MSType.body.copy(lineHeight = 20.sp), c.surface)
     }
 }

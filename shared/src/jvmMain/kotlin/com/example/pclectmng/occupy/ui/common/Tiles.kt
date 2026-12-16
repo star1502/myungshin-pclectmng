@@ -43,7 +43,7 @@ import kotlinx.datetime.LocalTime
  *
  * - 화면: Apple 캘린더처럼 테두리 없이 유형 바탕 + 왼쪽 3dp 세로 막대(유형 글자색). 고르면 유형의 진한 색으로 꽉 채운다.
  *   누를 수 있는 타일은 마우스를 올리면 글자색 1dp 안쪽 테두리가 생긴다.
- * - 흑백 인쇄([CrPalette.boxedTiles]): 예전 그대로 1dp 테두리 상자 + 회색 단계 바탕. 세로 막대와 선택 표시는 그리지 않는다.
+ * - 흑백 인쇄([MSPalette.boxedTiles]): 예전 그대로 1dp 테두리 상자 + 회색 단계 바탕. 세로 막대와 선택 표시는 그리지 않는다.
  *
  * 안쪽 여백은 [tilePaddingStart] 를 쓰면 막대와 글자 사이가 맞는다.
  */
@@ -95,7 +95,7 @@ fun tilePaddingStart(apple: Dp = 9.dp, boxed: Dp = 6.dp): Dp = if (LocalPalette.
  * 범례([legend])는 예전처럼 모든 유형을 같은 굵기로 쓴다(흑백 인쇄물이 예전과 같게).
  */
 @Composable
-fun CrTag(kind: Kind, text: String = kind.tag, off: Boolean = false, legend: Boolean = false, onClick: (() -> Unit)? = null) {
+fun MSTag(kind: Kind, text: String = kind.tag, off: Boolean = false, legend: Boolean = false, onClick: (() -> Unit)? = null) {
     val p = LocalPalette.current
     val k = p.of(kind)
     Box(
@@ -105,7 +105,7 @@ fun CrTag(kind: Kind, text: String = kind.tag, off: Boolean = false, legend: Boo
     ) {
         Txt(
             text,
-            CrType.caption.copy(fontWeight = if (kind == Kind.Regular && !legend) FontWeight.Bold else FontWeight.SemiBold),
+            MSType.caption.copy(fontWeight = if (kind == Kind.Regular && !legend) FontWeight.Bold else FontWeight.SemiBold),
             if (off) p.textDisabled else k.fg,
             maxLines = 1,
             decoration = if (off) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
@@ -138,6 +138,6 @@ fun NowPill(time: LocalTime, modifier: Modifier = Modifier) {
         modifier.height(18.dp).clip(RoundedCornerShape(9.dp)).background(c.gridNow).padding(horizontal = 5.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Txt(time.hm(), CrType.caption.copy(fontWeight = FontWeight.Bold).tnum(), c.textOnAccent, maxLines = 1)
+        Txt(time.hm(), MSType.caption.copy(fontWeight = FontWeight.Bold).tnum(), c.textOnAccent, maxLines = 1)
     }
 }
