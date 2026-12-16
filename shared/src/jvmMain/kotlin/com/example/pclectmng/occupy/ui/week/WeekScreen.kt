@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import com.example.pclectmng.occupy.ui.TimetableNav
+import com.example.pclectmng.occupy.ui.common.CrSegmented
 import com.example.pclectmng.occupy.ui.common.kindTile
+import com.example.pclectmng.occupy.ui.common.monthTitle
 import com.example.pclectmng.occupy.ui.common.tilePaddingStart
 import com.example.pclectmng.occupy.ui.common.tileText
 import androidx.compose.foundation.layout.fillMaxSize
@@ -81,14 +83,15 @@ fun WeekScreen(s: AppState, rooms: List<ClassroomDTO>, compact: Boolean) {
             programCount = room.programs.size,
         )
     }
+    val month = if (s.monthView) remember(s.revision, room.id, s.day.year, s.day.month) { loadMonth(s, room, s.day) } else null
     var hidden by remember { mutableStateOf(setOf<Kind>()) }
     val visible = data.occurrences.filter { kindOf(it.usageType, it.isPending) !in hidden }
     val hasSunday = visible.any { it.date.dayOfWeek == DayOfWeek.SUNDAY }
     val days = (0 until if (hasSunday) 7 else 6).map { monday.plus(it, DateTimeUnit.DAY) }
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
-        // 머리: 제목 · 날짜 이동 · 보고 있는 범위 · 범례
-        // 창이 좁거나 사이드 피크가 열려 자리가 모자라면 범례가 다음 줄로 내려간다 (cr-toolbar 의 flex-wrap)
+        // 머리: 제목 · 날짜 이동 · 보고 있는 범위 · 주|월 · 범례
+        // 창이 좁거나 사이드 피크가 열려 자리가 모자라면 주|월·범례가 다음 줄로 내려간다 (cr-toolbar 의 flex-wrap)
         FlowRow(
             Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -101,17 +104,27 @@ fun WeekScreen(s: AppState, rooms: List<ClassroomDTO>, compact: Boolean) {
             }
             Spacer(Modifier.width(4.dp))
             TimetableNav(s)
-            if (!compact) {
-                Column {
+            when {
+                month != null -> Column {
+                    Txt(monthTitle(month.first), CrType.title3.tnum(), maxLines = 1)
+                    Txt("대여 ${month.countInMonth}회 · 정규수업 제외", CrType.caption, c.textSecondary, maxLines = 1)
+                }
+                !compact -> Column {
                     Txt("${days.first().short()} – ${days.last().day}일", CrType.title3.tnum(), maxLines = 1)
                     Txt(termLabel(data.semesters, days), CrType.caption, c.textSecondary, maxLines = 1)
                 }
             }
             Spacer(Modifier.weight(1f))
-            if (!compact) Legend(hidden) { k -> hidden = if (k in hidden) hidden - k else hidden + k }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                CrSegmented(listOf("주", "월"), if (s.monthView) 1 else 0, { s.monthView = it == 1; s.peek = null })
+                if (!compact) {
+                    if (month != null) MonthLegend() else Legend(hidden) { k -> hidden = if (k in hidden) hidden - k else hidden + k }
+                }
+            }
         }
         CrDivider(color = c.line)
         when {
+            month != null -> MonthGrid(s, month, Modifier.weight(1f))
             compact -> DayList(s, days, visible, data.ignored)
             else -> WeekGrid(
                 days = days,

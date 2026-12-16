@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.ui.common.DatePickerPopup
 import com.example.pclectmng.occupy.ui.common.LocalPalette
+import com.example.pclectmng.occupy.ui.common.NavUnit
 import com.example.pclectmng.occupy.ui.common.PrintPalette
 import com.example.pclectmng.occupy.ui.common.ScreenPalette
 import com.example.pclectmng.occupy.ui.export.PrintSheet
@@ -86,6 +87,10 @@ class UiSmokeTest {
         val wed = dataStructure.roomOccupancies.first { it.dayOfWeek == DayOfWeek.WEDNESDAY }
         state.peek = PeekTarget(dataStructure.id, wed.id, d("2026-12-16"))
         render("01-week-peek")
+        // 월 보기 — 정규수업은 빼고 대여만
+        state.monthView = true
+        render("18-month")
+        state.monthView = false
         // 달력 버튼 팝업 (Ctrl+G)
         state.datePicker = true
         render("19-date-picker")
@@ -132,7 +137,7 @@ class UiSmokeTest {
         val scene = ImageComposeScene(340, 440, Density(1f)) {
             CompositionLocalProvider(LocalPalette provides ScreenPalette) {
                 Box(Modifier.padding(14.dp)) {
-                    DatePickerPopup(d("2026-12-16"), d("2026-12-14")..d("2026-12-19"), semesters, hoverRows = true, onPick = {}, onClose = {})
+                    DatePickerPopup(d("2026-12-16"), d("2026-12-14")..d("2026-12-19"), semesters, NavUnit.Week, hoverRows = true, onPick = {}, onClose = {})
                 }
             }
         }
@@ -220,6 +225,10 @@ class UiSmokeTest {
         add(usage("교직원 엑셀 실무 교육", "오민지", "총무팀", 20, UsageType.NON_REGULAR_CLASS, from = "2026-12-15", to = "2026-12-15"), once("명신관 301 PC실", "2026-12-15", "13:30", "15:00"))
         add(usage("서울시 디지털 직무교육", "강도윤", "서울시인재개발원", 60, UsageType.EXTERNAL_RENTAL, from = "2026-12-14", to = "2026-12-19"), once("명신관 301 PC실", "2026-12-14", "18:00", "20:00") + once("명신관 301 PC실", "2026-12-19", "09:00", "17:00"))
         add(usage("동아리연합회 송년 행사", "유채원", "동아리연합회", 40, UsageType.EXTERNAL_RENTAL, pending = true, from = "2026-12-17", to = "2026-12-17"), once("명신관 301 PC실", "2026-12-17", "18:00", "20:00"))
+        add(
+            usage("고교생 코딩 캠프", "서지민", "서울시교육청", 40, UsageType.EXTERNAL_RENTAL, from = "2026-12-22", to = "2026-12-24"),
+            listOf("2026-12-22", "2026-12-23", "2026-12-24").flatMap { once("명신관 301 PC실", it, "09:00", "17:00") },
+        )
         add(usage("ITQ 자격시험 대비반", "한지수", "한국생산성본부", 30, UsageType.EXTERNAL_RENTAL, from = "2026-12-14", to = "2026-12-14"), once("프라임관 205", "2026-12-14", "15:30", "17:00"), reason = "시험 일정 확인 중")
 
         // 날짜별 변경 1건, 무시한 중복 1건은 남기고, 중복 2건은 처리할 것으로 둔다

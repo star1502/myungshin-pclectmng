@@ -406,7 +406,8 @@ fun TimetableNav(s: AppState) {
             anchor = s.day,
             range = s.viewRange,
             semesters = semesters,
-            hoverRows = s.view == View.Week && !s.compact,
+            unit = s.navUnit,
+            hoverRows = s.view == View.Week && !s.monthView && !s.compact,
             onPick = { s.jumpTo(it) },
             onClose = { s.datePicker = false },
         )

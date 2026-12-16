@@ -143,6 +143,13 @@ fun semesterParts(name: String): Pair<String, String>? {
     return null
 }
 
+/** 12월 22일–24일 / 12월 30일–1월 2일 (붙여 쓰는 짧은 기간) */
+fun shortSpan(from: LocalDate, to: LocalDate): String = when {
+    from == to -> from.short()
+    from.year == to.year && from.month == to.month -> "${from.short()}–${to.day}일"
+    else -> "${from.short()}–${to.short()}"
+}
+
 fun termKind(s: SemesterDTO?, date: LocalDate): String = when {
     s == null -> "학기 밖"
     date in s.regularStartDate..s.regularEndDate -> "정규학기"
@@ -172,6 +179,9 @@ fun kindOf(type: UsageType, pending: Boolean): Kind = when {
     type == UsageType.EXTERNAL_RENTAL -> Kind.External
     else -> Kind.Block
 }
+
+/** 월 보기에 나오는 대여 일정 — 정규수업과 사용 블락은 빼고 정규 외·시험 대여·외부 대여·대여 예약만 */
+val Kind.isRental: Boolean get() = this == Kind.Exam || this == Kind.NonRegular || this == Kind.External || this == Kind.Reserved
 
 /** 유형 바탕·글자(= 세로 막대)·인쇄 테두리·고를 때 채우는 진한 색 */
 data class KindColors(

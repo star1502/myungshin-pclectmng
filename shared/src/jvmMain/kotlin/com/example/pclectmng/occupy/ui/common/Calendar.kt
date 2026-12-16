@@ -68,6 +68,7 @@ import kotlinx.datetime.plus
 enum class NavUnit(val small: String, val big: String) {
     Day("날", "주"),
     Week("주", "달"),
+    Month("달", "해"),
 }
 
 // ---------------------------------------------------------------------------
@@ -191,6 +192,7 @@ fun DatePickerPopup(
     anchor: LocalDate,
     range: ClosedRange<LocalDate>?,
     semesters: List<SemesterDTO>,
+    unit: NavUnit,
     hoverRows: Boolean,
     onPick: (LocalDate) -> Unit,
     onClose: () -> Unit,
@@ -206,7 +208,11 @@ fun DatePickerPopup(
     }
     val rows = gridDays(month)
     val labels = rows.map { weekLabel(semesters, it) }
-    val target = if (hoverRows) "그 주로" else "그 날로"
+    val target = when {
+        unit == NavUnit.Month -> "그 달로"
+        hoverRows -> "그 주로"
+        else -> "그 날로"
+    }
     val requester = remember { FocusRequester() }
     Column(
         Modifier.width(312.dp).shadow(8.dp, RoundedCornerShape(8.dp)).background(c.surface, RoundedCornerShape(8.dp))
