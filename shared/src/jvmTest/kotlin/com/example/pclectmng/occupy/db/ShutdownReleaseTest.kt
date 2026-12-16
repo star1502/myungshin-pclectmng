@@ -90,8 +90,10 @@ class ShutdownReleaseTest {
         if (System.getProperty("os.name").startsWith("Windows")) return
         val p = child(WaitMidTransaction)
         val reader = p.inputStream.bufferedReader()
-        val first = reader.readLine()
-        assertEquals("READY", first, "자식 프로세스가 트랜잭션에 들어가지 못했다")
+        // 표준 오류도 같은 스트림으로 오므로 READY 앞에 JVM 경고 줄이 올 수 있다
+        // (JDK 24 부터 sqlite-jdbc 가 네이티브 라이브러리를 읽을 때 경고가 찍힌다). READY 가 나올 때까지 읽는다.
+        val ready = generateSequence(reader::readLine).firstOrNull { it == "READY" }
+        assertEquals("READY", ready, "자식 프로세스가 트랜잭션에 들어가지 못했다")
         assertTrue(Files.exists(journal), "쓰기 트랜잭션 도중에는 저널이 있어야 한다")
         p.destroy() // SIGTERM — Ctrl+C·kill·로그오프와 같이 JVM 이 종료 훅을 돌린다
         assertTrue(p.waitFor(60, TimeUnit.SECONDS), "자식 프로세스가 끝나지 않았다")
