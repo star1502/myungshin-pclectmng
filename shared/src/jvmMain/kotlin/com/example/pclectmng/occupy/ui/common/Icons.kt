@@ -17,6 +17,9 @@ object Lucide {
     val chevronLeft = icon("chevron-left", "m15 18-6-6 6-6")
     val chevronRight = icon("chevron-right", "m9 18 6-6-6-6")
     val chevronsLeft = icon("chevrons-left", "m11 17-5-5 5-5", "m18 17-5-5 5-5")
+    val chevronsUpDown = icon("chevrons-up-down", "m7 15 5 5 5-5", "m7 9 5-5 5 5")
+    val panelLeftClose = icon("panel-left-close", rect(3, 3, 18, 18, 2), "M9 3v18", "m16 15-3-3 3-3")
+    val panelLeftOpen = icon("panel-left-open", rect(3, 3, 18, 18, 2), "M9 3v18", "m14 9 3 3-3 3")
     val table = icon("table", "M12 3v18", rect(3, 3, 18, 18, 2), "M3 9h18", "M3 15h18")
     val list = icon("list", "M3 12h.01", "M3 18h.01", "M3 6h.01", "M8 12h13", "M8 18h13", "M8 6h13")
     val triangleAlert = icon(

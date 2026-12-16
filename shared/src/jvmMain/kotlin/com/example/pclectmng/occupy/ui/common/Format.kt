@@ -119,6 +119,16 @@ fun termLabel(semesters: List<SemesterDTO>, days: List<LocalDate>): String {
     return "${s.name} · ${parts.joinToString(" · ")}"
 }
 
+/** 학기 이름 "2026-2" 를 화면 표기 "2026학년도 2학기" 로. 다른 꼴의 이름은 그대로. */
+fun semesterTitle(name: String): String = semesterParts(name)?.let { (y, t) -> "${y}학년도 $t" } ?: name
+
+/** "2026-2" → ("2026", "2학기"). 학년도와 학기로 나눌 수 없으면 null */
+fun semesterParts(name: String): Pair<String, String>? {
+    Regex("""^(\d{4})\s*-\s*(\d)$""").find(name.trim())?.let { return it.groupValues[1] to "${it.groupValues[2]}학기" }
+    Regex("""^(\d{4})학년도\s*(.+)$""").find(name.trim())?.let { return it.groupValues[1] to it.groupValues[2].trim() }
+    return null
+}
+
 fun termKind(s: SemesterDTO?, date: LocalDate): String = when {
     s == null -> "학기 밖"
     date in s.regularStartDate..s.regularEndDate -> "정규학기"
