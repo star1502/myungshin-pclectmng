@@ -85,7 +85,7 @@ class UiSmokeTest {
         state.go(View.Week, room301.id)
         val dataStructure = state.db.semesters().first().let { sem -> state.db.usagesOf(sem.id).first { it.usageName == "자료구조 (02분반)" } }
         val wed = dataStructure.roomOccupancies.first { it.dayOfWeek == DayOfWeek.WEDNESDAY }
-        state.peek = PeekTarget(dataStructure.id, wed.id, d("2026-12-16"))
+        state.peekWhat = PeekTarget(dataStructure.id, wed.id, d("2026-12-16"))
         render("01-week-peek")
         // 월 보기 — 정규수업은 빼고 대여만
         state.monthView = true
@@ -98,7 +98,7 @@ class UiSmokeTest {
         // 창이 낮으면 사이드바의 미니 달력을 숨긴다
         render("20-week-short", 1600, 640)
         render("02-week-narrow", 1024, 720)
-        state.peek = null
+        state.peekWhat = null
         render("03-day-compact", 720, 720)
         state.sheet = Sheet.Edit(PeekTarget(dataStructure.id, wed.id, d("2026-12-16")))
         render("04-edit-scope")
@@ -123,7 +123,7 @@ class UiSmokeTest {
         // 확정 전 예약을 목록에서 열면 ‘확정’·‘정보 수정’ 버튼이 보인다
         val pending = state.db.semesters().first().let { sem -> state.db.usagesOf(sem.id).first { it.isPending } }
         state.go(View.List)
-        state.peek = PeekTarget(pending.id)
+        state.peekWhat = PeekTarget(pending.id)
         render("16-list-pending-peek")
         state.sheet = Sheet.EditInfo(pending.id)
         render("17-usage-info")

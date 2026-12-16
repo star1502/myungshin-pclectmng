@@ -33,13 +33,13 @@ import com.example.pclectmng.occupy.ui.common.Badge
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.BtnSize
 import com.example.pclectmng.occupy.ui.common.ConflictCard
-import com.example.pclectmng.occupy.ui.common.CrBadge
-import com.example.pclectmng.occupy.ui.common.CrButton
-import com.example.pclectmng.occupy.ui.common.CrDivider
-import com.example.pclectmng.occupy.ui.common.CrMenu
-import com.example.pclectmng.occupy.ui.common.CrMenuItem
-import com.example.pclectmng.occupy.ui.common.CrTag
-import com.example.pclectmng.occupy.ui.common.CrType
+import com.example.pclectmng.occupy.ui.common.MSBadge
+import com.example.pclectmng.occupy.ui.common.MSButton
+import com.example.pclectmng.occupy.ui.common.MSDivider
+import com.example.pclectmng.occupy.ui.common.MSMenu
+import com.example.pclectmng.occupy.ui.common.MSMenuItem
+import com.example.pclectmng.occupy.ui.common.MSTag
+import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.DlRow
 import com.example.pclectmng.occupy.ui.common.HelpText
 import com.example.pclectmng.occupy.ui.common.Ic
@@ -59,87 +59,94 @@ import com.example.pclectmng.occupy.ui.common.tnum
 
 /** 블록·행을 고르면 오른쪽에 열리는 상세. Esc 로 닫는다. */
 @Composable
-fun Peek(s: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
+fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
     val c = LocalPalette.current
-    val t = s.peek ?: return
-    val d = remember(s.revision, t) { loadPeek(s, t) }
-    if (d == null) {
-        s.peek = null
+    val t = appState.peekWhat ?: return
+    val peekTarget = remember(appState.revision, t, rooms) { loadPeek(appState, t, rooms) }
+    if (peekTarget == null) {
+        appState.peekWhat = null
         return
     }
-    val u = d.usage
+    val u = peekTarget.usage
     val kind = kindOf(u.usageType, u.isPending)
-    val room = rooms.firstOrNull { it.id == d.roomId }
+    val room = rooms.firstOrNull { it.id == peekTarget.roomId }
     var more by remember { mutableStateOf(false) }
 
     Column(
         modifier.shadow(16.dp).background(c.surface)
             .drawBehind { drawLine(c.line, Offset(0f, 0f), Offset(0f, size.height), 1f) },
     ) {
+        // 종류+횟수+닫기버튼
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CrTag(kind)
-            if (u.isCanceled) CrBadge("취소됨", Badge.Danger)
-            d.repeatLabel?.let { Txt(it, CrType.caption, c.textSecondary) }
+            MSTag(kind)
+            if (u.isCanceled) MSBadge("취소됨", Badge.Danger)
+            peekTarget.repeatLabel?.let { Txt(it, MSType.caption, c.textSecondary) }
             Spacer(Modifier.weight(1f))
-            CrButton(null, { s.peek = null }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.x, tooltip = "닫기 (Esc)")
+            MSButton(null, { appState.peekWhat = null }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.x, tooltip = "닫기 (Esc)")
         }
+
+        //
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            // 강의실명+점유시간+프로그램이름
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Txt(u.usageName, CrType.title2)
-                d.when_?.let { Txt(it, CrType.bodyStrong.tnum()) }
-                room?.let { Txt(it.name, CrType.table, c.textSecondary) }
+                Txt(u.usageName, MSType.title2)
+                peekTarget.when_?.let { Txt(it, MSType.bodyStrong.tnum()) }
+                room?.let { Txt(it.name, MSType.table, c.textSecondary) }
             }
 
-            d.conflicts.forEach { (conflict, other) ->
+            // 충돌건수 카드
+            peekTarget.conflicts.forEach { (conflict, other) ->
                 val subject = if (kind == Kind.Regular) "이 수업이" else "이 사용이"
                 val otherKind = kindOf(other.usageType, other.isPending)
                 val mine = conflict.occupancyId1 == t.occupancyId
                 val (os, oe) = if (mine) conflict.startTime2 to conflict.endTime2 else conflict.startTime1 to conflict.endTime1
                 ConflictCard("$subject ${quoted(other.usageName, "과", "와")} 겹침") {
-                    Txt("${otherKind.tag} · ${timeRange(os, oe)}", CrType.table.tnum())
-                    Txt(listOfNotNull(other.department, other.userName).joinToString(" · "), CrType.table, c.textSecondary)
+                    Txt("${otherKind.tag} · ${timeRange(os, oe)}", MSType.table.tnum())
+                    Txt(listOfNotNull(other.department, other.userName).joinToString(" · "), MSType.table, c.textSecondary)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CrButton("이 날짜 취소…", { s.sheet = Sheet.Cancel(t) }, size = BtnSize.Sm)
-                        CrButton("사유 입력 후 무시", {
-                            s.conflictPair = conflict.occupancyId1 to conflict.occupancyId2
-                            s.go(View.Conflicts)
+                        MSButton("이 날짜 취소…", { appState.sheet = Sheet.Cancel(t) }, size = BtnSize.Sm)
+                        MSButton("사유 입력 후 무시", {
+                            appState.conflictPair = conflict.occupancyId1 to conflict.occupancyId2
+                            appState.go(View.Conflicts)
                         }, kind = Btn.Plain, size = BtnSize.Sm)
                     }
                 }
             }
 
+            // 밑에 반복 학기 사용자 연락처 등...
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DlRow("반복") {
                     Column {
-                        d.rules.forEach { r ->
-                            Txt(r.ruleLabel() + (rooms.firstOrNull { it.id == r.classroomId }?.takeIf { d.rules.size > 1 }?.let { " · ${it.name}" } ?: ""), CrType.table.tnum())
-                            if (r.startDate != r.endDate) Txt(period(r.startDate, r.endDate), CrType.table.tnum(), c.textSecondary)
+                        peekTarget.rules.forEach { r ->
+                            Txt(r.ruleLabel() + (rooms.firstOrNull { it.id == r.classroomId }?.takeIf { peekTarget.rules.size > 1 }?.let { " · ${it.name}" } ?: ""), MSType.table.tnum())
+                            if (r.startDate != r.endDate) Txt(period(r.startDate, r.endDate), MSType.table.tnum(), c.textSecondary)
                         }
                     }
                 }
-                DlRow("학기", d.term)
+                DlRow("학기", peekTarget.term)
                 DlRow("사용자", listOfNotNull(u.userName, u.department).joinToString(" · "))
                 DlRow("연락처", phone(u.userContact))
                 DlRow("인원") {
                     val over = room != null && u.headcount > room.capacity
-                    Txt("${u.headcount}명" + (room?.let { " / 정원 ${it.capacity}" } ?: ""), CrType.table.tnum(), if (over) c.warningText else c.text)
+                    Txt("${u.headcount}명" + (room?.let { " / 정원 ${it.capacity}" } ?: ""), MSType.table.tnum(), if (over) c.warningText else c.text)
                 }
                 DlRow("신청일", u.appliedOn.label())
                 u.memo?.let { DlRow("메모", it) }
             }
 
-            if (d.required.isNotEmpty()) {
-                CrDivider()
+            // 강의실사용에서 필요한 프로그램 있는경우
+            if (peekTarget.required.isNotEmpty()) {
+                MSDivider()
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Txt("필요한 프로그램", CrType.tableStrong, c.textSecondary)
-                    d.required.forEach { (name, installed) ->
+                    Txt("필요한 프로그램", MSType.tableStrong, c.textSecondary)
+                    peekTarget.required.forEach { (name, installed) ->
                         if (installed) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Ic(Lucide.check, c.text, size = 14.dp)
-                                Txt(name, CrType.table)
+                                Txt(name, MSType.table)
                             }
                         } else {
                             HelpText("이 강의실에 $name 없음", c.warningText, Lucide.triangleAlert)
@@ -148,30 +155,33 @@ fun Peek(s: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                 }
             }
         }
-        CrDivider()
+        MSDivider()
+
+        // 맨 밑 열
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // 시간표에서 고른 일정이면 ‘일정 수정’이 앞에 오고, 정보 수정은 더 보기 메뉴로 간다.
             val canEditSchedule = t.occupancyId != null && t.date != null && !u.isCanceled
             if (u.isPending && !u.isCanceled) {
-                CrButton("확정", { s.write("‘${u.usageName}’ 사용이 확정됐어요") { confirmUsage(u.id) } }, Modifier.weight(1f), kind = Btn.Primary)
+                MSButton("확정", { appState.write("‘${u.usageName}’ 사용이 확정됐어요") { confirmUsage(u.id) } }, Modifier.weight(1f), kind = Btn.Primary)
             }
             if (canEditSchedule) {
-                CrButton("일정 수정", { s.sheet = Sheet.Edit(t) }, Modifier.weight(1f))
+                MSButton("일정 수정", { appState.sheet = Sheet.Edit(t) }, Modifier.weight(1f))
             } else {
-                CrButton("정보 수정", { s.sheet = Sheet.EditInfo(u.id) }, Modifier.weight(1f))
+                MSButton("정보 수정", { appState.sheet = Sheet.EditInfo(u.id) }, Modifier.weight(1f))
             }
             if (!u.isCanceled) Box {
-                CrButton(null, { more = true }, icon = Lucide.ellipsis, tooltip = "더 보기")
-                CrMenu(more, { more = false }, Alignment.BottomEnd, offsetY = (-36).dp) {
-                    if (canEditSchedule) CrMenuItem("정보 수정…", { more = false; s.sheet = Sheet.EditInfo(u.id) })
-                    if (t.date != null) CrMenuItem("이 날짜 취소…", { more = false; s.sheet = Sheet.Cancel(t) })
-                    CrMenuItem("사용 취소…", { more = false; s.sheet = Sheet.Cancel(PeekTarget(u.id)) }, danger = true)
+                MSButton(null, { more = true }, icon = Lucide.ellipsis, tooltip = "더 보기")
+                MSMenu(more, { more = false }, Alignment.BottomEnd, offsetY = (-36).dp) {
+                    if (canEditSchedule) MSMenuItem("정보 수정…", { more = false; appState.sheet = Sheet.EditInfo(u.id) })
+                    if (t.date != null) MSMenuItem("이 날짜 취소…", { more = false; appState.sheet = Sheet.Cancel(t) })
+                    MSMenuItem("사용 취소…", { more = false; appState.sheet = Sheet.Cancel(PeekTarget(u.id)) }, danger = true)
                 }
             }
         }
     }
 }
 
+// 시각표에서, 강의실 타일 하나 눌러서 오른쪽에 나오는 Occupancy Data
 private class PeekData(
     val usage: RoomUsageDTO,
     val roomId: ClassroomId?,
@@ -183,7 +193,8 @@ private class PeekData(
     val required: List<Pair<String, Boolean>>,
 )
 
-private fun loadPeek(s: AppState, t: PeekTarget): PeekData? {
+
+private fun loadPeek(s: AppState, t: PeekTarget, rooms: List<ClassroomDTO>): PeekData? {
     val db = s.db
     val usage = db.findUsage(t.usageId) ?: return null
     val rules = usage.roomOccupancies
@@ -202,7 +213,7 @@ private fun loadPeek(s: AppState, t: PeekTarget): PeekData? {
             .filter { it.occupancyId1 == rule.id || it.occupancyId2 == rule.id }
             .mapNotNull { cf -> db.findUsage(if (cf.occupancyId1 == rule.id) cf.usageId2 else cf.usageId1)?.let { cf to it } }
     } else emptyList()
-    val roomPrograms = db.classrooms().associate { r -> r.id to r.programs.map { it.id }.toSet() }
+    val roomPrograms = rooms.associate { r -> r.id to r.programs.map { it.id }.toSet() }
     val usageRooms = rules.map { it.classroomId }.toSet()
     val required = usage.usingPrograms.map { p ->
         val inRooms = if (roomId != null) setOf(roomId) else usageRooms

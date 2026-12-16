@@ -16,9 +16,9 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.ui.common.Btn
-import com.example.pclectmng.occupy.ui.common.CrButton
-import com.example.pclectmng.occupy.ui.common.CrDivider
-import com.example.pclectmng.occupy.ui.common.CrType
+import com.example.pclectmng.occupy.ui.common.MSButton
+import com.example.pclectmng.occupy.ui.common.MSDivider
+import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.HelpText
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
@@ -34,31 +34,31 @@ import com.example.pclectmng.occupy.ui.common.tnum
 internal fun SettingsHeader(title: String, sub: String, actions: @Composable RowScope.() -> Unit) {
     val c = LocalPalette.current
     Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Txt(title, CrType.title1)
-        Txt(sub, CrType.table, c.textSecondary, Modifier.weight(1f).padding(start = 4.dp))
+        Txt(title, MSType.title1)
+        Txt(sub, MSType.table, c.textSecondary, Modifier.weight(1f).padding(start = 4.dp))
         actions()
     }
-    CrDivider(color = c.line)
+    MSDivider(color = c.line)
 }
 
 @Composable
 internal fun DetailFooter(dirty: Int, onRevert: () -> Unit, onSave: () -> Unit, saveLabel: String = "저장", canSave: Boolean = dirty > 0, lead: @Composable RowScope.() -> Unit) {
     val c = LocalPalette.current
-    CrDivider()
+    MSDivider()
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         lead()
         Spacer(Modifier.weight(1f))
         if (dirty > 0) {
             HelpText("저장하지 않은 변경 ${dirty}개", c.warningText, Lucide.circleAlert)
-            CrButton("되돌리기", onRevert)
+            MSButton("되돌리기", onRevert)
         }
-        CrButton(saveLabel, onSave, kind = Btn.Primary, enabled = canSave)
+        MSButton(saveLabel, onSave, kind = Btn.Primary, enabled = canSave)
     }
 }
 
 @Composable
 internal fun Cell(text: String, modifier: Modifier, strong: Boolean = false, align: TextAlign = TextAlign.Start, muted: Boolean = false) {
-    Txt(text, (if (strong) CrType.tableStrong else CrType.table).tnum(), if (muted) LocalPalette.current.textSecondary else LocalPalette.current.text, modifier, 1, align = align)
+    Txt(text, (if (strong) MSType.tableStrong else MSType.table).tnum(), if (muted) LocalPalette.current.textSecondary else LocalPalette.current.text, modifier, 1, align = align)
 }
 
 @Composable

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,16 +23,16 @@ import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.common.Btn
-import com.example.pclectmng.occupy.ui.common.CrBanner
-import com.example.pclectmng.occupy.ui.common.CrButton
-import com.example.pclectmng.occupy.ui.common.CrDialog
-import com.example.pclectmng.occupy.ui.common.CrField
-import com.example.pclectmng.occupy.ui.common.CrInput
-import com.example.pclectmng.occupy.ui.common.CrOption
-import com.example.pclectmng.occupy.ui.common.CrPanel
-import com.example.pclectmng.occupy.ui.common.CrRadio
-import com.example.pclectmng.occupy.ui.common.CrSelect
-import com.example.pclectmng.occupy.ui.common.CrType
+import com.example.pclectmng.occupy.ui.common.MSBanner
+import com.example.pclectmng.occupy.ui.common.MSButton
+import com.example.pclectmng.occupy.ui.common.MSDialog
+import com.example.pclectmng.occupy.ui.common.MSField
+import com.example.pclectmng.occupy.ui.common.MSInput
+import com.example.pclectmng.occupy.ui.common.MSOption
+import com.example.pclectmng.occupy.ui.common.MSPanel
+import com.example.pclectmng.occupy.ui.common.MSRadio
+import com.example.pclectmng.occupy.ui.common.MSSelect
+import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.HelpText
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
@@ -60,14 +59,14 @@ import kotlinx.datetime.LocalTime
  * 이 날짜만 / 이 날짜부터 이후 모두 / 모든 날짜. 각 선택지에 바뀌는 횟수를 먼저 보여 준다.
  */
 @Composable
-fun EditDialog(s: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
+fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
     val date = t.date ?: return
     val loaded = remember(t) {
-        val usage = s.db.findUsage(t.usageId)
+        val usage = appState.db.findUsage(t.usageId)
         val occ = usage?.roomOccupancies?.firstOrNull { it.id == t.occupancyId }
         if (usage == null || occ == null) null else occ to usage
-    } ?: run { s.sheet = null; return }
+    } ?: run { appState.sheet = null; return }
     val (occ, usage) = loaded
     val exceptions = occ.deltas
     val current = exceptions.firstOrNull { date >= it.startDate && date <= it.endDate }
@@ -99,28 +98,28 @@ fun EditDialog(s: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
     // 규칙과 같은 값이라도, 이 날짜에 걸린 변경이 있으면 ‘이 날짜만’·‘이 날짜부터’는 그 변경을 걷어 원래대로 돌리는 저장이다
     val unchanged = st == occ.startTime && et == occ.endTime && roomId == occ.classroomId && (scope == 2 || current == null)
 
-    CrDialog(
+    MSDialog(
         title = if (single) "일정을 바꿔 주세요" else "변경을 적용할 범위를 골라 주세요",
         subtitle = "‘${usage.usageName}’ · ${occ.ruleLabel()}" + if (single) "" else ". 이 일정은 ${all.size}회 반복돼요.",
         width = 560.dp,
         footer = {
             Spacer(Modifier.weight(1f))
-            CrButton("닫기", { s.sheet = null })
-            CrButton(
+            MSButton("닫기", { appState.sheet = null })
+            MSButton(
                 if (conflicts.isEmpty()) "바꾸기" else "사유 입력 후 바꾸기",
                 onClick = {
-                    if (st == null || et == null) return@CrButton
+                    if (st == null || et == null) return@MSButton
                     val editScope = when (scope) {
                         0 -> EditScope.Only(date)
                         1 -> EditScope.From(date)
                         else -> EditScope.All
                     }
-                    val result = s.save("${if (scope == 0) date.label() + " 사용이" else "일정이"} ${withRo(newLabel)} 바뀌었어요") {
+                    val result = appState.save("${if (scope == 0) date.label() + " 사용이" else "일정이"} ${withRo(newLabel)} 바뀌었어요") {
                         saveScheduleEdit(occ, editScope, st, et, roomId, alignModified, reason.ifBlank { null })
                     }
                     when {
                         result == null -> Unit
-                        result.isEmpty() -> { s.sheet = null }
+                        result.isEmpty() -> { appState.sheet = null }
                         else -> conflicts = result
                     }
                 },
@@ -130,24 +129,24 @@ fun EditDialog(s: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
         },
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-            CrField("시작") { TimeInput(start, { start = it; conflicts = emptyList() }, invalid = st == null) }
-            CrField("종료") { TimeInput(end, { end = it; conflicts = emptyList() }, invalid = et == null || timeError != null && st != null) }
-            CrField("강의실", Modifier.weight(1f)) {
-                CrSelect(room.name, rooms.map { "${it.name} · ${it.capacity}석" }, { roomId = rooms[it].id; conflicts = emptyList() })
+            MSField("시작") { TimeInput(start, { start = it; conflicts = emptyList() }, invalid = st == null) }
+            MSField("종료") { TimeInput(end, { end = it; conflicts = emptyList() }, invalid = et == null || timeError != null && st != null) }
+            MSField("강의실", Modifier.weight(1f)) {
+                MSSelect(room.name, rooms.map { "${it.name} · ${it.capacity}석" }, { roomId = rooms[it].id; conflicts = emptyList() })
             }
         }
         timeError?.let { HelpText(it, c.danger, Lucide.circleAlert) }
         if (!single) {
-            CrOption(scope == 0, "${date.label()}만", "이 날짜의 사용만 ${withRo(newLabel)} 바뀌어요. 다른 날짜는 그대로예요.", { scope = 0; conflicts = emptyList() })
+            MSOption(scope == 0, "${date.label()}만", "이 날짜의 사용만 ${withRo(newLabel)} 바뀌어요. 다른 날짜는 그대로예요.", { scope = 0; conflicts = emptyList() })
             if (showFrom) {
-                CrOption(
+                MSOption(
                     scope == 1,
                     "${date.short()}부터 이후 모두",
                     "${date.short()}부터 ${all.size - index}회가 바뀌어요. 지난 ${index}회는 그대로예요.",
                     { scope = 1; conflicts = emptyList() },
                 )
             }
-            CrOption(scope == 2, "모든 날짜", "${all.first().short()}부터 ${all.size}회가 모두 바뀌어요.", { scope = 2; conflicts = emptyList() }) {
+            MSOption(scope == 2, "모든 날짜", "${all.first().short()}부터 ${all.size}회가 모두 바뀌어요.", { scope = 2; conflicts = emptyList() }) {
                 if (scope == 2 && modifiedCount > 0) {
                     Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         RadioLine(!alignModified, "날짜별로 바꾼 ${modifiedCount}회는 그대로 두기") { alignModified = false }
@@ -200,8 +199,8 @@ fun RadioLine(selected: Boolean, text: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        CrRadio(selected)
-        Txt(text, CrType.table)
+        MSRadio(selected)
+        Txt(text, MSType.table)
     }
 }
 
@@ -211,77 +210,77 @@ fun OverlapReason(conflicts: List<ConflictDTO>, reason: String, onReason: (Strin
     val c = LocalPalette.current
     val pairs = conflicts.map { it.occupancyId1 to it.occupancyId2 }.distinct().size
     val days = conflicts.map { it.date }.distinct().sorted()
-    CrBanner(Tone.Warning) {
+    MSBanner(Tone.Warning) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Txt(
                 "이 변경으로 일정 ${pairs}쌍이 ${days.size}회 겹침: ${days.take(3).joinToString(", ") { it.short() }}" + (if (days.size > 3) " 외 ${days.size - 3}회" else "") +
                     ". 시간·강의실 변경 또는 사유 입력 필요.",
-                CrType.table,
+                MSType.table,
                 c.warningText,
             )
-            CrInput(reason, onReason, Modifier.fillMaxWidth(), placeholder = "사유 (예: 기말고사 대체로 수업 없음)")
+            MSInput(reason, onReason, Modifier.fillMaxWidth(), placeholder = "사유 (예: 기말고사 대체로 수업 없음)")
         }
     }
 }
 
 /** 취소 범위 — 이 날짜만 취소 / 사용 전체 취소 */
 @Composable
-fun CancelDialog(s: AppState, t: PeekTarget) {
-    val usage = remember(t) { s.db.findUsage(t.usageId) } ?: run { s.sheet = null; return }
+fun CancelDialog(appState: AppState, t: PeekTarget) {
+    val usage = remember(t) { appState.db.findUsage(t.usageId) } ?: run { appState.sheet = null; return }
     val canDate = t.occupancyId != null && t.date != null
     var scope by remember { mutableStateOf(if (canDate) 0 else 1) }
     val remaining = remember(t) {
         usage.roomOccupancies.sumOf { o -> o.occurrenceDates().count { it >= today() } }
     }
-    CrDialog(
+    MSDialog(
         title = "취소할 범위를 골라 주세요",
         subtitle = "‘${usage.usageName}’" + (t.date?.let { "의 ${it.label()} 사용이에요." } ?: "이에요."),
         width = 520.dp,
         footer = {
             Spacer(Modifier.weight(1f))
-            CrButton("닫기", { s.sheet = null })
+            MSButton("닫기", { appState.sheet = null })
             if (scope == 0) {
-                CrButton("이 날짜 취소", {
-                    s.write("${t.date!!.label()} ‘${usage.usageName}’ 사용이 취소됐어요") { cancelOccurrence(t.occupancyId!!, t.date) }
-                        ?.let { s.sheet = null }
+                MSButton("이 날짜 취소", {
+                    appState.write("${t.date!!.label()} ‘${usage.usageName}’ 사용이 취소됐어요") { cancelOccurrence(t.occupancyId!!, t.date) }
+                        ?.let { appState.sheet = null }
                 }, kind = Btn.DangerWeak)
             } else {
-                CrButton("사용 취소", {
-                    s.write("‘${usage.usageName}’ 사용 1건이 취소됐어요") { cancelUsage(usage.id) }?.let {
-                        s.sheet = null
-                        s.peek = null
+                MSButton("사용 취소", {
+                    appState.write("‘${usage.usageName}’ 사용 1건이 취소됐어요") { cancelUsage(usage.id) }?.let {
+                        appState.sheet = null
+                        appState.peekWhat = null
                     }
                 }, kind = Btn.Danger)
             }
         },
     ) {
         if (canDate) {
-            CrOption(scope == 0, "${t.date.label()}만 취소", "이 날짜의 사용만 시간표에서 빠지고, 기록에는 ‘이 날짜 취소’로 남아요.", { scope = 0 })
+            MSOption(scope == 0, "${t.date.label()}만 취소", "이 날짜의 사용만 시간표에서 빠지고, 기록에는 ‘이 날짜 취소’로 남아요.", { scope = 0 })
         }
-        CrOption(scope == 1, "사용 전체 취소", "앞으로 남은 ${remaining}회가 시간표에서 빠지고, 이 사용은 ‘취소됨’으로 남아요.", { scope = 1 })
+        MSOption(scope == 1, "사용 전체 취소", "앞으로 남은 ${remaining}회가 시간표에서 빠지고, 이 사용은 ‘취소됨’으로 남아요.", { scope = 1 })
     }
 }
 
 /** 여러 건을 한 번에 취소 — 되돌릴 수 없는 일괄 작업이라 확인을 받는다. */
 @Composable
-fun BulkCancelDialog(s: AppState, usageIds: List<RoomUsageId>) {
+fun BulkCancelDialog(appState: AppState, usageIds: List<RoomUsageId>) {
     val c = LocalPalette.current
-    val usages = remember(usageIds) { usageIds.mapNotNull { s.db.findUsage(it) } }
-    CrDialog(
+    val usages = remember(usageIds) { usageIds.mapNotNull { appState.db.findUsage(it) } }
+    MSDialog(
         title = "선택한 사용 ${usages.size}건 취소",
         subtitle = "앞으로 남은 날짜가 시간표에서 빠짐. 지난 날짜의 기록은 그대로 남음.",
         footer = {
             Spacer(Modifier.weight(1f))
-            CrButton("닫기", { s.sheet = null })
-            CrButton("${usages.size}건 사용 취소", {
-                s.write("사용 ${usages.size}건이 취소됐어요") { usages.forEach { cancelUsage(it.id) } }?.let { s.sheet = null }
+            MSButton("닫기", { appState.sheet = null })
+            MSButton("${usages.size}건 사용 취소", {
+                appState.write("사용 ${usages.size}건이 취소됐어요") { usages.forEach { cancelUsage(it.id) } }?.let { appState.sheet = null }
             }, kind = Btn.Danger)
         },
     ) {
-        CrPanel(Modifier.fillMaxWidth()) {
+        MSPanel(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                usages.take(4).forEach { Txt(it.usageName, CrType.table, maxLines = 1) }
-                if (usages.size > 4) Txt("외 ${usages.size - 4}건", CrType.table, c.textSecondary)
+                usages.take(4).forEach { Txt(it.usageName, MSType.table, maxLines = 1) }
+                if (usages.size > 4) Txt("외 ${usages.size - 4}건", MSType.table, c.textSecondary)
             }
         }
     }

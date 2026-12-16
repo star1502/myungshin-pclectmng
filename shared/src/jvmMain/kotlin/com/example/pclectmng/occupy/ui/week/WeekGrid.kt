@@ -41,9 +41,9 @@ import androidx.compose.ui.unit.sp
 import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
 import com.example.pclectmng.occupy.ui.PeekTarget
-import com.example.pclectmng.occupy.ui.common.CrDivider
-import com.example.pclectmng.occupy.ui.common.CrTag
-import com.example.pclectmng.occupy.ui.common.CrType
+import com.example.pclectmng.occupy.ui.common.MSDivider
+import com.example.pclectmng.occupy.ui.common.MSTag
+import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.GridHour
 import com.example.pclectmng.occupy.ui.common.Kind
 import com.example.pclectmng.occupy.ui.common.LocalPalette
@@ -67,7 +67,7 @@ import kotlinx.datetime.LocalTime
 @Composable
 fun Legend(hidden: Set<Kind> = emptySet(), kinds: List<Kind> = LegendKinds, onToggle: ((Kind) -> Unit)? = null) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        kinds.forEach { kind -> CrTag(kind, legendLabel(kind), off = kind in hidden, legend = true, onClick = onToggle?.let { { it(kind) } }) }
+        kinds.forEach { kind -> MSTag(kind, legendLabel(kind), off = kind in hidden, legend = true, onClick = onToggle?.let { { it(kind) } }) }
     }
 }
 
@@ -159,13 +159,13 @@ fun WeekGrid(
                         Modifier.background(if (isToday) c.gridNow else Color.Transparent, RoundedCornerShape(4.dp))
                             .padding(horizontal = if (isToday) 6.dp else 0.dp),
                     ) {
-                        Txt("${d.day}", (if (print) CrType.printBlock.copy(fontSize = 12.sp) else CrType.title3).tnum(), if (isToday) c.textOnAccent else c.text)
+                        Txt("${d.day}", (if (print) MSType.printBlock.copy(fontSize = 12.sp) else MSType.title3).tnum(), if (isToday) c.textOnAccent else c.text)
                     }
-                    Txt(if (print) "(${dayName(d.dayOfWeek)})" else dayName(d.dayOfWeek), if (print) CrType.printMeta else CrType.caption, c.textSecondary)
+                    Txt(if (print) "(${dayName(d.dayOfWeek)})" else dayName(d.dayOfWeek), if (print) MSType.printMeta else MSType.caption, c.textSecondary)
                 }
             }
         }
-        CrDivider(color = c.line)
+        MSDivider(color = c.line)
         val body = @Composable {
             Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp).height(hourHeight * (hours.last - hours.first))) {
                 Box(Modifier.width(Gutter).fillMaxHeight()) {
@@ -174,7 +174,7 @@ fun WeekGrid(
                         if (nowMinute != null && kotlin.math.abs(h * 60 - nowMinute) < 20) continue
                         Txt(
                             "%02d:00".format(h),
-                            (if (print) CrType.printMeta else CrType.caption).tnum(),
+                            (if (print) MSType.printMeta else MSType.caption).tnum(),
                             c.textSecondary,
                             Modifier.align(Alignment.TopEnd).offset(x = (-8).dp, y = hourHeight * (h - hours.first) - 8.dp),
                         )
@@ -259,11 +259,11 @@ private fun Block(p: Placed, selected: Boolean, print: Boolean, onClick: (() -> 
             }
         }.kindTile(k, on, onClick).padding(start = tilePaddingStart(8.dp, 6.dp), end = 6.dp, top = if (compact) 0.dp else 3.dp, bottom = if (compact) 0.dp else 3.dp),
     ) {
-        val titleStyle = (if (print) CrType.printBlock else CrType.blockTitle).copy(
+        val titleStyle = (if (print) MSType.printBlock else MSType.blockTitle).copy(
             color = fg,
             fontWeight = if (kind == Kind.Regular) FontWeight.Bold else FontWeight.SemiBold,
         )
-        val metaStyle = (if (print) CrType.printMeta else CrType.blockMeta).tnum().copy(color = fg)
+        val metaStyle = (if (print) MSType.printMeta else MSType.blockMeta).tnum().copy(color = fg)
         val title = buildAnnotatedString {
             if (print && p.conflict) append("[중복] ")
             if (print && p.ignored) append("[무시] ")
@@ -307,5 +307,5 @@ private fun Flag(text: String, warning: Boolean = false) {
         Modifier.height(16.dp).background(if (warning) c.warning else c.surface, RoundedCornerShape(3.dp))
             .border(1.dp, if (warning) c.warningStrong else c.lineStrong, RoundedCornerShape(3.dp)).padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
-    ) { Txt(text, CrType.caption.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold), if (warning) c.onWarning else c.text) }
+    ) { Txt(text, MSType.caption.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold), if (warning) c.onWarning else c.text) }
 }

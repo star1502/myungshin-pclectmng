@@ -191,7 +191,7 @@ data class KindColors(
     val strong: androidx.compose.ui.graphics.Color,
 )
 
-fun CrPalette.of(kind: Kind): KindColors = when (kind) {
+fun MSPalette.of(kind: Kind): KindColors = when (kind) {
     Kind.Regular -> KindColors(catRegularBg, catRegularFg, catRegularLine, catRegularStrong)
     Kind.Exam -> KindColors(catExamBg, catExamFg, catExamLine, catExamStrong)
     Kind.NonRegular, Kind.External -> KindColors(catRentalBg, catRentalFg, catRentalLine, catRentalStrong)

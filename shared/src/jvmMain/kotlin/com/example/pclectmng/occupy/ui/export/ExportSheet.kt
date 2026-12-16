@@ -40,14 +40,14 @@ import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.BtnSize
-import com.example.pclectmng.occupy.ui.common.CrBannerText
-import com.example.pclectmng.occupy.ui.common.CrButton
-import com.example.pclectmng.occupy.ui.common.CrCheckbox
-import com.example.pclectmng.occupy.ui.common.CrChip
-import com.example.pclectmng.occupy.ui.common.CrDivider
-import com.example.pclectmng.occupy.ui.common.CrModal
-import com.example.pclectmng.occupy.ui.common.CrPalette
-import com.example.pclectmng.occupy.ui.common.CrType
+import com.example.pclectmng.occupy.ui.common.MSBannerText
+import com.example.pclectmng.occupy.ui.common.MSButton
+import com.example.pclectmng.occupy.ui.common.MSCheckbox
+import com.example.pclectmng.occupy.ui.common.MSChip
+import com.example.pclectmng.occupy.ui.common.MSDivider
+import com.example.pclectmng.occupy.ui.common.MSModal
+import com.example.pclectmng.occupy.ui.common.MSPalette
+import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.HelpText
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
@@ -82,71 +82,65 @@ private const val PageH = 794
 
 /** 내보내기 — 강의실별 주간표를 A4 가로 PNG 로. 강의실 하나에 한 장. */
 @Composable
-fun ExportSheet(s: AppState, rooms: List<ClassroomDTO>) {
+fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
-    var chosen by remember { mutableStateOf(setOfNotNull(s.roomId)) }
-    var monday by remember { mutableStateOf(s.day.mondayOfWeek()) }
+    var chosen by remember { mutableStateOf(setOfNotNull(appState.roomId)) }
+    var monday by remember { mutableStateOf(appState.day.mondayOfWeek()) }
     var mono by remember { mutableStateOf(true) }
-    var withContact by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(0) }
-    val semesters = remember { s.db.semesters() }
-    val ignored = remember(s.revision) { s.db.overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet() }
-    val week = remember(s.revision, monday) { s.db.effectiveOccupanciesBetween(monday, monday.plus(6, DateTimeUnit.DAY)) }
-    val contacts = remember(week) { week.map { it.usageId }.distinct().mapNotNull { s.db.findUsage(it) }.associateBy { it.id } }
+    val semesters = remember { appState.db.semesters() }
+    val ignored = remember(appState.revision) { appState.db.overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet() }
+    val week = remember(appState.revision, monday) { appState.db.effectiveOccupanciesBetween(monday, monday.plus(6, DateTimeUnit.DAY)) }
+    val contacts = remember(week) { week.map { it.usageId }.distinct().mapNotNull { appState.db.findUsage(it) }.associateBy { it.id } }
     val pages = rooms.filter { it.id in chosen }
     val empty = pages.filter { r -> week.none { it.classroomId == r.id } }
-    // 인쇄 주간표는 월~토 (PrintSheet)
-    val term = termLabel(semesters, (0..5).map { monday.plus(it, DateTimeUnit.DAY) })
+
     if (page >= pages.size) page = maxOf(0, pages.size - 1)
 
     @Composable
     fun sheet(room: ClassroomDTO) {
         val list = week.filter { it.classroomId == room.id }
-        val contactNote = if (withContact) list.map { it.usageId }.distinct().mapNotNull { contacts[it] }
+        val contactNote = if (false) list.map { it.usageId }.distinct().mapNotNull { contacts[it] }
             .filter { it.userContact != null }.joinToString("   ") { "${it.usageName}: ${it.userName} ${phone(it.userContact)}" } else ""
-        PrintSheet(room, monday, list, ignored, term, contactNote, if (mono) PrintPalette else ScreenPalette)
+        PrintSheet(room, monday, list, ignored, "", contactNote, if (mono) PrintPalette else ScreenPalette)
     }
 
-    CrModal(1040.dp) {
+    MSModal(1040.dp) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Txt("내보내기", CrType.title2, modifier = Modifier.weight(1f))
-            Txt("Esc 닫기", CrType.caption, c.textSecondary)
+            Txt("내보내기", MSType.title2, modifier = Modifier.weight(1f))
+            Txt("Esc 닫기", MSType.caption, c.textSecondary)
         }
-        CrDivider(color = c.line)
+        MSDivider(color = c.line)
         Row(Modifier.weight(1f)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SectionTitle("내보낼 표", "강의실별 주간표")
-                    Txt("이 표는 강의실마다 한 장씩 나와서 문에 붙이기 좋아요.", CrType.table, c.textSecondary)
-                }
+
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        SectionTitle("강의실", "${chosen.size}곳 골랐어요")
+                        SectionTitle("강의실", "${chosen.size}곳 선택됨")
                         Spacer(Modifier.weight(1f))
-                        CrButton("모두 고르기", { chosen = rooms.map { it.id }.toSet() }, kind = Btn.Plain, size = BtnSize.Sm)
+                        MSButton("모두 선택", { chosen = rooms.map { it.id }.toSet() }, kind = Btn.Plain, size = BtnSize.Sm)
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        rooms.forEach { r -> CrChip(r.name, r.id in chosen, { chosen = if (r.id in chosen) chosen - r.id else chosen + r.id }) }
+                        rooms.forEach { r -> MSChip(r.name, r.id in chosen, { chosen = if (r.id in chosen) chosen - r.id else chosen + r.id }) }
                     }
                     if (empty.isNotEmpty()) {
-                        CrBannerText(Tone.Info, "${empty.joinToString(", ") { it.name }}에는 이 주에 사용이 없어요. 이 강의실은 빈 표로 들어가요.")
+                        MSBannerText(Tone.Info, "이 주에는 ${empty.joinToString(", ") { it.name }} 강의실 사용이 없으므로 빈 표가 출력됨")
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionTitle("기간")
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CrButton(null, { monday = monday.minus(7, DateTimeUnit.DAY) }, size = BtnSize.Sm, icon = Lucide.chevronLeft, tooltip = "이전 주")
-                        Txt("${period(monday, monday.plus(5, DateTimeUnit.DAY))} ($term)", CrType.body.tnum())
-                        CrButton(null, { monday = monday.plus(7, DateTimeUnit.DAY) }, size = BtnSize.Sm, icon = Lucide.chevronRight, tooltip = "다음 주")
+                        MSButton(null, { monday = monday.minus(7, DateTimeUnit.DAY) }, size = BtnSize.Sm, icon = Lucide.chevronLeft, tooltip = "이전 주")
+                        Txt(period(monday, monday.plus(5, DateTimeUnit.DAY)), MSType.body.tnum())
+                        MSButton(null, { monday = monday.plus(7, DateTimeUnit.DAY) }, size = BtnSize.Sm, icon = Lucide.chevronRight, tooltip = "다음 주")
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionTitle("형식", "PNG 그림 · A4 가로")
-                    CrCheckbox(mono, { mono = !mono }, "흑백 프린터용 색으로 바꾸기")
-                    CrCheckbox(withContact, { withContact = !withContact }, "사용자 연락처 넣기")
-                    if (withContact) HelpText("연락처는 개인정보라 문에 붙일 표에서는 빼야 함.", c.warningText, Lucide.triangleAlert)
+                    MSCheckbox(mono, { mono = !mono }, "흑백 프린터용 색으로 변경")
                 }
             }
+            // 우측 시간표 이미지로 내보내기 미리보기 영역
             Column(
                 Modifier.width(460.dp).fillMaxHeight().background(c.surfaceWindow)
                     .drawBehind { drawLine(c.line, Offset(0f, 0f), Offset(0f, size.height), 1f) }.padding(20.dp),
@@ -154,39 +148,39 @@ fun ExportSheet(s: AppState, rooms: List<ClassroomDTO>) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Row(Modifier.fillMaxWidth()) {
-                    Txt("미리보기 · ${if (pages.isEmpty()) 0 else page + 1} / ${pages.size}", CrType.caption, c.textSecondary, Modifier.weight(1f))
-                    Txt("A4 가로", CrType.caption, c.textSecondary)
+                    Txt("미리보기 · ${if (pages.isEmpty()) 0 else page + 1} / ${pages.size}", MSType.caption, c.textSecondary, Modifier.weight(1f))
+                    Txt("A4 가로", MSType.caption, c.textSecondary)
                 }
                 // 저장할 그림과 같은 방법으로 그려서 보여 준다
                 val room = pages.getOrNull(page)
-                val preview = remember(room, monday, mono, withContact, week, ignored) { room?.let { r -> renderSheet(1f) { sheet(r) }.toComposeImageBitmap() } }
+                val preview = remember(room, monday, mono, false, week, ignored) { room?.let { r -> renderSheet(1f) { sheet(r) }.toComposeImageBitmap() } }
                 Box(Modifier.size(420.dp, (420f * PageH / PageW).dp).background(Color.White).border(1.dp, c.line)) {
                     if (preview != null) Image(preview, "주간표 미리보기", Modifier.fillMaxSize())
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CrButton(null, { page = maxOf(0, page - 1) }, size = BtnSize.Sm, icon = Lucide.chevronLeft, enabled = page > 0, tooltip = "이전 장")
-                    Txt("${if (pages.isEmpty()) 0 else page + 1} / ${pages.size}", CrType.table.tnum())
-                    CrButton(null, { page = minOf(pages.size - 1, page + 1) }, size = BtnSize.Sm, icon = Lucide.chevronRight, enabled = page < pages.size - 1, tooltip = "다음 장")
+                    MSButton(null, { page = maxOf(0, page - 1) }, size = BtnSize.Sm, icon = Lucide.chevronLeft, enabled = page > 0, tooltip = "이전 장")
+                    Txt("${if (pages.isEmpty()) 0 else page + 1} / ${pages.size}", MSType.table.tnum())
+                    MSButton(null, { page = minOf(pages.size - 1, page + 1) }, size = BtnSize.Sm, icon = Lucide.chevronRight, enabled = page < pages.size - 1, tooltip = "다음 장")
                 }
-                Txt("블록에 다 들어가지 않는 긴 이름은 2줄에서 잘려요.", CrType.caption, c.textSecondary)
+                Txt("블록에 다 들어가지 않는 긴 이름은 2줄에서 잘려요.", MSType.caption, c.textSecondary)
             }
         }
-        CrDivider()
+        MSDivider()
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Txt("${pages.size}장 · A4 가로 · PNG", CrType.table, c.textSecondary)
+            Txt("${pages.size}장 · A4 가로 · PNG", MSType.table, c.textSecondary)
             Spacer(Modifier.weight(1f))
-            CrButton("닫기", { s.sheet = null })
-            CrButton("PNG 저장…", {
-                val target = chooseExport(monday, pages.singleOrNull()) ?: return@CrButton
+            MSButton("닫기", { appState.sheet = null })
+            MSButton("PNG 저장…", {
+                val target = chooseExport(monday, pages.singleOrNull()) ?: return@MSButton
                 runCatching {
                     pages.forEach { room ->
                         val path = if (pages.size == 1) target else target.resolveSibling(target.fileName.toString().removeSuffix(".png") + "_${room.name.replace(Regex("[\\\\/:*?\"<>|]"), "_")}.png")
                         Files.write(path, renderPng { sheet(room) })
                     }
                 }.onSuccess {
-                    s.toast = "주간표 ${pages.size}장이 저장됐어요"
-                    s.sheet = null
-                }.onFailure { s.error = "주간표 저장 안 됨. 저장할 폴더 다시 선택 필요. (${it.message})" }
+                    appState.toast = "주간표 ${pages.size}장이 저장됐어요"
+                    appState.sheet = null
+                }.onFailure { appState.error = "주간표 저장 안 됨. 저장할 폴더 다시 선택 필요. (${it.message})" }
             }, kind = Btn.Primary, enabled = pages.isNotEmpty())
         }
     }
@@ -194,7 +188,7 @@ fun ExportSheet(s: AppState, rooms: List<ClassroomDTO>) {
 
 /** 인쇄용 주간표 한 장 (A4 가로, 여백 10mm). [palette] 가 PrintPalette 면 흑백. */
 @Composable
-fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupancyDTO>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>, term: String, footnote: String, palette: CrPalette) {
+fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupancyDTO>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>, term: String, footnote: String, palette: MSPalette) {
     CompositionLocalProvider(LocalPalette provides palette) {
         val c = palette
         val days = (0..5).map { monday.plus(it, DateTimeUnit.DAY) }
@@ -203,22 +197,22 @@ fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupa
         Column(Modifier.size(PageW.dp, PageH.dp).background(Color.White).padding(38.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
-                    Txt("${room.name} · 주간 사용현황", CrType.printTitle, c.text)
-                    Txt("$term · 정원 ${room.capacity}석 · ${room.campus.label}", CrType.printMeta, c.textSecondary)
+                    Txt("${room.name} · 주간 사용현황", MSType.printTitle, c.text)
+                    Txt("$term · 정원 ${room.capacity}석 · ${room.campus.label}", MSType.printMeta, c.textSecondary)
                 }
-                Txt("${monday.year}년 ${period(monday, days.last())}", CrType.printTitle.tnum(), c.text)
+                Txt("${monday.year}년 ${period(monday, days.last())}", MSType.printTitle.tnum(), c.text)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Legend()
-                Txt("[중복] 겹친 사용 · [무시] 사유를 남긴 중복", CrType.printMeta, c.textSecondary)
+                Txt("[중복] 겹친 사용 · [무시] 사유를 남긴 중복", MSType.printMeta, c.textSecondary)
             }
             Box(Modifier.fillMaxWidth().height(hourHeight * (hours.last - hours.first) + 64.dp).border(1.dp, c.lineStrong)) {
                 WeekGrid(days, list, ignored, selected = null, onSelect = null, hourHeight = hourHeight, print = true)
             }
             Spacer(Modifier.weight(1f))
             Row {
-                Txt(footnote, CrType.printMeta, c.text, Modifier.weight(1f), maxLines = 2)
-                Txt("출력 ${today().input()} ${nowTime().hm()}", CrType.printMeta.tnum(), c.textSecondary)
+                Txt(footnote, MSType.printMeta, c.text, Modifier.weight(1f), maxLines = 2)
+                Txt("출력 ${today().input()} ${nowTime().hm()}", MSType.printMeta.tnum(), c.textSecondary)
             }
         }
     }

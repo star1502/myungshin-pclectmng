@@ -39,16 +39,16 @@ import com.example.pclectmng.occupy.ui.Sheet
 import com.example.pclectmng.occupy.ui.common.Badge
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.BtnSize
-import com.example.pclectmng.occupy.ui.common.CrBadge
-import com.example.pclectmng.occupy.ui.common.CrButton
-import com.example.pclectmng.occupy.ui.common.CrCheckbox
-import com.example.pclectmng.occupy.ui.common.CrChip
-import com.example.pclectmng.occupy.ui.common.CrDivider
-import com.example.pclectmng.occupy.ui.common.CrEmpty
-import com.example.pclectmng.occupy.ui.common.CrInput
-import com.example.pclectmng.occupy.ui.common.CrSelect
-import com.example.pclectmng.occupy.ui.common.CrTag
-import com.example.pclectmng.occupy.ui.common.CrType
+import com.example.pclectmng.occupy.ui.common.MSBadge
+import com.example.pclectmng.occupy.ui.common.MSButton
+import com.example.pclectmng.occupy.ui.common.MSCheckbox
+import com.example.pclectmng.occupy.ui.common.MSChip
+import com.example.pclectmng.occupy.ui.common.MSDivider
+import com.example.pclectmng.occupy.ui.common.MSEmpty
+import com.example.pclectmng.occupy.ui.common.MSInput
+import com.example.pclectmng.occupy.ui.common.MSSelect
+import com.example.pclectmng.occupy.ui.common.MSTag
+import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.Head
 import com.example.pclectmng.occupy.ui.common.Kind
 import com.example.pclectmng.occupy.ui.common.LocalPalette
@@ -70,20 +70,20 @@ private class UsageRow(val usage: RoomUsageDTO, val rules: List<RoomOccupancyDTO
 
 /** 사용 목록 — 검색·유형 필터·일괄 선택 */
 @Composable
-fun ListScreen(s: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>) {
+fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>) {
     val c = LocalPalette.current
-    val semesters = remember(s.revision) { s.db.semesters() }
+    val semesters = remember(appState.revision) { appState.db.semesters() }
     // 학기는 사이드바의 학기 선택과 같은 값을 쓴다 (학기를 바꾸면 모든 화면이 그 학기 기준)
-    val semesterId = s.semesterId
+    val semesterId = appState.semesterId
     var query by remember { mutableStateOf("") }
     var kinds by remember { mutableStateOf(setOf<Kind>()) }
     var onlyConflicts by remember { mutableStateOf(false) }
     var withCanceled by remember { mutableStateOf(false) }
     var checked by remember { mutableStateOf(setOf<RoomUsageId>()) }
 
-    val all = remember(s.revision, semesterId) {
+    val all = remember(appState.revision, semesterId) {
         val id = semesterId ?: return@remember emptyList()
-        s.db.usagesOf(id, includeCanceled = true).map { u ->
+        appState.db.usagesOf(id, includeCanceled = true).map { u ->
             UsageRow(u, u.roomOccupancies, u.roomOccupancies.sumOf { it.occurrenceDates().count() })
         }
     }
@@ -106,24 +106,24 @@ fun ListScreen(s: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictD
     Column(Modifier.fillMaxSize().background(c.surface)) {
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
-                Txt("사용 목록", CrType.title1)
-                Txt("${all.size}건 중 ${rows.size}건 표시 중", CrType.caption, c.textSecondary)
+                Txt("사용 목록", MSType.title1)
+                Txt("${all.size}건 중 ${rows.size}건 표시 중", MSType.caption, c.textSecondary)
             }
-            CrSelect(semesters.firstOrNull { it.id == semesterId }?.let { semesterTitle(it.name) } ?: "학기 없음", semesters.map { semesterTitle(it.name) }, { s.selectSemester(semesters[it]); checked = emptySet() }, Modifier.width(220.dp))
+            MSSelect(semesters.firstOrNull { it.id == semesterId }?.let { semesterTitle(it.name) } ?: "학기 없음", semesters.map { semesterTitle(it.name) }, { appState.selectSemester(semesters[it]); checked = emptySet() }, Modifier.width(220.dp))
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            CrInput(query, { query = it }, Modifier.width(260.dp), placeholder = "목록에서 찾기", leading = Lucide.search)
+            MSInput(query, { query = it }, Modifier.width(260.dp), placeholder = "목록에서 찾기", leading = Lucide.search)
             Spacer(Modifier.width(6.dp))
             listOf(Kind.Regular, Kind.Exam, Kind.NonRegular, Kind.External, Kind.Reserved, Kind.Block).forEach { k ->
-                CrChip(k.tag, k in kinds, { kinds = if (k in kinds) kinds - k else kinds + k })
+                MSChip(k.tag, k in kinds, { kinds = if (k in kinds) kinds - k else kinds + k })
             }
             Spacer(Modifier.width(6.dp))
-            CrChip("중복 있는 것만", onlyConflicts, { onlyConflicts = !onlyConflicts })
-            CrChip("취소된 사용 포함", withCanceled, { withCanceled = !withCanceled })
+            MSChip("중복 있는 것만", onlyConflicts, { onlyConflicts = !onlyConflicts })
+            MSChip("취소된 사용 포함", withCanceled, { withCanceled = !withCanceled })
             Spacer(Modifier.weight(1f))
-            CrButton("필터 지우기", { query = ""; kinds = emptySet(); onlyConflicts = false; withCanceled = false }, kind = Btn.Plain, size = BtnSize.Sm)
+            MSButton("필터 지우기", { query = ""; kinds = emptySet(); onlyConflicts = false; withCanceled = false }, kind = Btn.Plain, size = BtnSize.Sm)
         }
-        CrDivider(color = c.line)
+        MSDivider(color = c.line)
         if (checked.isNotEmpty()) {
             Row(
                 Modifier.fillMaxWidth().height(48.dp).background(c.surfaceSelectedMuted)
@@ -132,24 +132,24 @@ fun ListScreen(s: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictD
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Txt("${checked.size}건 선택", CrType.bodyStrong.copy(fontWeight = FontWeight.Bold).tnum())
+                Txt("${checked.size}건 선택", MSType.bodyStrong.copy(fontWeight = FontWeight.Bold).tnum())
                 val notes = listOfNotNull(
                     outside.size.takeIf { it > 0 }?.let { "필터 밖 ${it}건 포함" },
                     (checked.size - cancelable.size).takeIf { it > 0 }?.let { "${it}건은 이미 취소됐어요" },
                 )
-                if (notes.isNotEmpty()) Txt(notes.joinToString(" · "), CrType.table, c.textSecondary)
-                CrButton("선택 해제", { checked = emptySet() }, kind = Btn.Plain, size = BtnSize.Sm)
+                if (notes.isNotEmpty()) Txt(notes.joinToString(" · "), MSType.table, c.textSecondary)
+                MSButton("선택 해제", { checked = emptySet() }, kind = Btn.Plain, size = BtnSize.Sm)
                 Spacer(Modifier.weight(1f))
                 if (confirmable.isNotEmpty()) {
-                    CrButton(
+                    MSButton(
                         "확정 (${confirmable.size}건)",
-                        { s.write("사용 ${confirmable.size}건이 확정됐어요") { confirmable.forEach { confirmUsage(it.usage.id) } } },
+                        { appState.write("사용 ${confirmable.size}건이 확정됐어요") { confirmable.forEach { confirmUsage(it.usage.id) } } },
                         size = BtnSize.Sm,
                     )
                 }
-                CrButton(
+                MSButton(
                     "사용 취소 (${cancelable.size}건)",
-                    { s.sheet = Sheet.BulkCancel(cancelable.map { it.usage.id }) },
+                    { appState.sheet = Sheet.BulkCancel(cancelable.map { it.usage.id }) },
                     kind = Btn.DangerWeak,
                     size = BtnSize.Sm,
                     enabled = cancelable.isNotEmpty(),
@@ -161,7 +161,7 @@ fun ListScreen(s: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictD
         val someChecked = rows.any { it.usage.id in checked }
         TableRow(Modifier.height(32.dp)) {
             Box(Modifier.width(40.dp)) {
-                CrCheckbox(if (allVisibleChecked) true else if (someChecked) null else false, {
+                MSCheckbox(if (allVisibleChecked) true else if (someChecked) null else false, {
                     checked = if (allVisibleChecked) checked - visibleIds else checked + visibleIds
                 })
             }
@@ -174,9 +174,9 @@ fun ListScreen(s: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictD
             Head("인원", Modifier.width(56.dp), TextAlign.End)
             Head("상태", Modifier.width(96.dp))
         }
-        CrDivider(color = c.line)
+        MSDivider(color = c.line)
         if (rows.isEmpty()) {
-            CrEmpty(
+            MSEmpty(
                 if (all.isEmpty()) "이 학기에는 사용이 없어요" else "조건에 맞는 사용이 없어요",
                 if (all.isEmpty()) "위 막대의 ‘사용 등록’으로 첫 사용을 넣어 주세요." else "필터를 바꾸거나 ‘필터 지우기’를 눌러 주세요.",
                 Modifier.fillMaxWidth(),
@@ -186,38 +186,38 @@ fun ListScreen(s: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictD
             itemsIndexed(rows, key = { _, r -> r.usage.id }) { i, r ->
                 val u = r.usage
                 val isChecked = u.id in checked
-                val active = s.peek?.usageId == u.id
+                val active = appState.peekWhat?.usageId == u.id
                 val base = when {
                     isChecked || active -> c.surfaceSelectedMuted
                     i % 2 == 1 -> c.surfaceRowAlt
                     else -> c.surface
                 }
                 val text = if (u.isCanceled) c.textSecondary else c.text
-                TableRow(Modifier.height(36.dp).interactive({ s.peek = PeekTarget(u.id) }, RectangleShape, base)) {
-                    Box(Modifier.width(40.dp)) { CrCheckbox(isChecked, { checked = if (isChecked) checked - u.id else checked + u.id }) }
-                    Box(Modifier.width(96.dp)) { CrTag(r.kind) }
-                    Txt(u.usageName, CrType.table, text, Modifier.weight(2.2f), 1, if (u.isCanceled) TextDecoration.LineThrough else null)
-                    Txt(listOfNotNull(u.userName, u.department).joinToString(" · "), CrType.table, text, Modifier.weight(1.4f), 1)
-                    Txt(r.rules.map { roomName[it.classroomId].orEmpty() }.distinct().joinToString(", "), CrType.table, text, Modifier.weight(1.2f), 1)
-                    Txt(scheduleLabel(r.rules), CrType.table.tnum(), text, Modifier.weight(1.6f), 1)
-                    Txt(period(u.startDate, u.endDate), CrType.table.tnum(), text, Modifier.width(150.dp), 1)
-                    Txt("${u.headcount}", CrType.table.tnum(), text, Modifier.width(56.dp), 1, align = TextAlign.End)
+                TableRow(Modifier.height(36.dp).interactive({ appState.peekWhat = PeekTarget(u.id) }, RectangleShape, base)) {
+                    Box(Modifier.width(40.dp)) { MSCheckbox(isChecked, { checked = if (isChecked) checked - u.id else checked + u.id }) }
+                    Box(Modifier.width(96.dp)) { MSTag(r.kind) }
+                    Txt(u.usageName, MSType.table, text, Modifier.weight(2.2f), 1, if (u.isCanceled) TextDecoration.LineThrough else null)
+                    Txt(listOfNotNull(u.userName, u.department).joinToString(" · "), MSType.table, text, Modifier.weight(1.4f), 1)
+                    Txt(r.rules.map { roomName[it.classroomId].orEmpty() }.distinct().joinToString(", "), MSType.table, text, Modifier.weight(1.2f), 1)
+                    Txt(scheduleLabel(r.rules), MSType.table.tnum(), text, Modifier.weight(1.6f), 1)
+                    Txt(period(u.startDate, u.endDate), MSType.table.tnum(), text, Modifier.width(150.dp), 1)
+                    Txt("${u.headcount}", MSType.table.tnum(), text, Modifier.width(56.dp), 1, align = TextAlign.End)
                     Box(Modifier.width(96.dp).padding(start = 12.dp)) {
                         val n = conflictPairs[u.id] ?: 0
                         when {
-                            u.isCanceled -> CrBadge("취소됨", Badge.Danger)
-                            n > 0 -> CrBadge("중복 $n", Badge.Warning)
-                            u.isPending && u.endDate < today() -> CrBadge("확정 안 됨", Badge.Neutral)
+                            u.isCanceled -> MSBadge("취소됨", Badge.Danger)
+                            n > 0 -> MSBadge("중복 $n", Badge.Warning)
+                            u.isPending && u.endDate < today() -> MSBadge("확정 안 됨", Badge.Neutral)
                         }
                     }
                 }
             }
         }
-        CrDivider(color = c.line)
+        MSDivider(color = c.line)
         val counts = rows.groupingBy { it.kind }.eachCount()
         Txt(
             "${rows.size}건 · ${rows.sumOf { it.count }}회   " + Kind.entries.filter { (counts[it] ?: 0) > 0 }.joinToString("   ") { "${it.tag} ${counts[it]}" },
-            CrType.caption.tnum(),
+            MSType.caption.tnum(),
             c.textSecondary,
             Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         )

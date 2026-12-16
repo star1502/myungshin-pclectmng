@@ -85,7 +85,7 @@ class AppState(val db: OccupyService, val file: Path) {
             shownDay = value
             semesterOf(db.semesters(), value)?.let { semesterId = it.id }
         }
-    var peek by mutableStateOf<PeekTarget?>(null)
+    var peekWhat by mutableStateOf<PeekTarget?>(null)
     var sheet by mutableStateOf<Sheet?>(null)
     var sidebarCollapsed by mutableStateOf(false)
     var sidebarOverlay by mutableStateOf(false)
@@ -144,7 +144,7 @@ class AppState(val db: OccupyService, val file: Path) {
     fun go(to: View, room: ClassroomId? = roomId) {
         view = to
         roomId = room
-        peek = null
+        peekWhat = null
         sidebarOverlay = false
     }
 
@@ -194,7 +194,7 @@ class AppState(val db: OccupyService, val file: Path) {
         when {
             e.key == Key.Escape && datePicker -> datePicker = false
             e.key == Key.Escape && sheet != null -> sheet = null
-            e.key == Key.Escape && peek != null -> peek = null
+            e.key == Key.Escape && peekWhat != null -> peekWhat = null
             ctrl && e.key == Key.N -> sheet = Sheet.NewBooking
             ctrl && e.key == Key.P -> sheet = Sheet.Export
             ctrl && e.key == Key.Backslash -> toggleSidebar(wide)

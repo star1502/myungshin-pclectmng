@@ -23,11 +23,11 @@ import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.BtnSize
-import com.example.pclectmng.occupy.ui.common.CrBannerText
-import com.example.pclectmng.occupy.ui.common.CrButton
-import com.example.pclectmng.occupy.ui.common.CrDivider
-import com.example.pclectmng.occupy.ui.common.CrPanel
-import com.example.pclectmng.occupy.ui.common.CrType
+import com.example.pclectmng.occupy.ui.common.MSBannerText
+import com.example.pclectmng.occupy.ui.common.MSButton
+import com.example.pclectmng.occupy.ui.common.MSDivider
+import com.example.pclectmng.occupy.ui.common.MSPanel
+import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.DlRow
 import com.example.pclectmng.occupy.ui.common.Head
 import com.example.pclectmng.occupy.ui.common.LocalPalette
@@ -57,53 +57,53 @@ private val OpenSource = listOf(
 
 /** 프로그램 정보 — 만든 사람 · 버전 · 이 컴퓨터 · 오픈소스 */
 @Composable
-fun AboutScreen(s: AppState, rooms: List<ClassroomDTO>) {
+fun AboutScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
-    val usageCount = remember(s.revision) { s.db.semesters().sumOf { s.db.usagesOf(it.id, includeCanceled = true).size } }
-    val size = Files.size(s.file)
+    val usageCount = remember(appState.revision) { appState.db.semesters().sumOf { appState.db.usagesOf(it.id, includeCanceled = true).size } }
+    val size = Files.size(appState.file)
     val env = "${System.getProperty("os.name")} · Java ${System.getProperty("java.version")}"
     val version = "강의실 사용관리 $AppVersion · 파일 형식 v${OccupyService.SCHEMA_VERSION} · $env"
     Box(Modifier.fillMaxSize().background(c.surfaceWindow).verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.width(960.dp).padding(vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Txt("강의실 사용관리", CrType.title1)
-                    Txt("버전 $AppVersion · 파일 형식 v${OccupyService.SCHEMA_VERSION}", CrType.table, c.textSecondary)
+                    Txt("강의실 사용관리", MSType.title1)
+                    Txt("버전 $AppVersion · 파일 형식 v${OccupyService.SCHEMA_VERSION}", MSType.table, c.textSecondary)
                 }
-                CrButton("버전 정보 복사", {
+                MSButton("버전 정보 복사", {
                     Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(version), null)
-                    s.toast = "버전 정보가 복사됐어요"
+                    appState.toast = "버전 정보가 복사됐어요"
                 }, icon = Lucide.copy)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                CrPanel(Modifier.weight(1f)) {
+                MSPanel(Modifier.weight(1f)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SectionTitle("만든 사람")
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Txt(MakerName, CrType.title2.copy(fontSize = 17.sp, lineHeight = 24.sp))
-                            Txt(MakerAffiliation, CrType.table, c.textSecondary)
+                            Txt(MakerName, MSType.title2.copy(fontSize = 17.sp, lineHeight = 24.sp))
+                            Txt(MakerAffiliation, MSType.table, c.textSecondary)
                         }
                         MakerContacts.forEach { (k, v) ->
                             DlRow(k) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Txt(v, CrType.table)
-                                    CrButton(null, {
+                                    Txt(v, MSType.table)
+                                    MSButton(null, {
                                         Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(v), null)
-                                        s.toast = "${k}${if (k == "이메일") "이" else "가"} 복사됐어요"
+                                        appState.toast = "${k}${if (k == "이메일") "이" else "가"} 복사됐어요"
                                     }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.copy, tooltip = "$k 복사")
                                 }
                             }
                         }
-                        CrBannerText(Tone.Info, "프로그램에 문제가 생기면 ${MakerName}님께 알려 주세요. ‘버전 정보 복사’를 누르면 버전과 실행 환경이 함께 복사돼요.")
+                        MSBannerText(Tone.Info, "프로그램에 문제가 생기면 ${MakerName}님께 알려 주세요. ‘버전 정보 복사’를 누르면 버전과 실행 환경이 함께 복사돼요.")
                     }
                 }
-                CrPanel(Modifier.weight(1f)) {
+                MSPanel(Modifier.weight(1f)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SectionTitle("이 컴퓨터에서")
                         DlRow("열린 파일") {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Txt(s.file.toAbsolutePath().toString(), CrType.table, modifier = Modifier.weight(1f), maxLines = 2)
-                                CrButton("폴더 열기", { Desktop.getDesktop().open(s.file.toAbsolutePath().parent.toFile()) }, kind = Btn.Plain, size = BtnSize.Sm)
+                                Txt(appState.file.toAbsolutePath().toString(), MSType.table, modifier = Modifier.weight(1f), maxLines = 2)
+                                MSButton("폴더 열기", { Desktop.getDesktop().open(appState.file.toAbsolutePath().parent.toFile()) }, kind = Btn.Plain, size = BtnSize.Sm)
                             }
                         }
                         DlRow("파일 크기", "${"%.1f".format(size / 1024.0 / 1024.0)}MB · 사용 ${usageCount}건 · 강의실 ${rooms.size}곳")
@@ -111,23 +111,23 @@ fun AboutScreen(s: AppState, rooms: List<ClassroomDTO>) {
                     }
                 }
             }
-            CrPanel(Modifier.fillMaxWidth()) {
+            MSPanel(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionTitle("이 프로그램에 쓰인 오픈소스")
                     Row { Head("이름", Modifier.weight(1f)); Head("쓰인 곳", Modifier.weight(1f)); Head("라이선스", Modifier.weight(1f)) }
                     OpenSource.forEach { (name, use, license) ->
-                        CrDivider()
+                        MSDivider()
                         Row {
-                            Txt(name, CrType.tableStrong, modifier = Modifier.weight(1f))
-                            Txt(use, CrType.table, modifier = Modifier.weight(1f))
-                            Txt(license, CrType.table, modifier = Modifier.weight(1f))
+                            Txt(name, MSType.tableStrong, modifier = Modifier.weight(1f))
+                            Txt(use, MSType.table, modifier = Modifier.weight(1f))
+                            Txt(license, MSType.table, modifier = Modifier.weight(1f))
                         }
                     }
                 }
             }
             Row {
                 Spacer(Modifier.weight(1f))
-                Txt(version, CrType.caption, c.textSecondary)
+                Txt(version, MSType.caption, c.textSecondary)
             }
         }
     }

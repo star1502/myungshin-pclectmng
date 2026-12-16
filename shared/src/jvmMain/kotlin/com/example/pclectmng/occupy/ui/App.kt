@@ -54,14 +54,14 @@ import com.example.pclectmng.occupy.ui.booking.BookingSheet
 import com.example.pclectmng.occupy.ui.common.Badge
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.BtnSize
-import com.example.pclectmng.occupy.ui.common.CrBadge
-import com.example.pclectmng.occupy.ui.common.CrButton
-import com.example.pclectmng.occupy.ui.common.CrDialog
-import com.example.pclectmng.occupy.ui.common.CrDivider
-import com.example.pclectmng.occupy.ui.common.CrMenu
-import com.example.pclectmng.occupy.ui.common.CrMenuItem
-import com.example.pclectmng.occupy.ui.common.CrToast
-import com.example.pclectmng.occupy.ui.common.CrType
+import com.example.pclectmng.occupy.ui.common.MSBadge
+import com.example.pclectmng.occupy.ui.common.MSButton
+import com.example.pclectmng.occupy.ui.common.MSDialog
+import com.example.pclectmng.occupy.ui.common.MSDivider
+import com.example.pclectmng.occupy.ui.common.MSMenu
+import com.example.pclectmng.occupy.ui.common.MSMenuItem
+import com.example.pclectmng.occupy.ui.common.MSToast
+import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.Ic
 import com.example.pclectmng.occupy.ui.common.Kbd
 import com.example.pclectmng.occupy.ui.common.LocalPalette
@@ -104,77 +104,77 @@ fun App(state: AppState?, onOpen: (Path) -> Unit, openError: String? = null) {
 
 /** 창 폭에 따른 구조 — 1280 이상: 사이드바 펼침·피크가 본문을 밀어냄 / 960–1279: 접힘·피크 겹침 / 720–959: 하루 보기 */
 @Composable
-fun MainWindow(s: AppState, onOpen: (Path) -> Unit) {
+fun MainWindow(appState: AppState, onOpen: (Path) -> Unit) {
     val c = LocalPalette.current
-    val rooms = remember(s.revision) { s.db.classrooms() }
-    val conflicts = remember(s.revision) { s.db.conflicts() }
+    val rooms = remember(appState.revision) { appState.db.classrooms() }
+    val conflicts = remember(appState.revision) { appState.db.conflicts() }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
         val wide = maxWidth >= 1280.dp
         val compact = maxWidth < 960.dp
-        val pinned = wide && !s.sidebarCollapsed
-        SideEffect { s.compact = compact }
+        val pinned = wide && !appState.sidebarCollapsed
+        SideEffect { appState.compact = compact }
         Row(Modifier.fillMaxSize()) {
-            if (pinned) Sidebar(s, rooms, conflicts, onOpen) { s.toggleSidebar(true) }
+            if (pinned) Sidebar(appState, rooms, conflicts, onOpen) { appState.toggleSidebar(true) }
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                TopBar(s, rooms, showMenu = !pinned, onMenu = { s.toggleSidebar(wide) })
+                TopBar(appState, rooms, showMenu = !pinned, onMenu = { appState.toggleSidebar(wide) })
                 Row(Modifier.weight(1f)) {
-                    Box(Modifier.weight(1f).fillMaxHeight()) { Body(s, rooms, conflicts, compact) }
-                    if (wide && s.peek != null) Peek(s, rooms, Modifier.width(PeekWidth).fillMaxHeight())
+                    Box(Modifier.weight(1f).fillMaxHeight()) { Body(appState, rooms, conflicts, compact) }
+                    if (wide && appState.peekWhat != null) Peek(appState, rooms, Modifier.width(PeekWidth).fillMaxHeight())
                 }
             }
         }
-        if (!wide && s.peek != null) {
+        if (!wide && appState.peekWhat != null) {
             Box(Modifier.fillMaxSize().padding(top = TopbarHeight), contentAlignment = Alignment.TopEnd) {
-                Peek(s, rooms, if (compact) Modifier.fillMaxSize() else Modifier.width(PeekWidth).fillMaxHeight())
+                Peek(appState, rooms, if (compact) Modifier.fillMaxSize() else Modifier.width(PeekWidth).fillMaxHeight())
             }
         }
-        if (!pinned && s.sidebarOverlay) {
+        if (!pinned && appState.sidebarOverlay) {
             Box(
                 Modifier.fillMaxSize().background(c.scrim)
-                    .clickable(remember { MutableInteractionSource() }, null) { s.sidebarOverlay = false },
-            ) { Sidebar(s, rooms, conflicts, onOpen) { s.sidebarOverlay = false } }
+                    .clickable(remember { MutableInteractionSource() }, null) { appState.sidebarOverlay = false },
+            ) { Sidebar(appState, rooms, conflicts, onOpen) { appState.sidebarOverlay = false } }
         }
 
         // 여기가 앱 메인 화면 나오는곳
-        when (val sheet = s.sheet) {
-            Sheet.NewBooking -> BookingSheet(s, rooms)
-            Sheet.Export -> ExportSheet(s, rooms)
-            is Sheet.Edit -> EditDialog(s, sheet.target, rooms)
-            is Sheet.EditInfo -> UsageInfoDialog(s, sheet.usageId, rooms)
-            is Sheet.Cancel -> CancelDialog(s, sheet.target)
-            is Sheet.BulkCancel -> BulkCancelDialog(s, sheet.usageIds)
+        when (val sheet = appState.sheet) {
+            Sheet.NewBooking -> BookingSheet(appState, rooms)
+            Sheet.Export -> ExportSheet(appState, rooms)
+            is Sheet.Edit -> EditDialog(appState, sheet.target, rooms)
+            is Sheet.EditInfo -> UsageInfoDialog(appState, sheet.usageId, rooms)
+            is Sheet.Cancel -> CancelDialog(appState, sheet.target)
+            is Sheet.BulkCancel -> BulkCancelDialog(appState, sheet.usageIds)
             null -> Unit
         }
 
         // 토스트 메시지 나올때 (앱 메인 화면 위에 오버레이)
-        s.toast?.let { message ->
+        appState.toast?.let { message ->
             LaunchedEffect(message) {
                 delay(6_000)
-                s.toast = null
+                appState.toast = null
             }
-            Box(Modifier.fillMaxSize().padding(bottom = 24.dp), contentAlignment = Alignment.BottomCenter) { CrToast(message) }
+            Box(Modifier.fillMaxSize().padding(bottom = 24.dp), contentAlignment = Alignment.BottomCenter) { MSToast(message) }
         }
         // 에러창
-        s.error?.let { message ->
-            CrDialog("변경 내용이 저장되지 않았어요", message, footer = {
-                CrButton("닫기", { s.error = null })
+        appState.error?.let { message ->
+            MSDialog("변경 내용이 저장되지 않았어요", message, footer = {
+                MSButton("닫기", { appState.error = null })
             })
         }
     }
 }
 
 @Composable
-private fun Body(s: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>, compact: Boolean) {
-    when (s.view) {
-        View.Week -> WeekScreen(s, rooms, compact)
-        View.Overview -> OverviewScreen(s, rooms)
-        View.List -> ListScreen(s, rooms, conflicts)
-        View.Conflicts -> ConflictsScreen(s, rooms, conflicts)
-        View.Rooms -> RoomsScreen(s)
-        View.Programs -> ProgramsScreen(s, rooms)
-        View.Semesters -> SemestersScreen(s)
-        View.About -> AboutScreen(s, rooms)
+private fun Body(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>, compact: Boolean) {
+    when (appState.view) {
+        View.Week -> WeekScreen(appState, rooms, compact)
+        View.Overview -> OverviewScreen(appState, rooms)
+        View.List -> ListScreen(appState, rooms, conflicts)
+        View.Conflicts -> ConflictsScreen(appState, rooms, conflicts)
+        View.Rooms -> RoomsScreen(appState)
+        View.Programs -> ProgramsScreen(appState, rooms)
+        View.Semesters -> SemestersScreen(appState)
+        View.About -> AboutScreen(appState, rooms)
     }
 }
 
@@ -183,13 +183,13 @@ private fun Body(s: AppState, rooms: List<ClassroomDTO>, conflicts: List<Conflic
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun TopBar(s: AppState, rooms: List<ClassroomDTO>, showMenu: Boolean, onMenu: () -> Unit) {
+private fun TopBar(appState: AppState, rooms: List<ClassroomDTO>, showMenu: Boolean, onMenu: () -> Unit) {
     val c = LocalPalette.current
-    val room = rooms.firstOrNull { it.id == s.roomId }
-    val path: List<String> = when (s.view) {
+    val room = rooms.firstOrNull { it.id == appState.roomId }
+    val path: List<String> = when (appState.view) {
         View.Week -> listOfNotNull(room?.let { it.campus.label }, room?.name ?: "강의실 시간표")
-        View.Rooms, View.Programs, View.Semesters, View.About -> listOf("설정", s.view.title)
-        else -> listOf(s.view.title)
+        View.Rooms, View.Programs, View.Semesters, View.About -> listOf("설정", appState.view.title)
+        else -> listOf(appState.view.title)
     }
     var more by remember { mutableStateOf(false) }
     Row(
@@ -197,21 +197,21 @@ private fun TopBar(s: AppState, rooms: List<ClassroomDTO>, showMenu: Boolean, on
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (showMenu) CrButton(null, onMenu, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.panelLeftOpen, tooltip = "사이드바 열기 (Ctrl+\\)")
+        if (showMenu) MSButton(null, onMenu, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.panelLeftOpen, tooltip = "사이드바 열기 (Ctrl+\\)")
         path.forEachIndexed { i, part ->
-            if (i > 0) Txt("/", CrType.table, c.textSecondary)
-            Txt(part, if (i == path.lastIndex) CrType.tableStrong else CrType.table, if (i == path.lastIndex) c.text else c.textSecondary, maxLines = 1)
+            if (i > 0) Txt("/", MSType.table, c.textSecondary)
+            Txt(part, if (i == path.lastIndex) MSType.tableStrong else MSType.table, if (i == path.lastIndex) c.text else c.textSecondary, maxLines = 1)
         }
         Spacer(Modifier.weight(1f))
-        if (s.view == View.Week || s.view == View.Overview) {
-            CrButton("내보내기", { s.sheet = Sheet.Export }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.download)
+        if (appState.view == View.Week || appState.view == View.Overview) {
+            MSButton("내보내기", { appState.sheet = Sheet.Export }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.download)
         }
-        CrButton("사용 등록", { s.sheet = Sheet.NewBooking }, kind = Btn.Primary, size = BtnSize.Sm, icon = Lucide.plus)
+        MSButton("사용 등록", { appState.sheet = Sheet.NewBooking }, kind = Btn.Primary, size = BtnSize.Sm, icon = Lucide.plus)
         Box {
-            CrButton(null, { more = true }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.ellipsis, tooltip = "더 보기")
-            CrMenu(more, { more = false }) {
-                CrMenuItem("내보내기…", { more = false; s.sheet = Sheet.Export }, trailing = "Ctrl P")
-                CrMenuItem("프로그램 정보", { more = false; s.go(View.About) })
+            MSButton(null, { more = true }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.ellipsis, tooltip = "더 보기")
+            MSMenu(more, { more = false }) {
+                MSMenuItem("내보내기…", { more = false; appState.sheet = Sheet.Export }, trailing = "Ctrl P")
+                MSMenuItem("프로그램 정보", { more = false; appState.go(View.About) })
             }
         }
     }
@@ -226,7 +226,7 @@ private fun TopBar(s: AppState, rooms: List<ClassroomDTO>, showMenu: Boolean, on
  * 가운데 목록만 스크롤되고, 미니 달력과 파일 칸은 아래에 고정된다. 창 높이가 680 보다 낮으면 미니 달력을 숨긴다.
  */
 @Composable
-private fun Sidebar(s: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>, onOpen: (Path) -> Unit, onCollapse: () -> Unit) {
+private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>, onOpen: (Path) -> Unit, onCollapse: () -> Unit) {
     val c = LocalPalette.current
     val pairs = conflicts.map { it.occupancyId1 to it.occupancyId2 }.distinct().size
     val roomPairs = conflicts.groupBy { it.classroomId }.mapValues { (_, list) -> list.map { it.occupancyId1 to it.occupancyId2 }.distinct().size }
@@ -239,17 +239,17 @@ private fun Sidebar(s: AppState, rooms: List<ClassroomDTO>, conflicts: List<Conf
         val short = maxHeight < 680.dp
         Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                SemesterButton(s, Modifier.weight(1f))
-                CrButton(null, onCollapse, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.panelLeftClose, tooltip = "사이드바 접기 (Ctrl+\\)")
+                SemesterButton(appState, Modifier.weight(1f))
+                MSButton(null, onCollapse, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.panelLeftClose, tooltip = "사이드바 접기 (Ctrl+\\)")
             }
-            NavItem("검색", Lucide.search, false, { s.go(View.List) }, trailing = { Kbd("Ctrl F") })
+            NavItem("검색", Lucide.search, false, { appState.go(View.List) }, trailing = { Kbd("Ctrl F") })
             val scroll = rememberScrollState()
             Column(Modifier.weight(1f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 NavSection("보기")
-                NavItem("전체 현황", Lucide.table, s.view == View.Overview, { s.go(View.Overview) })
-                NavItem("사용 목록", Lucide.list, s.view == View.List, { s.go(View.List) })
-                NavItem("중복", Lucide.triangleAlert, s.view == View.Conflicts, { s.go(View.Conflicts) }, trailing = {
-                    if (pairs > 0) CrBadge("$pairs", Badge.Warning, count = true)
+                NavItem("전체 현황", Lucide.table, appState.view == View.Overview, { appState.go(View.Overview) })
+                NavItem("사용 목록", Lucide.list, appState.view == View.List, { appState.go(View.List) })
+                NavItem("중복", Lucide.triangleAlert, appState.view == View.Conflicts, { appState.go(View.Conflicts) }, trailing = {
+                    if (pairs > 0) MSBadge("$pairs", Badge.Warning, count = true)
                 })
                 NavSection("강의실 시간표")
                 Campus.entries.forEach { campus ->
@@ -262,19 +262,19 @@ private fun Sidebar(s: AppState, rooms: List<ClassroomDTO>, conflicts: List<Conf
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Ic(if (campus in folded) Lucide.chevronRight else Lucide.chevronDown, c.textSecondary, size = 14.dp)
-                        Txt(campus.label, CrType.tableStrong, c.textSecondary)
+                        Txt(campus.label, MSType.tableStrong, c.textSecondary)
                     }
                     if (campus !in folded) inCampus.forEach { room ->
-                        NavItem(room.name, null, s.view == View.Week && s.roomId == room.id, { s.go(View.Week, room.id) }, child = true, trailing = {
-                            roomPairs[room.id]?.let { CrBadge("$it", Badge.Warning, count = true) }
+                        NavItem(room.name, null, appState.view == View.Week && appState.roomId == room.id, { appState.go(View.Week, room.id) }, child = true, trailing = {
+                            roomPairs[room.id]?.let { MSBadge("$it", Badge.Warning, count = true) }
                         })
                     }
                 }
                 NavSection("설정")
-                NavItem("강의실", Lucide.building, s.view == View.Rooms, { s.go(View.Rooms) })
-                NavItem("프로그램", Lucide.monitor, s.view == View.Programs, { s.go(View.Programs) })
-                NavItem("학기", Lucide.calendarRange, s.view == View.Semesters, { s.go(View.Semesters) })
-                NavItem("프로그램 정보", Lucide.info, s.view == View.About, { s.go(View.About) })
+                NavItem("강의실", Lucide.building, appState.view == View.Rooms, { appState.go(View.Rooms) })
+                NavItem("프로그램", Lucide.monitor, appState.view == View.Programs, { appState.go(View.Programs) })
+                NavItem("학기", Lucide.calendarRange, appState.view == View.Semesters, { appState.go(View.Semesters) })
+                NavItem("프로그램 정보", Lucide.info, appState.view == View.About, { appState.go(View.About) })
             }
             // 아래 고정: 미니 달력 → 열린 파일. 목록이 더 내려갈 수 있으면 위에 1px 구분선
             Column(
@@ -283,8 +283,8 @@ private fun Sidebar(s: AppState, rooms: List<ClassroomDTO>, conflicts: List<Conf
                 },
                 verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
-                if (!short) MiniCalendar(s.day, s.viewRange, { s.jumpTo(it) })
-                FileButton(s, onOpen)
+                if (!short) MiniCalendar(appState.day, appState.viewRange, { appState.jumpTo(it) })
+                FileButton(appState, onOpen)
             }
         }
     }
@@ -292,10 +292,10 @@ private fun Sidebar(s: AppState, rooms: List<ClassroomDTO>, conflicts: List<Conf
 
 /** 학기 선택 (cr-sem). 누르면 학년도로 묶은 목록이 열리고, 지금 학기에는 ‘지금’ 배지. */
 @Composable
-private fun SemesterButton(s: AppState, modifier: Modifier) {
+private fun SemesterButton(appState: AppState, modifier: Modifier) {
     val c = LocalPalette.current
-    val semesters = remember(s.revision) { s.db.semesters() }
-    val current = semesters.firstOrNull { it.id == s.semesterId }
+    val semesters = remember(appState.revision) { appState.db.semesters() }
+    val current = semesters.firstOrNull { it.id == appState.semesterId }
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         Row(
@@ -307,31 +307,31 @@ private fun SemesterButton(s: AppState, modifier: Modifier) {
         ) {
             Txt(
                 current?.let { semesterTitle(it.name) } ?: "학기 선택",
-                CrType.body.copy(fontWeight = FontWeight.Bold, lineHeight = 20.sp),
+                MSType.body.copy(fontWeight = FontWeight.Bold, lineHeight = 20.sp),
                 if (current == null) c.textPlaceholder else c.text,
                 Modifier.weight(1f),
                 maxLines = 1,
             )
             Ic(Lucide.chevronDown, c.textSecondary, size = 14.dp)
         }
-        CrMenu(open, { open = false }, Alignment.TopStart, offsetY = 40.dp) {
+        MSMenu(open, { open = false }, Alignment.TopStart, offsetY = 40.dp) {
             if (semesters.isEmpty()) {
-                Txt("학기가 없어요. 설정의 ‘학기’에서 추가해 주세요.", CrType.table, c.textSecondary, Modifier.padding(8.dp).width(220.dp))
+                Txt("학기가 없어요. 설정의 ‘학기’에서 추가해 주세요.", MSType.table, c.textSecondary, Modifier.padding(8.dp).width(220.dp))
             }
             val todayDate = today()
             semesters.sortedByDescending { it.regularStartDate }
                 .groupBy { semesterParts(it.name)?.first?.let { y -> "${y}학년도" } ?: "학기" }
                 .forEach { (year, list) ->
-                    Txt(year, CrType.caption.copy(fontWeight = FontWeight.SemiBold), c.textSecondary, Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 2.dp))
+                    Txt(year, MSType.caption.copy(fontWeight = FontWeight.SemiBold), c.textSecondary, Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 2.dp))
                     list.forEach { sem ->
                         SemesterItem(
                             semesterParts(sem.name)?.second ?: sem.name,
-                            selected = sem.id == s.semesterId,
+                            selected = sem.id == appState.semesterId,
                             now = todayDate in sem.regularStartDate..sem.vacationEndDate,
                             upcoming = todayDate < sem.regularStartDate,
                         ) {
                             open = false
-                            s.selectSemester(sem)
+                            appState.selectSemester(sem)
                         }
                     }
                 }
@@ -353,17 +353,17 @@ private fun SemesterItem(label: String, selected: Boolean, now: Boolean, upcomin
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(Modifier.width(16.dp)) { if (selected) Ic(Lucide.check, if (hovered) c.textOnAccent else c.accent) }
-        Txt(label, CrType.body, if (hovered) c.textOnAccent else c.text, Modifier.weight(1f), 1)
+        Txt(label, MSType.body, if (hovered) c.textOnAccent else c.text, Modifier.weight(1f), 1)
         when {
-            now -> CrBadge("지금", Badge.Info)
-            upcoming -> Txt("예정", CrType.caption, if (hovered) c.textOnAccent else c.textSecondary)
+            now -> MSBadge("지금", Badge.Info)
+            upcoming -> Txt("예정", MSType.caption, if (hovered) c.textOnAccent else c.textSecondary)
         }
     }
 }
 
 /** 열린 파일 (cr-file): 파일 이름 + 저장 상태. 누르면 파일 메뉴가 위로 열린다. */
 @Composable
-private fun FileButton(s: AppState, onOpen: (Path) -> Unit) {
+private fun FileButton(appState: AppState, onOpen: (Path) -> Unit) {
     val c = LocalPalette.current
     var open by remember { mutableStateOf(false) }
     Box {
@@ -373,50 +373,50 @@ private fun FileButton(s: AppState, onOpen: (Path) -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Txt(s.file.fileName.toString(), CrType.tableStrong.copy(fontWeight = FontWeight.Bold, lineHeight = 18.sp), maxLines = 1)
-                Txt("저장됨 ${s.savedAt.hm()}", CrType.caption.copy(fontWeight = FontWeight.Normal), c.textSecondary)
+                Txt(appState.file.fileName.toString(), MSType.tableStrong.copy(fontWeight = FontWeight.Bold, lineHeight = 18.sp), maxLines = 1)
+                Txt("저장됨 ${appState.savedAt.hm()}", MSType.caption.copy(fontWeight = FontWeight.Normal), c.textSecondary)
             }
             Ic(Lucide.chevronsUpDown, c.textSecondary, size = 14.dp)
         }
-        CrMenu(open, { open = false }, Alignment.BottomStart, offsetY = (-52).dp) {
-            val recent = Recent.list().filter { it != s.file.toAbsolutePath() }.take(5)
+        MSMenu(open, { open = false }, Alignment.BottomStart, offsetY = (-52).dp) {
+            val recent = Recent.list().filter { it != appState.file.toAbsolutePath() }.take(5)
             if (recent.isNotEmpty()) {
-                Txt("최근 파일", CrType.caption.copy(fontWeight = FontWeight.SemiBold), c.textSecondary, Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 2.dp))
-                recent.forEach { p -> CrMenuItem(p.fileName.toString(), { open = false; onOpen(p) }) }
-                CrDivider(Modifier.padding(vertical = 4.dp))
+                Txt("최근 파일", MSType.caption.copy(fontWeight = FontWeight.SemiBold), c.textSecondary, Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 2.dp))
+                recent.forEach { p -> MSMenuItem(p.fileName.toString(), { open = false; onOpen(p) }) }
+                MSDivider(Modifier.padding(vertical = 4.dp))
             }
-            CrMenuItem("다른 파일 열기…", { open = false; chooseFile(save = false)?.let(onOpen) })
-            CrMenuItem("새 파일 만들기…", { open = false; chooseFile(save = true)?.let(onOpen) })
+            MSMenuItem("다른 파일 열기…", { open = false; chooseFile(save = false)?.let(onOpen) })
+            MSMenuItem("새 파일 만들기…", { open = false; chooseFile(save = true)?.let(onOpen) })
         }
     }
 }
 
 /** 시간표·전체 현황 툴바의 날짜 이동 묶음 + 달력 버튼 팝업 */
 @Composable
-fun TimetableNav(s: AppState) {
-    val semesters = remember(s.revision) { s.db.semesters() }
+fun TimetableNav(appState: AppState) {
+    val semesters = remember(appState.revision) { appState.db.semesters() }
     DateNav(
-        unit = s.navUnit,
-        onStep = { forward, big -> s.step(forward, big) },
-        onToday = { s.day = today() },
-        pickerOpen = s.datePicker,
-        onPickerOpen = { s.datePicker = it },
+        unit = appState.navUnit,
+        onStep = { forward, big -> appState.step(forward, big) },
+        onToday = { appState.day = today() },
+        pickerOpen = appState.datePicker,
+        onPickerOpen = { appState.datePicker = it },
     ) {
         DatePickerPopup(
-            anchor = s.day,
-            range = s.viewRange,
+            anchor = appState.day,
+            range = appState.viewRange,
             semesters = semesters,
-            unit = s.navUnit,
-            hoverRows = s.view == View.Week && !s.monthView && !s.compact,
-            onPick = { s.jumpTo(it) },
-            onClose = { s.datePicker = false },
+            unit = appState.navUnit,
+            hoverRows = appState.view == View.Week && !appState.monthView && !appState.compact,
+            onPick = { appState.jumpTo(it) },
+            onClose = { appState.datePicker = false },
         )
     }
 }
 
 @Composable
 private fun NavSection(text: String) {
-    Txt(text, CrType.caption.copy(fontWeight = FontWeight.SemiBold), LocalPalette.current.textSecondary, Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 4.dp))
+    Txt(text, MSType.caption.copy(fontWeight = FontWeight.SemiBold), LocalPalette.current.textSecondary, Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 4.dp))
 }
 
 @Composable
@@ -442,7 +442,7 @@ private fun NavItem(
         if (icon != null) Ic(icon, if (current) c.brand else c.textSecondary)
         Txt(
             text,
-            CrType.body.copy(fontSize = if (child) 13.sp else 14.sp, fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal),
+            MSType.body.copy(fontSize = if (child) 13.sp else 14.sp, fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal),
             when {
                 current -> c.brand
                 quiet -> c.textSecondary

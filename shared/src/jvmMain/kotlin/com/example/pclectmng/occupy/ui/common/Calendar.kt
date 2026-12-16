@@ -136,7 +136,7 @@ private fun NavCell(icon: ImageVector?, text: String?, tooltip: String, onClick:
             contentAlignment = Alignment.Center,
         ) {
             if (icon != null) Ic(icon, c.text)
-            if (text != null) Txt(text, CrType.tableStrong.copy(lineHeight = 18.sp), c.text, maxLines = 1)
+            if (text != null) Txt(text, MSType.tableStrong.copy(lineHeight = 18.sp), c.text, maxLines = 1)
         }
     }
 }
@@ -174,7 +174,7 @@ fun MiniCalendar(anchor: LocalDate, range: ClosedRange<LocalDate>?, onPick: (Loc
     var month by remember(anchor.year, anchor.month) { mutableStateOf(anchor.firstOfMonth()) }
     Column(modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(Modifier.fillMaxWidth().height(26.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            Txt(monthTitle(month), CrType.tableStrong.copy(fontWeight = FontWeight.Bold, lineHeight = 18.sp).tnum(), modifier = Modifier.weight(1f), maxLines = 1)
+            Txt(monthTitle(month), MSType.tableStrong.copy(fontWeight = FontWeight.Bold, lineHeight = 18.sp).tnum(), modifier = Modifier.weight(1f), maxLines = 1)
             SmallIconButton(Lucide.chevronLeft, "이전 달") { month = month.minus(1, DateTimeUnit.MONTH) }
             SmallIconButton(Lucide.chevronRight, "다음 달") { month = month.plus(1, DateTimeUnit.MONTH) }
         }
@@ -247,8 +247,8 @@ fun DatePickerPopup(
             }
         }
         Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Txt(monthTitle(month), CrType.title3.copy(fontWeight = FontWeight.Bold).tnum(), modifier = Modifier.weight(1f).padding(start = 4.dp), maxLines = 1)
-            CrButton("오늘", { onPick(today()) }, kind = Btn.Plain, size = BtnSize.Sm)
+            Txt(monthTitle(month), MSType.title3.copy(fontWeight = FontWeight.Bold).tnum(), modifier = Modifier.weight(1f).padding(start = 4.dp), maxLines = 1)
+            MSButton("오늘", { onPick(today()) }, kind = Btn.Plain, size = BtnSize.Sm)
             SmallIconButton(Lucide.chevronLeft, "이전 달") { month = month.minus(1, DateTimeUnit.MONTH) }
             SmallIconButton(Lucide.chevronRight, "다음 달") { month = month.plus(1, DateTimeUnit.MONTH) }
         }
@@ -262,7 +262,7 @@ fun DatePickerPopup(
             val seasonal = labels.any { it.startsWith("계절") }
             Txt(
                 "날짜를 누르면 $target 이동해요." + if (seasonal) " 계절1·계절2는 계절학기 주차예요." else "",
-                CrType.caption.copy(fontWeight = FontWeight.Normal),
+                MSType.caption.copy(fontWeight = FontWeight.Normal),
                 c.textSecondary,
             )
             FlowRow(
@@ -284,7 +284,7 @@ fun DatePickerPopup(
 private fun KeyGroup(text: String, vararg keys: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         keys.forEach { Kbd(it) }
-        Txt(text, CrType.caption.copy(fontWeight = FontWeight.Normal), LocalPalette.current.textSecondary, maxLines = 1)
+        Txt(text, MSType.caption.copy(fontWeight = FontWeight.Normal), LocalPalette.current.textSecondary, maxLines = 1)
     }
 }
 
@@ -317,12 +317,12 @@ private fun CalendarGrid(
     val todayDate = today()
     val big = cell > 24.dp
     val dot = if (big) 28.dp else 22.dp
-    val dayStyle = CrType.caption.copy(fontSize = if (big) 13.sp else 12.sp, fontWeight = FontWeight.Normal).tnum()
+    val dayStyle = MSType.caption.copy(fontSize = if (big) 13.sp else 12.sp, fontWeight = FontWeight.Normal).tnum()
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(Modifier.fillMaxWidth().height(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (weekLabels != null) Txt("주차", CrType.caption.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold), c.textSecondary, Modifier.width(36.dp).padding(start = 2.dp))
+            if (weekLabels != null) Txt("주차", MSType.caption.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold), c.textSecondary, Modifier.width(36.dp).padding(start = 2.dp))
             listOf("일", "월", "화", "수", "목", "금", "토").forEach {
-                Txt(it, CrType.caption.copy(fontSize = 11.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold), c.textSecondary, Modifier.weight(1f), align = androidx.compose.ui.text.style.TextAlign.Center)
+                Txt(it, MSType.caption.copy(fontSize = 11.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold), c.textSecondary, Modifier.weight(1f), align = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
         gridDays(month).forEachIndexed { r, week ->
@@ -330,7 +330,7 @@ private fun CalendarGrid(
             val rowHovered by rowSource.collectIsHoveredAsState()
             Row(Modifier.fillMaxWidth().height(cell).hoverable(rowSource), verticalAlignment = Alignment.CenterVertically) {
                 if (weekLabels != null) {
-                    Txt(weekLabels[r], CrType.caption.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold).tnum(), c.textSecondary, Modifier.width(36.dp).padding(start = 2.dp), maxLines = 1)
+                    Txt(weekLabels[r], MSType.caption.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold).tnum(), c.textSecondary, Modifier.width(36.dp).padding(start = 2.dp), maxLines = 1)
                 }
                 week.forEachIndexed { i, d ->
                     val inRange = range != null && d in range
