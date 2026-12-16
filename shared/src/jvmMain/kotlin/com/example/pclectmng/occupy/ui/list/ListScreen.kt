@@ -58,7 +58,7 @@ import com.example.pclectmng.occupy.ui.common.interactive
 import com.example.pclectmng.occupy.ui.common.kindOf
 import com.example.pclectmng.occupy.ui.common.period
 import com.example.pclectmng.occupy.ui.common.ruleLabel
-import com.example.pclectmng.occupy.ui.common.semesterOf
+import com.example.pclectmng.occupy.ui.common.semesterTitle
 import com.example.pclectmng.occupy.ui.common.timeRange
 import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.ui.common.today
@@ -73,7 +73,8 @@ private class UsageRow(val usage: RoomUsageDTO, val rules: List<RoomOccupancyDTO
 fun ListScreen(s: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>) {
     val c = LocalPalette.current
     val semesters = remember(s.revision) { s.db.semesters() }
-    var semesterId by remember { mutableStateOf(semesterOf(semesters, today())?.id ?: semesters.firstOrNull()?.id) }
+    // 학기는 사이드바의 학기 선택과 같은 값을 쓴다 (학기를 바꾸면 모든 화면이 그 학기 기준)
+    val semesterId = s.semesterId
     var query by remember { mutableStateOf("") }
     var kinds by remember { mutableStateOf(setOf<Kind>()) }
     var onlyConflicts by remember { mutableStateOf(false) }
@@ -108,7 +109,7 @@ fun ListScreen(s: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictD
                 Txt("사용 목록", CrType.title1)
                 Txt("${all.size}건 중 ${rows.size}건 표시 중", CrType.caption, c.textSecondary)
             }
-            CrSelect(semesters.firstOrNull { it.id == semesterId }?.name ?: "학기 없음", semesters.map { it.name }, { semesterId = semesters[it].id; checked = emptySet() }, Modifier.width(220.dp))
+            CrSelect(semesters.firstOrNull { it.id == semesterId }?.let { semesterTitle(it.name) } ?: "학기 없음", semesters.map { semesterTitle(it.name) }, { s.selectSemester(semesters[it]); checked = emptySet() }, Modifier.width(220.dp))
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             CrInput(query, { query = it }, Modifier.width(260.dp), placeholder = "목록에서 찾기", leading = Lucide.search)

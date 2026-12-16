@@ -15,9 +15,12 @@ import com.example.pclectmng.occupy.service.SaveResult
 import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.db.entity.ClassroomId
 import com.example.pclectmng.occupy.DTO.ConflictDTO
+import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
+import com.example.pclectmng.occupy.db.entity.SemesterId
 import com.example.pclectmng.occupy.ui.common.nowTime
+import com.example.pclectmng.occupy.ui.common.semesterOf
 import com.example.pclectmng.occupy.ui.common.today
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -58,8 +61,18 @@ class AppState(val db: OccupyService, val file: Path) {
     var view by mutableStateOf(View.Week)
     var roomId by mutableStateOf<ClassroomId?>(null)
 
+    /** 사이드바에서 고른 학기. 날짜를 옮겨 다른 학기 기간에 들어가면 그 학기로 따라 바뀐다. */
+    var semesterId by mutableStateOf<SemesterId?>(null)
+
+    private var shownDay by mutableStateOf(today())
+
     /** 시간표·전체 현황이 보여 주는 날. 주간 보기는 이 날이 속한 주. */
-    var day by mutableStateOf(today())
+    var day: LocalDate
+        get() = shownDay
+        set(value) {
+            shownDay = value
+            semesterOf(db.semesters(), value)?.let { semesterId = it.id }
+        }
     var peek by mutableStateOf<PeekTarget?>(null)
     var sheet by mutableStateOf<Sheet?>(null)
     var sidebarCollapsed by mutableStateOf(false)
@@ -72,6 +85,14 @@ class AppState(val db: OccupyService, val file: Path) {
     init {
         roomId = db.classrooms().firstOrNull()?.id
         if (roomId == null) view = View.Rooms
+        val semesters = db.semesters()
+        semesterId = (semesterOf(semesters, shownDay) ?: semesters.maxByOrNull { it.regularStartDate })?.id
+    }
+
+    /** 학기를 고르면 모든 화면이 그 학기 기준으로 바뀐다: 오늘이 그 학기 안이면 오늘, 아니면 개강일로 옮긴다. */
+    fun selectSemester(s: SemesterDTO) {
+        day = if (today() in s.regularStartDate..s.vacationEndDate) today() else s.regularStartDate
+        semesterId = s.id
     }
 
     fun go(to: View, room: ClassroomId? = roomId) {
