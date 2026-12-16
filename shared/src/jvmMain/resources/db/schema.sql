@@ -5,6 +5,7 @@
 --   * 날짜  : TEXT 'YYYY-MM-DD'  (CHECK (x IS date(x)) 로 존재하지 않는 날짜 거부)
 --   * 시각  : TEXT 'HH:MM'       (00:00 ~ 23:59, 문자열 비교 = 시간 비교)
 --   * 요일  : INTEGER 1~7        (ISO-8601: 1=월 … 7=일)
+--   * 요일 묶음: TEXT 7글자 '0'/'1' (월요일부터 일요일 순서, 쓰는 요일이 '1'. 예: '0101000' = 화·목)
 --   * 불리언: INTEGER 0/1
 --   * 열거형: TEXT (Kotlin enum 의 name 과 동일)
 --
@@ -120,14 +121,16 @@ CREATE INDEX idx_room_usage_program_program ON room_usage_program (program_id);
 
 -- ---------------------------------------------------------------------
 -- 장소점유 세부내역 (하나의 주 단위 반복 규칙)
---   start_date ~ end_date 사이의 모든 day_of_week 요일에
+--   start_date ~ end_date 사이의 days 요일마다
 --   classroom_id 강의실을 start_time ~ end_time 동안 점유한다.
+--   days 는 월요일부터 일요일까지 7글자로, 쓰는 요일은 '1' 이다 (예: '0101000' = 매주 화·목).
+--   시간·강의실이 같은 요일은 한 행에 모은다.
 --   단발성 사용(시험대여 등)은 start_date = end_date 로 표현한다.
 -- ---------------------------------------------------------------------
 CREATE TABLE room_occupancy (
     id           INTEGER PRIMARY KEY,
     usage_id     INTEGER NOT NULL REFERENCES room_usage (id) ON DELETE CASCADE,
-    day_of_week  INTEGER NOT NULL CHECK (day_of_week BETWEEN 1 AND 7),
+    days         TEXT    NOT NULL CHECK (days GLOB '[01][01][01][01][01][01][01]' AND days <> '0000000'),
     start_date   TEXT    NOT NULL CHECK (start_date IS date(start_date)),
     end_date     TEXT    NOT NULL CHECK (end_date   IS date(end_date)),
     classroom_id INTEGER NOT NULL REFERENCES classroom (id) ON DELETE RESTRICT,
@@ -136,16 +139,18 @@ CREATE TABLE room_occupancy (
 
     CHECK (start_date <= end_date),
     CHECK (start_time <  end_time),
-    -- 기간 안에 해당 요일이 최소 한 번은 존재해야 한다.
-    -- (start_date 로부터 첫 번째 해당 요일까지의 일수 <= 기간 일수)
+    -- 기간 안에 고른 요일이 최소 한 번은 있어야 한다.
+    -- (days 를 두 번 이어 붙여 start_date 의 요일 자리부터 기간 일수만큼 잘라 낸 곳에 '1' 이 있는지 본다)
     CHECK (
-        (day_of_week - ((CAST(strftime('%w', start_date) AS INTEGER) + 6) % 7 + 1) + 7) % 7
-            <= julianday(end_date) - julianday(start_date)
+        instr(substr(days || days,
+                     (CAST(strftime('%w', start_date) AS INTEGER) + 6) % 7 + 1,
+                     CAST(julianday(end_date) - julianday(start_date) AS INTEGER) + 1),
+              '1') > 0
     )
 ) STRICT;
 
 CREATE INDEX idx_room_occupancy_usage     ON room_occupancy (usage_id);
-CREATE INDEX idx_room_occupancy_classroom ON room_occupancy (classroom_id, day_of_week, start_date, end_date);
+CREATE INDEX idx_room_occupancy_classroom ON room_occupancy (classroom_id, start_date, end_date);
 
 
 -- ---------------------------------------------------------------------
@@ -312,14 +317,19 @@ END;
 --   * 취소된 장소사용(is_canceled = 1)과 CANCEL 예외에 해당하는 날짜는 제외된다.
 --   * 승인 대기(is_pending = 1) 건은 포함하되 플래그로 구분한다.
 --   주간/전체 사용현황표는 이 뷰를 classroom_id + 날짜 범위로 조회해 만든다.
+--   day_of_week 는 그 날짜의 요일이다 (1=월 … 7=일).
 CREATE VIEW v_effective_occupancy AS
-WITH RECURSIVE expanded (occupancy_id, occurrence_date, last_date) AS (
+WITH RECURSIVE
+week_day (n) AS (VALUES (1), (2), (3), (4), (5), (6), (7)),
+expanded (occupancy_id, occurrence_date, last_date) AS (
+    -- 고른 요일마다 start_date 당일 또는 그 뒤의 첫 날짜에서 시작해 7일씩 늘린다.
     SELECT o.id,
            date(o.start_date,
-                '+' || ((o.day_of_week - ((CAST(strftime('%w', o.start_date) AS INTEGER) + 6) % 7 + 1) + 7) % 7) || ' days'),
+                '+' || ((w.n - ((CAST(strftime('%w', o.start_date) AS INTEGER) + 6) % 7 + 1) + 7) % 7) || ' days'),
            o.end_date
       FROM room_occupancy o
       JOIN room_usage u ON u.id = o.usage_id
+      JOIN week_day   w ON substr(o.days, w.n, 1) = '1'
      WHERE u.is_canceled = 0
     UNION ALL
     SELECT occupancy_id, date(occurrence_date, '+7 days'), last_date
@@ -329,7 +339,7 @@ WITH RECURSIVE expanded (occupancy_id, occurrence_date, last_date) AS (
 SELECT e.occupancy_id,
        o.usage_id,
        e.occurrence_date,
-       o.day_of_week,
+       (CAST(strftime('%w', e.occurrence_date) AS INTEGER) + 6) % 7 + 1 AS day_of_week,
        COALESCE(x.new_classroom_id, o.classroom_id) AS classroom_id,
        COALESCE(x.new_start_time,   o.start_time)   AS start_time,
        COALESCE(x.new_end_time,     o.end_time)     AS end_time,
@@ -374,4 +384,4 @@ SELECT a.classroom_id,
                       AND i.occupancy_id_2 = b.occupancy_id);
 
 
-PRAGMA user_version = 3;
+PRAGMA user_version = 4;

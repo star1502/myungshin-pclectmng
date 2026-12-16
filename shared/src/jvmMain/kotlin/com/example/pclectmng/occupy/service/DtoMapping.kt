@@ -82,13 +82,13 @@ internal fun RoomUsageDTO.toEntity() = RoomUsageEntity(
 )
 
 internal fun RoomOccupancyEntity.toDTO(deltas: List<RoomOccupancyDeltaDTO>) = RoomOccupancyDTO(
-    id = id, usageId = usageId, dayOfWeek = dayOfWeek, startDate = startDate, endDate = endDate,
+    id = id, usageId = usageId, days = days, startDate = startDate, endDate = endDate,
     classroomId = classroomId, startTime = startTime, endTime = endTime, deltas = deltas,
 )
 
 /** [RoomOccupancyDTO.deltas] 는 버린다. */
 internal fun RoomOccupancyDTO.toEntity() = RoomOccupancyEntity(
-    id = id, usageId = usageId, dayOfWeek = dayOfWeek, startDate = startDate, endDate = endDate,
+    id = id, usageId = usageId, days = days, startDate = startDate, endDate = endDate,
     classroomId = classroomId, startTime = startTime, endTime = endTime,
 )
 

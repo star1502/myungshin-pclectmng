@@ -87,7 +87,7 @@ class TransactionAtomicityTest {
     )
 
     private fun rule(day: DayOfWeek, start: LocalDate = sem.regularStartDate, roomId: ClassroomId = room.id) = RoomOccupancyEntity(
-        usageId = RoomUsageId(0), dayOfWeek = day, startDate = start, endDate = sem.regularEndDate,
+        usageId = RoomUsageId(0), days = setOf(day), startDate = start, endDate = sem.regularEndDate,
         classroomId = roomId, startTime = t("09:00"), endTime = t("10:30"),
     )
 
@@ -152,7 +152,7 @@ class TransactionAtomicityTest {
         }
         assertNotEquals(before, snapshot(), "성공한 사용은 커밋돼야 한다")
         assertEquals(1, db.usagesOf(sem.id, includeCanceled = true).size)
-        assertEquals(listOf(DayOfWeek.MONDAY), db.allOccupancies().map { it.dayOfWeek })
+        assertEquals(listOf(setOf(DayOfWeek.MONDAY)), db.allOccupancies().map { it.days })
     }
 
     @Test

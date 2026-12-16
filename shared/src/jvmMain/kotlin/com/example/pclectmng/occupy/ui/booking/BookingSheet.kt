@@ -139,8 +139,8 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     val problems = mutableListOf<String>()
     val occupancies = mutableListOf<RoomOccupancyDTO>()
     val occupancyLabels = mutableListOf<String>()
-    fun add(day: DayOfWeek, a: LocalDate, b: LocalDate, room: ClassroomId, st: kotlinx.datetime.LocalTime, et: kotlinx.datetime.LocalTime, label: String) {
-        runCatching { RoomOccupancyDTO(usageId = RoomUsageId(0), dayOfWeek = day, startDate = a, endDate = b, classroomId = room, startTime = st, endTime = et, deltas = emptyList()) }
+    fun add(days: Set<DayOfWeek>, a: LocalDate, b: LocalDate, room: ClassroomId, st: kotlinx.datetime.LocalTime, et: kotlinx.datetime.LocalTime, label: String) {
+        runCatching { RoomOccupancyDTO(usageId = RoomUsageId(0), days = days, startDate = a, endDate = b, classroomId = room, startTime = st, endTime = et, deltas = emptyList()) }
             .onSuccess { occupancies += it; occupancyLabels += label }.onFailure { problems += it.message.orEmpty() }
     }
     if (mode == 0) {
@@ -158,9 +158,11 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                 st == null || et == null -> problems += "일정 ${i + 1}의 시간은 10:30 꼴로 입력 필요."
                 st >= et -> problems += "일정 ${i + 1}의 종료 시간은 시작 시간(${st.hm()}) 이후여야 함."
                 r.rooms.isEmpty() -> problems += "일정 ${i + 1}의 강의실 선택 필요."
-                f != null && t != null && f <= t -> r.days.sorted().forEach { d ->
-                    if (firstOnOrAfter(f, d) > t) problems += "${period(f, t)}에 ${dayName(d)}요일 없음. 기간을 늘리거나 요일 변경 필요."
-                    else r.rooms.forEach { room -> add(d, f, t, room, st, et, "일정 ${i + 1}") }
+                f != null && t != null && f <= t -> {
+                    // 고른 요일은 강의실마다 한 세부내역(매주 화·목)으로 넣는다
+                    val missing = r.days.sorted().filter { firstOnOrAfter(f, it) > t }
+                    if (missing.isNotEmpty()) problems += "${period(f, t)}에 ${missing.joinToString("·") { dayName(it) }}요일 없음. 기간을 늘리거나 요일 변경 필요."
+                    else r.rooms.forEach { room -> add(r.days, f, t, room, st, et, "일정 ${i + 1}") }
                 }
             }
         }
@@ -174,7 +176,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                 st == null || et == null -> problems += "${d.label()}의 시간은 10:30 꼴로 입력 필요."
                 st >= et -> problems += "${d.label()}의 종료 시간은 시작 시간(${st.hm()}) 이후여야 함."
                 dd.room == null -> problems += "${d.label()}의 강의실 선택 필요."
-                else -> add(d.dayOfWeek, d, d, dd.room, st, et, d.label())
+                else -> add(setOf(d.dayOfWeek), d, d, dd.room, st, et, d.label())
             }
         }
     }

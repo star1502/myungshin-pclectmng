@@ -219,7 +219,7 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
         val deltas = db.allExceptions().groupBy({ it.occupancyId }, { it.toDTO() })
         val occupanciesByUsage = db.allOccupancies()
             .filter { it.usageId in ids }
-            .sortedWith(compareBy({ it.startDate }, { it.dayOfWeek }, { it.startTime }, { it.id }))
+            .sortedWith(compareBy({ it.startDate }, { it.days.min() }, { it.startTime }, { it.id }))
             .groupBy({ it.usageId }, { it.toDTO(deltas[it.id].orEmpty()) })
         val needed = db.usagePrograms().filter { it.usageId in ids }.groupBy({ it.usageId }, { it.programId })
         val programs = db.programs()

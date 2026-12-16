@@ -53,7 +53,7 @@ class OccupyServiceTest {
     fun tearDown() = service.close()
 
     private fun rule(day: DayOfWeek) = RoomOccupancyDTO(
-        usageId = RoomUsageId(0), dayOfWeek = day, startDate = semester.regularStartDate, endDate = semester.regularEndDate,
+        usageId = RoomUsageId(0), days = setOf(day), startDate = semester.regularStartDate, endDate = semester.regularEndDate,
         classroomId = room.id, startTime = t("09:00"), endTime = t("10:30"), deltas = emptyList(),
     )
 
@@ -76,11 +76,11 @@ class OccupyServiceTest {
     @Test
     fun createdUsageIsReadBackWithRulesExceptionsAndPrograms() {
         val id = create(usage("자료구조", DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY))
-        val mon = service.findUsage(id)!!.roomOccupancies.first { it.dayOfWeek == DayOfWeek.MONDAY }
+        val mon = service.findUsage(id)!!.roomOccupancies.first { DayOfWeek.MONDAY in it.days }
         service.cancelOccurrence(mon.id, d("2026-03-09"))
 
         val found = service.findUsage(id)!!
-        assertEquals(listOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), found.roomOccupancies.map { it.dayOfWeek })
+        assertEquals(listOf(setOf(DayOfWeek.MONDAY), setOf(DayOfWeek.WEDNESDAY)), found.roomOccupancies.map { it.days })
         assertEquals(listOf(ExceptionType.CANCEL), found.roomOccupancies.first { it.id == mon.id }.deltas.map { it.type })
         assertEquals(emptyList(), found.roomOccupancies.first { it.id != mon.id }.deltas)
         assertEquals(listOf(python), found.usingPrograms)
