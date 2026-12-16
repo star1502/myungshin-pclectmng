@@ -85,8 +85,8 @@ sealed interface SaveResult<out T> {
  *   강제 종료(SIGKILL, 작업 관리자의 프로세스 끝내기)나 전원 차단처럼 JVM 이 아무것도 실행하지 못하는 경우에는
  *   운영체제가 파일 핸들과 잠금을 풀고, 남은 저널은 다음에 파일을 열 때 SQLite 가 되돌린다.
  * - 연결마다 foreign_keys 를 켠다.
- * - DB 가 비어 있으면(PRAGMA user_version = 0) 클래스패스의 /db/schema.sql 로 스키마를 만들고,
- *   이전 버전이면 /db/migrate_<버전>.sql 로 올린다.
+ * - DB 가 비어 있으면(PRAGMA user_version = 0 이고 테이블이 하나도 없음) 클래스패스의 /db/schema.sql 로 스키마를 만들고,
+ *   이전 버전이면 /db/migrate_<버전>.sql 로 올린다. user_version = 0 인데 내용이 있는 파일(다른 프로그램의 DB)은 열지 않는다.
  * - 스레드 안전하지 않다. 한 스레드(또는 Dispatchers.IO 의 단일 코루틴)에서만 사용한다.
  *
  * ```
@@ -165,7 +165,13 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         val version = query("PRAGMA user_version") { it.getInt(1) }.single()
         when {
             version == SCHEMA_VERSION -> Unit
-            version == 0 -> transaction { runScript(SCHEMA_RESOURCE) }
+            version == 0 -> {
+                // user_version 은 다른 프로그램이 만든 SQLite 파일도 대개 0 이다.
+                // 아무것도 없는 파일일 때만 새 DB 로 보고, 그렇지 않으면 남의 파일에 테이블을 만들지 않도록 열기를 거부한다.
+                val objects = query("SELECT count(*) FROM sqlite_master") { it.getInt(1) }.single()
+                check(objects == 0) { "강의실 사용관리 파일이 아닙니다. 다른 프로그램이 만든 SQLite 파일입니다." }
+                transaction { runScript(SCHEMA_RESOURCE) }
+            }
             // 이전 버전 DB 는 /db/migrate_<다음 버전>.sql 을 차례로 실행해 올린다. 각 스크립트가 user_version 을 올린다.
             // 테이블을 새로 만들어 옮기는 스크립트가 있으므로 외래 키를 끈 채로 실행하고, 커밋 전에 참조가 맞는지 확인한다.
             version in 1 until SCHEMA_VERSION -> withoutForeignKeys {
