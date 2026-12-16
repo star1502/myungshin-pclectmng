@@ -64,6 +64,9 @@ class AppState(val db: OccupyService, val file: Path) {
     var view by mutableStateOf(View.Week)
     var roomId by mutableStateOf<ClassroomId?>(null)
 
+    /** 강의실 시간표를 월 단위로 보는지 (월 보기는 정규수업을 빼고 대여 일정만) */
+    var monthView by mutableStateOf(false)
+
     /** 창 폭 720–959 에서 강의실 시간표가 하루 보기인지. 창 크기에 따라 MainWindow 가 맞춘다. */
     var compact by mutableStateOf(false)
 
@@ -75,7 +78,7 @@ class AppState(val db: OccupyService, val file: Path) {
 
     private var shownDay by mutableStateOf(today())
 
-    /** 시간표·전체 현황이 보여 주는 날. 주간 보기는 이 날이 속한 주. */
+    /** 시간표·전체 현황이 보여 주는 날. 주간 보기는 이 날이 속한 주, 월 보기는 이 날이 속한 달. */
     var day: LocalDate
         get() = shownDay
         set(value) {
@@ -104,9 +107,10 @@ class AppState(val db: OccupyService, val file: Path) {
         semesterId = s.id
     }
 
-    /** 날짜 이동 단위: 주 보기는 주(큰 단위 달), 하루 보기는 하루(큰 단위 주) */
+    /** 날짜 이동 단위: 주 보기는 주(큰 단위 달), 월 보기는 달(큰 단위 해), 하루 보기는 하루(큰 단위 주) */
     val navUnit: NavUnit
         get() = when {
+            view == View.Week && monthView -> NavUnit.Month
             view == View.Week && compact -> NavUnit.Day
             else -> NavUnit.Week
         }
@@ -115,14 +119,16 @@ class AppState(val db: OccupyService, val file: Path) {
     fun step(forward: Boolean, big: Boolean = false) {
         val n = if (forward) 1 else -1
         day = when (navUnit) {
+            NavUnit.Month -> day.plus(n, if (big) DateTimeUnit.YEAR else DateTimeUnit.MONTH)
             NavUnit.Day -> day.plus(n * if (big) 7 else 1, DateTimeUnit.DAY)
             NavUnit.Week -> if (big) day.plus(n, DateTimeUnit.MONTH) else day.plus(7 * n, DateTimeUnit.DAY)
         }
     }
 
-    /** 미니 달력에 파란 띠로 보여 줄 ‘지금 보고 있는 범위’: 주 보기는 월–토, 하루 보기·전체 현황은 그 날 */
+    /** 미니 달력에 파란 띠로 보여 줄 ‘지금 보고 있는 범위’: 주 보기는 월–토, 하루 보기·전체 현황은 그 날, 월 보기는 없음 */
     val viewRange: ClosedRange<LocalDate>?
         get() = when {
+            view == View.Week && monthView -> null
             view == View.Week && !compact -> day.mondayOfWeek().let { it..it.plus(5, DateTimeUnit.DAY) }
             view == View.Week || view == View.Overview -> day..day
             else -> null

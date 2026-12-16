@@ -26,6 +26,13 @@ object Lucide {
     )
     val panelLeftClose = icon("panel-left-close", rect(3, 3, 18, 18, 2), "M9 3v18", "m16 15-3-3 3-3")
     val panelLeftOpen = icon("panel-left-open", rect(3, 3, 18, 18, 2), "M9 3v18", "m14 9 3 3-3 3")
+    val eyeOff = icon(
+        "eye-off",
+        "M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49",
+        "M14.084 14.158a3 3 0 0 1-4.242-4.242",
+        "M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143",
+        "m2 2 20 20",
+    )
     val table = icon("table", "M12 3v18", rect(3, 3, 18, 18, 2), "M3 9h18", "M3 15h18")
     val list = icon("list", "M3 12h.01", "M3 18h.01", "M3 6h.01", "M8 12h13", "M8 18h13", "M8 6h13")
     val triangleAlert = icon(
