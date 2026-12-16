@@ -285,6 +285,28 @@ class SqliteConnectorTest {
     }
 
     @Test
+    fun foreignSqliteFileIsRejectedAndLeftUntouched() {
+        val dir = Files.createTempDirectory("pclectmng")
+        val file = dir.resolve("other-app.db")
+        val url = "jdbc:sqlite:${file.toAbsolutePath()}"
+        fun objects() = DriverManager.getConnection(url).use { c ->
+            c.createStatement().use { st ->
+                st.executeQuery("SELECT name FROM sqlite_master ORDER BY name").use { rs -> buildList { while (rs.next()) add(rs.getString(1)) } }
+            }
+        }
+        try {
+            // 다른 프로그램의 DB: user_version 은 0 이지만 테이블이 있다
+            DriverManager.getConnection(url).use { c -> c.createStatement().use { it.executeUpdate("CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)") } }
+
+            assertFailsWith<IllegalStateException> { SqliteConnector.open(file) }
+            assertEquals(listOf("notes"), objects())
+        } finally {
+            Files.deleteIfExists(file)
+            dir.toFile().delete()
+        }
+    }
+
+    @Test
     fun schemaVersion1DatabaseIsMigrated() {
         val dir = Files.createTempDirectory("pclectmng")
         val file = dir.resolve("v1.db")
