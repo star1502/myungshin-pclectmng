@@ -24,6 +24,40 @@ fun firstOnOrAfter(date: LocalDate, dayOfWeek: DayOfWeek): LocalDate {
     return date.plus(offset, DateTimeUnit.DAY)
 }
 
+/** [date] 당일 또는 그 이후에 처음 오는, [days] 중 한 요일의 날짜. */
+fun firstOnOrAfter(date: LocalDate, days: Set<DayOfWeek>): LocalDate = days.minOf { firstOnOrAfter(date, it) }
+
+/**
+ * 반복 요일의 DB 표기 (room_occupancy.days). 월요일부터 일요일까지 7글자이고, 쓰는 요일은 '1', 아니면 '0'.
+ * 예) 화·목 → "0101000"
+ */
+fun Set<DayOfWeek>.toDayBits(): String = DayOfWeek.entries.joinToString("") { if (it in this) "1" else "0" }
+
+/** [toDayBits] 의 반대. 월요일부터 차례로 담는다. */
+fun dayBitsToSet(bits: String): Set<DayOfWeek> {
+    require(bits.length == 7 && bits.all { it == '0' || it == '1' }) { "요일 표기는 0과 1로 된 7글자여야 합니다: $bits" }
+    return DayOfWeek.entries.filterIndexed { i, _ -> bits[i] == '1' }.toSet()
+}
+
+/** 오류 메시지용 요일 이름: 화·목 */
+internal fun Set<DayOfWeek>.names(): String = sorted().joinToString("·") { "월화수목금토일"[it.isoDayNumber - 1].toString() }
+
+/** 세부내역(엔티티·DTO 공통)의 반복 규칙 검사. */
+internal fun requireRule(days: Set<DayOfWeek>, startDate: LocalDate, endDate: LocalDate, startTime: LocalTime, endTime: LocalTime) {
+    require(days.isNotEmpty()) { "반복 요일을 하나 이상 골라야 합니다." }
+    requirePeriod(startDate, endDate, "세부내역")
+    requireMinutePrecision(startTime, "startTime")
+    requireMinutePrecision(endTime, "endTime")
+    require(startTime < endTime) { "시작시각($startTime)이 종료시각($endTime)보다 빨라야 합니다." }
+    require(firstOnOrAfter(startDate, days) <= endDate) { "$startDate~$endDate 기간에 ${days.names()}요일이 없습니다." }
+}
+
+/** [startDate]~[endDate] 에서 [days] 요일인 날짜들 (예외 미적용). */
+internal fun ruleDates(days: Set<DayOfWeek>, startDate: LocalDate, endDate: LocalDate): Sequence<LocalDate> =
+    generateSequence(firstOnOrAfter(startDate, days)) { it.plus(1, DateTimeUnit.DAY) }
+        .takeWhile { it <= endDate }
+        .filter { it.dayOfWeek in days }
+
 internal fun requireNotBlank(value: String?, column: String) {
     require(value == null || value.isNotBlank()) { "$column 은(는) 공백일 수 없습니다." }
 }

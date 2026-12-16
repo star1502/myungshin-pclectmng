@@ -54,7 +54,7 @@ class ScheduleEditTest {
                 usageName = "자료구조", userName = "김교수", startDate = semester.regularStartDate, endDate = semester.regularEndDate,
                 roomOccupancies = listOf(
                     RoomOccupancyDTO(
-                        usageId = RoomUsageId(0), dayOfWeek = DayOfWeek.MONDAY, startDate = semester.regularStartDate, endDate = semester.regularEndDate,
+                        usageId = RoomUsageId(0), days = setOf(DayOfWeek.MONDAY), startDate = semester.regularStartDate, endDate = semester.regularEndDate,
                         classroomId = room301.id, startTime = t("09:00"), endTime = t("10:30"), deltas = emptyList(),
                     ),
                 ),

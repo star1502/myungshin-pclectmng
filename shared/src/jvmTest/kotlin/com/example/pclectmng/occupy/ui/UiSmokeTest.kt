@@ -84,7 +84,7 @@ class UiSmokeTest {
         state.day = d("2026-12-16")
         state.go(View.Week, room301.id)
         val dataStructure = state.db.semesters().first().let { sem -> state.db.usagesOf(sem.id).first { it.usageName == "자료구조 (02분반)" } }
-        val wed = dataStructure.roomOccupancies.first { it.dayOfWeek == DayOfWeek.WEDNESDAY }
+        val wed = dataStructure.roomOccupancies.first { DayOfWeek.WEDNESDAY in it.days }
         state.peekWhat = PeekTarget(dataStructure.id, wed.id, d("2026-12-16"))
         render("01-week-peek")
         // 월 보기 — 정규수업은 빼고 대여만
@@ -202,10 +202,10 @@ class UiSmokeTest {
             RoomUsageEntity(usageType = type, isPending = pending, semesterId = sem.id, appliedOn = d("2026-08-12"), headcount = people, usageName = name, userName = user, department = dept, userContact = "027109312", startDate = d(from), endDate = d(to))
 
         fun weekly(room: String, from: String, to: String, vararg days: DayOfWeek) =
-            days.map { RoomOccupancyEntity(usageId = RoomUsageId(0), dayOfWeek = it, startDate = d("2026-09-01"), endDate = d("2026-12-16"), classroomId = r.getValue(room).id, startTime = t(from), endTime = t(to)) }
+            listOf(RoomOccupancyEntity(usageId = RoomUsageId(0), days = days.toSet(), startDate = d("2026-09-01"), endDate = d("2026-12-16"), classroomId = r.getValue(room).id, startTime = t(from), endTime = t(to)))
 
         fun once(room: String, date: String, from: String, to: String) =
-            listOf(RoomOccupancyEntity(usageId = RoomUsageId(0), dayOfWeek = d(date).dayOfWeek, startDate = d(date), endDate = d(date), classroomId = r.getValue(room).id, startTime = t(from), endTime = t(to)))
+            listOf(RoomOccupancyEntity(usageId = RoomUsageId(0), days = setOf(d(date).dayOfWeek), startDate = d(date), endDate = d(date), classroomId = r.getValue(room).id, startTime = t(from), endTime = t(to)))
 
         fun add(u: RoomUsageEntity, o: List<RoomOccupancyEntity>, programs: Set<ProgramId> = emptySet(), reason: String? = null) =
             (db.createUsage(u, o, programs, reason) as SaveResult.Saved).value
@@ -232,7 +232,7 @@ class UiSmokeTest {
         add(usage("ITQ 자격시험 대비반", "한지수", "한국생산성본부", 30, UsageType.EXTERNAL_RENTAL, from = "2026-12-14", to = "2026-12-14"), once("프라임관 205", "2026-12-14", "15:30", "17:00"), reason = "시험 일정 확인 중")
 
         // 날짜별 변경 1건, 무시한 중복 1건은 남기고, 중복 2건은 처리할 것으로 둔다
-        db.editOccupancy(db.occupanciesOf(python).first { it.dayOfWeek == DayOfWeek.TUESDAY }.id, EditScope.Only(d("2026-12-15")), ScheduleChange(classroomId = r.getValue("명신관 302 PC실").id))
+        db.editOccupancy(db.occupanciesOf(python).first { DayOfWeek.TUESDAY in it.days }.id, EditScope.Only(d("2026-12-15")), ScheduleChange(classroomId = r.getValue("명신관 302 PC실").id))
         db.overlapIgnores().filter { ig -> db.occupanciesOf(webExam).none { it.id == ig.occupancyId1 || it.id == ig.occupancyId2 } }
             .forEach { db.unignoreOverlap(it.occupancyId1, it.occupancyId2) }
         check(db.overlapIgnores().size == 1 && db.occupanciesOf(web).isNotEmpty())

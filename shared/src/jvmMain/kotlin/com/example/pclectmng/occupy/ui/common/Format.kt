@@ -61,10 +61,10 @@ fun parseTime(text: String): LocalTime? {
 /** 매주 월·수 */
 fun weekly(days: Collection<DayOfWeek>) = "매주 " + days.sorted().joinToString("·") { dayName(it) }
 
-/** 일정(반복 규칙) 한 줄: 매주 월 10:30–11:45 또는 12월 16일 (수) 10:30–12:00 */
+/** 일정(반복 규칙) 한 줄: 매주 화·목 12:00–13:15 또는 12월 16일 (수) 10:30–12:00 */
 fun RoomOccupancyDTO.ruleLabel(): String =
     if (startDate == endDate) "${startDate.label()} ${timeRange(startTime, endTime)}"
-    else "${weekly(listOf(dayOfWeek))} ${timeRange(startTime, endTime)}"
+    else "${weekly(days)} ${timeRange(startTime, endTime)}"
 
 /** 연락처는 보여 줄 때만 02-710-9312, 010-1234-5678 꼴로 맞춘다. */
 fun phone(raw: String?): String {

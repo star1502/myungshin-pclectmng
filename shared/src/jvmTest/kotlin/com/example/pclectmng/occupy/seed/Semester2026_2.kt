@@ -46,10 +46,10 @@ import kotlinx.datetime.LocalTime
  *    무시하지 않고 '중복' 화면에 남긴다. 백주년 504 토요일 수업 2개씩 겹침만 시간표 메모를 사유로 무시한다.
  */
 
-/** 세부내역 1개 — 화면의 '매주 반복' 한 줄(요일 하나·강의실 하나) 또는 '날짜 지정' 하루. */
+/** 세부내역 1개 — 화면의 '매주 반복' 한 줄(고른 요일들·강의실 하나) 또는 '날짜 지정' 하루. */
 data class Slot(
     val room: String,
-    val day: DayOfWeek,
+    val days: Set<DayOfWeek>,
     val from: LocalDate,
     val to: LocalDate,
     val start: LocalTime,
@@ -542,7 +542,7 @@ object Semester2026_2 {
         fun create(seed: UsageSeed) {
             val occupancies = seed.slots.map { s ->
                 RoomOccupancyDTO(
-                    usageId = RoomUsageId(0), dayOfWeek = s.day, startDate = s.from, endDate = s.to,
+                    usageId = RoomUsageId(0), days = s.days, startDate = s.from, endDate = s.to,
                     classroomId = rooms.getValue(s.room).id, startTime = s.start, endTime = s.end, deltas = emptyList(),
                 )
             }
@@ -587,20 +587,19 @@ object Semester2026_2 {
     /** 정규수업에 생긴 변경 — 대여보다 먼저 넣어야 대여와 겹치지 않는다. */
     private fun applyRegularChanges(db: OccupyService, created: Map<String, RoomUsageId>) = with(db) {
         // 재무빅데이터분석: '12/10에 종강함' → 그 뒤 화·목(12/15, 12/17) 취소
-        val finance = findUsage(created.getValue(FINANCE))!!
-        cancelOccurrence(finance.roomOccupancies.single { it.dayOfWeek == DayOfWeek.TUESDAY }.id, date("2026-12-15"))
-        cancelOccurrence(finance.roomOccupancies.single { it.dayOfWeek == DayOfWeek.THURSDAY }.id, date("2026-12-17"))
+        val finance = findUsage(created.getValue(FINANCE))!!.roomOccupancies.single()
+        cancelOccurrence(finance.id, date("2026-12-15"))
+        cancelOccurrence(finance.id, date("2026-12-17"))
 
         // 신청서 #73: 월/수 12:00~13:15 를 11/25(수)~12/14(월) 동안 11:00~14:00 로 — 날짜별 변경
         val mobile = findUsage(created.getValue(MOBILE))!!
         val change = ScheduleChange(startTime = time("11:00"), endTime = time("14:00"))
-        val mon = mobile.roomOccupancies.single { it.dayOfWeek == DayOfWeek.MONDAY }
-        val wed = mobile.roomOccupancies.single { it.dayOfWeek == DayOfWeek.WEDNESDAY }
-        listOf(mon to "11/30", mon to "12/7", mon to "12/14", wed to "11/25", wed to "12/2", wed to "12/9").forEach { (o, d) ->
-            check(editOccupancy(o.id, EditScope.Only(md(d)), change) is SaveResult.Saved) { "모바일로배우는영상제작 $d 변경이 중복으로 막혔습니다" }
+        val monWed = mobile.roomOccupancies.single()
+        listOf("11/30", "12/7", "12/14", "11/25", "12/2", "12/9").forEach { d ->
+            check(editOccupancy(monWed.id, EditScope.Only(md(d)), change) is SaveResult.Saved) { "모바일로배우는영상제작 $d 변경이 중복으로 막혔습니다" }
         }
         // 신청서 #63: 16주차(12/21 월) 정규수업이 진행되지 않음
-        cancelOccurrence(mon.id, date("2026-12-21"))
+        cancelOccurrence(monWed.id, date("2026-12-21"))
     }
 
     /** 신청 뒤에 생긴 변경. */
@@ -626,15 +625,15 @@ object Semester2026_2 {
 
     private fun span(range: String): Pair<LocalTime, LocalTime> = range.split("-").let { (a, b) -> time(a) to time(b) }
 
-    /** '매주 반복': [from]~[to] 기간의 [days] 요일마다 [room] 을 [range] 동안. */
+    /** '매주 반복': [from]~[to] 기간의 [days] 요일마다 [room] 을 [range] 동안. 요일들은 한 세부내역에 모은다. */
     fun weekly(room: String, days: String, from: String, to: String, range: String): List<Slot> {
         val (st, et) = span(range)
-        return days.map { c -> Slot(room, DAYS.getValue(c), md(from), md(to), st, et) }
+        return listOf(Slot(room, days.map { DAYS.getValue(it) }.toSet(), md(from), md(to), st, et))
     }
 
     /** '날짜 지정': 공백으로 나눈 'M/D' 날짜마다 하루짜리 세부내역. */
     fun on(room: String, dates: String, range: String): List<Slot> {
         val (st, et) = span(range)
-        return dates.split(" ").filter { it.isNotBlank() }.map { md(it) }.map { d -> Slot(room, d.dayOfWeek, d, d, st, et) }
+        return dates.split(" ").filter { it.isNotBlank() }.map { md(it) }.map { d -> Slot(room, setOf(d.dayOfWeek), d, d, st, et) }
     }
 }

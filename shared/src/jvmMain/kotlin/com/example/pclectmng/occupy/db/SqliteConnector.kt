@@ -19,6 +19,8 @@ import com.example.pclectmng.occupy.db.entity.RoomOccupancyEntity
 import com.example.pclectmng.occupy.db.entity.RoomUsageEntity
 import com.example.pclectmng.occupy.db.entity.RoomUsageProgramEntity
 import com.example.pclectmng.occupy.db.entity.SemesterEntity
+import com.example.pclectmng.occupy.db.entity.dayBitsToSet
+import com.example.pclectmng.occupy.db.entity.toDayBits
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -45,19 +47,20 @@ sealed interface EditScope {
     data class Only(val date: LocalDate) : EditScope
 }
 
-/** 세부내역에서 바꿀 값. null 인 값은 그대로 둔다. */
+/** 세부내역에서 바꿀 값. null 인 값은 그대로 둔다. [days] 는 반복 요일 전체를 그 묶음으로 바꾼다. */
 data class ScheduleChange(
-    val dayOfWeek: DayOfWeek? = null,
+    val days: Set<DayOfWeek>? = null,
     val classroomId: ClassroomId? = null,
     val startTime: LocalTime? = null,
     val endTime: LocalTime? = null,
 ) {
     init {
-        require(dayOfWeek != null || classroomId != null || startTime != null || endTime != null) { "바꿀 값이 없습니다." }
+        require(days != null || classroomId != null || startTime != null || endTime != null) { "바꿀 값이 없습니다." }
+        require(days == null || days.isNotEmpty()) { "반복 요일을 하나 이상 골라야 합니다." }
     }
 
     fun applyTo(o: RoomOccupancyEntity, startDate: LocalDate = o.startDate): RoomOccupancyEntity = o.copy(
-        dayOfWeek = dayOfWeek ?: o.dayOfWeek,
+        days = days ?: o.days,
         startDate = startDate,
         classroomId = classroomId ?: o.classroomId,
         startTime = startTime ?: o.startTime,
@@ -107,7 +110,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     companion object {
-        const val SCHEMA_VERSION = 3
+        const val SCHEMA_VERSION = 4
         private const val SCHEMA_RESOURCE = "/db/schema.sql"
 
         /** 파일 DB 를 연다. 파일이 없으면 만들고 스키마를 생성한다. */
@@ -396,7 +399,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         query("SELECT * FROM room_occupancy WHERE id = ?", id) { it.toRoomOccupancy() }.singleOrNull()
 
     fun occupanciesOf(usageId: RoomUsageId): List<RoomOccupancyEntity> =
-        query("SELECT * FROM room_occupancy WHERE usage_id = ? ORDER BY start_date, day_of_week, start_time, id", usageId) {
+        query("SELECT * FROM room_occupancy WHERE usage_id = ? ORDER BY start_date, instr(days, '1'), start_time, id", usageId) {
             it.toRoomOccupancy()
         }
 
@@ -450,7 +453,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
             EditScope.All -> updateOccupancy(change.applyTo(old))
             is EditScope.From -> splitOccupancy(old, scope.from, change)
             is EditScope.Only -> {
-                require(change.dayOfWeek == null) { "하루치 변경으로는 요일을 옮길 수 없습니다. 그 날짜를 취소하고 새 세부내역을 추가하세요." }
+                require(change.days == null) { "하루치 변경으로는 요일을 옮길 수 없습니다. 그 날짜를 취소하고 새 세부내역을 추가하세요." }
                 clearExceptionOn(old, scope.date)
                 insertException(
                     RoomOccupancyDeltaEntity.modify(
@@ -540,17 +543,17 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     private fun insertOccupancy(o: RoomOccupancyEntity): RoomOccupancyId = insert(
-        """INSERT INTO room_occupancy (usage_id, day_of_week, start_date, end_date, classroom_id, start_time, end_time)
+        """INSERT INTO room_occupancy (usage_id, days, start_date, end_date, classroom_id, start_time, end_time)
            VALUES (?, ?, ?, ?, ?, ?, ?)""",
-        o.usageId, o.dayOfWeek, o.startDate, o.endDate, o.classroomId, o.startTime, o.endTime,
+        o.usageId, o.days.toDayBits(), o.startDate, o.endDate, o.classroomId, o.startTime, o.endTime,
     ) { RoomOccupancyId(it) }
 
     private fun updateOccupancy(o: RoomOccupancyEntity) {
         execute(
             """UPDATE room_occupancy
-                  SET usage_id = ?, day_of_week = ?, start_date = ?, end_date = ?, classroom_id = ?, start_time = ?, end_time = ?
+                  SET usage_id = ?, days = ?, start_date = ?, end_date = ?, classroom_id = ?, start_time = ?, end_time = ?
                 WHERE id = ?""",
-            o.usageId, o.dayOfWeek, o.startDate, o.endDate, o.classroomId, o.startTime, o.endTime, o.id,
+            o.usageId, o.days.toDayBits(), o.startDate, o.endDate, o.classroomId, o.startTime, o.endTime, o.id,
         )
     }
 
@@ -746,7 +749,6 @@ class SqliteConnector private constructor(private val connection: Connection, fi
                 is Boolean -> setInt(index, if (arg) 1 else 0)
                 is LocalDate -> setString(index, arg.toString())                    // YYYY-MM-DD
                 is LocalTime -> setString(index, arg.toHhMm())                       // HH:MM
-                is DayOfWeek -> setInt(index, arg.isoDayNumber)                      // 1=월 … 7=일
                 is Enum<*> -> setString(index, arg.name)
                 else -> throw IllegalArgumentException("바인딩할 수 없는 타입: ${arg::class}")
             }
@@ -814,7 +816,7 @@ private fun ResultSet.toRoomUsage() = RoomUsageEntity(
 private fun ResultSet.toRoomOccupancy() = RoomOccupancyEntity(
     id = RoomOccupancyId(getLong("id")),
     usageId = RoomUsageId(getLong("usage_id")),
-    dayOfWeek = DayOfWeek(getInt("day_of_week")),
+    days = dayBitsToSet(getString("days")),
     startDate = date("start_date"),
     endDate = date("end_date"),
     classroomId = ClassroomId(getLong("classroom_id")),

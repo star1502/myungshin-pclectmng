@@ -19,8 +19,10 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import java.nio.file.Files
+import java.nio.file.Path
 import java.sql.DriverManager
 import java.sql.SQLException
+import java.sql.Statement
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -66,8 +68,11 @@ class SqliteConnectorTest {
             usageName = name, userName = "홍길동", startDate = d(start), endDate = d(end),
         )
 
+    private fun rule(days: Set<DayOfWeek>, room: ClassroomEntity, from: String, to: String, start: String = "2026-03-02", end: String = "2026-06-19") =
+        RoomOccupancyEntity(usageId = RoomUsageId(0), days = days, startDate = d(start), endDate = d(end), classroomId = room.id, startTime = t(from), endTime = t(to))
+
     private fun rule(day: DayOfWeek, room: ClassroomEntity, from: String, to: String, start: String = "2026-03-02", end: String = "2026-06-19") =
-        RoomOccupancyEntity(usageId = RoomUsageId(0), dayOfWeek = day, startDate = d(start), endDate = d(end), classroomId = room.id, startTime = t(from), endTime = t(to))
+        rule(setOf(day), room, from, to, start, end)
 
     /** 월/수 09:00-12:00, 301호 */
     private fun createDbClass(): RoomUsageId {
@@ -121,7 +126,7 @@ class SqliteConnectorTest {
     @Test
     fun editOnlyOneDate() {
         val usageId = createDbClass()
-        val wed = db.occupanciesOf(usageId).single { it.dayOfWeek == DayOfWeek.WEDNESDAY }
+        val wed = db.occupanciesOf(usageId).single { DayOfWeek.WEDNESDAY in it.days }
 
         db.editOccupancy(wed.id, EditScope.Only(d("2026-04-22")), ScheduleChange(classroomId = room302.id))
         db.cancelOccurrence(wed.id, d("2026-04-29"))
@@ -141,7 +146,7 @@ class SqliteConnectorTest {
     @Test
     fun oneDayEditReplacesTheExceptionAlreadyOnThatDate() {
         val usageId = createDbClass()
-        val wed = db.occupanciesOf(usageId).single { it.dayOfWeek == DayOfWeek.WEDNESDAY }
+        val wed = db.occupanciesOf(usageId).single { DayOfWeek.WEDNESDAY in it.days }
         fun on(room: ClassroomEntity, date: String) = db.effectiveOccupancies(room.id, d(date), d(date)).filter { it.occupancyId == wed.id }
 
         // 302호로 옮긴 날의 시간을 다시 바꾸면 새 변경이 대신한다: 값은 규칙 기준이라 강의실은 301호로 돌아온다
@@ -165,7 +170,7 @@ class SqliteConnectorTest {
     @Test
     fun oneDayEditCarvesItsDateOutOfAPeriodException() {
         val usageId = createDbClass()
-        val mon = db.occupanciesOf(usageId).single { it.dayOfWeek == DayOfWeek.MONDAY }
+        val mon = db.occupanciesOf(usageId).single { DayOfWeek.MONDAY in it.days }
         fun on(room: ClassroomEntity, date: String) = db.effectiveOccupancies(room.id, d(date), d(date)).filter { it.occupancyId == mon.id }
         // 4/27 ~ 5/11 세 번의 월요일을 302호로
         db.addException(RoomOccupancyDeltaEntity.modify(mon.id, d("2026-04-27"), d("2026-05-11"), newClassroomId = room302.id))
@@ -198,7 +203,7 @@ class SqliteConnectorTest {
     @Test
     fun editFromDateSplitsRuleAndMovesExceptions() {
         val usageId = createDbClass()
-        val mon = db.occupanciesOf(usageId).single { it.dayOfWeek == DayOfWeek.MONDAY }
+        val mon = db.occupanciesOf(usageId).single { DayOfWeek.MONDAY in it.days }
         db.transaction {
             // 4/27~5/4 는 302호로(분할 지점에 걸침), 5/18 은 취소(분할 지점 이후)
             addException(RoomOccupancyDeltaEntity.modify(mon.id, d("2026-04-27"), d("2026-05-04"), newClassroomId = room302.id))
@@ -207,7 +212,7 @@ class SqliteConnectorTest {
 
         db.editOccupancy(mon.id, EditScope.From(d("2026-05-04")), ScheduleChange(startTime = t("10:00"), endTime = t("13:00")))
 
-        val mondays = db.occupanciesOf(usageId).filter { it.dayOfWeek == DayOfWeek.MONDAY }
+        val mondays = db.occupanciesOf(usageId).filter { DayOfWeek.MONDAY in it.days }
         assertEquals(2, mondays.size)
         val (before, after) = mondays
         assertEquals(d("2026-05-03"), before.endDate)
@@ -227,7 +232,7 @@ class SqliteConnectorTest {
     @Test
     fun editAllAndConflictingEditIsRolledBack() {
         val usageId = createDbClass()
-        val wed = db.occupanciesOf(usageId).single { it.dayOfWeek == DayOfWeek.WEDNESDAY }
+        val wed = db.occupanciesOf(usageId).single { DayOfWeek.WEDNESDAY in it.days }
         db.editOccupancy(wed.id, EditScope.All, ScheduleChange(startTime = t("13:00"), endTime = t("15:00")))
         assertTrue(db.effectiveOccupancies(room301.id, semester.regularStartDate, semester.regularEndDate)
             .filter { it.dayOfWeek == DayOfWeek.WEDNESDAY }.all { it.startTime == t("13:00") })
@@ -237,7 +242,7 @@ class SqliteConnectorTest {
             db.createUsage(usage("운영체제"), listOf(rule(DayOfWeek.TUESDAY, room302, "10:00", "11:00"))),
         ).value
         val tue = db.occupanciesOf(other).single()
-        val change = ScheduleChange(dayOfWeek = DayOfWeek.MONDAY, classroomId = room301.id)
+        val change = ScheduleChange(days = setOf(DayOfWeek.MONDAY), classroomId = room301.id)
         assertIs<SaveResult.Conflicted>(db.editOccupancy(tue.id, EditScope.All, change))
         assertEquals(tue, db.findOccupancy(tue.id))
         assertIs<SaveResult.Saved<Unit>>(db.editOccupancy(tue.id, EditScope.All, change, overlapReason = "합반"))
@@ -362,62 +367,94 @@ class SqliteConnectorTest {
         }
     }
 
-    @Test
-    fun schemaVersion1DatabaseIsMigrated() {
+    // ---------------------------------------------------------------------
+    //  이전 버전 DB 올리기. 옛 DB 는 테스트 리소스의 스키마 3 사본(/db/schema_v3.sql)으로 만든다.
+    // ---------------------------------------------------------------------
+
+    /** [file] 에 스키마 3 DB 를 만들고 [setup] 으로 데이터를 넣는다 (외래 키는 꺼진 연결). */
+    private fun createV3Database(file: Path, setup: Statement.() -> Unit = {}) {
+        val schema = checkNotNull(javaClass.getResource("/db/schema_v3.sql")).readText()
+        DriverManager.getConnection("jdbc:sqlite:${file.toAbsolutePath()}").use { c ->
+            c.createStatement().use { it.executeUpdate(schema); it.setup() }
+        }
+    }
+
+    /** 임시 폴더의 [name] 파일 DB 로 [block] 을 실행하고 지운다. [block] 은 파일과 JDBC URL 을 받는다. */
+    private fun withTempDb(name: String, block: (Path, String) -> Unit) {
         val dir = Files.createTempDirectory("pclectmng")
-        val file = dir.resolve("v1.db")
-        val url = "jdbc:sqlite:${file.toAbsolutePath()}"
-        SqliteConnector.open(file).use { it.insertClassroom(ClassroomEntity(campus = Campus.CAMPUS_1, name = "301", capacity = 40)) }
+        val file = dir.resolve(name)
+        try {
+            block(file, "jdbc:sqlite:${file.toAbsolutePath()}")
+        } finally {
+            Files.deleteIfExists(file)
+            dir.toFile().delete()
+        }
+    }
+
+    private fun rows(url: String, sql: String): List<List<Any?>> = DriverManager.getConnection(url).use { c ->
+        c.createStatement().use { st ->
+            st.executeQuery(sql).use { rs -> buildList { while (rs.next()) add((1..rs.metaData.columnCount).map { rs.getObject(it) }) } }
+        }
+    }
+
+    /** 날짜별 사용(예외 적용)과 중복 경고. 세부내역 id 는 바뀔 수 있으므로 장소사용으로 적는다. */
+    private fun schedule(url: String) = rows(
+        url,
+        """SELECT usage_id, occurrence_date, classroom_id, start_time, end_time, exception_id IS NOT NULL
+             FROM v_effective_occupancy ORDER BY 1, 2, 3, 4, 5""",
+    ) to rows(
+        url,
+        """SELECT classroom_id, occurrence_date, min(usage_id_1, usage_id_2), max(usage_id_1, usage_id_2), start_time_1, start_time_2
+             FROM v_conflict ORDER BY 1, 2, 3, 4, 5, 6""",
+    )
+
+    @Test
+    fun schemaVersion1DatabaseIsMigrated() = withTempDb("v1.db") { file, url ->
         // 스키마 1 처럼 만든다: 뷰 이름이 v_occurrence 이고 user_version = 1.
-        DriverManager.getConnection(url).use { c ->
-            c.createStatement().use {
-                it.executeUpdate(
-                    """DROP VIEW v_conflict; DROP VIEW v_effective_occupancy;
-                       CREATE VIEW v_occurrence AS SELECT 1 AS x;
-                       PRAGMA user_version = 1;""",
-                )
-            }
+        createV3Database(file) {
+            executeUpdate(
+                """INSERT INTO classroom (campus, name, capacity) VALUES ('CAMPUS_1', '301', 40);
+                   DROP VIEW v_conflict; DROP VIEW v_effective_occupancy;
+                   CREATE VIEW v_occurrence AS SELECT 1 AS x;
+                   PRAGMA user_version = 1;""",
+            )
         }
 
         SqliteConnector.open(file).use { assertEquals(listOf("301"), it.classrooms(Campus.CAMPUS_1).map { c -> c.name }) }
 
-        DriverManager.getConnection(url).use { c ->
-            c.createStatement().use { st ->
-                assertEquals(SqliteConnector.SCHEMA_VERSION, st.executeQuery("PRAGMA user_version").use { it.getInt(1) })
-                val views = st.executeQuery("SELECT name FROM sqlite_master WHERE type = 'view' ORDER BY name")
-                    .use { rs -> buildList { while (rs.next()) add(rs.getString(1)) } }
-                assertEquals(listOf("v_conflict", "v_effective_occupancy"), views)
-            }
-        }
-        file.toFile().delete()
-        dir.toFile().delete()
+        assertEquals(listOf(listOf<Any?>(SqliteConnector.SCHEMA_VERSION)), rows(url, "PRAGMA user_version"))
+        assertEquals(
+            listOf(listOf<Any?>("v_conflict"), listOf("v_effective_occupancy")),
+            rows(url, "SELECT name FROM sqlite_master WHERE type = 'view' ORDER BY name"),
+        )
     }
 
     @Test
-    fun schemaVersion2DatabaseGetsBlockTypeAndKeepsData() {
-        val dir = Files.createTempDirectory("pclectmng")
-        val file = dir.resolve("v2.db")
-        val url = "jdbc:sqlite:${file.toAbsolutePath()}"
-        data class Snapshot(val occurrences: Any, val ignores: Any, val programs: Any, val exceptions: Any)
-        fun SqliteConnector.snapshot() = Snapshot(
-            effectiveOccupanciesBetween(d("2026-03-01"), d("2026-06-30")), overlapIgnores(), usagePrograms(), allExceptions(),
+    fun schemaVersion2DatabaseGetsBlockTypeAndKeepsData() = withTempDb("v2.db") { file, url ->
+        fun snapshot() = listOf(
+            schedule(url),
+            rows(url, "SELECT * FROM overlap_ignore ORDER BY 1, 2"),
+            rows(url, "SELECT * FROM room_usage_program ORDER BY 1, 2"),
+            rows(url, "SELECT * FROM room_occupancy_delta ORDER BY 1"),
         )
 
-        // 스키마 3 으로 만들고 사용·세부내역·예외·필요한 프로그램·중복 무시를 넣는다.
-        val before = SqliteConnector.open(file).use { f ->
-            val sem = f.insertSemester(semester.copy(id = SemesterId(0)))
-            val room = f.insertClassroom(ClassroomEntity(campus = Campus.CAMPUS_1, name = "301", capacity = 40))
-            val prog = f.insertProgram(ProgramEntity(name = "Python"))
-            fun u(name: String) = usage(name).copy(semesterId = sem.id)
-            val a = assertIs<SaveResult.Saved<RoomUsageId>>(
-                f.createUsage(u("데이터베이스"), listOf(rule(DayOfWeek.MONDAY, room, "09:00", "12:00")), setOf(prog.id)),
-            ).value
-            assertIs<SaveResult.Saved<RoomUsageId>>(
-                f.createUsage(u("특강"), listOf(rule(DayOfWeek.MONDAY, room, "11:00", "13:00")), overlapReason = "합반"),
+        // 스키마 3 DB 에 사용·세부내역·예외·필요한 프로그램·중복 무시를 넣는다.
+        createV3Database(file) {
+            executeUpdate(
+                """INSERT INTO semester VALUES (1, '2026-1', '2026-03-02', '2026-06-19', '2026-06-25', '2026-07-15', '2026-06-20', '2026-08-31');
+                   INSERT INTO classroom VALUES (1, 'CAMPUS_1', '301', 40);
+                   INSERT INTO program VALUES (1, 'Python');
+                   INSERT INTO room_usage (id, usage_type, semester_id, applied_on, headcount, usage_name, user_name, start_date, end_date)
+                   VALUES (1, 'REGULAR_CLASS', 1, '2026-02-10', 30, '데이터베이스', '홍길동', '2026-03-02', '2026-06-19'),
+                          (2, 'REGULAR_CLASS', 1, '2026-02-10', 30, '특강', '홍길동', '2026-03-02', '2026-06-19');
+                   INSERT INTO room_usage_program VALUES (1, 1);
+                   INSERT INTO room_occupancy VALUES (1, 1, 1, '2026-03-02', '2026-06-19', 1, '09:00', '12:00'),
+                                                     (2, 2, 1, '2026-03-02', '2026-06-19', 1, '11:00', '13:00');
+                   INSERT INTO overlap_ignore VALUES (1, 2, '합반');
+                   INSERT INTO room_occupancy_delta (occupancy_id, exception_type, start_date, end_date) VALUES (1, 'CANCEL', '2026-03-09', '2026-03-09');""",
             )
-            f.cancelOccurrence(f.occupanciesOf(a).single().id, d("2026-03-09"))
-            f.snapshot()
         }
+        val before = snapshot()
         // 스키마 2 로 되돌린다: room_usage 의 CHECK 에서 'BLOCK' 을 빼고 user_version = 2.
         DriverManager.getConnection(url).use { c ->
             c.createStatement().use {
@@ -435,28 +472,148 @@ class SqliteConnectorTest {
         }
 
         SqliteConnector.open(file).use { f ->
-            assertEquals(before, f.snapshot(), "올린 뒤에도 사용·예외·중복 무시·프로그램이 그대로여야 합니다")
             val sem = f.semesters().single()
             val room = f.classrooms().single()
-            assertIs<SaveResult.Saved<RoomUsageId>>(
+            val block = assertIs<SaveResult.Saved<RoomUsageId>>(
                 f.createUsage(
                     usage("[대여불가] 입학시험", start = "2026-03-02", end = "2026-03-02", type = UsageType.BLOCK).copy(semesterId = sem.id),
                     listOf(rule(DayOfWeek.MONDAY, room, "13:00", "22:00", start = "2026-03-02", end = "2026-03-02")),
                 ),
-            )
+            ).value
             assertEquals(UsageType.BLOCK, f.effectiveOccupancies(room.id, d("2026-03-02"), d("2026-03-02")).last().usageType)
             // 외래 키가 다시 켜졌다: 없는 사용을 가리키는 세부내역은 거부된다.
             assertFailsWith<SQLException> {
                 f.createUsage(usage("없는 학기").copy(semesterId = SemesterId(999)), listOf(rule(DayOfWeek.TUESDAY, room, "09:00", "10:00")))
             }
+            f.cancelUsage(block)
         }
-        DriverManager.getConnection(url).use { c ->
-            c.createStatement().use { st ->
-                assertEquals(SqliteConnector.SCHEMA_VERSION, st.executeQuery("PRAGMA user_version").use { it.getInt(1) })
-                assertEquals("ok", st.executeQuery("PRAGMA integrity_check").use { it.getString(1) })
+        assertEquals(before, snapshot(), "올린 뒤에도 사용·예외·중복 무시·프로그램이 그대로여야 합니다")
+        assertEquals(listOf(listOf<Any?>(SqliteConnector.SCHEMA_VERSION)), rows(url, "PRAGMA user_version"))
+        assertEquals(listOf(listOf<Any?>("ok")), rows(url, "PRAGMA integrity_check"))
+    }
+
+    @Test
+    fun schemaVersion3DatabaseMergesWeekdaysOfTheSameSchedule() = withTempDb("v3.db") { file, url ->
+        // 옛 행: 한 행 = 한 요일 (day_of_week 1=월 … 7=일)
+        createV3Database(file) {
+            executeUpdate(
+                """INSERT INTO semester VALUES (1, '2026-1', '2026-03-02', '2026-06-19', '2026-06-25', '2026-07-15', '2026-06-20', '2026-08-31');
+                   INSERT INTO classroom VALUES (1, 'CAMPUS_1', '301', 40), (2, 'CAMPUS_1', '302', 30);
+                   INSERT INTO room_usage (id, usage_type, semester_id, applied_on, headcount, usage_name, user_name, start_date, end_date)
+                   VALUES (1, 'REGULAR_CLASS', 1, '2026-02-10', 30, '자료구조', '김교수', '2026-03-02', '2026-06-19'),
+                          (2, 'REGULAR_CLASS', 1, '2026-02-10', 30, '운영체제', '이교수', '2026-03-02', '2026-06-19'),
+                          (3, 'REGULAR_CLASS', 1, '2026-02-10', 30, '웹프로그래밍', '박교수', '2026-03-02', '2026-06-19'),
+                          (4, 'NON_REGULAR_CLASS', 1, '2026-02-10', 30, '특강', '최교수', '2026-03-02', '2026-06-19'),
+                          (5, 'REGULAR_CLASS', 1, '2026-02-10', 30, '알고리즘', '정교수', '2026-03-02', '2026-06-19'),
+                          (6, 'REGULAR_CLASS', 1, '2026-02-10', 30, '중복 입력', '한교수', '2026-03-02', '2026-06-19');
+                   INSERT INTO room_occupancy VALUES
+                       -- 1) 화·목 같은 시간 → 모은다. 요일마다 걸린 변경·취소는 모은 행으로 옮긴다.
+                       (1, 1, 2, '2026-03-02', '2026-06-19', 1, '10:30', '11:45'),
+                       (2, 1, 4, '2026-03-02', '2026-06-19', 1, '10:30', '11:45'),
+                       -- 2) 1) 과 화·목 모두 겹치고 두 쌍 다 무시 → 모으고 무시도 한 쌍으로
+                       (3, 2, 2, '2026-03-02', '2026-06-19', 1, '10:00', '11:00'),
+                       (4, 2, 4, '2026-03-02', '2026-06-19', 1, '10:00', '11:00'),
+                       -- 3) 월·수 겹침 중 월요일 쌍만 무시 → 모으면 수요일 중복이 가려지므로 둘 다 그대로
+                       (5, 3, 1, '2026-03-02', '2026-06-19', 2, '13:00', '15:00'),
+                       (6, 3, 3, '2026-03-02', '2026-06-19', 2, '13:00', '15:00'),
+                       (7, 4, 1, '2026-03-02', '2026-06-19', 2, '14:00', '15:00'),
+                       (8, 4, 3, '2026-03-02', '2026-06-19', 2, '14:00', '15:00'),
+                       -- 4) 월요일 행의 기간 변경(4/6~4/17)에 금요일이 들어 있음 → 그대로
+                       (9, 5, 1, '2026-03-02', '2026-06-19', 1, '16:00', '18:00'),
+                       (10, 5, 5, '2026-03-02', '2026-06-19', 1, '16:00', '18:00'),
+                       -- 5) 같은 요일이 두 번 → 그대로
+                       (11, 6, 2, '2026-03-02', '2026-06-19', 2, '18:00', '19:00'),
+                       (12, 6, 2, '2026-03-02', '2026-06-19', 2, '18:00', '19:00');
+                   INSERT INTO room_occupancy_delta (occupancy_id, exception_type, start_date, end_date, new_start_time, new_end_time, new_classroom_id) VALUES
+                       (1, 'MODIFY', '2026-04-21', '2026-04-21', NULL, NULL, 2),
+                       (2, 'CANCEL', '2026-04-23', '2026-04-23', NULL, NULL, NULL),
+                       (9, 'MODIFY', '2026-04-06', '2026-04-17', '15:00', NULL, NULL);
+                   INSERT INTO overlap_ignore VALUES (1, 3, '합반'), (2, 4, '합반'), (5, 7, '월요일만 공동 진행');""",
+            )
+        }
+        val before = schedule(url)
+
+        SqliteConnector.open(file).use { f ->
+            fun rules(usage: Long) = f.occupanciesOf(RoomUsageId(usage)).map { it.id.value to it.days }
+            val tueThu = setOf(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY)
+            assertEquals(listOf(1L to tueThu), rules(1))
+            assertEquals(listOf(3L to tueThu), rules(2))
+            assertEquals(listOf(5L to setOf(DayOfWeek.MONDAY), 6L to setOf(DayOfWeek.WEDNESDAY)), rules(3))
+            assertEquals(listOf(7L to setOf(DayOfWeek.MONDAY), 8L to setOf(DayOfWeek.WEDNESDAY)), rules(4))
+            assertEquals(listOf(9L to setOf(DayOfWeek.MONDAY), 10L to setOf(DayOfWeek.FRIDAY)), rules(5))
+            assertEquals(listOf(11L to setOf(DayOfWeek.TUESDAY), 12L to setOf(DayOfWeek.TUESDAY)), rules(6))
+
+            assertEquals(listOf(d("2026-04-21"), d("2026-04-23")), f.exceptionsOf(RoomOccupancyId(1)).map { it.startDate })
+            assertEquals(
+                listOf(Triple(1L, 3L, "합반"), Triple(5L, 7L, "월요일만 공동 진행")),
+                f.overlapIgnores().map { Triple(it.occupancyId1.value, it.occupancyId2.value, it.reason) },
+            )
+            // 모은 규칙도 여느 규칙처럼 하루만 취소하고 되돌릴 수 있다
+            f.cancelOccurrence(RoomOccupancyId(1), d("2026-03-05"))
+            f.restoreOccurrence(RoomOccupancyId(1), d("2026-03-05"))
+        }
+
+        assertEquals(before, schedule(url), "날짜별 사용과 중복 경고는 올리기 전과 같아야 합니다")
+        assertEquals(listOf(listOf<Any?>("0101000")), rows(url, "SELECT days FROM room_occupancy WHERE id = 1"))
+        assertEquals(listOf(listOf<Any?>("ok")), rows(url, "PRAGMA integrity_check"))
+        assertEquals(emptyList(), rows(url, "PRAGMA foreign_key_check"))
+        assertEquals(listOf(listOf<Any?>(SqliteConnector.SCHEMA_VERSION)), rows(url, "PRAGMA user_version"))
+    }
+
+    @Test
+    fun databaseRejectsInvalidWeekdays() = withTempDb("days.db") { file, url ->
+        SqliteConnector.open(file).use { f ->
+            val sem = f.insertSemester(semester.copy(id = SemesterId(0)))
+            val room = f.insertClassroom(ClassroomEntity(campus = Campus.CAMPUS_1, name = "301", capacity = 40))
+            f.createUsage(usage("자료구조").copy(semesterId = sem.id), listOf(rule(DayOfWeek.MONDAY, room, "09:00", "10:00")))
+        }
+        fun insert(days: String, start: String = "2026-03-02", end: String = "2026-06-19") = DriverManager.getConnection(url).use { c ->
+            c.createStatement().use {
+                it.executeUpdate(
+                    "INSERT INTO room_occupancy (usage_id, days, start_date, end_date, classroom_id, start_time, end_time) " +
+                        "VALUES (1, '$days', '$start', '$end', 1, '11:00', '12:00')",
+                )
             }
         }
-        file.toFile().delete()
-        dir.toFile().delete()
+        insert("0101000")
+        insert("0010000", "2026-03-04", "2026-03-04") // 3/4 는 수요일
+        listOf("0000000", "010100", "01010000", "0102000").forEach { assertFailsWith<SQLException>(it) { insert(it) } }
+        // 3/2(월)~3/3(화)에는 수요일이 없다
+        assertFailsWith<SQLException> { insert("0010000", "2026-03-02", "2026-03-03") }
+    }
+
+    @Test
+    fun ruleWithSeveralWeekdays() {
+        val tueThu = setOf(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY)
+        val usageId = assertIs<SaveResult.Saved<RoomUsageId>>(
+            db.createUsage(usage("자료구조"), listOf(rule(tueThu, room301, "12:00", "13:15"))),
+        ).value
+        val rule = db.occupanciesOf(usageId).single()
+        assertEquals(tueThu, rule.days)
+        assertEquals(listOf(d("2026-03-03"), d("2026-03-05")), db.weekEffectiveOccupancies(room301.id, d("2026-03-04")).map { it.date })
+        assertEquals(32, rule.occurrenceDates().count())
+        assertEquals(32, db.effectiveOccupancies(room301.id, semester.regularStartDate, semester.regularEndDate).size)
+
+        // 하루만 취소·변경하면 그 날짜에만 걸린다
+        db.cancelOccurrence(rule.id, d("2026-03-05"))
+        db.editOccupancy(rule.id, EditScope.Only(d("2026-03-10")), ScheduleChange(classroomId = room302.id))
+        assertEquals(listOf(d("2026-03-03")), db.weekEffectiveOccupancies(room301.id, d("2026-03-04")).map { it.date })
+        assertEquals(listOf(d("2026-03-12")), db.weekEffectiveOccupancies(room301.id, d("2026-03-11")).map { it.date })
+        assertEquals(listOf(d("2026-03-10")), db.weekEffectiveOccupancies(room302.id, d("2026-03-11")).map { it.date })
+
+        // 3/16 부터 월·수·금으로: 규칙이 둘로 나뉜다
+        val mwf = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)
+        db.editOccupancy(rule.id, EditScope.From(d("2026-03-16")), ScheduleChange(days = mwf))
+        val (before, after) = db.occupanciesOf(usageId)
+        assertEquals(tueThu to d("2026-03-15"), before.days to before.endDate)
+        assertEquals(mwf to d("2026-03-16"), after.days to after.startDate)
+        assertEquals(listOf(d("2026-03-16"), d("2026-03-18"), d("2026-03-20")), db.weekEffectiveOccupancies(room301.id, d("2026-03-16")).map { it.date })
+
+        // 하루치 변경으로는 요일을 옮길 수 없고, 기간에 없는 요일 묶음은 만들 수 없다
+        assertFailsWith<IllegalArgumentException> {
+            db.editOccupancy(after.id, EditScope.Only(d("2026-03-16")), ScheduleChange(days = setOf(DayOfWeek.TUESDAY)))
+        }
+        assertFailsWith<IllegalArgumentException> { rule(tueThu, room301, "09:00", "10:00", "2026-03-02", "2026-03-02") }
+        assertFailsWith<IllegalArgumentException> { rule(emptySet(), room301, "09:00", "10:00") }
     }
 }

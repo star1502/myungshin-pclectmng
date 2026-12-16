@@ -230,7 +230,7 @@ fun scheduleLabel(rules: List<RoomOccupancyDTO>): String {
     if (rules.size == 1) return rules.single().ruleLabel()
     val sameTime = rules.map { it.startTime to it.endTime }.distinct().singleOrNull()
     val repeating = rules.all { it.startDate != it.endDate }
-    return if (sameTime != null && repeating) "${weekly(rules.map { it.dayOfWeek }.distinct())} ${timeRange(sameTime.first, sameTime.second)}"
+    return if (sameTime != null && repeating) "${weekly(rules.flatMap { it.days }.distinct())} ${timeRange(sameTime.first, sameTime.second)}"
     else "일정 ${rules.size}개"
 }
 
