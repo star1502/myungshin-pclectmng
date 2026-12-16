@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.example.pclectmng.occupy.ui.common.kindTile
+import com.example.pclectmng.occupy.ui.common.tilePaddingStart
+import com.example.pclectmng.occupy.ui.common.tileText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -195,12 +198,13 @@ fun OverviewScreen(s: AppState, rooms: List<ClassroomDTO>) {
                                 val w = maxWidth * ((o.endTime.toSecondOfDay() - o.startTime.toSecondOfDay()) / 3600f / span)
                                 val kind = kindOf(o.usageType, o.isPending)
                                 val k = c.of(kind)
+                                val selected = s.peek?.occupancyId == o.occupancyId && s.peek?.date == o.date
                                 Box(
                                     Modifier.offset(x = x + 1.dp, y = 10.dp).size(w - 2.dp, 32.dp)
-                                        .interactive({ s.peek = PeekTarget(o.usageId, o.occupancyId, o.date) }, RoundedCornerShape(4.dp), k.bg, k.bg, k.bg)
-                                        .border(1.dp, k.line, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp),
+                                        .kindTile(k, selected, { s.peek = PeekTarget(o.usageId, o.occupancyId, o.date) })
+                                        .padding(start = tilePaddingStart(8.dp, 6.dp), end = 6.dp),
                                     contentAlignment = Alignment.CenterStart,
-                                ) { Txt(kind.prefix + o.usageName, CrType.blockTitle, k.fg, maxLines = 1) }
+                                ) { Txt(kind.prefix + o.usageName, CrType.blockTitle, tileText(k, selected), maxLines = 1) }
                             }
                         }
                         val minutes = list.sumOf { (it.endTime.toSecondOfDay() - it.startTime.toSecondOfDay()) / 60 }

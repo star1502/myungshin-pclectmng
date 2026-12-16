@@ -23,7 +23,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -45,6 +44,7 @@ import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.common.BtnSize
 import com.example.pclectmng.occupy.ui.common.CrButton
 import com.example.pclectmng.occupy.ui.common.CrDivider
+import com.example.pclectmng.occupy.ui.common.CrTag
 import com.example.pclectmng.occupy.ui.common.CrType
 import com.example.pclectmng.occupy.ui.common.GridHour
 import com.example.pclectmng.occupy.ui.common.Kind
@@ -54,8 +54,11 @@ import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.ui.common.dayName
 import com.example.pclectmng.occupy.ui.common.interactive
 import com.example.pclectmng.occupy.ui.common.kindOf
+import com.example.pclectmng.occupy.ui.common.kindTile
 import com.example.pclectmng.occupy.ui.common.nowTime
 import com.example.pclectmng.occupy.ui.common.of
+import com.example.pclectmng.occupy.ui.common.tilePaddingStart
+import com.example.pclectmng.occupy.ui.common.tileText
 import com.example.pclectmng.occupy.ui.common.timeRange
 import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.ui.common.today
@@ -71,25 +74,17 @@ fun WeekNav(onPrev: () -> Unit, onToday: () -> Unit, onNext: () -> Unit, prevLab
     }
 }
 
-/** 사용 유형 범례. 누르면 그 유형을 숨기거나 다시 보여 준다. */
+/** 사용 유형 범례. [onToggle] 이 있으면 누를 때 그 유형을 숨기거나 다시 보여 준다(범례·필터). */
 @Composable
-fun Legend(hidden: Set<Kind> = emptySet(), onToggle: ((Kind) -> Unit)? = null) {
-    val p = LocalPalette.current
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf(Kind.Regular to "정규수업", Kind.Exam to "시험 대여", Kind.NonRegular to "대여 (정규 외 · 외부)", Kind.Reserved to "대여 예약", Kind.Block to "사용 블락").forEach { (kind, label) ->
-            val k = p.of(kind)
-            val off = kind in hidden
-            Box(
-                Modifier.height(20.dp).alpha(if (off) 0.4f else 1f)
-                    .interactive(onToggle?.let { { it(kind) } }, RoundedCornerShape(4.dp), k.bg, k.bg, k.bg)
-                    .border(1.dp, k.line, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Txt(label, CrType.caption.copy(fontWeight = FontWeight.SemiBold), k.fg, maxLines = 1, decoration = if (off) androidx.compose.ui.text.style.TextDecoration.LineThrough else null)
-            }
-        }
+fun Legend(hidden: Set<Kind> = emptySet(), kinds: List<Kind> = LegendKinds, onToggle: ((Kind) -> Unit)? = null) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        kinds.forEach { kind -> CrTag(kind, legendLabel(kind), off = kind in hidden, legend = true, onClick = onToggle?.let { { it(kind) } }) }
     }
 }
+
+val LegendKinds = listOf(Kind.Regular, Kind.Exam, Kind.NonRegular, Kind.Reserved, Kind.Block)
+
+fun legendLabel(kind: Kind) = if (kind == Kind.NonRegular || kind == Kind.External) "대여 (정규 외 · 외부)" else kind.tag
 
 // ---------------------------------------------------------------------------
 //  주간 격자 — 열마다 시작·끝 시간을 y 로 바꿔 배치하고, 겹치는 블록은 칸을 나눈다
@@ -255,27 +250,24 @@ private fun Block(p: Placed, selected: Boolean, print: Boolean, onClick: (() -> 
     val o = p.o
     val kind = kindOf(o.usageType, o.isPending)
     val k = c.of(kind)
-    val shape = RoundedCornerShape(4.dp)
+    val on = selected && !print
+    val fg = tileText(k, on)
     val compact = o.startTime.toSecondOfDay() + 30 * 60 >= o.endTime.toSecondOfDay()
     Box(
         modifier.drawWithContent {
             drawContent()
-            fun ring(inflate: Dp, color: Color) {
-                val d = inflate.toPx()
-                drawRoundRect(color, Offset(-d, -d), Size(size.width + 2 * d, size.height + 2 * d), CornerRadius(4.dp.toPx() + d), style = Stroke(2.dp.toPx()))
+            // 중복: 거의 검정 2dp 외곽선을 1dp 띄워서 (정규수업 주황 막대와 섞이지 않게)
+            if (p.conflict) {
+                val d = 2.dp.toPx()
+                drawRoundRect(c.conflictLine, Offset(-d, -d), Size(size.width + 2 * d, size.height + 2 * d), CornerRadius(4.dp.toPx() + d), style = Stroke(2.dp.toPx()))
             }
-            if (p.conflict) ring(2.dp, c.conflictLine)
-            if (selected) {
-                ring(if (p.conflict) 4.dp else 1.dp, c.surface)
-                ring(if (p.conflict) 6.dp else 3.dp, c.accent)
-            }
-        }.interactive(onClick, shape, k.bg, k.bg, k.bg).border(1.dp, k.line, shape).padding(horizontal = 6.dp, vertical = if (compact) 0.dp else 3.dp),
+        }.kindTile(k, on, onClick).padding(start = tilePaddingStart(8.dp, 6.dp), end = 6.dp, top = if (compact) 0.dp else 3.dp, bottom = if (compact) 0.dp else 3.dp),
     ) {
         val titleStyle = (if (print) CrType.printBlock else CrType.blockTitle).copy(
-            color = k.fg,
+            color = fg,
             fontWeight = if (kind == Kind.Regular) FontWeight.Bold else FontWeight.SemiBold,
         )
-        val metaStyle = (if (print) CrType.printMeta else CrType.blockMeta).tnum().copy(color = k.fg)
+        val metaStyle = (if (print) CrType.printMeta else CrType.blockMeta).tnum().copy(color = fg)
         val title = buildAnnotatedString {
             if (print && p.conflict) append("[중복] ")
             if (print && p.ignored) append("[무시] ")

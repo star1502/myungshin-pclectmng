@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import com.example.pclectmng.occupy.ui.common.kindTile
+import com.example.pclectmng.occupy.ui.common.tilePaddingStart
+import com.example.pclectmng.occupy.ui.common.tileText
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -168,6 +171,8 @@ private fun DayList(s: AppState, days: List<LocalDate>, occurrences: List<Effect
             val o = p.o
             val kind = kindOf(o.usageType, o.isPending)
             val k = c.of(kind)
+            val selected = s.peek?.occupancyId == o.occupancyId && s.peek?.date == o.date
+            val fg = tileText(k, selected)
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Txt(timeRange(o.startTime, o.endTime), CrType.bodyStrong.tnum(), modifier = Modifier.width(110.dp).padding(top = 8.dp))
                 Column(
@@ -176,8 +181,8 @@ private fun DayList(s: AppState, days: List<LocalDate>, occurrences: List<Effect
                             drawContent()
                             if (p.conflict) drawRoundRect(c.conflictLine, Offset(-2.dp.toPx(), -2.dp.toPx()), Size(size.width + 4.dp.toPx(), size.height + 4.dp.toPx()), CornerRadius(6.dp.toPx()), style = Stroke(2.dp.toPx()))
                         }
-                        .interactive({ s.peek = PeekTarget(o.usageId, o.occupancyId, o.date) }, RoundedCornerShape(4.dp), k.bg, k.bg, k.bg)
-                        .border(1.dp, k.line, RoundedCornerShape(4.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
+                        .kindTile(k, selected, { s.peek = PeekTarget(o.usageId, o.occupancyId, o.date) })
+                        .padding(start = tilePaddingStart(13.dp, 10.dp), end = 10.dp, top = 8.dp, bottom = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -186,8 +191,8 @@ private fun DayList(s: AppState, days: List<LocalDate>, occurrences: List<Effect
                         if (p.ignored) CrBadge("무시한 중복", Badge.Muted)
                         if (o.isModified) CrBadge("변경", Badge.Neutral)
                     }
-                    Txt(o.usageName, CrType.bodyStrong.copy(fontWeight = FontWeight.Bold), k.fg)
-                    Txt("${who(o)} · ${o.headcount}명", CrType.caption, k.fg)
+                    Txt(o.usageName, CrType.bodyStrong.copy(fontWeight = FontWeight.Bold), fg)
+                    Txt("${who(o)} · ${o.headcount}명", CrType.caption, fg)
                 }
             }
         }

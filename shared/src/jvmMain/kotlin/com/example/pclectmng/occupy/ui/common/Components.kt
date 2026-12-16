@@ -441,25 +441,6 @@ fun CrChip(text: String, selected: Boolean, onClick: () -> Unit, onRemove: (() -
 //  표시
 // ---------------------------------------------------------------------------
 
-/** 사용 유형 태그 (cr-tag) */
-@Composable
-fun CrTag(kind: Kind) {
-    val p = LocalPalette.current
-    val k = p.of(kind)
-    Box(
-        Modifier.height(20.dp).clip(RoundedCornerShape(4.dp)).background(k.bg)
-            .border(1.dp, k.line, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Txt(
-            kind.tag,
-            CrType.caption.copy(fontWeight = if (kind == Kind.Regular) FontWeight.Bold else FontWeight.SemiBold),
-            k.fg,
-            maxLines = 1,
-        )
-    }
-}
-
 enum class Badge { Warning, Neutral, Muted, Danger, Info }
 
 @Composable

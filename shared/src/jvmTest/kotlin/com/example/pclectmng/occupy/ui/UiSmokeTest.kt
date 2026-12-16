@@ -20,6 +20,7 @@ import com.example.pclectmng.occupy.db.entity.SemesterEntity
 import com.example.pclectmng.occupy.db.entity.UsageType
 import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.ui.common.PrintPalette
+import com.example.pclectmng.occupy.ui.common.ScreenPalette
 import com.example.pclectmng.occupy.ui.export.PrintSheet
 import com.example.pclectmng.occupy.ui.export.renderPng
 import kotlinx.datetime.DayOfWeek
@@ -94,6 +95,9 @@ class UiSmokeTest {
         val ignored = state.db.overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet()
         val print = renderPng { PrintSheet(room301, d("2026-12-14"), week, ignored, "2026학년도 2학기 · 16주차", "", PrintPalette) }
         out?.let { Files.write(it.resolve("15-print.png"), print) }
+        // 컬러로 내보내면 화면과 같은 Apple 캘린더 모양 블록
+        val color = renderPng { PrintSheet(room301, d("2026-12-14"), week, ignored, "2026학년도 2학기 · 16주차", "", ScreenPalette) }
+        out?.let { Files.write(it.resolve("15-print-color.png"), color) }
         listOf(View.Overview, View.List, View.Conflicts, View.Rooms, View.Programs, View.Semesters, View.About).forEachIndexed { i, v ->
             state.go(v)
             render("%02d-%s".format(i + 8, v.name.lowercase()))

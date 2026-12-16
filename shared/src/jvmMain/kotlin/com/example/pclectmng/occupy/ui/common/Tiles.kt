@@ -1,0 +1,109 @@
+package com.example.pclectmng.occupy.ui.common
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+// ---------------------------------------------------------------------------
+//  사용 유형 타일 — 시간표 블록·월 보기 띠·유형 태그가 같은 규칙으로 그린다
+// ---------------------------------------------------------------------------
+
+/**
+ * 사용 유형 타일의 바탕.
+ *
+ * - 화면: Apple 캘린더처럼 테두리 없이 유형 바탕 + 왼쪽 3dp 세로 막대(유형 글자색). 고르면 유형의 진한 색으로 꽉 채운다.
+ *   누를 수 있는 타일은 마우스를 올리면 글자색 1dp 안쪽 테두리가 생긴다.
+ * - 흑백 인쇄([CrPalette.boxedTiles]): 예전 그대로 1dp 테두리 상자 + 회색 단계 바탕. 세로 막대와 선택 표시는 그리지 않는다.
+ *
+ * 안쪽 여백은 [tilePaddingStart] 를 쓰면 막대와 글자 사이가 맞는다.
+ */
+@Composable
+fun Modifier.kindTile(
+    k: KindColors,
+    selected: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    shape: Shape = RoundedCornerShape(4.dp),
+): Modifier {
+    val c = LocalPalette.current
+    val source = remember { MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
+    val click = if (onClick != null) {
+        Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(source, indication = null, onClick = onClick)
+    } else Modifier
+    if (c.boxedTiles) return this.clip(shape).background(k.bg).border(1.dp, k.line, shape).hoverable(source).then(click)
+    val on = selected
+    return this.clip(shape).background(if (on) k.strong else k.bg)
+        .drawBehind {
+            drawRect(if (on) k.strong else k.line, size = Size(3.dp.toPx(), size.height))
+            if (hovered && onClick != null && !on) {
+                val w = 1.dp.toPx()
+                drawRoundRect(
+                    k.line,
+                    topLeft = Offset(w / 2, w / 2),
+                    size = Size(size.width - w, size.height - w),
+                    cornerRadius = CornerRadius(4.dp.toPx() - w / 2),
+                    style = Stroke(w),
+                )
+            }
+        }
+        .hoverable(source).then(click)
+}
+
+/** 타일 글자색: 고른 타일(화면)만 흰 글자, 나머지는 유형 글자색 */
+@Composable
+fun tileText(k: KindColors, selected: Boolean = false): Color {
+    val c = LocalPalette.current
+    return if (selected && !c.boxedTiles) c.textOnAccent else k.fg
+}
+
+/** 막대 3dp 뒤에 글자를 두는 왼쪽 여백 (인쇄 상자는 양쪽이 같다) */
+@Composable
+fun tilePaddingStart(apple: Dp = 9.dp, boxed: Dp = 6.dp): Dp = if (LocalPalette.current.boxedTiles) boxed else apple
+
+/**
+ * 사용 유형 태그 (cr-tag) — 타일과 같은 모양. [off] 면 흐리게 + 취소선(범례 필터에서 숨긴 유형).
+ * 범례([legend])는 예전처럼 모든 유형을 같은 굵기로 쓴다(흑백 인쇄물이 예전과 같게).
+ */
+@Composable
+fun CrTag(kind: Kind, text: String = kind.tag, off: Boolean = false, legend: Boolean = false, onClick: (() -> Unit)? = null) {
+    val p = LocalPalette.current
+    val k = p.of(kind)
+    Box(
+        Modifier.height(20.dp).kindTile(if (off) k.copy(bg = p.surface, fg = p.textDisabled, line = p.line) else k, onClick = onClick)
+            .padding(start = tilePaddingStart(), end = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Txt(
+            text,
+            CrType.caption.copy(fontWeight = if (kind == Kind.Regular && !legend) FontWeight.Bold else FontWeight.SemiBold),
+            if (off) p.textDisabled else k.fg,
+            maxLines = 1,
+            decoration = if (off) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
+        )
+    }
+}
