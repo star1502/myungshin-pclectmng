@@ -50,12 +50,13 @@ import com.example.pclectmng.occupy.ui.common.GridHour
 import com.example.pclectmng.occupy.ui.common.Kind
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
+import com.example.pclectmng.occupy.ui.common.NowPill
 import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.ui.common.dayName
 import com.example.pclectmng.occupy.ui.common.interactive
 import com.example.pclectmng.occupy.ui.common.kindOf
 import com.example.pclectmng.occupy.ui.common.kindTile
-import com.example.pclectmng.occupy.ui.common.nowTime
+import com.example.pclectmng.occupy.ui.common.rememberNow
 import com.example.pclectmng.occupy.ui.common.of
 import com.example.pclectmng.occupy.ui.common.tilePaddingStart
 import com.example.pclectmng.occupy.ui.common.tileText
@@ -151,7 +152,10 @@ fun WeekGrid(
     val c = LocalPalette.current
     val hours = hourRange(occurrences)
     val byDay = occurrences.groupBy { it.date }
+    val now = if (print) null else rememberNow()
     val todayDate = today()
+    // 오늘이 화면에 있고 지금이 격자 시간 안이면 빨간 선과 알약을 그린다
+    val nowMinute = now?.let { it.hour * 60 + it.minute }?.takeIf { todayDate in days && it in hours.first * 60..hours.last * 60 }
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().background(c.surface)) {
             Spacer(Modifier.width(Gutter))
@@ -164,7 +168,7 @@ fun WeekGrid(
                 ) {
                     val isToday = d == todayDate && !print
                     Box(
-                        Modifier.background(if (isToday) c.accent else Color.Transparent, RoundedCornerShape(4.dp))
+                        Modifier.background(if (isToday) c.gridNow else Color.Transparent, RoundedCornerShape(4.dp))
                             .padding(horizontal = if (isToday) 6.dp else 0.dp),
                     ) {
                         Txt("${d.day}", (if (print) CrType.printBlock.copy(fontSize = 12.sp) else CrType.title3).tnum(), if (isToday) c.textOnAccent else c.text)
@@ -178,6 +182,8 @@ fun WeekGrid(
             Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp).height(hourHeight * (hours.last - hours.first))) {
                 Box(Modifier.width(Gutter).fillMaxHeight()) {
                     for (h in hours.first until hours.last) {
+                        // 알약과 20분 안쪽에 있는 정시 글자는 겹치지 않게 숨긴다
+                        if (nowMinute != null && kotlin.math.abs(h * 60 - nowMinute) < 20) continue
                         Txt(
                             "%02d:00".format(h),
                             (if (print) CrType.printMeta else CrType.caption).tnum(),
@@ -185,9 +191,12 @@ fun WeekGrid(
                             Modifier.align(Alignment.TopEnd).offset(x = (-8).dp, y = hourHeight * (h - hours.first) - 8.dp),
                         )
                     }
+                    if (nowMinute != null) {
+                        NowPill(now, Modifier.align(Alignment.TopEnd).offset(x = (-4).dp, y = hourHeight * (nowMinute / 60f - hours.first) - 9.dp))
+                    }
                 }
                 days.forEach { d ->
-                    DayColumn(d, layoutDay(byDay[d].orEmpty(), ignored), hours.first, hourHeight, selected, onSelect, print, d == todayDate && !print, Modifier.weight(1f))
+                    DayColumn(d, layoutDay(byDay[d].orEmpty(), ignored), hours.first, hourHeight, selected, onSelect, print, now.takeIf { d == todayDate && nowMinute != null }, Modifier.weight(1f))
                 }
             }
         }
@@ -204,7 +213,7 @@ private fun DayColumn(
     selected: PeekTarget?,
     onSelect: ((EffectiveOccupancyDTO) -> Unit)?,
     print: Boolean,
-    isToday: Boolean,
+    now: LocalTime?,
     modifier: Modifier,
 ) {
     val c = LocalPalette.current
@@ -233,8 +242,7 @@ private fun DayColumn(
                 modifier = Modifier.offset(x = 3.dp + laneWidth * p.lane, y = top).size(laneWidth - 3.dp, height - 1.dp),
             )
         }
-        if (isToday) {
-            val now = nowTime()
+        if (now != null) {
             val y = hourHeight * ((now.toSecondOfDay() / 3600f) - fromHour)
             if (y >= 0.dp && y <= maxHeight) {
                 Box(Modifier.offset(y = y - 1.dp).fillMaxWidth().height(2.dp).background(c.gridNow))

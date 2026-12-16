@@ -11,8 +11,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,6 +31,8 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.datetime.LocalTime
 
 // ---------------------------------------------------------------------------
 //  사용 유형 타일 — 시간표 블록·월 보기 띠·유형 태그가 같은 규칙으로 그린다
@@ -105,5 +110,34 @@ fun CrTag(kind: Kind, text: String = kind.tag, off: Boolean = false, legend: Boo
             maxLines = 1,
             decoration = if (off) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
         )
+    }
+}
+
+// ---------------------------------------------------------------------------
+//  현재 시각 — 빨간 선과 알약(24시간제 HH:MM). 1분마다 갱신, 인쇄·내보내기에는 넣지 않는다
+// ---------------------------------------------------------------------------
+
+/** 지금 시각(분 단위). 다음 정각 분까지 기다렸다가 1분마다 바뀐다. */
+@Composable
+fun rememberNow(): LocalTime {
+    var now by remember { mutableStateOf(nowTime()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000 - System.currentTimeMillis() % 60_000 + 50)
+            now = nowTime()
+        }
+    }
+    return now
+}
+
+/** 현재 시각 알약 (cr-now-pill): 빨간 바탕, 흰 굵은 글자 14:20 */
+@Composable
+fun NowPill(time: LocalTime, modifier: Modifier = Modifier) {
+    val c = LocalPalette.current
+    Box(
+        modifier.height(18.dp).clip(RoundedCornerShape(9.dp)).background(c.gridNow).padding(horizontal = 5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Txt(time.hm(), CrType.caption.copy(fontWeight = FontWeight.Bold).tnum(), c.textOnAccent, maxLines = 1)
     }
 }
