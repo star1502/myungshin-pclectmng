@@ -121,6 +121,7 @@ fun MainWindow(s: AppState, onOpen: (Path) -> Unit) {
             ) { Sidebar(s, rooms, conflicts, onOpen) { s.sidebarOverlay = false } }
         }
 
+        // 여기가 앱 메인 화면 나오는곳
         when (val sheet = s.sheet) {
             Sheet.NewBooking -> BookingSheet(s, rooms)
             Sheet.Export -> ExportSheet(s, rooms)
@@ -131,6 +132,7 @@ fun MainWindow(s: AppState, onOpen: (Path) -> Unit) {
             null -> Unit
         }
 
+        // 토스트 메시지 나올때 (앱 메인 화면 위에 오버레이)
         s.toast?.let { message ->
             LaunchedEffect(message) {
                 delay(6_000)
@@ -138,6 +140,7 @@ fun MainWindow(s: AppState, onOpen: (Path) -> Unit) {
             }
             Box(Modifier.fillMaxSize().padding(bottom = 24.dp), contentAlignment = Alignment.BottomCenter) { CrToast(message) }
         }
+        // 에러창
         s.error?.let { message ->
             CrDialog("변경 내용이 저장되지 않았어요", message, footer = {
                 CrButton("닫기", { s.error = null })
