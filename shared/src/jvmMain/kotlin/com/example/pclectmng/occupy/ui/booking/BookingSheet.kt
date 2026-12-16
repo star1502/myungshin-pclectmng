@@ -90,6 +90,8 @@ import com.example.pclectmng.occupy.ui.common.termLabel
 import com.example.pclectmng.occupy.ui.common.timeRange
 import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.ui.common.today
+import com.example.pclectmng.occupy.ui.common.withJosa
+import com.example.pclectmng.occupy.ui.onForeignKey
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -200,15 +202,15 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     val people = headcount.toIntOrNull() ?: 0
     val usedRooms = occupancies.map { it.classroomId }.distinct().mapNotNull { id -> rooms.firstOrNull { it.id == id } }
     val notes = buildList {
-        usedRooms.filter { people > it.capacity }.forEach { add("사용 인원이 ${it.name} 정원 ${it.capacity}석보다 ${people - it.capacity}명 많음.") }
+        usedRooms.filter { people > it.capacity }.forEach { add("사용 인원이 ${it.name} 정원 (${it.capacity})명을 초과합니다.") }
         usedRooms.forEach { r ->
             required.filter { pid -> r.programs.none { it.id == pid } }.forEach { pid ->
-                add("${r.name}에 ${programs.first { it.id == pid }.name} 없음.")
+                add("${r.name}에는 ${withJosa(programs.first { it.id == pid }.name, "이", "가")} 설치되지 않았습니다.")
             }
         }
         if (type == UsageType.REGULAR_CLASS && semester != null && start != null && end != null &&
             (start < semester.regularStartDate || end > semester.regularEndDate)
-        ) add("정규수업이 정규학기(${period(semester.regularStartDate, semester.regularEndDate)}) 밖으로 나감.")
+        ) add("정규수업이 정규학기 기간을 초과합니다.")
     }
     // 입력 오류는 등록 버튼을 끄고, 중복은 등록을 누를 때 '처리하지 않은 중복' 경고 창으로 사유를 받는다.
     val canSave = problems.isEmpty()
@@ -233,7 +235,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
             startDate = start, endDate = end,
             roomOccupancies = occupancies.toList(), usingPrograms = programs.filter { it.id in required },
         )
-        val result = appState.save("‘${usage.usageName}’ 사용 ${total}회가 등록됐어요") {
+        val result = appState.save("‘${usage.usageName}’ 사용 ${total}회가 등록됨", onError = onForeignKey("다른 인스턴스에서 이 학기/강의실/프로그램을 삭제하여 사용 등록할 수 없습니다.")) {
             createUsage(usage, reason.trim().ifEmpty { null })
         }
         if (result != null && result.isEmpty()) {
@@ -280,7 +282,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     SectionTitle("일정")
                     MSSegmented(listOf("매주 반복", "날짜 지정"), mode, { mode = it })
-                    if (mode == 1) Txt("반복되지 않는 날짜를 하나씩 골라 주세요", MSType.caption, c.textSecondary)
+                    if (mode == 1) Txt("날짜를 하나씩 선택하세요", MSType.caption, c.textSecondary)
                 }
                 if (mode == 0) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -423,8 +425,8 @@ internal fun UnresolvedConflictsDialog(
     LaunchedEffect(Unit) { focus.requestFocus() }
     val shown = pairs.take(3)
     MSDialog(
-        title = "처리하지 않은 중복 ${pairs.size}건",
-        subtitle = "이대로 등록하면 아래 ${if (pairs.size == 1) "두 사용이" else "사용들이"} 같은 강의실·같은 시간에 함께 남음.",
+        title = "처리되지 않은 중복 ${pairs.size}건",
+        subtitle = "이대로 등록하면 아래 ${if (pairs.size == 1) "두 사용이" else "사용들이"} 같은 강의실·같은 시간대에 중복됩니다.",
         warning = true,
         modifier = Modifier.onPreviewKeyEvent { e ->
             when {
@@ -453,12 +455,12 @@ internal fun UnresolvedConflictsDialog(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Txt("무시 사유", MSType.tableStrong)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("담당 교수 협의 완료", "해당 날짜 휴강", "같은 시험 분반", "합반 수업").forEach { preset ->
+                listOf("정규수업 우선으로 조치", "해당일 휴강", "해당일 이전에 이미 종강", "합반 수업").forEach { preset ->
                     MSChip(preset, reason.startsWith(preset), { onReason(preset) })
                 }
             }
             MSInput(reason, onReason, Modifier.fillMaxWidth().focusRequester(focus), placeholder = "예: 담당 교수 협의 완료 — 1월 8일 수업 휴강")
-            HelpText("사유는 ‘무시한 중복’ 목록과 두 사용의 상세에 기록됨. 사유 입력 전에는 등록 불가.", c.textSecondary)
+            HelpText("중복 처리 시 사유를 반드시 입력해야 합니다.", c.textSecondary)
         }
     }
 }

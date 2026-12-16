@@ -57,6 +57,9 @@ import com.example.pclectmng.occupy.ui.common.parseDate
 import com.example.pclectmng.occupy.ui.common.quoted
 import com.example.pclectmng.occupy.ui.common.today
 import com.example.pclectmng.occupy.ui.common.withJosa
+import com.example.pclectmng.occupy.ui.isForeignKey
+import com.example.pclectmng.occupy.ui.onForeignKey
+import com.example.pclectmng.occupy.ui.onUnique
 import com.example.pclectmng.occupy.ui.settings.Cell
 import com.example.pclectmng.occupy.ui.settings.DetailFooter
 import com.example.pclectmng.occupy.ui.settings.HeadRow
@@ -148,7 +151,7 @@ private fun RoomDetail(
                 MSField("정원", Modifier.width(100.dp)) { MSInput(capacity, { capacity = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), suffix = "석", invalid = cap == null) }
             }
             if (room != null && cap != null && cap < room.capacity && over > 0) {
-                MSBannerText(Tone.Warning, "정원을 ${room.capacity}석에서 ${cap}석으로 줄이면 사용 인원이 정원보다 많은 사용 ${over}건 생김. 이대로 저장 가능하며, 그 ${over}건에는 ‘정원 초과’ 안내가 표시됨.")
+                MSBannerText(Tone.Warning, "이렇게 강의실 정원을 수정하면 사용 인원이 초과되는 대여가 ${over}건 발생합니다. 이대로 저장하면 해당 대여에는 ‘정원 초과’ 경고가 표시됩니다.")
             }
             if (room != null) {
                 MSDivider()
@@ -161,7 +164,7 @@ private fun RoomDetail(
                     if (addType == InstallType.USER_INSTALLED) MSInput(addBy, { addBy = it }, Modifier.width(100.dp), placeholder = "설치한 사람")
                     MSButton("추가", {
                         val p = addProgram ?: return@MSButton
-                        appState.write("${room.name}에 ${withJosa(p.name, "이", "가")} 추가됐어요") {
+                        appState.write("${room.name}에 ${withJosa(p.name, "이", "가")} 추가됨", onError = onForeignKey("다른 인스턴스에서 이 프로그램을 삭제했으므로 이 프로그램을 사용한다고 사용 등록할 수 없습니다.")) {
                             installProgram(ClassroomProgramDTO(room.id, p.id, addType, parseDate(addDate), addBy.trim().ifEmpty { null }))
                         }
                     }, enabled = addProgram != null && parseDate(addDate) != null && (addType == InstallType.DEFAULT || addBy.isNotBlank()))
@@ -176,7 +179,7 @@ private fun RoomDetail(
                             Box(Modifier.width(84.dp)) { MSBadge(if (cp.installType == InstallType.DEFAULT) "기본 제공" else "사용자 설치", if (cp.installType == InstallType.DEFAULT) Badge.Muted else Badge.Neutral) }
                             Cell(cp.installedOn?.input() ?: "—", Modifier.width(96.dp))
                             Cell(cp.installerName ?: "—", Modifier.width(84.dp))
-                            MSButton(null, { appState.write("${room.name}에서 ${withJosa(p.name, "이", "가")} 빠졌어요") { uninstallProgram(room.id, p.id) } }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.x, tooltip = "목록에서 빼기")
+                            MSButton(null, { appState.write("${room.name}에서 ${withJosa(p.name, "이", "가")} 제거됨") { uninstallProgram(room.id, p.id) } }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.x, tooltip = "목록에서 빼기")
                         }
                     }
                 }
@@ -188,10 +191,10 @@ private fun RoomDetail(
             onRevert = { name = room?.name ?: ""; campus = room?.campus ?: Campus.CAMPUS_1; capacity = room?.capacity?.toString() ?: "" },
             onSave = {
                 if (room == null) {
-                    appState.write("강의실 ${quoted(name.trim(), "이", "가")} 추가됐어요") { insertClassroom(ClassroomDTO(campus = campus, name = name.trim(), capacity = cap!!, programs = emptyList())) }
+                    appState.write("강의실 ${quoted(name.trim(), "이", "가")} 추가됨", onError = onUnique("같은 이름의 강의실이 이미 존재합니다.")) { insertClassroom(ClassroomDTO(campus = campus, name = name.trim(), capacity = cap!!, programs = emptyList())) }
                         ?.let { onSelect(it.id) }
                 } else {
-                    appState.write("강의실 ${quoted(name.trim(), "이", "가")} 저장됐어요") { updateClassroom(room.copy(name = name.trim(), campus = campus, capacity = cap!!)) }
+                    appState.write("강의실 ${quoted(name.trim(), "이", "가")} 저장됨", onError = onUnique("같은 이름의 강의실이 이미 존재합니다.")) { updateClassroom(room.copy(name = name.trim(), campus = campus, capacity = cap!!)) }
                 }
             },
             saveLabel = if (room == null) "추가" else "저장",
@@ -210,7 +213,16 @@ private fun RoomDetail(
                 MSButton("닫기", { confirmDelete = false })
                 if (usageCount == 0) MSButton("강의실 지우기", {
                     confirmDelete = false
-                    appState.write("강의실 ${quoted(room.name, "이", "가")} 지워졌어요") { deleteClassroom(room.id) }?.let {
+                    // 지우기 확인 창은 앞으로 2년 안의 사용만 센다. 외래 키로 막혔을 때 지금 다시 세어 보아 늘었으면 다른 곳에서 등록한 것이다
+                    val blocked = { e: Throwable ->
+                        when {
+                            !e.isForeignKey -> null
+                            appState.db.effectiveOccupanciesBetween(today(), today().plus(2, DateTimeUnit.YEAR)).any { it.classroomId == room.id } ->
+                                "다른 인스턴스에서 이 강의실에 먼저 사용을 등록했습니다."
+                            else -> "앞뒤로 2년 이전/이후에 이 강의실을 사용하는 대여/수업이 있어 강의실을 삭제할 수 없습니다."
+                        }
+                    }
+                    appState.write("강의실 ${quoted(room.name, "이", "가")} 삭제됨", onError = blocked) { deleteClassroom(room.id) }?.let {
                         if (appState.roomId == room.id) appState.roomId = null
                         onSelect(null)
                     }

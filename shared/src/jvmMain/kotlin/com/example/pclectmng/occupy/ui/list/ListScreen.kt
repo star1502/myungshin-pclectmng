@@ -143,7 +143,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
                 if (confirmable.isNotEmpty()) {
                     MSButton(
                         "확정 (${confirmable.size}건)",
-                        { appState.write("사용 ${confirmable.size}건이 확정됐어요") { confirmable.forEach { confirmUsage(it.usage.id) } } },
+                        { appState.write("사용 ${confirmable.size}건이 확정됨") { confirmable.forEach { confirmUsage(it.usage.id) } } },
                         size = BtnSize.Sm,
                     )
                 }

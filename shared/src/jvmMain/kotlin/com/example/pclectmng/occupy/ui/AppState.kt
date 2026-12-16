@@ -148,23 +148,26 @@ class AppState(val db: OccupyService, val file: Path) {
         sidebarOverlay = false
     }
 
-    /** 사용자 동작 1개 = 트랜잭션 1개. 성공하면 화면을 다시 읽고 [done] 을 토스트로 보여 준다. */
-    fun <T> write(done: String? = null, block: OccupyService.() -> T): T? = try {
+    /**
+     * 사용자 동작 1개 = 트랜잭션 1개. 성공하면 화면을 다시 읽고 [done] 을 토스트로 보여 준다.
+     * 실패하면 [onError] 가 그 동작에 맞춰 돌려준 문장을, null 이면 [friendly] 문장을 오류 창에 보여 준다.
+     */
+    fun <T> write(done: String? = null, onError: (Throwable) -> String? = { null }, block: OccupyService.() -> T): T? = try {
         db.transaction(block).also {
             revision++
             savedAt = nowTime()
             if (done != null) toast = done
         }
     } catch (e: Exception) {
-        error = friendly(e)
+        error = onError(e) ?: friendly(e)
         null
     }
 
     /**
      * 중복 경고가 있을 수 있는 저장. 새 중복이 생기면 전부 되돌리고 그 중복 목록을 돌려준다(사유를 받아 다시 부르면 된다).
-     * 저장되면 빈 목록, 오류면 null.
+     * 저장되면 빈 목록, 오류면 null. 오류 문장은 [write] 와 같이 [onError] 가 먼저 고른다.
      */
-    fun save(done: String, block: OccupyService.() -> SaveResult<*>): List<ConflictDTO>? = try {
+    fun save(done: String, onError: (Throwable) -> String? = { null }, block: OccupyService.() -> SaveResult<*>): List<ConflictDTO>? = try {
         db.transaction {
             val result = block()
             if (result is SaveResult.Conflicted) throw ConflictAbort(result.conflicts)
@@ -176,7 +179,7 @@ class AppState(val db: OccupyService, val file: Path) {
     } catch (e: ConflictAbort) {
         e.conflicts
     } catch (e: Exception) {
-        error = friendly(e)
+        error = onError(e) ?: friendly(e)
         null
     }
 
@@ -216,13 +219,25 @@ class AppState(val db: OccupyService, val file: Path) {
     }
 }
 
-/** DB 오류를 화면 문장으로. 무엇이 어떻게 됐는지 + 어떻게 하면 되는지 — 오류 문장이라 명사형으로 끝낸다. */
+/** SQLite 가 외래 키 제약으로 저장을 거부했다 */
+val Throwable.isForeignKey: Boolean get() = "FOREIGN KEY" in message.orEmpty()
+
+/** SQLite 가 UNIQUE 제약으로 저장을 거부했다 (기본 키가 겹쳐도 SQLite 는 UNIQUE 로 알린다) */
+val Throwable.isUnique: Boolean get() = "UNIQUE" in message.orEmpty()
+
+/** [AppState.write]·[AppState.save] 의 onError: 외래 키 오류면 [text] */
+fun onForeignKey(text: String): (Throwable) -> String? = { e -> text.takeIf { e.isForeignKey } }
+
+/** [AppState.write]·[AppState.save] 의 onError: UNIQUE 오류면 [text] */
+fun onUnique(text: String): (Throwable) -> String? = { e -> text.takeIf { e.isUnique } }
+
+/** DB 오류를 화면 문장으로. 동작별 문장([AppState.write] 의 onError)이 없을 때 쓰는 기본 문장이다. */
 fun friendly(e: Throwable): String {
     val m = e.message.orEmpty()
     return when {
-        "FOREIGN KEY" in m -> "다른 기록이 이 항목을 쓰고 있어 변경 내용 저장 안 됨. 그 기록을 먼저 정리해야 함."
-        "UNIQUE" in m -> "같은 이름이 이미 있어 변경 내용 저장 안 됨. 다른 이름 입력 필요."
-        "within room_usage period" in m -> "일정 기간이 사용 기간 밖으로 나가 변경 내용 저장 안 됨. 기간 조정 필요."
+        e.isForeignKey -> "다른 기록이 이 항목을 쓰고 있어 변경 내용 저장 안 됨. 그 기록을 먼저 정리해야 함."
+        e.isUnique -> "같은 이름이 이미 있어 변경 내용 저장 안 됨. 다른 이름 입력 필요."
+        "within room_usage period" in m -> "세부 장소사용은 사용 기간 안에 있어야 합니다."
         "overlaps another exception" in m -> "이 날짜에 이미 날짜별 변경 있음. 기존 변경을 먼저 지워야 함."
         e is IllegalArgumentException || e is IllegalStateException -> m
         else -> "변경 내용 저장 안 됨. ($m)"

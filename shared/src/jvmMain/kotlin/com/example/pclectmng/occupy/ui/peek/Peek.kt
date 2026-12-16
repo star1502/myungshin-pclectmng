@@ -162,7 +162,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
             // 시간표에서 고른 일정이면 ‘일정 수정’이 앞에 오고, 정보 수정은 더 보기 메뉴로 간다.
             val canEditSchedule = t.occupancyId != null && t.date != null && !u.isCanceled
             if (u.isPending && !u.isCanceled) {
-                MSButton("확정", { appState.write("‘${u.usageName}’ 사용이 확정됐어요") { confirmUsage(u.id) } }, Modifier.weight(1f), kind = Btn.Primary)
+                MSButton("확정", { appState.write("‘${u.usageName}’ 사용이 확정됨") { confirmUsage(u.id) } }, Modifier.weight(1f), kind = Btn.Primary)
             }
             if (canEditSchedule) {
                 MSButton("일정 수정", { appState.sheet = Sheet.Edit(t) }, Modifier.weight(1f))

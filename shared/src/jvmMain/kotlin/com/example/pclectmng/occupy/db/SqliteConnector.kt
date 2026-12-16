@@ -169,7 +169,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
                 // user_version 은 다른 프로그램이 만든 SQLite 파일도 대개 0 이다.
                 // 아무것도 없는 파일일 때만 새 DB 로 보고, 그렇지 않으면 남의 파일에 테이블을 만들지 않도록 열기를 거부한다.
                 val objects = query("SELECT count(*) FROM sqlite_master") { it.getInt(1) }.single()
-                check(objects == 0) { "강의실 사용관리 파일이 아닙니다. 다른 프로그램이 만든 SQLite 파일입니다." }
+                check(objects == 0) { "이 데이터베이스는 다른 프로그램이 생성했습니다." }
                 transaction { runScript(SCHEMA_RESOURCE) }
             }
             // 이전 버전 DB 는 /db/migrate_<다음 버전>.sql 을 차례로 실행해 올린다. 각 스크립트가 user_version 을 올린다.
@@ -178,10 +178,10 @@ class SqliteConnector private constructor(private val connection: Connection, fi
                 transaction {
                     for (next in version + 1..SCHEMA_VERSION) runScript("/db/migrate_$next.sql")
                     val broken = query("PRAGMA foreign_key_check") { it.getString("table") }.distinct()
-                    check(broken.isEmpty()) { "DB 를 새 버전으로 올린 뒤 외래 키가 맞지 않습니다: $broken" }
+                    check(broken.isEmpty()) { "데이터베이스 업데이트 후 FOREIGN KEY 불일치" }
                 }
             }
-            else -> error("지원하지 않는 DB 스키마 버전입니다: $version (앱: $SCHEMA_VERSION)")
+            else -> error("지원되지 않는 데이터베이스 스키마 버전입니다.")
         }
     }
 
