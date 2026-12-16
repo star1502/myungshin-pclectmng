@@ -7,8 +7,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import com.example.pclectmng.occupy.service.SaveResult
@@ -19,12 +21,13 @@ import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.db.entity.SemesterId
+import com.example.pclectmng.occupy.ui.common.NavUnit
+import com.example.pclectmng.occupy.ui.common.mondayOfWeek
 import com.example.pclectmng.occupy.ui.common.nowTime
 import com.example.pclectmng.occupy.ui.common.semesterOf
 import com.example.pclectmng.occupy.ui.common.today
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import java.nio.file.Files
 import java.nio.file.Path
@@ -61,6 +64,12 @@ class AppState(val db: OccupyService, val file: Path) {
     var view by mutableStateOf(View.Week)
     var roomId by mutableStateOf<ClassroomId?>(null)
 
+    /** 창 폭 720–959 에서 강의실 시간표가 하루 보기인지. 창 크기에 따라 MainWindow 가 맞춘다. */
+    var compact by mutableStateOf(false)
+
+    /** 툴바 달력 버튼으로 여는 미니 달력 팝업 (Ctrl+G) */
+    var datePicker by mutableStateOf(false)
+
     /** 사이드바에서 고른 학기. 날짜를 옮겨 다른 학기 기간에 들어가면 그 학기로 따라 바뀐다. */
     var semesterId by mutableStateOf<SemesterId?>(null)
 
@@ -93,6 +102,37 @@ class AppState(val db: OccupyService, val file: Path) {
     fun selectSemester(s: SemesterDTO) {
         day = if (today() in s.regularStartDate..s.vacationEndDate) today() else s.regularStartDate
         semesterId = s.id
+    }
+
+    /** 날짜 이동 단위: 주 보기는 주(큰 단위 달), 하루 보기는 하루(큰 단위 주) */
+    val navUnit: NavUnit
+        get() = when {
+            view == View.Week && compact -> NavUnit.Day
+            else -> NavUnit.Week
+        }
+
+    /** ‹ › 는 화면 단위 하나, « » ([big]) 는 한 단계 큰 단위만큼 옮긴다. */
+    fun step(forward: Boolean, big: Boolean = false) {
+        val n = if (forward) 1 else -1
+        day = when (navUnit) {
+            NavUnit.Day -> day.plus(n * if (big) 7 else 1, DateTimeUnit.DAY)
+            NavUnit.Week -> if (big) day.plus(n, DateTimeUnit.MONTH) else day.plus(7 * n, DateTimeUnit.DAY)
+        }
+    }
+
+    /** 미니 달력에 파란 띠로 보여 줄 ‘지금 보고 있는 범위’: 주 보기는 월–토, 하루 보기·전체 현황은 그 날 */
+    val viewRange: ClosedRange<LocalDate>?
+        get() = when {
+            view == View.Week && !compact -> day.mondayOfWeek().let { it..it.plus(5, DateTimeUnit.DAY) }
+            view == View.Week || view == View.Overview -> day..day
+            else -> null
+        }
+
+    /** 미니 달력에서 날짜를 골랐을 때: 시간표·전체 현황이면 그 날짜로, 다른 화면이면 그 주의 강의실 시간표로 */
+    fun jumpTo(date: LocalDate) {
+        day = date
+        datePicker = false
+        if (view != View.Week && view != View.Overview) go(View.Week)
     }
 
     fun go(to: View, room: ClassroomId? = roomId) {
@@ -144,15 +184,20 @@ class AppState(val db: OccupyService, val file: Path) {
     fun onKey(e: KeyEvent, wide: Boolean): Boolean {
         if (e.type != KeyEventType.KeyDown) return false
         val ctrl = e.isCtrlPressed || e.isMetaPressed
+        val onTimetable = sheet == null && (view == View.Week || view == View.Overview)
         when {
+            e.key == Key.Escape && datePicker -> datePicker = false
             e.key == Key.Escape && sheet != null -> sheet = null
             e.key == Key.Escape && peek != null -> peek = null
             ctrl && e.key == Key.N -> sheet = Sheet.NewBooking
             ctrl && e.key == Key.P -> sheet = Sheet.Export
             ctrl && e.key == Key.Backslash -> toggleSidebar(wide)
             ctrl && e.key == Key.F -> go(View.List)
-            sheet == null && view == View.Week && e.key == Key.DirectionLeft -> day = day.minus(7, DateTimeUnit.DAY)
-            sheet == null && view == View.Week && e.key == Key.DirectionRight -> day = day.plus(7, DateTimeUnit.DAY)
+            ctrl && e.key == Key.G && onTimetable -> datePicker = true
+            ctrl || e.isAltPressed -> return false
+            onTimetable && e.key == Key.DirectionLeft -> step(forward = false, big = e.isShiftPressed)
+            onTimetable && e.key == Key.DirectionRight -> step(forward = true, big = e.isShiftPressed)
+            onTimetable && e.key == Key.T && !e.isShiftPressed -> day = today()
             else -> return false
         }
         return true

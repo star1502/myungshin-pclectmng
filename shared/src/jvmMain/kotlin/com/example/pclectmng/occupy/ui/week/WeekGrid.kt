@@ -41,15 +41,12 @@ import androidx.compose.ui.unit.sp
 import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
 import com.example.pclectmng.occupy.ui.PeekTarget
-import com.example.pclectmng.occupy.ui.common.BtnSize
-import com.example.pclectmng.occupy.ui.common.CrButton
 import com.example.pclectmng.occupy.ui.common.CrDivider
 import com.example.pclectmng.occupy.ui.common.CrTag
 import com.example.pclectmng.occupy.ui.common.CrType
 import com.example.pclectmng.occupy.ui.common.GridHour
 import com.example.pclectmng.occupy.ui.common.Kind
 import com.example.pclectmng.occupy.ui.common.LocalPalette
-import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.NowPill
 import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.ui.common.dayName
@@ -65,15 +62,6 @@ import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.ui.common.today
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
-
-@Composable
-fun WeekNav(onPrev: () -> Unit, onToday: () -> Unit, onNext: () -> Unit, prevLabel: String = "이전", nextLabel: String = "다음") {
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        CrButton(null, onPrev, size = BtnSize.Sm, icon = Lucide.chevronLeft, tooltip = prevLabel)
-        CrButton("오늘", onToday, size = BtnSize.Sm)
-        CrButton(null, onNext, size = BtnSize.Sm, icon = Lucide.chevronRight, tooltip = nextLabel)
-    }
-}
 
 /** 사용 유형 범례. [onToggle] 이 있으면 누를 때 그 유형을 숨기거나 다시 보여 준다(범례·필터). */
 @Composable

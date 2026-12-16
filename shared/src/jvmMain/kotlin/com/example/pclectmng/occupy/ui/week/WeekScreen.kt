@@ -4,8 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import com.example.pclectmng.occupy.ui.TimetableNav
 import com.example.pclectmng.occupy.ui.common.kindTile
 import com.example.pclectmng.occupy.ui.common.tilePaddingStart
 import com.example.pclectmng.occupy.ui.common.tileText
@@ -56,11 +58,9 @@ import com.example.pclectmng.occupy.ui.common.short
 import com.example.pclectmng.occupy.ui.common.termLabel
 import com.example.pclectmng.occupy.ui.common.timeRange
 import com.example.pclectmng.occupy.ui.common.tnum
-import com.example.pclectmng.occupy.ui.common.today
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 
 /** 강의실 주간 시간표 (창이 좁으면 하루 보기) */
@@ -87,37 +87,33 @@ fun WeekScreen(s: AppState, rooms: List<ClassroomDTO>, compact: Boolean) {
     val days = (0 until if (hasSunday) 7 else 6).map { monday.plus(it, DateTimeUnit.DAY) }
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
-        // 머리: 제목 · 주 이동 · 범례
-        Row(
+        // 머리: 제목 · 날짜 이동 · 보고 있는 범위 · 범례
+        // 창이 좁거나 사이드 피크가 열려 자리가 모자라면 범례가 다음 줄로 내려간다 (cr-toolbar 의 flex-wrap)
+        FlowRow(
             Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Column {
                 Txt(room.name, CrType.title1, maxLines = 1)
-                Txt("${room.capacity}석 · 프로그램 ${data.programCount}개", CrType.caption, c.textSecondary)
+                Txt("${room.capacity}석 · 프로그램 ${data.programCount}개", CrType.caption, c.textSecondary, maxLines = 1)
             }
-            WeekNav(
-                onPrev = { s.day = s.day.minus(if (compact) 1 else 7, DateTimeUnit.DAY) },
-                onToday = { s.day = today() },
-                onNext = { s.day = s.day.plus(if (compact) 1 else 7, DateTimeUnit.DAY) },
-                prevLabel = if (compact) "이전 날" else "이전 주 (←)",
-                nextLabel = if (compact) "다음 날" else "다음 주 (→)",
-            )
+            Spacer(Modifier.width(4.dp))
+            TimetableNav(s)
             if (!compact) {
                 Column {
-                    Txt("${days.first().short()} – ${days.last().day}일", CrType.title3.tnum())
-                    Txt(termLabel(data.semesters, days), CrType.caption, c.textSecondary)
+                    Txt("${days.first().short()} – ${days.last().day}일", CrType.title3.tnum(), maxLines = 1)
+                    Txt(termLabel(data.semesters, days), CrType.caption, c.textSecondary, maxLines = 1)
                 }
-                Spacer(Modifier.weight(1f))
-                Legend(hidden) { k -> hidden = if (k in hidden) hidden - k else hidden + k }
             }
+            Spacer(Modifier.weight(1f))
+            if (!compact) Legend(hidden) { k -> hidden = if (k in hidden) hidden - k else hidden + k }
         }
         CrDivider(color = c.line)
-        if (compact) {
-            DayList(s, days, visible, data.ignored)
-        } else {
-            WeekGrid(
+        when {
+            compact -> DayList(s, days, visible, data.ignored)
+            else -> WeekGrid(
                 days = days,
                 occurrences = visible,
                 ignored = data.ignored,
