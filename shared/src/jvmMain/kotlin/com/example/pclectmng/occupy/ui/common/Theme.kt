@@ -11,8 +11,12 @@ import androidx.compose.ui.unit.sp
 /**
  * 디자인 시스템 "강의실 사용관리"의 tokens.css 를 옮긴 값.
  * 화면용([ScreenPalette])과 흑백 인쇄용([PrintPalette]) 두 벌이 있고, 인쇄용은 내보내기에서만 쓴다.
+ *
+ * [boxedTiles] 가 false 면 사용 유형 타일(시간표 블록·태그)을 Apple 캘린더처럼 그린다: 테두리 없이 유형 바탕 + 왼쪽 3dp 세로 막대.
+ * 흑백 인쇄는 종이에서 막대보다 상자가 잘 구분돼서 예전처럼 1dp 테두리 상자로 그린다.
  */
 data class CrPalette(
+    val boxedTiles: Boolean,
     val surface: Color,
     val surfaceWindow: Color,
     val surfaceRowAlt: Color,
@@ -46,18 +50,28 @@ data class CrPalette(
     val catRegularBg: Color,
     val catRegularFg: Color,
     val catRegularLine: Color,
+    /** 고른 블록을 꽉 채우는 진한 색 (흰 글자) */
+    val catRegularStrong: Color,
     val catExamBg: Color,
     val catExamFg: Color,
     val catExamLine: Color,
+    /** 고른 블록을 꽉 채우는 진한 색 (흰 글자) */
+    val catExamStrong: Color,
     val catRentalBg: Color,
     val catRentalFg: Color,
     val catRentalLine: Color,
+    /** 고른 블록을 꽉 채우는 진한 색 (흰 글자) */
+    val catRentalStrong: Color,
     val catReservedBg: Color,
     val catReservedFg: Color,
     val catReservedLine: Color,
+    /** 고른 블록을 꽉 채우는 진한 색 (흰 글자) */
+    val catReservedStrong: Color,
     val catBlockBg: Color,
     val catBlockFg: Color,
     val catBlockLine: Color,
+    /** 고른 블록을 꽉 채우는 진한 색 (흰 글자) */
+    val catBlockStrong: Color,
     val conflictLine: Color,
     val gridLineHour: Color,
     val gridLineHalf: Color,
@@ -66,6 +80,7 @@ data class CrPalette(
 )
 
 val ScreenPalette = CrPalette(
+    boxedTiles = false,
     surface = Color(0xFFFFFFFF),
     surfaceWindow = Color(0xFFEEF0F2),
     surfaceRowAlt = Color(0xFFF3F4F6),
@@ -99,18 +114,23 @@ val ScreenPalette = CrPalette(
     catRegularBg = Color(0xFFF2F2F2),
     catRegularFg = Color(0xFFFA7D00),
     catRegularLine = Color(0xFFFA7D00),
+    catRegularStrong = Color(0xFFB35400),
     catExamBg = Color(0xFFC6EFCE),
     catExamFg = Color(0xFF006100),
     catExamLine = Color(0xFF006100),
+    catExamStrong = Color(0xFF006100),
     catRentalBg = Color(0xFFFFEB9C),
     catRentalFg = Color(0xFF9C5700),
     catRentalLine = Color(0xFF9C5700),
+    catRentalStrong = Color(0xFF9C5700),
     catReservedBg = Color(0xFFDDEBF7),
     catReservedFg = Color(0xFF1F4E78),
     catReservedLine = Color(0xFF1F4E78),
+    catReservedStrong = Color(0xFF1F4E78),
     catBlockBg = Color(0xFFFFC7CE),
     catBlockFg = Color(0xFF9C0006),
     catBlockLine = Color(0xFF9C0006),
+    catBlockStrong = Color(0xFF9C0006),
     conflictLine = Color(0xFF1D1E20),
     gridLineHour = Color(0xFFD9D9D6),
     gridLineHalf = Color(0xFFECEEF0),
@@ -119,6 +139,7 @@ val ScreenPalette = CrPalette(
 )
 
 val PrintPalette = ScreenPalette.copy(
+    boxedTiles = true,
     lineStrong = Color.Black,
     text = Color.Black,
     textSecondary = Color(0xFF333333),
@@ -132,18 +153,23 @@ val PrintPalette = ScreenPalette.copy(
     catRegularBg = Color.White,
     catRegularFg = Color.Black,
     catRegularLine = Color.Black,
+    catRegularStrong = Color.Black,
     catExamBg = Color(0xFFD9D9D9),
     catExamFg = Color.Black,
     catExamLine = Color.Black,
+    catExamStrong = Color.Black,
     catRentalBg = Color(0xFFBFBFBF),
     catRentalFg = Color.Black,
     catRentalLine = Color.Black,
+    catRentalStrong = Color.Black,
     catReservedBg = Color(0xFF6E6E6E),
     catReservedFg = Color.White,
     catReservedLine = Color.Black,
+    catReservedStrong = Color.Black,
     catBlockBg = Color.Black,
     catBlockFg = Color.White,
     catBlockLine = Color.Black,
+    catBlockStrong = Color.Black,
     conflictLine = Color.Black,
     gridLineHour = Color(0xFF9E9E9E),
     gridLineHalf = Color(0xFFD0D0D0),

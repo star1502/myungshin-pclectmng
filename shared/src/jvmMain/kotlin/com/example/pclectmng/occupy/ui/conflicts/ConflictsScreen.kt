@@ -61,6 +61,8 @@ import com.example.pclectmng.occupy.ui.common.Tone
 import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.ui.common.interactive
 import com.example.pclectmng.occupy.ui.common.kindOf
+import com.example.pclectmng.occupy.ui.common.kindTile
+import com.example.pclectmng.occupy.ui.common.tilePaddingStart
 import com.example.pclectmng.occupy.ui.common.label
 import com.example.pclectmng.occupy.ui.common.of
 import com.example.pclectmng.occupy.ui.common.period
@@ -271,7 +273,7 @@ private fun Timeline(cf: ConflictDTO, ua: RoomUsageDTO, ub: RoomUsageDTO, overla
                 val k = c.of(kindOf(u.usageType, u.isPending))
                 Box(
                     Modifier.offset(x = x(st), y = 26.dp + 26.dp * i).size(x(et) - x(st), 22.dp)
-                        .background(k.bg, RoundedCornerShape(4.dp)).border(1.dp, k.line, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp),
+                        .kindTile(k).padding(start = tilePaddingStart(), end = 6.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) { Txt("${u.usageName}  ${timeRange(st, et)}", CrType.blockTitle.tnum(), k.fg, maxLines = 1) }
             }

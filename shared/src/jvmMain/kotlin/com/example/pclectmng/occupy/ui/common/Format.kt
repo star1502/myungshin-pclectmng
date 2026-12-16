@@ -149,14 +149,20 @@ fun kindOf(type: UsageType, pending: Boolean): Kind = when {
     else -> Kind.Block
 }
 
-data class KindColors(val bg: androidx.compose.ui.graphics.Color, val fg: androidx.compose.ui.graphics.Color, val line: androidx.compose.ui.graphics.Color)
+/** 유형 바탕·글자(= 세로 막대)·인쇄 테두리·고를 때 채우는 진한 색 */
+data class KindColors(
+    val bg: androidx.compose.ui.graphics.Color,
+    val fg: androidx.compose.ui.graphics.Color,
+    val line: androidx.compose.ui.graphics.Color,
+    val strong: androidx.compose.ui.graphics.Color,
+)
 
 fun CrPalette.of(kind: Kind): KindColors = when (kind) {
-    Kind.Regular -> KindColors(catRegularBg, catRegularFg, catRegularLine)
-    Kind.Exam -> KindColors(catExamBg, catExamFg, catExamLine)
-    Kind.NonRegular, Kind.External -> KindColors(catRentalBg, catRentalFg, catRentalLine)
-    Kind.Reserved -> KindColors(catReservedBg, catReservedFg, catReservedLine)
-    Kind.Block -> KindColors(catBlockBg, catBlockFg, catBlockLine)
+    Kind.Regular -> KindColors(catRegularBg, catRegularFg, catRegularLine, catRegularStrong)
+    Kind.Exam -> KindColors(catExamBg, catExamFg, catExamLine, catExamStrong)
+    Kind.NonRegular, Kind.External -> KindColors(catRentalBg, catRentalFg, catRentalLine, catRentalStrong)
+    Kind.Reserved -> KindColors(catReservedBg, catReservedFg, catReservedLine, catReservedStrong)
+    Kind.Block -> KindColors(catBlockBg, catBlockFg, catBlockLine, catBlockStrong)
 }
 
 // 조사 — 받침에 따라 이/가, 을/를, 로/으로를 고른다
