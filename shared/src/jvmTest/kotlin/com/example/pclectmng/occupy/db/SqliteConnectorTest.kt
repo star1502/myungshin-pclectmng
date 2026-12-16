@@ -132,11 +132,67 @@ class SqliteConnectorTest {
         assertEquals(t("09:00"), moved.startTime)
         assertTrue(db.weekEffectiveOccupancies(room301.id, d("2026-04-29")).none { it.dayOfWeek == DayOfWeek.WEDNESDAY })
 
-        // 같은 날짜에 예외를 두 번 넣을 수 없다 / 사용 날짜가 아닌 날은 바꿀 수 없다
-        assertFailsWith<IllegalArgumentException> { db.cancelOccurrence(wed.id, d("2026-04-22")) }
+        // 사용 날짜가 아닌 날은 바꿀 수 없다
         assertFailsWith<IllegalArgumentException> {
             db.editOccupancy(wed.id, EditScope.Only(d("2026-04-23")), ScheduleChange(startTime = t("10:00")))
         }
+    }
+
+    @Test
+    fun oneDayEditReplacesTheExceptionAlreadyOnThatDate() {
+        val usageId = createDbClass()
+        val wed = db.occupanciesOf(usageId).single { it.dayOfWeek == DayOfWeek.WEDNESDAY }
+        fun on(room: ClassroomEntity, date: String) = db.effectiveOccupancies(room.id, d(date), d(date)).filter { it.occupancyId == wed.id }
+
+        // 302호로 옮긴 날의 시간을 다시 바꾸면 새 변경이 대신한다: 값은 규칙 기준이라 강의실은 301호로 돌아온다
+        db.editOccupancy(wed.id, EditScope.Only(d("2026-04-22")), ScheduleChange(classroomId = room302.id))
+        db.editOccupancy(wed.id, EditScope.Only(d("2026-04-22")), ScheduleChange(startTime = t("10:00")))
+        assertEquals(emptyList(), on(room302, "2026-04-22"))
+        assertEquals(t("10:00") to t("12:00"), on(room301, "2026-04-22").single().let { it.startTime to it.endTime })
+
+        // 바뀐 날을 취소하면 취소가 대신한다
+        db.cancelOccurrence(wed.id, d("2026-04-22"))
+        assertEquals(emptyList(), on(room301, "2026-04-22"))
+        assertEquals(listOf(ExceptionType.CANCEL), db.exceptionsOf(wed.id).map { it.type })
+
+        // 되돌리면 규칙대로. 예외가 없는 날을 되돌려도 그대로다
+        db.restoreOccurrence(wed.id, d("2026-04-22"))
+        db.restoreOccurrence(wed.id, d("2026-04-29"))
+        assertEquals(emptyList(), db.exceptionsOf(wed.id))
+        assertEquals(t("09:00"), on(room301, "2026-04-22").single().startTime)
+    }
+
+    @Test
+    fun oneDayEditCarvesItsDateOutOfAPeriodException() {
+        val usageId = createDbClass()
+        val mon = db.occupanciesOf(usageId).single { it.dayOfWeek == DayOfWeek.MONDAY }
+        fun on(room: ClassroomEntity, date: String) = db.effectiveOccupancies(room.id, d(date), d(date)).filter { it.occupancyId == mon.id }
+        // 4/27 ~ 5/11 세 번의 월요일을 302호로
+        db.addException(RoomOccupancyDeltaEntity.modify(mon.id, d("2026-04-27"), d("2026-05-11"), newClassroomId = room302.id))
+
+        // 가운데 5/4 만 취소: 앞뒤 날짜의 변경은 남는다
+        db.cancelOccurrence(mon.id, d("2026-05-04"))
+        assertEquals(
+            listOf(
+                Triple(ExceptionType.MODIFY, d("2026-04-27"), d("2026-05-03")),
+                Triple(ExceptionType.CANCEL, d("2026-05-04"), d("2026-05-04")),
+                Triple(ExceptionType.MODIFY, d("2026-05-05"), d("2026-05-11")),
+            ),
+            db.exceptionsOf(mon.id).map { Triple(it.type, it.startDate, it.endDate) },
+        )
+        assertEquals(1, on(room302, "2026-04-27").size)
+        assertEquals(emptyList(), on(room302, "2026-05-04") + on(room301, "2026-05-04"))
+        assertEquals(1, on(room302, "2026-05-11").size)
+
+        // 기간의 첫날·끝날을 되돌리면 기간이 그만큼 줄어든다
+        db.restoreOccurrence(mon.id, d("2026-04-27"))
+        db.restoreOccurrence(mon.id, d("2026-05-11"))
+        assertEquals(
+            listOf(d("2026-04-28") to d("2026-05-03"), d("2026-05-04") to d("2026-05-04"), d("2026-05-05") to d("2026-05-10")),
+            db.exceptionsOf(mon.id).map { it.startDate to it.endDate },
+        )
+        assertEquals(1, on(room301, "2026-04-27").size)
+        assertEquals(1, on(room301, "2026-05-11").size)
     }
 
     @Test

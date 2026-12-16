@@ -73,9 +73,13 @@ import com.example.pclectmng.occupy.ui.common.short
 import com.example.pclectmng.occupy.ui.common.timeRange
 import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.ui.common.withRo
+import kotlinx.datetime.LocalTime
 
 /** 일정 쌍 하나의 중복 (여러 날짜에 걸칠 수 있다) */
 private class Pair2(val ids: Pair<RoomOccupancyId, RoomOccupancyId>, val dates: List<ConflictDTO>)
+
+/** 겹친 두 일정 중 한쪽. [start]·[end] 는 겹친 날짜의 실제 시간 — 그 날짜에 변경이 걸려 있으면 규칙의 시간과 다르다. */
+private class Side(val rule: RoomOccupancyDTO, val usage: RoomUsageDTO, val start: LocalTime, val end: LocalTime)
 
 /** 중복 — 처리할 것 · 무시한 것 */
 @Composable
@@ -196,7 +200,9 @@ private fun OpenDetail(s: AppState, rooms: List<ClassroomDTO>, p: Pair2, a: Room
         }
         Timeline(first, ua, ub, overlapMinutes)
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            listOf(Triple(a, ua, first.occupancyId1), Triple(b, ub, first.occupancyId2)).forEach { (rule, u, occId) ->
+            listOf(Side(a, ua, first.startTime1, first.endTime1), Side(b, ub, first.startTime2, first.endTime2)).forEach { side ->
+                val rule = side.rule
+                val u = side.usage
                 CrPanel(Modifier.weight(1f)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         CrTag(kindOf(u.usageType, u.isPending))
@@ -212,12 +218,18 @@ private fun OpenDetail(s: AppState, rooms: List<ClassroomDTO>, p: Pair2, a: Room
                         DlRow("인원", "${u.headcount}명")
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CrButton("이 날짜만 취소", {
-                                s.write("${date.label()} ‘${u.usageName}’ 사용이 취소됐어요") { cancelOccurrence(occId, date) }
+                                s.write("${date.label()} ‘${u.usageName}’ 사용이 취소됐어요") { cancelOccurrence(rule.id, date) }
                             }, size = BtnSize.Sm)
                             free.firstOrNull()?.let { r ->
                                 CrButton("이 날짜만 ${withRo(r.name)} 옮기기", {
                                     s.save("${date.label()} ‘${u.usageName}’ 사용이 ${withRo(r.name)} 옮겨졌어요") {
-                                        editOccupancy(occId, EditScope.Only(date), ScheduleChange(classroomId = r.id))
+                                        // 하루치 변경은 그 날짜의 기존 변경을 대신하므로, 이미 바뀌어 있던 시간은 함께 넘겨 지킨다
+                                        val change = ScheduleChange(
+                                            classroomId = r.id,
+                                            startTime = side.start.takeIf { it != rule.startTime },
+                                            endTime = side.end.takeIf { it != rule.endTime },
+                                        )
+                                        editOccupancy(rule.id, EditScope.Only(date), change)
                                     }
                                 }, size = BtnSize.Sm)
                             }
