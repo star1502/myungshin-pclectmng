@@ -49,7 +49,7 @@ internal fun DetailFooter(dirty: Int, onRevert: () -> Unit, onSave: () -> Unit, 
         lead()
         Spacer(Modifier.weight(1f))
         if (dirty > 0) {
-            HelpText("저장하지 않은 변경 ${dirty}개", c.warningText, Lucide.circleAlert)
+            HelpText("저장하지 않은 변경 ${dirty}개가 있습니다.", c.warningText, Lucide.circleAlert)
             MSButton("되돌리기", onRevert)
         }
         MSButton(saveLabel, onSave, kind = Btn.Primary, enabled = canSave)

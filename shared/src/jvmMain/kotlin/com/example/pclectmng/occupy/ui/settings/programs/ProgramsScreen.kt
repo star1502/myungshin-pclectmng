@@ -42,6 +42,7 @@ import com.example.pclectmng.occupy.ui.common.input
 import com.example.pclectmng.occupy.ui.common.quoted
 import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.ui.common.withRo
+import com.example.pclectmng.occupy.ui.onUnique
 import com.example.pclectmng.occupy.ui.settings.Cell
 import com.example.pclectmng.occupy.ui.settings.HeadRow
 import com.example.pclectmng.occupy.ui.settings.ListRow
@@ -128,8 +129,8 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 MSInput(rename, { rename = it }, Modifier.weight(1f))
-                                MSButton("이름 바꾸기", { appState.write("프로그램 이름이 ‘${rename.trim()}’${withRo(rename.trim()).removePrefix(rename.trim())} 바뀌었어요") { renameProgram(p.id, rename.trim()) } }, enabled = rename.isNotBlank() && rename.trim() != p.name)
-                                MSButton("지우기", { appState.write("프로그램 ${quoted(p.name, "이", "가")} 지워졌어요") { deleteProgram(p.id) }?.let { selected = null } }, kind = Btn.DangerWeak, enabled = ins.isEmpty() && needed.isEmpty())
+                                MSButton("이름 바꾸기", { appState.write("프로그램 이름이 ‘${rename.trim()}’${withRo(rename.trim()).removePrefix(rename.trim())} 변경됨", onError = onUnique("같은 이름의 프로그램이 이미 존재합니다.")) { renameProgram(p.id, rename.trim()) } }, enabled = rename.isNotBlank() && rename.trim() != p.name)
+                                MSButton("지우기", { appState.write("프로그램 ${quoted(p.name, "이", "가")} 삭제됨") { deleteProgram(p.id) }?.let { selected = null } }, kind = Btn.DangerWeak, enabled = ins.isEmpty() && needed.isEmpty())
                             }
                             if (ins.isNotEmpty() || needed.isNotEmpty()) {
                                 Txt("이 프로그램을 설치한 강의실이나 필요로 하는 사용이 있어서 지우기가 막혀 있어요.", MSType.caption, c.textSecondary)
@@ -145,7 +146,7 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
             Spacer(Modifier.weight(1f))
             MSButton("닫기", { newName = null })
             MSButton("추가", {
-                appState.write("프로그램 ${quoted(value.trim(), "이", "가")} 추가됐어요") { insertProgram(ProgramDTO(name = value.trim())) }?.let {
+                appState.write("${quoted(value.trim(), "이", "가")} 프로그램 목록에 추가됨", onError = onUnique("같은 이름의 프로그램이 이미 존재합니다.")) { insertProgram(ProgramDTO(name = value.trim())) }?.let {
                     selected = it.id
                     newName = null
                 }

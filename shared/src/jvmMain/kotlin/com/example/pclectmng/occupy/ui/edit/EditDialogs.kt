@@ -46,12 +46,12 @@ import com.example.pclectmng.occupy.ui.common.parseTime
 import com.example.pclectmng.occupy.ui.common.ruleLabel
 import com.example.pclectmng.occupy.ui.common.short
 import com.example.pclectmng.occupy.ui.common.timeRange
-import com.example.pclectmng.occupy.ui.common.today
 import com.example.pclectmng.occupy.ui.common.withRo
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.db.entity.ClassroomId
 import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.service.SaveResult
+import com.example.pclectmng.occupy.ui.onForeignKey
 import kotlinx.datetime.LocalTime
 
 /**
@@ -114,7 +114,7 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
                         1 -> EditScope.From(date)
                         else -> EditScope.All
                     }
-                    val result = appState.save("${if (scope == 0) date.label() + " 사용이" else "일정이"} ${withRo(newLabel)} 바뀌었어요") {
+                    val result = appState.save("${if (scope == 0) date.label() + " 사용이" else "일정이"} ${withRo(newLabel)} 변경됨", onError = onForeignKey("다른 인스턴스에서 이 강의실을 삭제했으므로 이 강의실로 사용 변경할 수 없습니다.")) {
                         saveScheduleEdit(occ, editScope, st, et, roomId, alignModified, reason.ifBlank { null })
                     }
                     when {
@@ -213,8 +213,8 @@ fun OverlapReason(conflicts: List<ConflictDTO>, reason: String, onReason: (Strin
     MSBanner(Tone.Warning) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Txt(
-                "이 변경으로 일정 ${pairs}쌍이 ${days.size}회 겹침: ${days.take(3).joinToString(", ") { it.short() }}" + (if (days.size > 3) " 외 ${days.size - 3}회" else "") +
-                    ". 시간·강의실 변경 또는 사유 입력 필요.",
+                "이렇게 변경하면 일정 ${pairs}쌍이 ${days.size}회 겹치게 됩니다. ${days.take(3).joinToString(", ") { it.short() }}" + (if (days.size > 3) " 외 ${days.size - 3}회" else "") +
+                    ". 시간 또는 강의실을 변경하거나, 사유를 입력하여 중복을 무시하도록 처리하세요.",
                 MSType.table,
                 c.warningText,
             )
@@ -229,9 +229,6 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
     val usage = remember(t) { appState.db.findUsage(t.usageId) } ?: run { appState.sheet = null; return }
     val canDate = t.occupancyId != null && t.date != null
     var scope by remember { mutableStateOf(if (canDate) 0 else 1) }
-    val remaining = remember(t) {
-        usage.roomOccupancies.sumOf { o -> o.occurrenceDates().count { it >= today() } }
-    }
     MSDialog(
         title = "취소할 범위를 골라 주세요",
         subtitle = "‘${usage.usageName}’" + (t.date?.let { "의 ${it.label()} 사용이에요." } ?: "이에요."),
@@ -241,12 +238,12 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
             MSButton("닫기", { appState.sheet = null })
             if (scope == 0) {
                 MSButton("이 날짜 취소", {
-                    appState.write("${t.date!!.label()} ‘${usage.usageName}’ 사용이 취소됐어요") { cancelOccurrence(t.occupancyId!!, t.date) }
+                    appState.write("${t.date!!.label()} ‘${usage.usageName}’ 사용이 취소됨") { cancelOccurrence(t.occupancyId!!, t.date) }
                         ?.let { appState.sheet = null }
                 }, kind = Btn.DangerWeak)
             } else {
                 MSButton("사용 취소", {
-                    appState.write("‘${usage.usageName}’ 사용 1건이 취소됐어요") { cancelUsage(usage.id) }?.let {
+                    appState.write("‘${usage.usageName}’ 사용 1건이 취소됨") { cancelUsage(usage.id) }?.let {
                         appState.sheet = null
                         appState.peekWhat = null
                     }
@@ -255,9 +252,9 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
         },
     ) {
         if (canDate) {
-            MSOption(scope == 0, "${t.date.label()}만 취소", "이 날짜의 사용만 시간표에서 빠지고, 기록에는 ‘이 날짜 취소’로 남아요.", { scope = 0 })
+            MSOption(scope == 0, "${t.date.label()}만 취소", "이 날짜의 사용만 취소됩니다.", { scope = 0 })
         }
-        MSOption(scope == 1, "사용 전체 취소", "앞으로 남은 ${remaining}회가 시간표에서 빠지고, 이 사용은 ‘취소됨’으로 남아요.", { scope = 1 })
+        MSOption(scope == 1, "사용 전체 취소", "앞으로 남은 모든 사용이 삭제됩니다.", { scope = 1 })
     }
 }
 
@@ -273,7 +270,7 @@ fun BulkCancelDialog(appState: AppState, usageIds: List<RoomUsageId>) {
             Spacer(Modifier.weight(1f))
             MSButton("닫기", { appState.sheet = null })
             MSButton("${usages.size}건 사용 취소", {
-                appState.write("사용 ${usages.size}건이 취소됐어요") { usages.forEach { cancelUsage(it.id) } }?.let { appState.sheet = null }
+                appState.write("사용 ${usages.size}건이 취소됨") { usages.forEach { cancelUsage(it.id) } }?.let { appState.sheet = null }
             }, kind = Btn.Danger)
         },
     ) {

@@ -72,7 +72,7 @@ fun AboutScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                 }
                 MSButton("버전 정보 복사", {
                     Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(version), null)
-                    appState.toast = "버전 정보가 복사됐어요"
+                    appState.toast = "버전 정보가 복사됨"
                 }, icon = Lucide.copy)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -89,7 +89,7 @@ fun AboutScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                                     Txt(v, MSType.table)
                                     MSButton(null, {
                                         Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(v), null)
-                                        appState.toast = "${k}${if (k == "이메일") "이" else "가"} 복사됐어요"
+                                        appState.toast = "${if (k == "이메일") "이메일 주소" else k}가 복사됨"
                                     }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.copy, tooltip = "$k 복사")
                                 }
                             }

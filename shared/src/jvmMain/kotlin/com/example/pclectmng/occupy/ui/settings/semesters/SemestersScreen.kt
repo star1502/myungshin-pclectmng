@@ -51,6 +51,8 @@ import com.example.pclectmng.occupy.ui.common.semesterOf
 import com.example.pclectmng.occupy.ui.common.short
 import com.example.pclectmng.occupy.ui.common.termLabel
 import com.example.pclectmng.occupy.ui.common.today
+import com.example.pclectmng.occupy.ui.onForeignKey
+import com.example.pclectmng.occupy.ui.onUnique
 import com.example.pclectmng.occupy.ui.settings.DetailFooter
 import com.example.pclectmng.occupy.ui.settings.SettingsHeader
 import com.example.pclectmng.occupy.ui.settings.leftLine
@@ -74,7 +76,7 @@ fun SemestersScreen(appState: AppState) {
                 val vacationStart = regularEnd.plus(1, DateTimeUnit.DAY)
                 var n = 1
                 while (semesters.any { it.name == "새 학기 $n" }) n++
-                appState.write("학기 ‘새 학기 $n’이 추가됐어요") {
+                appState.write("학기 ‘새 학기 $n’이 추가됨", onError = onUnique("다른 인스턴스에서 동일한 학기를 추가하려고 시도하므로 학기를 추가할 수 없습니다.")) {
                     insertSemester(
                         SemesterDTO(
                             name = "새 학기 $n",
@@ -170,10 +172,10 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDeleted: () -
         DetailFooter(
             dirty = dirty,
             onRevert = { name = sem.name; f = original },
-            onSave = { candidate.getOrNull()?.let { sm -> appState.write("학기 ${quoted(sm.name, "이", "가")} 저장됐어요") { updateSemester(sm) } } },
+            onSave = { candidate.getOrNull()?.let { sm -> appState.write("학기 ${quoted(sm.name, "이", "가")} 저장됨", onError = onUnique("이미 존재하는 학기입니다.")) { updateSemester(sm) } } },
             canSave = dirty > 0 && candidate.isSuccess && invalid.isEmpty(),
         ) {
-            MSButton("학기 지우기", { appState.write("학기 ${quoted(sem.name, "이", "가")} 지워졌어요") { deleteSemester(sem.id) }?.let { onDeleted() } }, kind = Btn.DangerWeak, size = BtnSize.Sm, enabled = usageCount == 0)
+            MSButton("학기 지우기", { appState.write("학기 ${quoted(sem.name, "이", "가")} 삭제됨", onError = onForeignKey("다른 인스턴스에서 이 학기에 사용을 등록했으므로 이 학기를 삭제할 수 없습니다.")) { deleteSemester(sem.id) }?.let { onDeleted() } }, kind = Btn.DangerWeak, size = BtnSize.Sm, enabled = usageCount == 0)
             if (usageCount > 0) Txt("이 학기에는 사용이 ${usageCount}건 있어서 학기 지우기가 막혀 있어요", MSType.caption, c.textSecondary)
         }
     }
@@ -226,16 +228,17 @@ private fun SemesterChecks(sm: SemesterDTO) {
     val se = sm.seasonalEndDate
     val inside = ss >= vs && se <= ve
     val gap = sm.regularEndDate.daysUntil(vs) - 1
-    val checks = buildList {
-        add((vs > sm.regularEndDate) to if (vs > sm.regularEndDate) "정규학기와 방학 겹침 없음" else "정규학기와 방학이 겹침. 방학 시작일은 정규학기 종료일 이후여야 함.")
-        add(inside to if (inside) "계절학기가 방학 안에 있음" else "계절학기가 방학 밖으로 나감. 계절학기 기간을 방학 안으로 조정 필요.")
-        if (gap > 0) add(false to "정규학기 끝(${sm.regularEndDate.short()})과 방학 시작(${vs.short()}) 사이에 어느 기간에도 속하지 않는 날 ${gap}일 있음")
+    // 맞는 점검은 따로 알리지 않고, 어긋난 것만 보여 준다
+    val warnings = buildList {
+        if (vs <= sm.regularEndDate) add("정규학기와 방학이 겹침. 방학 시작일은 정규학기 종료일 이후여야 함.")
+        if (!inside) add("계절학기가 방학 밖으로 나감. 계절학기 기간을 방학 안으로 조정 필요.")
+        if (gap > 0) add("정규학기 끝(${sm.regularEndDate.short()})과 방학 시작(${vs.short()}) 사이에 어느 기간에도 속하지 않는 날 ${gap}일 있음")
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        checks.forEach { (ok, text) ->
+        warnings.forEach { text ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Ic(if (ok) Lucide.check else Lucide.triangleAlert, if (ok) c.text else c.warningStrong, Modifier.padding(top = 2.dp), 14.dp)
-                Txt(text, MSType.table, if (ok) c.text else c.warningText)
+                Ic(Lucide.triangleAlert, c.warningStrong, Modifier.padding(top = 2.dp), 14.dp)
+                Txt(text, MSType.table, c.warningText)
             }
         }
     }

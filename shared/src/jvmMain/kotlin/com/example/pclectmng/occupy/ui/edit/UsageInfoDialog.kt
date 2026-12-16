@@ -38,6 +38,8 @@ import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.Tone
 import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.ui.common.period
+import com.example.pclectmng.occupy.ui.common.withJosa
+import com.example.pclectmng.occupy.ui.onForeignKey
 
 private class UsageInfoData(
     val usage: RoomUsageDTO,
@@ -87,10 +89,10 @@ fun UsageInfoDialog(appState: AppState, usageId: RoomUsageId, rooms: List<Classr
     val unchanged = updated == u && required == d.required
     val programName = d.programs.associate { it.id to it.name }
     val notes = buildList {
-        d.rooms.filter { people > it.capacity }.forEach { add("사용 인원이 ${it.name} 정원 ${it.capacity}석보다 ${people - it.capacity}명 많음.") }
+        d.rooms.filter { people > it.capacity }.forEach { add("사용 인원이 ${it.name} 정원 (${it.capacity})명을 초과합니다.") }
         d.rooms.forEach { r ->
             required.filter { pid -> r.programs.none { it.id == pid } }.forEach { pid ->
-                add("${r.name}에 ${programName[pid].orEmpty()} 없음.")
+                add("${r.name}에는 ${withJosa(programName[pid].orEmpty(), "이", "가")} 설치되지 않았습니다.")
             }
         }
     }
@@ -108,7 +110,7 @@ fun UsageInfoDialog(appState: AppState, usageId: RoomUsageId, rooms: List<Classr
                 onClick = {
                     if (updated != null) {
                         val withPrograms = updated.copy(usingPrograms = d.programs.filter { it.id in required })
-                        appState.write("‘${updated.usageName}’ 사용 정보가 바뀌었어요") { updateUsageInfo(withPrograms) }?.let { appState.sheet = null }
+                        appState.write("‘${updated.usageName}’ 사용 정보가 변경됨", onError = onForeignKey("다른 인스턴스에서 이 프로그램을 삭제했으므로 이 프로그램을 사용한다고 사용 등록할 수 없습니다.")) { updateUsageInfo(withPrograms) }?.let { appState.sheet = null }
                     }
                 },
                 kind = Btn.Primary,

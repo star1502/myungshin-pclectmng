@@ -178,7 +178,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                         Files.write(path, renderPng { sheet(room) })
                     }
                 }.onSuccess {
-                    appState.toast = "주간표 ${pages.size}장이 저장됐어요"
+                    appState.toast = "주간 사용시간표 ${pages.size}장이 저장됨"
                     appState.sheet = null
                 }.onFailure { appState.error = "주간표 저장 안 됨. 저장할 폴더 다시 선택 필요. (${it.message})" }
             }, kind = Btn.Primary, enabled = pages.isNotEmpty())

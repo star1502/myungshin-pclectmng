@@ -73,6 +73,7 @@ import com.example.pclectmng.occupy.ui.common.short
 import com.example.pclectmng.occupy.ui.common.timeRange
 import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.ui.common.withRo
+import com.example.pclectmng.occupy.ui.onForeignKey
 import kotlinx.datetime.LocalTime
 
 /** 일정 쌍 하나의 중복 (여러 날짜에 걸칠 수 있다) */
@@ -218,11 +219,11 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                         DlRow("인원", "${u.headcount}명")
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             MSButton("이 날짜만 취소", {
-                                appState.write("${date.label()} ‘${u.usageName}’ 사용이 취소됐어요") { cancelOccurrence(rule.id, date) }
+                                appState.write("${date.label()} ‘${u.usageName}’ 사용이 취소됨") { cancelOccurrence(rule.id, date) }
                             }, size = BtnSize.Sm)
                             free.firstOrNull()?.let { r ->
                                 MSButton("이 날짜만 ${withRo(r.name)} 옮기기", {
-                                    appState.save("${date.label()} ‘${u.usageName}’ 사용이 ${withRo(r.name)} 옮겨졌어요") {
+                                    appState.save("${date.label()} ‘${u.usageName}’ 사용을 ${withRo(r.name)} 이동함", onError = onForeignKey("다른 인스턴스에서 이 강의실을 삭제했으므로 이 강의실로 사용 변경할 수 없습니다.")) {
                                         // 하루치 변경은 그 날짜의 기존 변경을 대신하므로, 이미 바뀌어 있던 시간은 함께 넘겨 지킨다
                                         val change = ScheduleChange(
                                             classroomId = r.id,
@@ -239,7 +240,7 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
             }
         }
         if (free.isNotEmpty()) {
-            MSBannerText(Tone.Info, "이 시간(${timeRange(from, to)})에는 ${free.take(3).joinToString(", ") { "${it.name}(${it.capacity}석)" }}${if (free.size > 3) " 외 ${free.size - 3}곳" else ""}이 비어 있어요. 두 사용의 인원이 모두 들어가요.")
+            MSBannerText(Tone.Info, "이 시간(${timeRange(from, to)})에는 ${free.take(3).joinToString(", ") { "${it.name}(${it.capacity}석)" }}${if (free.size > 3) " 외 ${free.size - 3}곳" else ""}이 빕니다. 두 사용의 인원을 모두 수용할 수 있습니다.")
         }
         MSPanel(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -255,7 +256,7 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     MSInput(reason, { reason = it }, Modifier.weight(1f), placeholder = "사유 (예: 기말고사 대체로 이날 자료구조 수업 없음)")
                     MSButton("무시", {
-                        appState.write("두 일정의 중복이 무시됐어요") { ignoreOverlap(SuppressDuplicateOccupancyDTO.of(p.ids.first, p.ids.second, reason.trim())) }
+                        appState.write("두 일정의 중복이 무시됨") { ignoreOverlap(SuppressDuplicateOccupancyDTO.of(p.ids.first, p.ids.second, reason.trim())) }
                             ?.let { appState.conflictPair = null }
                     }, kind = Btn.Primary, enabled = reason.isNotBlank())
                 }
@@ -298,12 +299,12 @@ private fun Timeline(cf: ConflictDTO, ua: RoomUsageDTO, ub: RoomUsageDTO, overla
 private fun IgnoredDetail(appState: AppState, ig: SuppressDuplicateOccupancyDTO, ua: RoomUsageDTO?, ub: RoomUsageDTO?) {
     val c = LocalPalette.current
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Txt("${quoted(ua?.usageName.orEmpty(), "과", "와")} ${quoted(ub?.usageName.orEmpty(), "은", "는")} 겹쳐도 그대로 둬요", MSType.title2)
+        Txt("${quoted(ua?.usageName.orEmpty(), "과", "와")} ‘${ub?.usageName.orEmpty()}’의 중복이 무시됨", MSType.title2)
         ConflictCard("무시한 사유", ignored = true) { Txt(ig.reason, MSType.body) }
         Row {
             Spacer(Modifier.weight(1f))
             MSButton("무시 풀기", {
-                appState.write("두 일정에 중복 경고가 다시 떠요") { unignoreOverlap(ig.occupancyId1, ig.occupancyId2) }?.let { appState.conflictPair = null }
+                appState.write("중복 경고 무시가 해제됨. 이제 중복 경고가 다시 표출됩니다.") { unignoreOverlap(ig.occupancyId1, ig.occupancyId2) }?.let { appState.conflictPair = null }
             })
         }
         Txt("무시를 풀면 이 두 일정은 다시 ‘처리할 중복’에 나와요.", MSType.table, c.textSecondary)
