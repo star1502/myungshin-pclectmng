@@ -8,6 +8,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.runtime.SideEffect
+import com.example.pclectmng.occupy.ui.common.DateNav
+import com.example.pclectmng.occupy.ui.common.DatePickerPopup
+import com.example.pclectmng.occupy.ui.common.MiniCalendar
 import com.example.pclectmng.occupy.ui.common.semesterParts
 import com.example.pclectmng.occupy.ui.common.semesterTitle
 import com.example.pclectmng.occupy.ui.common.today
@@ -109,6 +113,7 @@ fun MainWindow(s: AppState, onOpen: (Path) -> Unit) {
         val wide = maxWidth >= 1280.dp
         val compact = maxWidth < 960.dp
         val pinned = wide && !s.sidebarCollapsed
+        SideEffect { s.compact = compact }
         Row(Modifier.fillMaxSize()) {
             if (pinned) Sidebar(s, rooms, conflicts, onOpen) { s.toggleSidebar(true) }
             Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -217,8 +222,8 @@ private fun TopBar(s: AppState, rooms: List<ClassroomDTO>, showMenu: Boolean, on
 // ---------------------------------------------------------------------------
 
 /**
- * 사이드바 — 위에서 아래로: 학기 선택과 사이드바 접기 → 검색 → 보기 · 강의실 시간표 · 설정 → 열린 파일.
- * 가운데 목록만 스크롤되고, 파일 칸은 아래에 고정된다.
+ * 사이드바 — 위에서 아래로: 학기 선택과 사이드바 접기 → 검색 → 보기 · 강의실 시간표 · 설정 → 미니 달력 → 열린 파일.
+ * 가운데 목록만 스크롤되고, 미니 달력과 파일 칸은 아래에 고정된다. 창 높이가 680 보다 낮으면 미니 달력을 숨긴다.
  */
 @Composable
 private fun Sidebar(s: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>, onOpen: (Path) -> Unit, onCollapse: () -> Unit) {
@@ -226,11 +231,12 @@ private fun Sidebar(s: AppState, rooms: List<ClassroomDTO>, conflicts: List<Conf
     val pairs = conflicts.map { it.occupancyId1 to it.occupancyId2 }.distinct().size
     val roomPairs = conflicts.groupBy { it.classroomId }.mapValues { (_, list) -> list.map { it.occupancyId1 to it.occupancyId2 }.distinct().size }
     var folded by remember { mutableStateOf(setOf<Campus>()) }
-    Box(
+    BoxWithConstraints(
         Modifier.width(SidebarWidth).fillMaxHeight().background(c.surfaceWindow)
             .drawBehind { drawLine(c.line, Offset(size.width - 0.5f, 0f), Offset(size.width - 0.5f, size.height), 1f) }
             .clickable(remember { MutableInteractionSource() }, null) {},
     ) {
+        val short = maxHeight < 680.dp
         Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 SemesterButton(s, Modifier.weight(1f))
@@ -270,13 +276,14 @@ private fun Sidebar(s: AppState, rooms: List<ClassroomDTO>, conflicts: List<Conf
                 NavItem("학기", Lucide.calendarRange, s.view == View.Semesters, { s.go(View.Semesters) })
                 NavItem("프로그램 정보", Lucide.info, s.view == View.About, { s.go(View.About) })
             }
-            // 아래 고정: 열린 파일. 목록이 더 내려갈 수 있으면 위에 1px 구분선
+            // 아래 고정: 미니 달력 → 열린 파일. 목록이 더 내려갈 수 있으면 위에 1px 구분선
             Column(
                 Modifier.fillMaxWidth().drawBehind {
                     if (scroll.canScrollForward) drawLine(c.line, Offset(-8.dp.toPx(), 0f), Offset(size.width + 8.dp.toPx(), 0f), 1f)
                 },
                 verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
+                if (!short) MiniCalendar(s.day, s.viewRange, { s.jumpTo(it) })
                 FileButton(s, onOpen)
             }
         }
@@ -381,6 +388,28 @@ private fun FileButton(s: AppState, onOpen: (Path) -> Unit) {
             CrMenuItem("다른 파일 열기…", { open = false; chooseFile(save = false)?.let(onOpen) })
             CrMenuItem("새 파일 만들기…", { open = false; chooseFile(save = true)?.let(onOpen) })
         }
+    }
+}
+
+/** 시간표·전체 현황 툴바의 날짜 이동 묶음 + 달력 버튼 팝업 */
+@Composable
+fun TimetableNav(s: AppState) {
+    val semesters = remember(s.revision) { s.db.semesters() }
+    DateNav(
+        unit = s.navUnit,
+        onStep = { forward, big -> s.step(forward, big) },
+        onToday = { s.day = today() },
+        pickerOpen = s.datePicker,
+        onPickerOpen = { s.datePicker = it },
+    ) {
+        DatePickerPopup(
+            anchor = s.day,
+            range = s.viewRange,
+            semesters = semesters,
+            hoverRows = s.view == View.Week && !s.compact,
+            onPick = { s.jumpTo(it) },
+            onClose = { s.datePicker = false },
+        )
     }
 }
 

@@ -19,6 +19,13 @@ import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.db.entity.SemesterEntity
 import com.example.pclectmng.occupy.db.entity.UsageType
 import com.example.pclectmng.occupy.service.OccupyService
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.example.pclectmng.occupy.ui.common.DatePickerPopup
+import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.PrintPalette
 import com.example.pclectmng.occupy.ui.common.ScreenPalette
 import com.example.pclectmng.occupy.ui.export.PrintSheet
@@ -79,6 +86,12 @@ class UiSmokeTest {
         val wed = dataStructure.roomOccupancies.first { it.dayOfWeek == DayOfWeek.WEDNESDAY }
         state.peek = PeekTarget(dataStructure.id, wed.id, d("2026-12-16"))
         render("01-week-peek")
+        // 달력 버튼 팝업 (Ctrl+G)
+        state.datePicker = true
+        render("19-date-picker")
+        state.datePicker = false
+        // 창이 낮으면 사이드바의 미니 달력을 숨긴다
+        render("20-week-short", 1600, 640)
         render("02-week-narrow", 1024, 720)
         state.peek = null
         render("03-day-compact", 720, 720)
@@ -109,6 +122,27 @@ class UiSmokeTest {
         render("16-list-pending-peek")
         state.sheet = Sheet.EditInfo(pending.id)
         render("17-usage-info")
+    }
+
+    /** 팝업은 창 없는 장면에 그려지지 않아서 달력 팝업 내용만 따로 그려 본다 */
+    @Test
+    fun datePickerPopupRenders() {
+        val semesters = state.db.semesters()
+        @OptIn(ExperimentalComposeUiApi::class)
+        val scene = ImageComposeScene(340, 440, Density(1f)) {
+            CompositionLocalProvider(LocalPalette provides ScreenPalette) {
+                Box(Modifier.padding(14.dp)) {
+                    DatePickerPopup(d("2026-12-16"), d("2026-12-14")..d("2026-12-19"), semesters, hoverRows = true, onPick = {}, onClose = {})
+                }
+            }
+        }
+        try {
+            val png = scene.render().encodeToData(EncodedImageFormat.PNG)?.bytes
+            assertTrue(png != null && png.isNotEmpty(), "달력 팝업이 그려지지 않았어요")
+            out?.let { Files.write(it.resolve("21-date-picker-popup.png"), png) }
+        } finally {
+            scene.close()
+        }
     }
 
     @Test

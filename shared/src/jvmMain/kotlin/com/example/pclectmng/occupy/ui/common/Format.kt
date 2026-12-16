@@ -119,6 +119,20 @@ fun termLabel(semesters: List<SemesterDTO>, days: List<LocalDate>): String {
     return "${s.name} · ${parts.joinToString(" · ")}"
 }
 
+/**
+ * 미니 달력 한 줄(일~토)의 학기 주차 표시: 정규학기면 `14`, 계절학기면 `계절1`, 그 밖이면 빈 글자.
+ * 줄의 월요일(없으면 그 줄의 다른 날)을 기준으로 센다.
+ */
+fun weekLabel(semesters: List<SemesterDTO>, row: List<LocalDate>): String {
+    val order = row.sortedBy { if (it.dayOfWeek == DayOfWeek.SUNDAY) 7 else it.dayOfWeek.isoDayNumber }
+    for (d in order) {
+        val s = semesterOf(semesters, d) ?: continue
+        weekOfTerm(s, d)?.let { return "$it" }
+        if (d in s.seasonalStartDate..s.seasonalEndDate) return "계절${s.seasonalStartDate.daysUntil(d) / 7 + 1}"
+    }
+    return ""
+}
+
 /** 학기 이름 "2026-2" 를 화면 표기 "2026학년도 2학기" 로. 다른 꼴의 이름은 그대로. */
 fun semesterTitle(name: String): String = semesterParts(name)?.let { (y, t) -> "${y}학년도 $t" } ?: name
 

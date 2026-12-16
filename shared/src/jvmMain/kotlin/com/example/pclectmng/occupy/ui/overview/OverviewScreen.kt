@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
+import com.example.pclectmng.occupy.ui.TimetableNav
 import com.example.pclectmng.occupy.ui.common.NowPill
 import com.example.pclectmng.occupy.ui.common.kindTile
 import com.example.pclectmng.occupy.ui.common.rememberNow
@@ -63,7 +65,6 @@ import com.example.pclectmng.occupy.ui.common.parseTime
 import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.ui.common.today
 import com.example.pclectmng.occupy.ui.week.Legend
-import com.example.pclectmng.occupy.ui.week.WeekNav
 import com.example.pclectmng.occupy.ui.week.hourRange
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalTime
@@ -111,13 +112,14 @@ fun OverviewScreen(s: AppState, rooms: List<ClassroomDTO>) {
     val nowAt = (now.toSecondOfDay() / 3600f).takeIf { day == today() && it >= hours.first && it <= hours.last }
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
-        Row(
+        FlowRow(
             Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Txt("전체 현황", CrType.title1)
-            WeekNav({ s.day = day.minus(7, DateTimeUnit.DAY) }, { s.day = today() }, { s.day = day.plus(7, DateTimeUnit.DAY) }, "이전 주", "다음 주")
+            TimetableNav(s)
             val week = (0..5).map { monday.plus(it, DateTimeUnit.DAY) }
             CrSegmented(week.map { "${it.day} ${dayName(it.dayOfWeek)}" }, week.indexOf(day), { s.day = week[it] })
             CrSegmented(listOf("전체", "1캠퍼스", "2캠퍼스"), campus, { campus = it })
