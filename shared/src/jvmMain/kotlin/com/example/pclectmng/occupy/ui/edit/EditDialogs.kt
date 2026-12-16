@@ -49,6 +49,11 @@ import com.example.pclectmng.occupy.ui.common.short
 import com.example.pclectmng.occupy.ui.common.timeRange
 import com.example.pclectmng.occupy.ui.common.today
 import com.example.pclectmng.occupy.ui.common.withRo
+import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
+import com.example.pclectmng.occupy.db.entity.ClassroomId
+import com.example.pclectmng.occupy.service.OccupyService
+import com.example.pclectmng.occupy.service.SaveResult
+import kotlinx.datetime.LocalTime
 
 /**
  * 반복 일정 수정 — 새 값(시간·강의실)을 정하고 범위를 고른다.
@@ -91,7 +96,8 @@ fun EditDialog(s: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
     }
     val room = rooms.first { it.id == roomId }
     val newLabel = "${if (st != null && et != null) timeRange(st, et) else "—"} · ${room.name}"
-    val unchanged = st == occ.startTime && et == occ.endTime && roomId == occ.classroomId && (scope != 0 || current == null)
+    // 규칙과 같은 값이라도, 이 날짜에 걸린 변경이 있으면 ‘이 날짜만’·‘이 날짜부터’는 그 변경을 걷어 원래대로 돌리는 저장이다
+    val unchanged = st == occ.startTime && et == occ.endTime && roomId == occ.classroomId && (scope == 2 || current == null)
 
     CrDialog(
         title = if (single) "일정을 바꿔 주세요" else "변경을 적용할 범위를 골라 주세요",
@@ -103,21 +109,14 @@ fun EditDialog(s: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
             CrButton(
                 if (conflicts.isEmpty()) "바꾸기" else "사유 입력 후 바꾸기",
                 onClick = {
-                    val change = ScheduleChange(
-                        classroomId = roomId.takeIf { it != occ.classroomId },
-                        startTime = st.takeIf { it != occ.startTime },
-                        endTime = et.takeIf { it != occ.endTime },
-                    ).takeIf { it.classroomId != null || it.startTime != null || it.endTime != null }
+                    if (st == null || et == null) return@CrButton
                     val editScope = when (scope) {
                         0 -> EditScope.Only(date)
                         1 -> EditScope.From(date)
                         else -> EditScope.All
                     }
                     val result = s.save("${if (scope == 0) date.label() + " 사용이" else "일정이"} ${withRo(newLabel)} 바뀌었어요") {
-                        if (scope == 0) current?.let { deleteException(it.id) }
-                        if (scope == 2 && alignModified) exceptions.filter { it.type == ExceptionType.MODIFY }.forEach { deleteException(it.id) }
-                        if (change == null) com.example.pclectmng.occupy.service.SaveResult.Saved(Unit, emptyList())
-                        else editOccupancy(occ.id, editScope, change, reason.ifBlank { null })
+                        saveScheduleEdit(occ, editScope, st, et, roomId, alignModified, reason.ifBlank { null })
                     }
                     when {
                         result == null -> Unit
@@ -160,6 +159,38 @@ fun EditDialog(s: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
         if (unchanged) HelpText("시간이나 강의실을 바꾸면 ‘바꾸기’ 버튼이 켜져요.", c.textSecondary)
         if (conflicts.isNotEmpty()) OverlapReason(conflicts, reason) { reason = it }
     }
+}
+
+/**
+ * 일정 수정 대화상자의 저장. [startTime]·[endTime]·[classroomId] 는 대화상자에 적힌 값 — 고른 범위의 날짜들이 갖게 될 값이다.
+ * 여러 번 쓰므로 한 트랜잭션 안에서 부른다 ([com.example.pclectmng.occupy.ui.AppState.save]).
+ *
+ * - 이 날짜만 / 이 날짜부터: 그 날짜에 걸려 있던 변경·취소를 먼저 걷는다. 남겨 두면 그 날짜에서 옛 값이 새 값을 덮는다.
+ * - 모든 날짜: [alignModified] 면 날짜별로 바꿔 둔 변경을 모두 걷어 새 값으로 맞춘다.
+ *
+ * 적힌 값이 규칙과 같으면 규칙은 건드리지 않는다 — 걸려 있던 변경을 걷는 것만으로 원래대로 돌아간다.
+ */
+internal fun OccupyService.saveScheduleEdit(
+    occ: RoomOccupancyDTO,
+    scope: EditScope,
+    startTime: LocalTime,
+    endTime: LocalTime,
+    classroomId: ClassroomId,
+    alignModified: Boolean = false,
+    overlapReason: String? = null,
+): SaveResult<Unit> {
+    when (scope) {
+        is EditScope.Only -> restoreOccurrence(occ.id, scope.date)
+        is EditScope.From -> restoreOccurrence(occ.id, scope.from)
+        EditScope.All -> if (alignModified) occ.deltas.filter { it.type == ExceptionType.MODIFY }.forEach { deleteException(it.id) }
+    }
+    if (startTime == occ.startTime && endTime == occ.endTime && classroomId == occ.classroomId) return SaveResult.Saved(Unit, emptyList())
+    val change = ScheduleChange(
+        classroomId = classroomId.takeIf { it != occ.classroomId },
+        startTime = startTime.takeIf { it != occ.startTime },
+        endTime = endTime.takeIf { it != occ.endTime },
+    )
+    return editOccupancy(occ.id, scope, change, overlapReason)
 }
 
 @Composable
