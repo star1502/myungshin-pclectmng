@@ -435,7 +435,9 @@ class SqliteConnector private constructor(private val connection: Connection, fi
      * - [EditScope.From] : 규칙을 from 전날까지로 줄이고 from 부터의 새 규칙을 만든다.
      *                      from 이후의 예외는 새 규칙으로 옮긴다. 중복 무시 기록은 옮기지 않으므로 새 규칙의 중복은 다시 경고된다.
      *                      from 이전에 사용 날짜가 없으면 [EditScope.All] 과 같다.
-     * - [EditScope.Only] : 그 날짜에 MODIFY 예외를 추가한다. 요일은 바꿀 수 없다 (취소 후 새 세부내역 추가).
+     * - [EditScope.Only] : 그 날짜의 사용분을 ‘규칙의 값 + [change]’ 로 만드는 MODIFY 예외를 둔다.
+     *                      그 날짜에 이미 예외(변경·취소)가 있으면 새 예외가 대신한다 — [change] 는 규칙의 값을 기준으로 적는다.
+     *                      요일은 바꿀 수 없다 (취소 후 새 세부내역 추가).
      */
     fun editOccupancy(
         occupancyId: RoomOccupancyId,
@@ -449,7 +451,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
             is EditScope.From -> splitOccupancy(old, scope.from, change)
             is EditScope.Only -> {
                 require(change.dayOfWeek == null) { "하루치 변경으로는 요일을 옮길 수 없습니다. 그 날짜를 취소하고 새 세부내역을 추가하세요." }
-                requireNoExceptionOn(old, scope.date)
+                clearExceptionOn(old, scope.date)
                 insertException(
                     RoomOccupancyDeltaEntity.modify(
                         occupancyId = occupancyId,
@@ -472,12 +474,20 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         return saveCheckingOverlaps(overlapReason) { insertException(x) }
     }
 
-    /** 세부내역 [occupancyId] 의 [date] 하루 사용분을 취소한다. */
+    /** 세부내역 [occupancyId] 의 [date] 하루 사용분을 취소한다. 그 날짜에 이미 예외(변경)가 있으면 취소가 대신한다. */
     fun cancelOccurrence(occupancyId: RoomOccupancyId, date: LocalDate) {
         transaction {
             val occupancy = findOccupancy(occupancyId) ?: throw NoSuchElementException("세부내역이 없습니다: $occupancyId")
-            requireNoExceptionOn(occupancy, date)
+            clearExceptionOn(occupancy, date)
             insertException(RoomOccupancyDeltaEntity.cancel(occupancyId, date))
+        }
+    }
+
+    /** 세부내역 [occupancyId] 의 [date] 하루를 규칙대로 되돌린다 — 그 날짜에 걸린 예외(변경·취소)를 걷는다. 예외가 없으면 그대로 둔다. */
+    fun restoreOccurrence(occupancyId: RoomOccupancyId, date: LocalDate) {
+        transaction {
+            val occupancy = findOccupancy(occupancyId) ?: throw NoSuchElementException("세부내역이 없습니다: $occupancyId")
+            clearExceptionOn(occupancy, date)
         }
     }
 
@@ -485,10 +495,24 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         check(execute("DELETE FROM room_occupancy_delta WHERE id = ?", exceptionId) == 1) { "예외가 없습니다: $exceptionId" }
     }
 
-    private fun requireNoExceptionOn(occupancy: RoomOccupancyEntity, date: LocalDate) {
+    /**
+     * [date] 하루를 예외가 없는 날로 만든다. 하루치 변경·취소가 그 날짜의 기존 예외를 대신할 수 있게 먼저 부른다.
+     * 그 날짜만의 예외는 지우고, 기간 예외는 [date] 하루만 빼고 앞뒤로 나눠 다른 날짜의 예외는 그대로 둔다.
+     */
+    private fun clearExceptionOn(occupancy: RoomOccupancyEntity, date: LocalDate) {
         require(occupancy.occursOn(date)) { "$date 은(는) 세부내역 ${occupancy.id} 의 사용 날짜가 아닙니다." }
-        val existing = exceptionsOf(occupancy.id).firstOrNull { date >= it.startDate && date <= it.endDate }
-        require(existing == null) { "$date 에는 이미 예외(id=${existing?.id})가 있습니다. 기존 예외를 지운 뒤 다시 지정하세요." }
+        val x = exceptionsOf(occupancy.id).firstOrNull { date >= it.startDate && date <= it.endDate } ?: return
+        val dayBefore = date.minus(1, DateTimeUnit.DAY)
+        val dayAfter = date.plus(1, DateTimeUnit.DAY)
+        when {
+            x.startDate == date && x.endDate == date -> execute("DELETE FROM room_occupancy_delta WHERE id = ?", x.id)
+            x.startDate == date -> execute("UPDATE room_occupancy_delta SET start_date = ? WHERE id = ?", dayAfter, x.id)
+            x.endDate == date -> execute("UPDATE room_occupancy_delta SET end_date = ? WHERE id = ?", dayBefore, x.id)
+            else -> {
+                execute("UPDATE room_occupancy_delta SET end_date = ? WHERE id = ?", dayBefore, x.id)
+                insertException(x.copy(id = RoomOccupancyDeltaId(0), startDate = dayAfter))
+            }
+        }
     }
 
     private fun splitOccupancy(old: RoomOccupancyEntity, from: LocalDate, change: ScheduleChange) {
