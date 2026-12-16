@@ -32,6 +32,10 @@ compose.desktop {
     application {
         mainClass = "com.example.pclectmng.occupy.MainKt"
 
+        // sqlite-jdbc 가 네이티브 라이브러리를 읽는다(System.load). JDK 24 부터 이 옵션이 없으면 경고가 찍히고,
+        // 이후 버전에서는 막힌다고 예고되어 있다. run·hotRun·패키지 모두에 들어간다.
+        jvmArgs += "--enable-native-access=ALL-UNNAMED"
+
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             // 실행 파일 이름이 된다 (Windows: pclectmng.exe)
