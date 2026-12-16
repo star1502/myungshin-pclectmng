@@ -18,7 +18,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import com.example.pclectmng.occupy.ui.common.NowPill
 import com.example.pclectmng.occupy.ui.common.kindTile
+import com.example.pclectmng.occupy.ui.common.rememberNow
 import com.example.pclectmng.occupy.ui.common.tilePaddingStart
 import com.example.pclectmng.occupy.ui.common.tileText
 import androidx.compose.foundation.verticalScroll
@@ -102,6 +105,10 @@ fun OverviewScreen(s: AppState, rooms: List<ClassroomDTO>) {
     }
     val free = if (searching) shown.filter { why(it) == null } else emptyList()
     val hours = hourRange(occurrences).let { minOf(it.first, 8)..maxOf(it.last, 22) }
+    val span = (hours.last - hours.first).toFloat()
+    // 오늘을 보고 있고 지금이 시간 축 안이면 빨간 세로 선이 모든 강의실 행을 가로지르고, 시간 머리 줄에 알약
+    val now = rememberNow()
+    val nowAt = (now.toSecondOfDay() / 3600f).takeIf { day == today() && it >= hours.first && it <= hours.last }
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
         Row(
@@ -148,10 +155,16 @@ fun OverviewScreen(s: AppState, rooms: List<ClassroomDTO>) {
         Row(Modifier.fillMaxWidth().height(32.dp).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
             Txt("강의실", CrType.caption, c.textSecondary, Modifier.width(220.dp))
             BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-                val span = (hours.last - hours.first).toFloat()
                 if (searching) RangeBand(f, t, hours.first, span, maxWidth)
                 for (h in hours.first until hours.last) {
+                    if (nowAt != null && h - nowAt in -0.75f..0.5f) continue
                     Txt("%02d".format(h), CrType.caption.tnum(), c.textSecondary, Modifier.offset(x = maxWidth * ((h - hours.first) / span) + 2.dp, y = 8.dp))
+                }
+                if (nowAt != null) {
+                    val x = maxWidth * ((nowAt - hours.first) / span)
+                    Box(Modifier.offset(x = x - 1.dp, y = 25.dp).width(2.dp).height(7.dp).background(c.gridNow))
+                    Box(Modifier.offset(x = x - 4.dp, y = 25.dp).size(8.dp).background(c.gridNow, CircleShape))
+                    NowPill(now, Modifier.offset(x = x - 22.dp, y = 7.dp))
                 }
             }
             Txt("사용 시간", CrType.caption, c.textSecondary, Modifier.width(90.dp).padding(start = 12.dp))
@@ -161,12 +174,11 @@ fun OverviewScreen(s: AppState, rooms: List<ClassroomDTO>) {
             Campus.entries.forEach { cp ->
                 val inCampus = shown.filter { it.campus == cp }
                 if (inCampus.isEmpty()) return@forEach
-                Txt(
-                    "${cp.label} · ${inCampus.size}",
-                    CrType.caption,
-                    c.textSecondary,
-                    Modifier.fillMaxWidth().background(c.surfaceWindow).padding(horizontal = 24.dp, vertical = 6.dp),
-                )
+                Row(Modifier.fillMaxWidth().background(c.surfaceWindow).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Txt("${cp.label} · ${inCampus.size}", CrType.caption, c.textSecondary, Modifier.width(220.dp).padding(vertical = 6.dp))
+                    BoxWithConstraints(Modifier.weight(1f).height(28.dp)) { if (nowAt != null) NowLine(nowAt, hours.first, span, maxWidth) }
+                    Spacer(Modifier.width(90.dp))
+                }
                 inCampus.forEach { room ->
                     val list = byRoom[room.id].orEmpty()
                     val reason = why(room)
@@ -188,7 +200,6 @@ fun OverviewScreen(s: AppState, rooms: List<ClassroomDTO>) {
                             }
                         }
                         BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-                            val span = (hours.last - hours.first).toFloat()
                             if (searching) RangeBand(f, t, hours.first, span, maxWidth)
                             for (h in hours.first..hours.last) {
                                 Box(Modifier.offset(x = maxWidth * ((h - hours.first) / span)).width(1.dp).fillMaxHeight().background(c.lineSubtle))
@@ -206,6 +217,7 @@ fun OverviewScreen(s: AppState, rooms: List<ClassroomDTO>) {
                                     contentAlignment = Alignment.CenterStart,
                                 ) { Txt(kind.prefix + o.usageName, CrType.blockTitle, tileText(k, selected), maxLines = 1) }
                             }
+                            if (nowAt != null) NowLine(nowAt, hours.first, span, maxWidth)
                         }
                         val minutes = list.sumOf { (it.endTime.toSecondOfDay() - it.startTime.toSecondOfDay()) / 60 }
                         Txt(
@@ -234,4 +246,11 @@ private fun RangeBand(from: LocalTime, to: LocalTime, firstHour: Int, span: Floa
     val x = width * ((from.toSecondOfDay() / 3600f - firstHour) / span)
     val w = width * ((to.toSecondOfDay() - from.toSecondOfDay()) / 3600f / span)
     Box(Modifier.offset(x = x).width(w).fillMaxHeight().background(c.surfaceSelectedMuted))
+}
+
+/** 전체 현황의 현재 시각 세로 선 (cr-now--v). 행마다 같은 x 에 그려서 모든 강의실 행을 가로지른다. */
+@Composable
+private fun NowLine(at: Float, firstHour: Int, span: Float, width: androidx.compose.ui.unit.Dp) {
+    val c = LocalPalette.current
+    Box(Modifier.offset(x = width * ((at - firstHour) / span) - 1.dp).width(2.dp).fillMaxHeight().background(c.gridNow))
 }
