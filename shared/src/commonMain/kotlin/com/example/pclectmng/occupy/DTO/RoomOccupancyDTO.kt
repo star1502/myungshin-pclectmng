@@ -65,9 +65,11 @@ data class RoomOccupancyDeltaDTO(
     val newStartTime: LocalTime? = null,
     val newEndTime: LocalTime? = null,
     val newClassroomId: ClassroomId? = null,
+    val reason: String? = null,
 ) {
     init {
         requirePeriod(startDate, endDate, "예외")
+        require(reason == null || reason.isNotBlank()) { "변경 사유를 입력하세요." }
         requireMinutePrecision(newStartTime, "newStartTime")
         requireMinutePrecision(newEndTime, "newEndTime")
         val hasChange = newStartTime != null || newEndTime != null || newClassroomId != null
