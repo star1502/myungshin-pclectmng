@@ -253,9 +253,9 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Txt("사유 입력 후 무시", MSType.title3)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("기말고사 대체", "담당 교수 협의 완료", "같은 시험 분반", "합반 수업").forEach { preset ->
-                        MSChip(preset, reason == preset, { reason = preset })
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("해당일 휴강", "조기 종강", "합반 수업", "공동 시험").forEach { preset ->
+                        MSChip(preset, reason == preset, { reason = if (reason == preset) "" else preset })
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
