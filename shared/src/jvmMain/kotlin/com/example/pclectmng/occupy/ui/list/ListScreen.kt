@@ -125,7 +125,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
             (!onlyMoved || changes[r.usage.id].orEmpty().isNotEmpty()) &&
             (kinds.isEmpty() || r.kind in kinds) &&
             (!onlyConflicts || (conflictPairs[r.usage.id] ?: 0) > 0) &&
-            (q.isEmpty() || listOfNotNull(r.usage.usageName, r.usage.userName, r.usage.department).any { it.contains(q, ignoreCase = true) } ||
+            (q.isEmpty() || listOfNotNull(r.usage.usageName, r.usage.userName, r.usage.applicantName, r.usage.department).any { it.contains(q, ignoreCase = true) } ||
                 r.rules.any { roomName[it.classroomId].orEmpty().contains(q, ignoreCase = true) } ||
                 changes[r.usage.id].orEmpty().any { roomName[it.newClassroomId].orEmpty().contains(q, ignoreCase = true) })
     }

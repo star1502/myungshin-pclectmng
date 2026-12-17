@@ -116,6 +116,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
     var name by remember { mutableStateOf(editing?.usageName.orEmpty()) }
     var headcount by remember { mutableStateOf(editing?.headcount?.toString().orEmpty()) }
     var user by remember { mutableStateOf(editing?.userName.orEmpty()) }
+    var applicant by remember { mutableStateOf(editing?.applicantName.orEmpty()) }
     var dept by remember { mutableStateOf(editing?.department.orEmpty()) }
     var contact by remember { mutableStateOf(editing?.userContact.orEmpty()) }
     var memo by remember { mutableStateOf(editing?.memo.orEmpty()) }
@@ -198,7 +199,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
         val usage = RoomUsageDTO(
             id = editing?.id ?: RoomUsageId(0), memo = memo.trim().ifEmpty { null },
             usageType = type, isPending = pending && type != UsageType.BLOCK, semesterId = semester.id, appliedOn = editing?.appliedOn ?: today(),
-            headcount = people, usageName = name.trim(), userName = user.trim(),
+            headcount = people, usageName = name.trim(), userName = user.trim(), applicantName = applicant.trim().ifEmpty { null },
             department = dept.trim().ifEmpty { null }, userContact = contact.trim().ifEmpty { null },
             startDate = start, endDate = end,
             roomOccupancies = occupancies, usingPrograms = programs.filter { it.id in required },
@@ -254,8 +255,11 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
                     MSField("사용 인원", Modifier.width(120.dp)) { MSInput(headcount, { headcount = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), suffix = "명", invalid = people <= 0) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
-                    MSField("사용자", Modifier.weight(1f)) { MSInput(user, { user = it }, Modifier.fillMaxWidth(), invalid = user.isBlank()) }
+                    MSField("사용자", Modifier.weight(1f)) { MSInput(user, { user = it }, Modifier.fillMaxWidth(), invalid = user.isBlank(), placeholder = "담당 교수 등 실제 사용자") }
                     MSField("사용 부서", Modifier.weight(1f), optional = true) { MSInput(dept, { dept = it }, Modifier.fillMaxWidth()) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
+                    MSField("신청서 작성자", Modifier.weight(1f), optional = true) { MSInput(applicant, { applicant = it }, Modifier.fillMaxWidth(), placeholder = "사용자와 다를 때") }
                     MSField("연락처", Modifier.weight(1f), optional = true) { MSInput(contact, { contact = it }, Modifier.fillMaxWidth(), placeholder = "02-710-9312") }
                 }
                 MSField("메모", optional = true) { MSInput(memo, { memo = it }, Modifier.fillMaxWidth()) }

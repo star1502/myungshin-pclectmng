@@ -41,6 +41,7 @@ import kotlinx.datetime.LocalTime
  *  - 인원을 모르면 1명으로 넣고 메모에 '인원 미기재'. '30 내외'·'10~15'·'6+1' 같은 값은 큰 쪽 숫자.
  *  - 강의실 정원은 실습실 시간표(xlsx)의 인원, 정규수업 담당 교수는 PDF 의 이름 그대로.
  *  - 사용자 이름이 없는 시간표 전용 일정과 블락은 사용자를 '미기재'로 둔다.
+ *  - 신청서의 작성자는 '신청서 작성자', 담당 교수는 '사용자'로 넣는다. 연락처는 신청서에 적힌 작성자 연락처다.
  *  - 날짜가 불분명하거나 시간 정보가 없는 건은 넣지 않는다 ([EXCLUDED]).
  *  - 자료에 함께 적혀 실제로 겹치는 일정(입학시험 블락과 수업·대여, 504 논사소×청년취업, 105 첨단공학인의 밤×기초통계)은
  *    무시하지 않고 '중복' 화면에 남긴다. 백주년 504 토요일 수업 2개씩 겹침만 시간표 메모를 사유로 무시한다.
@@ -62,6 +63,8 @@ data class UsageSeed(
     val type: UsageType,
     val name: String,
     val user: String,
+    /** 신청서 작성자 (사용자와 따로 적을 때) */
+    val applicant: String? = null,
     val dept: String?,
     val headcount: Int?,
     val contact: String?,
@@ -267,14 +270,15 @@ object Semester2026_2 {
     private const val TIMETABLE_APPLIED = "2026-09-07"
     private const val TIMETABLE_ONLY = "신청서 없음 — 실습실 시간표에만 있음"
 
+    /** 사용신청서 1건. [writer] 는 작성자, [prof] 는 담당 교수(사용자). */
     private fun app(
-        no: Int, type: UsageType, name: String, user: String, dept: String?, headcount: Int?, contact: String,
+        no: Int, type: UsageType, name: String, writer: String, dept: String?, headcount: Int?, contact: String,
         applied: String, prof: String, slots: List<Slot>, programs: List<String> = emptyList(), note: String? = null,
         keep: Boolean = false, canceled: Boolean = false,
     ) = UsageSeed(
-        no = no, type = type, name = name, user = user, dept = dept, headcount = headcount, contact = contact,
+        no = no, type = type, name = name, user = prof, applicant = writer, dept = dept, headcount = headcount, contact = contact,
         applied = date(applied), slots = slots, programs = programs,
-        memo = listOfNotNull("신청서 #$no", "담당 교수: $prof", note).joinToString(" · "),
+        memo = listOfNotNull("신청서 #$no", note).joinToString(" · "),
         overlapReason = if (keep) SAME_TIMETABLE else null, keepConflicts = keep, canceled = canceled,
     )
 
@@ -549,7 +553,7 @@ object Semester2026_2 {
             val memo = listOfNotNull(seed.memo, if (seed.headcount == null) "인원 미기재" else null).joinToString(" · ").ifEmpty { null }
             val usage = RoomUsageDTO(
                 usageType = seed.type, semesterId = semester.id, appliedOn = seed.applied, headcount = seed.headcount ?: 1,
-                usageName = seed.name, userName = seed.user, department = seed.dept, userContact = seed.contact,
+                usageName = seed.name, userName = seed.user, applicantName = seed.applicant, department = seed.dept, userContact = seed.contact,
                 startDate = occupancies.minOf { it.startDate }, endDate = occupancies.maxOf { it.endDate },
                 memo = memo, roomOccupancies = occupancies, usingPrograms = seed.programs.map { programs.getValue(it) },
             )

@@ -149,6 +149,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                 }
                 DlRow("학기", peekTarget.term)
                 DlRow("사용자", listOfNotNull(u.userName, u.department).joinToString(" · "))
+                u.applicantName?.let { DlRow("신청서 작성자", it) }
                 DlRow("연락처", phone(u.userContact))
                 DlRow("인원") {
                     val over = room != null && u.headcount > room.capacity

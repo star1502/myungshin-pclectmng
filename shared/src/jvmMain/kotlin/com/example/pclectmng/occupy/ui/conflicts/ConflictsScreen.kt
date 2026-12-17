@@ -240,6 +240,7 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                             }
                         }
                         DlRow("사용자", listOfNotNull(u.userName, u.department).joinToString(" · "))
+                        u.applicantName?.let { DlRow("신청서 작성자", it) }
                         DlRow("연락처", phone(u.userContact))
                         DlRow("인원", "${u.headcount}명")
                         Txt("${date.label()} · ${timeRange(side.start, side.end)}", MSType.tableStrong)

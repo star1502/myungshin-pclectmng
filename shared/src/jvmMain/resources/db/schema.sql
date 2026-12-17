@@ -99,6 +99,7 @@ CREATE TABLE room_usage (
     end_date     TEXT    NOT NULL CHECK (end_date   IS date(end_date)),
     is_canceled  INTEGER NOT NULL DEFAULT 0 CHECK (is_canceled IN (0, 1)),
     memo         TEXT,
+    applicant_name TEXT       CHECK (applicant_name IS NULL OR length(trim(applicant_name)) > 0),  -- 신청서 작성자 (사용자와 따로 적을 때)
 
     CHECK (start_date <= end_date)
 ) STRICT;
@@ -394,4 +395,4 @@ SELECT o.* FROM v_overlap o
                     WHERE i.occupancy_id_1 = o.occupancy_id_1
                       AND i.occupancy_id_2 = o.occupancy_id_2);
 
-PRAGMA user_version = 5;
+PRAGMA user_version = 6;
