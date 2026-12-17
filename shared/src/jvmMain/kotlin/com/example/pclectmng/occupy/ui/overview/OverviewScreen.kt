@@ -251,7 +251,7 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                                         .kindTile(k, selected, { appState.peekWhat = PeekTarget(o.usageId, o.occupancyId, o.date) })
                                         .padding(start = tilePaddingStart(8.dp, 6.dp), end = 6.dp),
                                     contentAlignment = Alignment.CenterStart,
-                                ) { Txt(kind.prefix + o.usageName, MSType.blockTitle, tileText(k, selected), maxLines = 1) }
+                                ) { Txt((if (o.isModified) "(일시적으로 변경됨) " else "") + kind.prefix + o.usageName, MSType.blockTitle, tileText(k, selected), maxLines = 1) }
                             }
                             if (nowAt != null) NowLine(nowAt, hours.first, span, maxWidth)
                         }

@@ -126,7 +126,8 @@ private class Segment(val span: Span, val startCol: Int, val len: Int, val lane:
 private fun splitSpans(items: List<EffectiveOccupancyDTO>): Pair<List<Span>, List<EffectiveOccupancyDTO>> {
     val spans = mutableListOf<Span>()
     val singles = mutableListOf<EffectiveOccupancyDTO>()
-    items.groupBy { Triple(it.usageId, it.startTime, it.endTime) }.values.forEach { group ->
+    singles += items.filter { it.isModified }
+    items.filterNot { it.isModified }.groupBy { Triple(it.usageId, it.startTime, it.endTime) }.values.forEach { group ->
         val run = mutableListOf<EffectiveOccupancyDTO>()
         fun flush() {
             if (run.size >= 2) spans += Span(run.toList()) else singles += run
@@ -312,7 +313,7 @@ private fun MonthEvent(appState: AppState, o: EffectiveOccupancyDTO, conflict: B
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
-                kind.prefix + o.usageName,
+                (if (o.isModified) "(일시적으로 변경됨) " else "") + kind.prefix + o.usageName,
                 Modifier.weight(1f),
                 style = MSType.caption.copy(fontWeight = FontWeight.SemiBold, fontStyle = if (kind == Kind.Reserved) FontStyle.Italic else FontStyle.Normal, color = fg),
                 maxLines = 1,

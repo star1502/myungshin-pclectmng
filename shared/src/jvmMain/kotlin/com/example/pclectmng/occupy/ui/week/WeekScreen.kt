@@ -198,7 +198,7 @@ private fun DayList(appState: AppState, days: List<LocalDate>, occurrences: List
                         MSTag(kind)
                         if (p.conflict) MSBadge("중복", Badge.Warning, Lucide.triangleAlert)
                         if (p.ignored) MSBadge("무시한 중복", Badge.Muted)
-                        if (o.isModified) MSBadge("변경", Badge.Neutral)
+                        if (o.isModified) MSBadge("(일시적으로 변경됨)", Badge.Neutral)
                     }
                     Txt(o.usageName, MSType.bodyStrong.copy(fontWeight = FontWeight.Bold), fg)
                     Txt("${who(o)} · ${o.headcount}명", MSType.caption, fg)
