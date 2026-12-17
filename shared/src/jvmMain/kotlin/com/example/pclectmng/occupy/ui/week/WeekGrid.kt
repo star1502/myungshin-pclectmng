@@ -296,7 +296,7 @@ private fun Flags(p: Placed) {
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         if (p.conflict) Flag("중복", warning = true)
         if (p.ignored) Flag("무시")
-        if (p.o.isModified) Flag("변경")
+        if (p.o.isModified) Flag("(일시적으로 변경됨)")
     }
 }
 
