@@ -126,7 +126,17 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                 }
             }
 
-            // 밑에 반복 학기 사용자 연락처 등...
+            peekTarget.rules.forEach { rule ->
+                rule.deltas.filter { it.type == com.example.pclectmng.occupy.db.entity.ExceptionType.MODIFY }.forEach { delta ->
+                    val updatedRoom = rooms.firstOrNull { it.id == (delta.newClassroomId ?: rule.classroomId) }
+                    Column {
+                        Txt("${period(delta.startDate, delta.endDate)} (일시적으로 변경됨)", MSType.tableStrong, c.textLink)
+                        Txt("${updatedRoom?.name} · ${timeRange(delta.newStartTime ?: rule.startTime, delta.newEndTime ?: rule.endTime)}", MSType.table)
+                        delta.reason?.let { Txt(it, MSType.table, c.textSecondary) }
+                    }
+                }
+            }
+
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DlRow("반복") {
                     Column {
