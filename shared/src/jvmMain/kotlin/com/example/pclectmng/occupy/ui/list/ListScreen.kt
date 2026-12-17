@@ -36,6 +36,9 @@ import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.View
+import com.example.pclectmng.occupy.ui.export.chooseExport
+import com.example.pclectmng.occupy.ui.export.saveFile
+import com.example.pclectmng.occupy.ui.export.writeUsageWorkbook
 import com.example.pclectmng.occupy.ui.TimetableNav
 import com.example.pclectmng.occupy.ui.common.MSSegmented
 import com.example.pclectmng.occupy.db.entity.ExceptionType
@@ -128,6 +131,16 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
                 Txt(appState.view.title, MSType.title1)
                 Txt("${all.size}건 중 ${rows.size}건 표시 중", MSType.caption, c.textSecondary)
             }
+            MSButton(if (checked.isEmpty()) "Excel 저장…" else "선택 항목 Excel 저장…", {
+                val exportRows = if (checked.isEmpty()) rows else rows.filter { it.usage.id in checked }
+                val target = chooseExport(appState.view.title, "xlsx") ?: return@MSButton
+                runCatching {
+                    saveFile(target) { file ->
+                        writeUsageWorkbook(file, exportRows.map { it.usage }, rooms, semesters, month)
+                    }
+                }.onSuccess { appState.toast = "Excel ${exportRows.size}건 저장 완료" }
+                    .onFailure { appState.error = "Excel 저장 실패 (${it.message})" }
+            }, size = BtnSize.Sm, enabled = rows.isNotEmpty() && (checked.isEmpty() || rows.any { it.usage.id in checked }))
             MSSegmented(listOf("학기별", "월별"), if (month == null) 0 else 1, {
                 appState.monthlyList = it == 1
                 appState.peekWhat = null

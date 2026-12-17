@@ -33,6 +33,8 @@ import com.example.pclectmng.occupy.ui.export.PrintSheet
 import com.example.pclectmng.occupy.ui.export.printPeriods
 import com.example.pclectmng.occupy.ui.export.savePdf
 import org.apache.pdfbox.Loader
+import com.example.pclectmng.occupy.ui.export.writeUsageWorkbook
+import org.apache.poi.xssf.usermodel.XSSFWorkbook
 import com.example.pclectmng.occupy.ui.export.renderPng
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -129,6 +131,26 @@ class UiSmokeTest {
             } finally {
                 Files.deleteIfExists(target)
             }
+        }
+    }
+
+    @Test
+    fun xlsxShowsOnlySelectedMonthAndEffectiveClassroom() {
+        val selected = state.db.allUsages().filter { it.usageName == "파이썬 프로그래밍" }
+        val target = Files.createTempFile("usage-test", ".xlsx")
+        try {
+            writeUsageWorkbook(target, selected, state.db.classrooms(), state.db.semesters(), d("2026-12-01"))
+            XSSFWorkbook(target.toFile()).use { book ->
+                assertEquals(1, book.getSheetAt(0).lastRowNum)
+                val rows = book.getSheetAt(1).drop(1)
+                assertEquals(5, rows.size)
+                assertTrue(rows.all { it.getCell(2).stringCellValue.startsWith("2026-12-") })
+                val moved = rows.single { it.getCell(2).stringCellValue == "2026-12-15" }
+                assertTrue("302" in moved.getCell(5).stringCellValue)
+                assertEquals("일시적으로 변경됨", moved.getCell(6).stringCellValue)
+            }
+        } finally {
+            Files.deleteIfExists(target)
         }
     }
 
