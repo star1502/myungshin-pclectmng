@@ -18,8 +18,10 @@ data class RoomUsageEntity(
     val headcount: Int,
     /** 사용이름 (과목명, 행사명 등) */
     val usageName: String,
-    /** 사용자명 */
+    /** 사용자명 (정규수업·신청서의 담당 교수 등 실제로 쓰는 사람) */
     val userName: String,
+    /** 신청서 작성자. 사용자와 따로 적을 때만 있다. */
+    val applicantName: String? = null,
     /** 사용부서 */
     val department: String? = null,
     /** 사용자연락처 */
@@ -34,6 +36,7 @@ data class RoomUsageEntity(
         require(headcount > 0) { "headcount 는 1 이상이어야 합니다: $headcount" }
         requireNotBlank(usageName, "usageName")
         requireNotBlank(userName, "userName")
+        requireNotBlank(applicantName, "applicantName")
         requireNotBlank(department, "department")
         requireNotBlank(userContact, "userContact")
         requirePeriod(startDate, endDate, "장소사용")

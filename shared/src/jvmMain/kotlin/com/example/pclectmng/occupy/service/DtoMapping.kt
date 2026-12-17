@@ -69,7 +69,7 @@ internal fun ClassroomProgramDTO.toEntity() = ClassroomProgramEntity(
 
 internal fun RoomUsageEntity.toDTO(occupancies: List<RoomOccupancyDTO>, programs: List<ProgramDTO>) = RoomUsageDTO(
     id = id, usageType = usageType, isPending = isPending, semesterId = semesterId, appliedOn = appliedOn,
-    headcount = headcount, usageName = usageName, userName = userName, department = department,
+    headcount = headcount, usageName = usageName, userName = userName, applicantName = applicantName, department = department,
     userContact = userContact, startDate = startDate, endDate = endDate, isCanceled = isCanceled, memo = memo,
     roomOccupancies = occupancies, usingPrograms = programs,
 )
@@ -77,7 +77,7 @@ internal fun RoomUsageEntity.toDTO(occupancies: List<RoomOccupancyDTO>, programs
 /** 세부내역·필요한 프로그램은 버린다. 필요하면 호출하는 쪽에서 따로 옮긴다. */
 internal fun RoomUsageDTO.toEntity() = RoomUsageEntity(
     id = id, usageType = usageType, isPending = isPending, semesterId = semesterId, appliedOn = appliedOn,
-    headcount = headcount, usageName = usageName, userName = userName, department = department,
+    headcount = headcount, usageName = usageName, userName = userName, applicantName = applicantName, department = department,
     userContact = userContact, startDate = startDate, endDate = endDate, isCanceled = isCanceled, memo = memo,
 )
 

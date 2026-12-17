@@ -114,7 +114,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     companion object {
-        const val SCHEMA_VERSION = 5
+        const val SCHEMA_VERSION = 6
         private const val SCHEMA_RESOURCE = "/db/schema.sql"
 
         /** 파일 DB 를 연다. 파일이 없으면 만들고 스키마를 생성한다. */
@@ -341,10 +341,10 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         return saveCheckingOverlaps(overlapReason) {
             val usageId = insert(
                 """INSERT INTO room_usage (usage_type, is_pending, semester_id, applied_on, headcount, usage_name,
-                                           user_name, department, user_contact, start_date, end_date, is_canceled, memo)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                           user_name, applicant_name, department, user_contact, start_date, end_date, is_canceled, memo)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 usage.usageType, usage.isPending, usage.semesterId, usage.appliedOn, usage.headcount, usage.usageName,
-                usage.userName, usage.department, usage.userContact, usage.startDate, usage.endDate,
+                usage.userName, usage.applicantName, usage.department, usage.userContact, usage.startDate, usage.endDate,
                 usage.isCanceled, usage.memo,
             ) { RoomUsageId(it) }
             programIds.forEach {
@@ -380,7 +380,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     /**
-     * 장소사용의 기본 정보(유형·확정 여부·신청일·인원·사용 이름·사용자·부서·연락처·메모)를 [usage] 의 값으로 바꾼다.
+     * 장소사용의 기본 정보(유형·확정 여부·신청일·인원·사용 이름·사용자·신청서 작성자·부서·연락처·메모)를 [usage] 의 값으로 바꾼다.
      * [programIds] 를 주면 필요한 프로그램도 그 목록으로 바꾼다.
      *
      * 학기·기간·취소 여부는 바꾸지 않는다 — 기간은 세부내역이 정하고, 취소는 [cancelUsage] 로 한다.
@@ -398,10 +398,10 @@ class SqliteConnector private constructor(private val connection: Connection, fi
             val updated = execute(
                 """UPDATE room_usage
                       SET usage_type = ?, is_pending = ?, applied_on = ?, headcount = ?, usage_name = ?,
-                          user_name = ?, department = ?, user_contact = ?, memo = ?
+                          user_name = ?, applicant_name = ?, department = ?, user_contact = ?, memo = ?
                     WHERE id = ?""",
                 usage.usageType, usage.isPending, usage.appliedOn, usage.headcount, usage.usageName,
-                usage.userName, usage.department, usage.userContact, usage.memo, usage.id,
+                usage.userName, usage.applicantName, usage.department, usage.userContact, usage.memo, usage.id,
             )
             check(updated == 1) { "장소사용이 없습니다: ${usage.id}" }
             if (programIds != null) {
@@ -959,6 +959,7 @@ private fun ResultSet.toRoomUsage() = RoomUsageEntity(
     headcount = getInt("headcount"),
     usageName = getString("usage_name"),
     userName = getString("user_name"),
+    applicantName = getString("applicant_name"),
     department = getString("department"),
     userContact = getString("user_contact"),
     startDate = date("start_date"),
