@@ -85,6 +85,8 @@ import org.apache.pdfbox.pdmodel.common.PDRectangle
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject
 import java.nio.file.Files
 import java.nio.file.Path
+import com.example.pclectmng.occupy.ui.common.MSStroke
+import com.example.pclectmng.occupy.ui.common.MSSpace
 
 // A4 가로 (96dpi 기준 1123 × 794)
 private const val PageW = 1123
@@ -136,30 +138,30 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     }
 
     MSModal(1040.dp) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.xl), verticalAlignment = Alignment.CenterVertically) {
             Txt("내보내기", MSType.title2, modifier = Modifier.weight(1f))
             Txt("Esc 닫기", MSType.caption, c.textSecondary)
         }
         MSDivider(color = c.line)
         Row(Modifier.weight(1f)) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) {
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         SectionTitle("강의실", "${chosen.size}곳 선택됨")
                         Spacer(Modifier.weight(1f))
                         MSButton("모두 선택", { chosen = rooms.map { it.id }.toSet() }, kind = Btn.Plain, size = BtnSize.Sm)
                     }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
                         rooms.forEach { r -> MSChip(r.name, r.id in chosen, { chosen = if (r.id in chosen) chosen - r.id else chosen + r.id }) }
                     }
                     if (valid && empty.isNotEmpty()) {
                         MSBannerText(Tone.Info, "선택한 기간에는 ${empty.joinToString(", ") { it.name }} 강의실 사용이 없으므로 빈 표가 출력됨")
                     }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                     SectionTitle("기간")
-                    FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                         DateField(from, { from = it })
                         Txt("–", MSType.table)
                         DateField(to, { to = it })
@@ -171,7 +173,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                     if (!valid) Txt("시작일과 종료일을 확인하세요.", MSType.table, c.danger)
                     else Txt("시작일부터 7일씩 나누어 강의실별로 출력합니다.", MSType.caption, c.textSecondary)
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                     SectionTitle("용지 방향")
                     MSSegmented(listOf("A4 가로", "A4 세로"), if (portrait) 1 else 0, { portrait = it == 1 })
                     MSCheckbox(mono, { mono = !mono }, "흑백 프린터용 색으로 변경")
@@ -180,8 +182,8 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
             // 우측 시간표 이미지로 내보내기 미리보기 영역
             Column(
                 Modifier.width(460.dp).fillMaxHeight().verticalScroll(rememberScrollState()).background(c.surfaceWindow)
-                    .drawBehind { drawLine(c.line, Offset(0f, 0f), Offset(0f, size.height), 1f) }.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .drawBehind { drawLine(c.line, Offset(0f, 0f), Offset(0f, size.height), 1f) }.padding(MSSpace.xxl),
+                verticalArrangement = Arrangement.spacedBy(MSSpace.lg),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Row(Modifier.fillMaxWidth()) {
@@ -191,10 +193,10 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                 // 저장할 그림과 같은 방법으로 그려서 보여 준다
                 val room = pages.getOrNull(page)
                 val preview = remember(room, mono, portrait, bookings, ignored) { room?.let { r -> renderSheet(1f, portrait) { sheet(r) }.use { it.toComposeImageBitmap() } } }
-                Box(Modifier.size(if (portrait) 294.dp else 420.dp, if (portrait) 416.dp else 297.dp).background(Color.White).border(1.dp, c.line)) {
+                Box(Modifier.size(if (portrait) 294.dp else 420.dp, if (portrait) 416.dp else 297.dp).background(Color.White).border(MSStroke.thin, c.line)) {
                     if (preview != null) Image(preview, "주간표 미리보기", Modifier.fillMaxSize())
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                     MSButton(null, { page = maxOf(0, page - 1) }, size = BtnSize.Sm, icon = Lucide.chevronLeft, enabled = page > 0, tooltip = "이전 장")
                     Txt("${if (pages.isEmpty()) 0 else page + 1} / ${pages.size}", MSType.table.tnum())
                     MSButton(null, { page = minOf(pages.size - 1, page + 1) }, size = BtnSize.Sm, icon = Lucide.chevronRight, enabled = page < pages.size - 1, tooltip = "다음 장")
@@ -203,7 +205,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
             }
         }
         MSDivider()
-        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.xl), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
             Txt("${pages.size}장 · $layout", MSType.table, c.textSecondary)
             Spacer(Modifier.weight(1f))
             MSButton("닫기", { appState.sheet = null })
@@ -246,7 +248,7 @@ fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupa
         val days = (0..monday.daysUntil(last)).map { monday.plus(it, DateTimeUnit.DAY) }
         val hours = hourRange(list)
         val hourHeight = ((if (portrait) 880f else 560f) / (hours.last - hours.first)).dp
-        Column(Modifier.size(if (portrait) PageH.dp else PageW.dp, if (portrait) PageW.dp else PageH.dp).background(Color.White).padding(38.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.size(if (portrait) PageH.dp else PageW.dp, if (portrait) PageW.dp else PageH.dp).background(Color.White).padding(38.dp), verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
                     Txt("${room.name} · 사용현황", MSType.printTitle, c.text)
@@ -254,11 +256,11 @@ fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupa
                 }
                 Txt("${monday.input()} – ${last.input()}", MSType.printTitle.tnum(), c.text)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
                 Legend(print = true)
                 Txt("[중복] 겹친 사용 · [무시] 사유를 남긴 중복", MSType.printMeta, c.textSecondary)
             }
-            Box(Modifier.fillMaxWidth().height(hourHeight * (hours.last - hours.first) + 64.dp).border(1.dp, c.lineStrong)) {
+            Box(Modifier.fillMaxWidth().height(hourHeight * (hours.last - hours.first) + 64.dp).border(MSStroke.thin, c.lineStrong)) {
                 WeekGrid(days, list, ignored, selected = null, onSelect = null, hourHeight = hourHeight, print = true)
             }
             Spacer(Modifier.weight(1f))

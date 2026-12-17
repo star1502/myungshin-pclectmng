@@ -39,6 +39,7 @@ import java.awt.Desktop
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.nio.file.Files
+import com.example.pclectmng.occupy.ui.common.MSSpace
 
 const val AppVersion = "1.0.0"
 
@@ -64,7 +65,7 @@ fun AboutScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val env = "${System.getProperty("os.name")} · Java ${System.getProperty("java.version")}"
     val version = "강의실 사용관리 $AppVersion · 파일 형식 v${OccupyService.SCHEMA_VERSION} · $env"
     Box(Modifier.fillMaxSize().background(c.surfaceWindow).verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.width(960.dp).padding(vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.width(960.dp).padding(vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Txt("강의실 사용관리", MSType.title1)
@@ -75,17 +76,17 @@ fun AboutScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                     appState.toast = "버전 정보가 복사됨"
                 }, icon = Lucide.copy)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
                 MSPanel(Modifier.weight(1f)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.padding(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                         SectionTitle("만든 사람")
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
                             Txt(MakerName, MSType.title2.copy(fontSize = 17.sp, lineHeight = 24.sp))
                             Txt(MakerAffiliation, MSType.table, c.textSecondary)
                         }
                         MakerContacts.forEach { (k, v) ->
                             DlRow(k) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
                                     Txt(v, MSType.table)
                                     MSButton(null, {
                                         Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(v), null)
@@ -98,7 +99,7 @@ fun AboutScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                     }
                 }
                 MSPanel(Modifier.weight(1f)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.padding(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                         SectionTitle("이 컴퓨터에서")
                         DlRow("열린 파일") {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -112,7 +113,7 @@ fun AboutScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                 }
             }
             MSPanel(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                     SectionTitle("이 프로그램에 쓰인 오픈소스")
                     Row { Head("이름", Modifier.weight(1f)); Head("쓰인 곳", Modifier.weight(1f)); Head("라이선스", Modifier.weight(1f)) }
                     OpenSource.forEach { (name, use, license) ->

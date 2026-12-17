@@ -48,6 +48,8 @@ import com.example.pclectmng.occupy.ui.settings.HeadRow
 import com.example.pclectmng.occupy.ui.settings.ListRow
 import com.example.pclectmng.occupy.ui.settings.SettingsHeader
 import com.example.pclectmng.occupy.ui.settings.leftLine
+import com.example.pclectmng.occupy.ui.common.MSSpace
+import com.example.pclectmng.occupy.ui.common.SearchFieldWidth
 
 @Composable
 fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
@@ -63,7 +65,7 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
         SettingsHeader("프로그램", "${programs.size}개") {
-            MSInput(query, { query = it }, Modifier.width(220.dp), placeholder = "프로그램 찾기", leading = Lucide.search)
+            MSInput(query, { query = it }, Modifier.width(SearchFieldWidth), placeholder = "프로그램 찾기", leading = Lucide.search)
             MSButton("프로그램 추가", { newName = "" }, icon = Lucide.plus)
         }
         Row(Modifier.weight(1f)) {
@@ -102,7 +104,7 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                         var rename by remember { mutableStateOf(p.name) }
                         val ins = installs.filter { it.programId == p.id }
                         val needed = needing.filter { u -> !u.isCanceled && u.usingPrograms.any { it.id == p.id } }
-                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
                             Column {
                                 Txt("프로그램", MSType.caption, c.textSecondary)
                                 Txt(p.name, MSType.title2)
@@ -126,8 +128,8 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                             }
                         }
                         MSDivider()
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.padding(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                                 MSInput(rename, { rename = it }, Modifier.weight(1f))
                                 MSButton("변경 확인", { appState.write("프로그램 이름이 ‘${rename.trim()}’${withRo(rename.trim()).removePrefix(rename.trim())} 변경됨", onError = onUnique("같은 이름의 프로그램이 이미 존재합니다.")) { renameProgram(p.id, rename.trim()) } }, enabled = rename.isNotBlank() && rename.trim() != p.name)
                                 MSButton("삭제…", {

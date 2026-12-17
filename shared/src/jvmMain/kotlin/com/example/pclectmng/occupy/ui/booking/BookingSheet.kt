@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -101,6 +100,9 @@ import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
+import com.example.pclectmng.occupy.ui.common.MSStroke
+import com.example.pclectmng.occupy.ui.common.MSSpace
+import com.example.pclectmng.occupy.ui.common.MSShape
 
 private data class RuleDraft(
     val days: Set<DayOfWeek> = emptySet(),
@@ -310,32 +312,32 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
             } else false
         },
     ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.xl), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
             Txt(if (editing == null) "사용 등록" else "사용 신청 수정", MSType.title2)
             Spacer(Modifier.weight(1f))
             Txt("Esc 닫기 · Ctrl+Enter 저장", MSType.caption, c.textSecondary)
         }
         MSDivider(color = c.line)
         Row(Modifier.weight(1f)) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) {
                 SectionTitle("기본 정보")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg), verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
                     MSSelect(type.label, UsageType.entries.map { it.label }, { type = UsageType.entries[it] }, Modifier.width(134.dp))
                     MSSelect(semester?.name ?: "학기 선택", semesters.map { it.name }, { termId = semesters[it].id }, Modifier.width(152.dp), invalid = semester == null)
                     if (type != UsageType.BLOCK) MSCheckbox(pending, { pending = !pending }, "확정 전 예약")
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
                     MSField("사용 이름", Modifier.weight(1f)) { MSInput(name, { name = it }, Modifier.fillMaxWidth(), invalid = name.isBlank(), placeholder = "예: 데이터베이스설계 (01분반)") }
                     MSField("사용 인원", Modifier.width(120.dp)) { MSInput(headcount, { headcount = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), suffix = "명", invalid = people <= 0) }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
                     MSField("사용자", Modifier.weight(1f)) { MSInput(user, { user = it }, Modifier.fillMaxWidth(), invalid = user.isBlank()) }
                     MSField("사용 부서", Modifier.weight(1f), optional = true) { MSInput(dept, { dept = it }, Modifier.fillMaxWidth()) }
                     MSField("연락처", Modifier.weight(1f), optional = true) { MSInput(contact, { contact = it }, Modifier.fillMaxWidth(), placeholder = "02-710-9312") }
                 }
                 MSField("메모", optional = true) { MSInput(memo, { memo = it }, Modifier.fillMaxWidth()) }
                 MSDivider()
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg), verticalAlignment = Alignment.CenterVertically) {
                     SectionTitle("일정")
                     MSSegmented(listOf("매주 반복", "날짜 지정"), mode, { mode = it })
                     if (editing != null) Txt("확인 시 표시된 일정으로 저장", MSType.caption, c.textSecondary)
@@ -347,18 +349,18 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
                             to = b.input()
                             if (editing != null) rules = rules.map { it.copy(from = from, to = to) }
                         }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                             MSButton("정규학기 적용", { applyPeriod(semester.regularStartDate, semester.regularEndDate) }, size = BtnSize.Sm)
                             MSButton("계절학기 적용", { applyPeriod(semester.seasonalStartDate, semester.seasonalEndDate) }, size = BtnSize.Sm)
                         }
                     }
-                    if (editing == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (editing == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                         DateField(from, { from = it })
                         Txt("–", MSType.table, c.textSecondary)
                         DateField(to, { to = it })
                     }
                     rules.forEachIndexed { i, r ->
-                        if (editing != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (editing != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                             fun periodChange(v: RuleDraft) { rules = rules.toMutableList().also { it[i] = v } }
                             DateField(r.from ?: from, { periodChange(r.copy(from = it)) })
                             DateField(r.to ?: to, { periodChange(r.copy(to = it)) })
@@ -370,15 +372,15 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
                     fun pick(d: LocalDate) {
                         perDate = if (d in picked) perDate - d else perDate + (d to listOf(defaults))
                     }
-                    FlowRow(Modifier.then(if (picked.isEmpty()) Modifier.border(1.dp, c.danger, RoundedCornerShape(6.dp)) else Modifier).padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FlowRow(Modifier.then(if (picked.isEmpty()) Modifier.border(MSStroke.thin, c.danger, MSShape.md) else Modifier).padding(MSSpace.xs),
+                        horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
                         MonthGrid(month, picked, ::pick)
                         MonthGrid(month.plus(1, DateTimeUnit.MONTH), picked, ::pick)
                         MSButton("이전 달", { month = month.minus(1, DateTimeUnit.MONTH) }, size = BtnSize.Sm)
                         MSButton("다음 달", { month = month.plus(1, DateTimeUnit.MONTH) }, size = BtnSize.Sm)
                     }
                     val labels = rooms.map { "${it.name} · ${it.campus.label}" }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                         Txt("템플릿 값", MSType.tableStrong)
                         TimeInput(defaults.start, { defaults = defaults.copy(start = it) })
                         TimeInput(defaults.end, { defaults = defaults.copy(end = it) })
@@ -389,7 +391,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
                         MSButton("${d.label()} 일정 추가", { perDate = perDate + (d to (items + defaults)) }, size = BtnSize.Sm, icon = Lucide.plus)
                         items.forEachIndexed { i, dd ->
                             fun set(v: DateDraft) { perDate = perDate + (d to items.toMutableList().also { it[i] = v }) }
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                                 TimeInput(dd.start, { set(dd.copy(start = it)) }, parseTime(dd.start)==null)
                                 TimeInput(dd.end, { set(dd.copy(end = it)) }, parseTime(dd.end).let { end -> end == null || parseTime(dd.start)?.let { it >= end } == true })
                                 MSSelect(rooms.find { it.id == dd.room }?.name ?: "강의실", labels, { set(dd.copy(room = rooms[it].id)) }, Modifier.width(170.dp), invalid = dd.room == null)
@@ -399,11 +401,11 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
                     }
                 }
                 MSDivider()
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
                     SectionTitle("필요한 프로그램")
                     Txt("(선택)", MSType.table, c.textSecondary)
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalArrangement = Arrangement.spacedBy(MSSpace.sm), itemVerticalAlignment = Alignment.CenterVertically) {
                     required.forEach { pid -> MSChip(programs.first { it.id == pid }.name, true, {}, onRemove = { required = required - pid }) }
                     MSButton("프로그램 선택", { choosingPrograms = true }, size = BtnSize.Sm, enabled = programs.isNotEmpty())
                 }
@@ -416,10 +418,10 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
             Column(
                 Modifier.width(380.dp).fillMaxHeight().background(c.surfaceWindow)
                     .drawBehind { drawLine(c.line, Offset(0f, 0f), Offset(0f, size.height), 1f) }
-                    .verticalScroll(rememberScrollState()).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .verticalScroll(rememberScrollState()).padding(MSSpace.xxl),
+                verticalArrangement = Arrangement.spacedBy(MSSpace.xl),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
                     Txt("저장 전 확인", MSType.caption, c.textSecondary)
                     Txt("${total}회 · 일정 ${occupancies.size}개", MSType.title2.tnum())
                     if (start != null && end != null) Txt("${period(start, end)} · 강의실 ${usedRooms.size}곳", MSType.table.tnum(), c.textSecondary)
@@ -442,7 +444,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
                 } else if (occupancies.isEmpty() || preview.isFailure) {
                     Txt("일정 입력 후 중복 확인", MSType.table, c.textSecondary)
                 } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalAlignment = Alignment.CenterVertically) {
                         Ic(Lucide.check, c.textLink)
                         Txt("중복 없음", MSType.tableStrong)
                     }
@@ -455,7 +457,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
             }
         }
         MSDivider()
-        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.xl), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
             when {
                 problems.isNotEmpty() -> HelpText("입력 오류 ${problems.distinct().size}건", c.danger, Lucide.circleAlert)
                 conflicts.isNotEmpty() -> HelpText("처리하지 않은 중복 ${conflictOthers.size}건", c.warningText, Lucide.triangleAlert)
@@ -534,17 +536,17 @@ internal fun UnresolvedConflictsDialog(
     ) {
         pairs.forEach { (title, sub) ->
             Column(
-                Modifier.fillMaxWidth().background(c.warningTint, RoundedCornerShape(8.dp))
-                    .border(1.dp, c.warningStrong, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                Modifier.fillMaxWidth().background(c.warningTint, MSShape.lg)
+                    .border(MSStroke.thin, c.warningStrong, MSShape.lg).padding(horizontal = MSSpace.lg, vertical = MSSpace.ml),
+                verticalArrangement = Arrangement.spacedBy(MSSpace.xxs),
             ) {
                 Txt(title, MSType.tableStrong)
                 Txt(sub, MSType.table.tnum(), c.textSecondary)
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
             Txt("무시 사유", MSType.tableStrong)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
                 listOf("해당일 휴강", "조기 종강", "합반 수업", "공동 시험").forEach { preset ->
                     MSChip(preset, reason == preset, { onReason(if (reason == preset) "" else preset) })
                 }
@@ -564,19 +566,19 @@ private fun RuleRow(index: Int, r: RuleDraft, rooms: List<ClassroomDTO>, from: L
     } else 0
     val chosen = r.rooms.mapNotNull { id -> rooms.firstOrNull { it.id == id } }
     MSPanel(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Txt("${index + 1}", MSType.tableStrong, c.textSecondary, Modifier.padding(top = 6.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(MSSpace.lg), horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
+            Txt("${index + 1}", MSType.tableStrong, c.textSecondary, Modifier.padding(top = MSSpace.sm))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                     MSWeekdays(r.days) { d -> onChange(r.copy(days = if (d in r.days) r.days - d else r.days + d)) }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(MSSpace.md))
                     TimeInput(r.start, { onChange(r.copy(start = it)) }, invalid = parseTime(r.start) == null)
                     Txt("–", MSType.table, c.textSecondary)
                     TimeInput(r.end, { onChange(r.copy(end = it)) }, invalid = parseTime(r.end).let { et -> et == null || parseTime(r.start)?.let { it >= et } == true })
                     Spacer(Modifier.weight(1f))
                     if (onRemove != null) MSButton(null, onRemove, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.x, tooltip = "이 일정 빼기")
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalArrangement = Arrangement.spacedBy(MSSpace.sm), itemVerticalAlignment = Alignment.CenterVertically) {
                     chosen.forEach { room -> MSChip(room.name, false, {}, onRemove = { onChange(r.copy(rooms = r.rooms - room.id)) }) }
                     Box {
                         MSButton("강의실", { picking = true }, kind = if (chosen.isEmpty()) Btn.DangerWeak else Btn.Plain, size = BtnSize.Sm, icon = Lucide.plus)
@@ -600,7 +602,7 @@ private fun MonthGrid(first: LocalDate, picked: Set<LocalDate>, onToggle: (Local
     val c = LocalPalette.current
     val start = first.minus(first.dayOfWeek.isoDayNumber - 1, DateTimeUnit.DAY)
     val todayDate = today()
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
         Txt("${first.year}년 ${first.month.number}월", MSType.tableStrong)
         Row { DayOfWeek.entries.forEach { Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) { Txt(dayName(it), MSType.caption, c.textSecondary) } } }
         for (week in 0 until 6) {
@@ -613,8 +615,8 @@ private fun MonthGrid(first: LocalDate, picked: Set<LocalDate>, onToggle: (Local
                     val on = d in picked
                     Box(
                         Modifier.size(32.dp).padding(1.dp)
-                            .then(if (inMonth) Modifier.interactive({ onToggle(d) }, RoundedCornerShape(4.dp), if (on) c.accent else Color.Transparent, if (on) c.accentHover else c.surfaceHover) else Modifier)
-                            .then(if (d == todayDate && !on) Modifier.border(1.dp, c.accent, RoundedCornerShape(4.dp)) else Modifier),
+                            .then(if (inMonth) Modifier.interactive({ onToggle(d) }, MSShape.sm, if (on) c.accent else Color.Transparent, if (on) c.accentHover else c.surfaceHover) else Modifier)
+                            .then(if (d == todayDate && !on) Modifier.border(MSStroke.thin, c.accent, MSShape.sm) else Modifier),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (inMonth) Txt("${d.day}", MSType.table.tnum(), if (on) c.textOnAccent else if (d.dayOfWeek == DayOfWeek.SUNDAY) c.danger else c.text)

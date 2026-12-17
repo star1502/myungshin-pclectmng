@@ -75,6 +75,9 @@ import com.example.pclectmng.occupy.ui.common.timeRange
 import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.ui.common.today
 import com.example.pclectmng.occupy.ui.common.weekly
+import com.example.pclectmng.occupy.ui.common.MSSpace
+import com.example.pclectmng.occupy.ui.common.TableRowHeight
+import com.example.pclectmng.occupy.ui.common.TableHeadHeight
 
 private class UsageRow(val usage: RoomUsageDTO, val rules: List<RoomOccupancyDTO>, val count: Int) {
     val kind = kindOf(usage.usageType, usage.isPending)
@@ -140,7 +143,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     val confirmable = cancelable.filter { it.usage.isPending }
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
-        FlowRow(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 12.dp), itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FlowRow(Modifier.fillMaxWidth().padding(start = MSSpace.xxxl, end = MSSpace.xxxl, top = MSSpace.xs, bottom = MSSpace.lg), itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(MSSpace.sm), horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
             Column(Modifier.width(160.dp)) {
                 Txt(appState.view.title, MSType.title1)
                 Txt("${all.size}건 중 ${rows.size}건 표시 중", MSType.caption, c.textSecondary)
@@ -164,13 +167,13 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
                 TimetableNav(appState)
             } else MSSelect(semesters.firstOrNull { it.id == semesterId }?.let { semesterTitle(it.name) } ?: "학기 없음", semesters.map { semesterTitle(it.name) }, { appState.selectSemester(semesters[it]); checked = emptySet() }, Modifier.width(220.dp))
         }
-        FlowRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.md), itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(MSSpace.sm), horizontalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
             MSInput(query, { query = it }, Modifier.width(260.dp), placeholder = "목록에서 찾기", leading = Lucide.search)
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(MSSpace.sm))
             (if (classes) listOf(Kind.Regular, Kind.Reserved) else listOf(Kind.Exam, Kind.NonRegular, Kind.External, Kind.Reserved, Kind.Block)).forEach { k ->
                 MSChip(k.tag, k in kinds, { kinds = if (k in kinds) kinds - k else kinds + k })
             }
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(MSSpace.sm))
             MSChip("일시 변경만", onlyMoved, { onlyMoved = !onlyMoved })
             MSChip("중복 있는 것만", onlyConflicts, { onlyConflicts = !onlyConflicts })
             MSChip(if (classes) "폐강 포함" else "취소된 사용 포함", withCanceled, { withCanceled = !withCanceled })
@@ -182,9 +185,9 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
             Row(
                 Modifier.fillMaxWidth().height(48.dp).background(c.surfaceSelectedMuted)
                     .drawBehind { drawLine(c.accent, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = MSSpace.xl),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(MSSpace.lg),
             ) {
                 Txt("${checked.size}건 선택", MSType.bodyStrong.copy(fontWeight = FontWeight.Bold).tnum())
                 val notes = listOfNotNull(
@@ -213,7 +216,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
         // 머리 행
         val allVisibleChecked = rows.isNotEmpty() && rows.all { it.usage.id in checked }
         val someChecked = rows.any { it.usage.id in checked }
-        TableRow(Modifier.height(32.dp)) {
+        TableRow(Modifier.height(TableHeadHeight)) {
             Box(Modifier.width(40.dp)) {
                 MSCheckbox(if (allVisibleChecked) true else if (someChecked) null else false, {
                     checked = if (allVisibleChecked) checked - visibleIds else checked + visibleIds
@@ -247,7 +250,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
                     else -> c.surface
                 }
                 val text = if (u.isCanceled) c.textSecondary else c.text
-                TableRow(Modifier.height(36.dp).interactive({ appState.peekWhat = PeekTarget(u.id) }, RectangleShape, base)) {
+                TableRow(Modifier.height(TableRowHeight).interactive({ appState.peekWhat = PeekTarget(u.id) }, RectangleShape, base)) {
                     Box(Modifier.width(40.dp)) { MSCheckbox(isChecked, { checked = if (isChecked) checked - u.id else checked + u.id }) }
                     Box(Modifier.width(96.dp)) { MSTag(r.kind) }
                     Txt(u.usageName, MSType.table, text, Modifier.weight(2.2f), 1, if (u.isCanceled) TextDecoration.LineThrough else null)
@@ -258,7 +261,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
                     Txt((if (moved.isEmpty()) "" else "(일시적으로 변경됨) ") + scheduleLabel(r.rules), MSType.table.tnum(), text, Modifier.weight(1.6f), 1)
                     Txt(period(u.startDate, u.endDate), MSType.table.tnum(), text, Modifier.width(150.dp), 1)
                     Txt("${u.headcount}", MSType.table.tnum(), text, Modifier.width(56.dp), 1, align = TextAlign.End)
-                    Box(Modifier.width(96.dp).padding(start = 12.dp)) {
+                    Box(Modifier.width(96.dp).padding(start = MSSpace.lg)) {
                         val n = conflictPairs[u.id] ?: 0
                         when {
                             u.isCanceled -> MSBadge(if (classes) "폐강" else "취소됨", Badge.Danger)
@@ -275,7 +278,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
             "${rows.size}건 · ${rows.sumOf { it.count }}회   " + Kind.entries.filter { (counts[it] ?: 0) > 0 }.joinToString("   ") { "${it.tag} ${counts[it]}" },
             MSType.caption.tnum(),
             c.textSecondary,
-            Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+            Modifier.padding(horizontal = MSSpace.xxxl, vertical = MSSpace.md),
         )
     }
     if (confirming) MSDialog("예약 ${confirmable.size}건을 확정하시겠습니까?", footer = {
@@ -303,9 +306,9 @@ private fun TableRow(modifier: Modifier, content: @Composable RowScope.() -> Uni
     val c = LocalPalette.current
     Row(
         modifier.fillMaxWidth().drawBehind { drawLine(c.lineSubtle, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = MSSpace.xl),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(MSSpace.lg),
         content = content,
     )
 }

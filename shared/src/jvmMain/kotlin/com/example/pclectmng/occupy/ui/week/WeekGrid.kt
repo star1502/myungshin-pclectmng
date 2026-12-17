@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,11 +61,14 @@ import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.ui.common.today
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import com.example.pclectmng.occupy.ui.common.MSStroke
+import com.example.pclectmng.occupy.ui.common.MSSpace
+import com.example.pclectmng.occupy.ui.common.MSShape
 
 /** 사용 유형 범례. [onToggle] 이 있으면 누를 때 그 유형을 숨기거나 다시 보여 준다(범례·필터). */
 @Composable
 fun Legend(hidden: Set<Kind> = emptySet(), kinds: List<Kind> = LegendKinds, print: Boolean = false, onToggle: ((Kind) -> Unit)? = null) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalAlignment = Alignment.CenterVertically) {
         kinds.forEach { kind -> MSTag(kind, if (print && kind == Kind.NonRegular) "대여" else legendLabel(kind), off = kind in hidden, legend = true, onClick = onToggle?.let { { it(kind) } }) }
     }
 }
@@ -150,14 +152,14 @@ fun WeekGrid(
             days.forEach { d ->
                 Row(
                     Modifier.weight(1f).drawBehind { drawLine(c.lineSubtle, Offset(0f, 0f), Offset(0f, size.height), 1f) }
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                        .padding(horizontal = MSSpace.md, vertical = MSSpace.sm),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(MSSpace.sm),
                 ) {
                     val isToday = d == todayDate && !print
                     Box(
-                        Modifier.background(if (isToday) c.gridNow else Color.Transparent, RoundedCornerShape(4.dp))
-                            .padding(horizontal = if (isToday) 6.dp else 0.dp),
+                        Modifier.background(if (isToday) c.gridNow else Color.Transparent, MSShape.sm)
+                            .padding(horizontal = if (isToday) MSSpace.sm else 0.dp),
                     ) {
                         Txt("${d.day}", (if (print) MSType.printBlock.copy(fontSize = 12.sp) else MSType.title3).tnum(), if (isToday) c.textOnAccent else c.text)
                     }
@@ -167,7 +169,7 @@ fun WeekGrid(
         }
         MSDivider(color = c.line)
         val body = @Composable {
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp).height(hourHeight * (hours.last - hours.first))) {
+            Row(Modifier.fillMaxWidth().padding(top = MSSpace.lg, bottom = MSSpace.lg).height(hourHeight * (hours.last - hours.first))) {
                 Box(Modifier.width(Gutter).fillMaxHeight()) {
                     for (h in hours.first until hours.last) {
                         // 알약과 20분 안쪽에 있는 정시 글자는 겹치지 않게 숨긴다
@@ -257,7 +259,7 @@ private fun Block(p: Placed, selected: Boolean, print: Boolean, onClick: (() -> 
                 val d = 2.dp.toPx()
                 drawRoundRect(c.conflictLine, Offset(-d, -d), Size(size.width + 2 * d, size.height + 2 * d), CornerRadius(4.dp.toPx() + d), style = Stroke(2.dp.toPx()))
             }
-        }.kindTile(k, on, onClick).padding(start = tilePaddingStart(8.dp, 6.dp), end = 6.dp, top = if (compact) 0.dp else 3.dp, bottom = if (compact) 0.dp else 3.dp),
+        }.kindTile(k, on, onClick).padding(start = tilePaddingStart(MSSpace.md, MSSpace.sm), end = MSSpace.sm, top = if (compact) 0.dp else 3.dp, bottom = if (compact) 0.dp else 3.dp),
     ) {
         val titleStyle = (if (print) MSType.printBlock else MSType.blockTitle).copy(
             color = fg,
@@ -273,7 +275,7 @@ private fun Block(p: Placed, selected: Boolean, print: Boolean, onClick: (() -> 
         }
         val meta = "${timeRange(o.startTime, o.endTime)} · ${who(o)}"
         if (compact) {
-            Row(Modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
                 if (!print) Flags(p)
                 Text(title, style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(meta, style = metaStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -294,7 +296,7 @@ fun who(o: EffectiveOccupancyDTO): String = if (kindOf(o.usageType, o.isPending)
 @Composable
 private fun Flags(p: Placed) {
     if (!p.conflict && !p.ignored && !p.o.isModified) return
-    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
         if (p.conflict) Flag("중복", warning = true)
         if (p.ignored) Flag("무시")
         if (p.o.isModified) Flag("(일시적으로 변경됨)")
@@ -305,8 +307,8 @@ private fun Flags(p: Placed) {
 private fun Flag(text: String, warning: Boolean = false) {
     val c = LocalPalette.current
     Box(
-        Modifier.height(16.dp).background(if (warning) c.warning else c.surface, RoundedCornerShape(3.dp))
-            .border(1.dp, if (warning) c.warningStrong else c.lineStrong, RoundedCornerShape(3.dp)).padding(horizontal = 4.dp),
+        Modifier.height(16.dp).background(if (warning) c.warning else c.surface, MSShape.xs)
+            .border(MSStroke.thin, if (warning) c.warningStrong else c.lineStrong, MSShape.xs).padding(horizontal = MSSpace.xs),
         contentAlignment = Alignment.Center,
-    ) { Txt(text, MSType.caption.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold), if (warning) c.onWarning else c.text) }
+    ) { Txt(text, MSType.micro.copy(fontWeight = FontWeight.Bold), if (warning) c.onWarning else c.text) }
 }

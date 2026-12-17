@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -64,6 +63,9 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
+import com.example.pclectmng.occupy.ui.common.MSStroke
+import com.example.pclectmng.occupy.ui.common.MSSpace
+import com.example.pclectmng.occupy.ui.common.MSShape
 
 /** 강의실 주간 시간표 (창이 좁으면 하루 보기) */
 @Composable
@@ -93,16 +95,16 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
         // 머리: 제목 · 날짜 이동 · 보고 있는 범위 · 주|월 · 범례
         // 창이 좁거나 사이드 피크가 열려 자리가 모자라면 주|월·범례가 다음 줄로 내려간다 (cr-toolbar 의 flex-wrap)
         FlowRow(
-            Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxWidth().padding(start = MSSpace.xxxl, end = MSSpace.xxxl, top = MSSpace.xs, bottom = MSSpace.lg),
+            horizontalArrangement = Arrangement.spacedBy(MSSpace.lg),
+            verticalArrangement = Arrangement.spacedBy(MSSpace.md),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Column {
                 Txt(room.name, MSType.title1, maxLines = 1)
                 Txt("${room.capacity}석 · 프로그램 ${data.programCount}개", MSType.caption, c.textSecondary, maxLines = 1)
             }
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(MSSpace.xs))
             TimetableNav(appState)
             when {
                 month != null -> Column {
@@ -115,7 +117,7 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
                 }
             }
             Spacer(Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg), verticalAlignment = Alignment.CenterVertically) {
                 MSSegmented(listOf("주", "월"), if (appState.monthView) 1 else 0, { appState.monthView = it == 1; appState.peekWhat = null })
                 if (!compact) {
                     if (month != null) MonthLegend() else Legend(hidden) { k -> hidden = if (k in hidden) hidden - k else hidden + k }
@@ -154,16 +156,16 @@ private fun DayList(appState: AppState, days: List<LocalDate>, occurrences: List
     val c = LocalPalette.current
     val day = appState.day
     val items = layoutDay(occurrences.filter { it.date == day }, ignored).sortedBy { it.o.startTime }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = MSSpace.xl, vertical = MSSpace.lg), verticalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
         Row(
-            Modifier.fillMaxWidth().background(c.surfaceWindow, RoundedCornerShape(6.dp)).border(1.dp, c.line, RoundedCornerShape(6.dp)).padding(2.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            Modifier.fillMaxWidth().background(c.surfaceWindow, MSShape.md).border(MSStroke.thin, c.line, MSShape.md).padding(MSSpace.xxs),
+            horizontalArrangement = Arrangement.spacedBy(MSSpace.xxs),
         ) {
             days.forEach { d ->
                 val on = d == day
                 Column(
-                    Modifier.weight(1f).interactive({ appState.day = d }, RoundedCornerShape(4.dp), if (on) c.surface else Color.Transparent)
-                        .border(1.dp, if (on) c.lineStrong else Color.Transparent, RoundedCornerShape(4.dp)).padding(vertical = 4.dp),
+                    Modifier.weight(1f).interactive({ appState.day = d }, MSShape.sm, if (on) c.surface else Color.Transparent)
+                        .border(MSStroke.thin, if (on) c.lineStrong else Color.Transparent, MSShape.sm).padding(vertical = MSSpace.xs),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Txt("${d.day}", MSType.bodyStrong.tnum(), if (on) c.text else c.textSecondary)
@@ -182,8 +184,8 @@ private fun DayList(appState: AppState, days: List<LocalDate>, occurrences: List
             val k = c.of(kind)
             val selected = appState.peekWhat?.usageId == o.usageId
             val fg = tileText(k, selected)
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Txt(timeRange(o.startTime, o.endTime), MSType.bodyStrong.tnum(), modifier = Modifier.width(110.dp).padding(top = 8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
+                Txt(timeRange(o.startTime, o.endTime), MSType.bodyStrong.tnum(), modifier = Modifier.width(110.dp).padding(top = MSSpace.md))
                 Column(
                     Modifier.weight(1f)
                         .drawWithContent {
@@ -191,10 +193,10 @@ private fun DayList(appState: AppState, days: List<LocalDate>, occurrences: List
                             if (p.conflict) drawRoundRect(c.conflictLine, Offset(-2.dp.toPx(), -2.dp.toPx()), Size(size.width + 4.dp.toPx(), size.height + 4.dp.toPx()), CornerRadius(6.dp.toPx()), style = Stroke(2.dp.toPx()))
                         }
                         .kindTile(k, selected, { appState.peekWhat = PeekTarget(o.usageId, o.occupancyId, o.date) })
-                        .padding(start = tilePaddingStart(13.dp, 10.dp), end = 10.dp, top = 8.dp, bottom = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                        .padding(start = tilePaddingStart(13.dp, MSSpace.ml), end = MSSpace.ml, top = MSSpace.md, bottom = MSSpace.md),
+                    verticalArrangement = Arrangement.spacedBy(MSSpace.xs),
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
                         MSTag(kind)
                         if (p.conflict) MSBadge("중복", Badge.Warning, Lucide.triangleAlert)
                         if (p.ignored) MSBadge("무시한 중복", Badge.Muted)

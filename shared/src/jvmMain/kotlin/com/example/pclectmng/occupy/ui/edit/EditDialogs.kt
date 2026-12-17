@@ -58,6 +58,7 @@ import com.example.pclectmng.occupy.db.entity.UsageType
 import com.example.pclectmng.occupy.ui.common.DateField
 import com.example.pclectmng.occupy.ui.common.input
 import com.example.pclectmng.occupy.ui.common.parseDate
+import com.example.pclectmng.occupy.ui.common.MSSpace
 
 @Composable
 fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
@@ -121,7 +122,7 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
         }, kind = Btn.Primary, enabled = issue == null && conflicts.isEmpty() &&
             (newTime || newRoom || current != null || scope == 2 && align))
     }) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
             MSField("시작") { TimeInput(start, { start = it }, st == null) }
             MSField("종료") { TimeInput(end, { end = it }, et == null || st != null && et <= st) }
             MSField("강의실", Modifier.weight(1f)) {
@@ -133,7 +134,7 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
             MSOption(scope == 0, "${date.label()} 하루만 수정", "다른 날짜의 일정은 유지됩니다.", { scope = 0 })
             if (scope == 0) MSField("변경 사유", optional = true) { MSInput(note, { note = it }, Modifier.fillMaxWidth()) }
             MSOption(scope == 1, "지정한 날부터 수정", "시작일을 포함해 이 반복 일정의 모든 요일이 바뀝니다.", { scope = 1 })
-            if (scope == 1) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (scope == 1) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.ml)) {
                 Txt("적용 시작일", MSType.tableStrong)
                 DateField(effective, { effective = it })
                 if (from != null) Txt("총 ${dates.count { day -> day >= from && occ.deltas.none { it.type == ExceptionType.CANCEL && day in it.startDate..it.endDate } }}회", MSType.table, c.textSecondary)

@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.common
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -202,6 +203,9 @@ object MSType {
     val table = style(13, 20, FontWeight.Normal)
     val tableStrong = style(13, 20, FontWeight.SemiBold)
     val caption = style(12, 16, FontWeight.Medium)
+
+    /** 가장 작은 글자 — 주차·요일 머리, 개수 배지, 달력 타일의 시각 */
+    val micro = style(11, 14, FontWeight.SemiBold)
     val blockTitle = style(12, 15, FontWeight.SemiBold)
     val blockMeta = style(12, 15, FontWeight.Normal)
     val printTitle = style(18, 24, FontWeight.Bold)
@@ -216,3 +220,86 @@ val SidebarWidth = 216.dp
 val PeekWidth = 380.dp
 val TopbarHeight = 44.dp
 val GridHour = 52.dp
+
+/** 표 머리 줄 높이 */
+val TableHeadHeight = 32.dp
+
+/** 표·목록의 한 줄 높이 */
+val TableRowHeight = 36.dp
+
+/** 입력란·선택 상자·메뉴 항목 높이 ([BtnSize.Md] 와 같다) */
+val ControlHeight = 32.dp
+
+/** 목록 위 검색란 너비 */
+val SearchFieldWidth = 220.dp
+
+/**
+ * 간격 단위. 여백(padding)과 요소 사이 간격(spacedBy·Spacer)에 쓴다. 크기·위치 값에는 쓰지 않는다.
+ * 1·3·5dp 같은 미세 보정과 한 곳에서만 쓰는 값은 그 자리에 숫자로 둔다.
+ */
+object MSSpace {
+    /** 2dp — 글자와 붙은 아이콘, 타일 안쪽처럼 거의 붙는 간격 */
+    val xxs = 2.dp
+
+    /** 4dp — 한 덩어리 안의 촘촘한 간격 (제목과 설명, 태그 안쪽) */
+    val xs = 4.dp
+
+    /** 6dp — 아이콘과 글자, 작은 컨트롤 안쪽 */
+    val sm = 6.dp
+
+    /** 8dp — 기본 간격. 나란한 컨트롤 사이, 메뉴·칸 안쪽 */
+    val md = 8.dp
+
+    /** 10dp — 작은 버튼의 좌우 안쪽, 한 줄에 놓인 라벨과 입력 사이 */
+    val ml = 10.dp
+
+    /** 12dp — 입력란 사이, 카드 안쪽 */
+    val lg = 12.dp
+
+    /** 16dp — 구역 안의 묶음 사이, 패널 안쪽 */
+    val xl = 16.dp
+
+    /** 20dp — 시트 안의 구역 사이 */
+    val xxl = 20.dp
+
+    /** 24dp — 화면·시트의 바깥 여백 */
+    val xxxl = 24.dp
+}
+
+/** 모서리 곡률. 네 모서리가 같으면 [MSShape] 를 쓴다. */
+object MSRadius {
+    /** 3dp — 16dp 짜리 작은 표시 */
+    val xs = 3.dp
+
+    /** 4dp — 타일·태그·체크 상자 */
+    val sm = 4.dp
+
+    /** 6dp — 버튼·입력란 등 컨트롤 */
+    val md = 6.dp
+
+    /** 8dp — 카드·패널·배너 */
+    val lg = 8.dp
+
+    /** 12dp — 대화상자·시트 */
+    val xl = 12.dp
+}
+
+/** [MSRadius] 로 만든 모양 */
+object MSShape {
+    val xs = RoundedCornerShape(MSRadius.xs)
+    val sm = RoundedCornerShape(MSRadius.sm)
+    val md = RoundedCornerShape(MSRadius.md)
+    val lg = RoundedCornerShape(MSRadius.lg)
+    val xl = RoundedCornerShape(MSRadius.xl)
+
+    /** 양 끝이 완전히 둥근 알약 */
+    val pill = RoundedCornerShape(percent = 50)
+}
+
+/** 테두리 두께 */
+object MSStroke {
+    val thin = 1.dp
+
+    /** 선택·강조 */
+    val thick = 2.dp
+}

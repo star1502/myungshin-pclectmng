@@ -25,6 +25,9 @@ import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.ui.common.interactive
 import com.example.pclectmng.occupy.ui.common.tnum
+import com.example.pclectmng.occupy.ui.common.MSSpace
+import com.example.pclectmng.occupy.ui.common.TableRowHeight
+import com.example.pclectmng.occupy.ui.common.TableHeadHeight
 
 // ---------------------------------------------------------------------------
 //  공통 틀: 머리 + 목록 | 상세
@@ -33,9 +36,9 @@ import com.example.pclectmng.occupy.ui.common.tnum
 @Composable
 internal fun SettingsHeader(title: String, sub: String, actions: @Composable RowScope.() -> Unit) {
     val c = LocalPalette.current
-    Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().padding(start = MSSpace.xxxl, end = MSSpace.xxxl, top = MSSpace.xs, bottom = MSSpace.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
         Txt(title, MSType.title1)
-        Txt(sub, MSType.table, c.textSecondary, Modifier.weight(1f).padding(start = 4.dp))
+        Txt(sub, MSType.table, c.textSecondary, Modifier.weight(1f).padding(start = MSSpace.xs))
         actions()
     }
     MSDivider(color = c.line)
@@ -45,7 +48,7 @@ internal fun SettingsHeader(title: String, sub: String, actions: @Composable Row
 internal fun DetailFooter(dirty: Int, onRevert: () -> Unit, onSave: () -> Unit, saveLabel: String = "저장", canSave: Boolean = dirty > 0, lead: @Composable RowScope.() -> Unit) {
     val c = LocalPalette.current
     MSDivider()
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = MSSpace.xl, vertical = MSSpace.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
         lead()
         Spacer(Modifier.weight(1f))
         if (dirty > 0) {
@@ -65,12 +68,12 @@ internal fun Cell(text: String, modifier: Modifier, strong: Boolean = false, ali
 internal fun ListRow(index: Int, selected: Boolean, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
     val c = LocalPalette.current
     Row(
-        Modifier.fillMaxWidth().height(36.dp)
+        Modifier.fillMaxWidth().height(TableRowHeight)
             .interactive(onClick, RectangleShape, if (selected) c.surfaceSelectedMuted else if (index % 2 == 1) c.surfaceRowAlt else c.surface)
             .drawBehind { drawLine(c.lineSubtle, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = MSSpace.xl),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(MSSpace.lg),
         content = content,
     )
 }
@@ -79,10 +82,10 @@ internal fun ListRow(index: Int, selected: Boolean, onClick: () -> Unit, content
 internal fun HeadRow(content: @Composable RowScope.() -> Unit) {
     val c = LocalPalette.current
     Row(
-        Modifier.fillMaxWidth().height(32.dp).drawBehind { drawLine(c.line, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }
-            .padding(horizontal = 16.dp),
+        Modifier.fillMaxWidth().height(TableHeadHeight).drawBehind { drawLine(c.line, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }
+            .padding(horizontal = MSSpace.xl),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(MSSpace.lg),
         content = content,
     )
 }

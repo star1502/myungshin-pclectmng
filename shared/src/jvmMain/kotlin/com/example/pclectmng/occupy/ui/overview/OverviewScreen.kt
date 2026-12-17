@@ -73,6 +73,11 @@ import com.example.pclectmng.occupy.ui.common.parseDate
 import com.example.pclectmng.occupy.ui.common.input
 import com.example.pclectmng.occupy.ui.common.short
 import kotlinx.datetime.plus
+import com.example.pclectmng.occupy.ui.common.MSSpace
+import com.example.pclectmng.occupy.ui.common.TableHeadHeight
+
+/** 왼쪽 강의실 이름 열의 너비 */
+private val RoomColumn = 220.dp
 
 /** 전체 현황 — 강의실 × 시간. 빈 강의실 찾기. */
 @Composable
@@ -128,9 +133,9 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
         FlowRow(
-            Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxWidth().padding(start = MSSpace.xxxl, end = MSSpace.xxxl, top = MSSpace.xs, bottom = MSSpace.lg),
+            horizontalArrangement = Arrangement.spacedBy(MSSpace.lg),
+            verticalArrangement = Arrangement.spacedBy(MSSpace.md),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Txt("전체 현황", MSType.title1)
@@ -142,9 +147,9 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
             Legend()
         }
         MSDivider(color = c.line)
-        FlowRow(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 10.dp),
-            itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(Modifier.fillMaxWidth().padding(start = MSSpace.xxxl, end = MSSpace.xxxl, top = MSSpace.ml),
+            itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
+            verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
             Txt("검색 날짜", MSType.tableStrong)
             MSChip(day.short(), true, { appState.datePicker = true })
             (extra - day).sorted().forEach { date ->
@@ -161,19 +166,19 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
             if (days.size > 1) Txt("선택한 ${days.size}일 모두 비어 있는 강의실", MSType.caption, c.textSecondary)
         }
         FlowRow(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.ml),
             itemVerticalAlignment = Alignment.CenterVertically,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(MSSpace.sm),
+            horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
         ) {
             Txt("빈 강의실 찾기", MSType.tableStrong)
             TimeInput(from, { from = it })
             Txt("–", MSType.table, c.textSecondary)
             TimeInput(to, { to = it }, invalid = f != null && t != null && f >= t)
-            Txt("인원", MSType.table, c.textSecondary, Modifier.padding(start = 8.dp))
+            Txt("인원", MSType.table, c.textSecondary, Modifier.padding(start = MSSpace.md))
             MSInput(people, { people = it.filter(Char::isDigit) }, Modifier.width(64.dp), placeholder = "0", center = true)
             Txt("명 이상", MSType.table, c.textSecondary)
-            Txt("프로그램", MSType.table, c.textSecondary, Modifier.padding(start = 8.dp))
+            Txt("프로그램", MSType.table, c.textSecondary, Modifier.padding(start = MSSpace.md))
             MSSelect(program?.name ?: "상관없음", listOf("상관없음") + programs.map { it.name }, { programIndex = it - 1 }, Modifier.width(180.dp))
             MSButton("조건 지우기", { from = ""; to = ""; people = ""; programIndex = -1; extra = emptySet() }, kind = Btn.Plain, size = BtnSize.Sm)
             Spacer(Modifier.weight(1f))
@@ -188,8 +193,8 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
         MSDivider(color = c.line)
 
         // 머리: 강의실 | 시간 축 | 사용 시간
-        Row(Modifier.fillMaxWidth().height(32.dp).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-            Txt("강의실", MSType.caption, c.textSecondary, Modifier.width(220.dp))
+        Row(Modifier.fillMaxWidth().height(TableHeadHeight).padding(horizontal = MSSpace.xxxl), verticalAlignment = Alignment.CenterVertically) {
+            Txt("강의실", MSType.caption, c.textSecondary, Modifier.width(RoomColumn))
             BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
                 if (searching) RangeBand(f, t, hours.first, span, maxWidth)
                 for (h in hours.first until hours.last) {
@@ -203,15 +208,15 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                     NowPill(now, Modifier.offset(x = x - 22.dp, y = 7.dp))
                 }
             }
-            Txt("사용 시간", MSType.caption, c.textSecondary, Modifier.width(90.dp).padding(start = 12.dp))
+            Txt("사용 시간", MSType.caption, c.textSecondary, Modifier.width(90.dp).padding(start = MSSpace.lg))
         }
         MSDivider(color = c.line)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Campus.entries.forEach { cp ->
                 val inCampus = shown.filter { it.campus == cp }
                 if (inCampus.isEmpty()) return@forEach
-                Row(Modifier.fillMaxWidth().background(c.surfaceWindow).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Txt("${cp.label} · ${inCampus.size}", MSType.caption, c.textSecondary, Modifier.width(220.dp).padding(vertical = 6.dp))
+                Row(Modifier.fillMaxWidth().background(c.surfaceWindow).padding(horizontal = MSSpace.xxxl), verticalAlignment = Alignment.CenterVertically) {
+                    Txt("${cp.label} · ${inCampus.size}", MSType.caption, c.textSecondary, Modifier.width(RoomColumn).padding(vertical = MSSpace.sm))
                     BoxWithConstraints(Modifier.weight(1f).height(28.dp)) { if (nowAt != null) NowLine(nowAt, hours.first, span, maxWidth) }
                     Spacer(Modifier.width(90.dp))
                 }
@@ -221,11 +226,11 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                     Row(
                         Modifier.fillMaxWidth().height(52.dp).drawBehind {
                             drawLine(c.lineSubtle, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f)
-                        }.padding(horizontal = 24.dp),
+                        }.padding(horizontal = MSSpace.xxxl),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(Modifier.width(220.dp).padding(end = 12.dp).interactive({ appState.day = day; appState.go(View.Week, room.id) }).padding(4.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.width(RoomColumn).padding(end = MSSpace.lg).interactive({ appState.day = day; appState.go(View.Week, room.id) }).padding(MSSpace.xs)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalAlignment = Alignment.CenterVertically) {
                                 Txt(room.name, MSType.tableStrong, maxLines = 1)
                                 Txt("${room.capacity}석", MSType.caption, c.textSecondary)
                             }
@@ -249,7 +254,7 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                                 Box(
                                     Modifier.offset(x = x + 1.dp, y = 10.dp).size(w - 2.dp, 32.dp)
                                         .kindTile(k, selected, { appState.peekWhat = PeekTarget(o.usageId, o.occupancyId, o.date) })
-                                        .padding(start = tilePaddingStart(8.dp, 6.dp), end = 6.dp),
+                                        .padding(start = tilePaddingStart(MSSpace.md, MSSpace.sm), end = MSSpace.sm),
                                     contentAlignment = Alignment.CenterStart,
                                 ) { Txt((if (o.isModified) "(일시적으로 변경됨) " else "") + kind.prefix + o.usageName, MSType.blockTitle, tileText(k, selected), maxLines = 1) }
                             }
@@ -260,7 +265,7 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                             if (minutes == 0) "없음" else "${minutes / 60}시간" + if (minutes % 60 > 0) " ${minutes % 60}분" else "",
                             MSType.table.tnum(),
                             if (minutes == 0) c.textSecondary else c.text,
-                            Modifier.width(90.dp).padding(start = 12.dp),
+                            Modifier.width(90.dp).padding(start = MSSpace.lg),
                             align = androidx.compose.ui.text.style.TextAlign.End,
                         )
                     }
@@ -270,7 +275,7 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                 "블록을 누르면 상세가, 강의실 이름을 누르면 그 강의실의 주간 시간표가 열려요.",
                 MSType.caption,
                 c.textSecondary,
-                Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                Modifier.padding(horizontal = MSSpace.xxxl, vertical = MSSpace.lg),
             )
         }
     }

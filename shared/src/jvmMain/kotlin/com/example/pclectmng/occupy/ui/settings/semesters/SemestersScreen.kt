@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -63,6 +62,9 @@ import com.example.pclectmng.occupy.ui.common.MSDialog
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
+import com.example.pclectmng.occupy.ui.common.MSStroke
+import com.example.pclectmng.occupy.ui.common.MSSpace
+import com.example.pclectmng.occupy.ui.common.MSShape
 
 /** 최근 학기 다음 날부터 반년. 학기 정보가 없을 때는 해당 학년의 3월/9월 기준. */
 internal fun nextSemester(semesters: List<SemesterDTO>, today: LocalDate): SemesterDTO {
@@ -100,7 +102,7 @@ fun SemestersScreen(appState: AppState) {
             }, icon = Lucide.plus)
         }
         Row(Modifier.weight(1f)) {
-            Column(Modifier.width(280.dp).fillMaxHeight().background(c.surfaceWindow).verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.width(280.dp).fillMaxHeight().background(c.surfaceWindow).verticalScroll(rememberScrollState()).padding(MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
                 semesters.forEach { sem ->
                     val on = draft == null && sem.id == selected
                     val status = when {
@@ -109,8 +111,8 @@ fun SemestersScreen(appState: AppState) {
                         else -> "지금 · ${termLabel(sem, today()).substringAfter(" · ")}"
                     }
                     Column(
-                        Modifier.fillMaxWidth().interactive({ draft = null; selected = sem.id }, RoundedCornerShape(6.dp), if (on) c.surfaceSelected else androidx.compose.ui.graphics.Color.Transparent, if (on) c.surfaceSelected else c.surfaceHover)
-                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                        Modifier.fillMaxWidth().interactive({ draft = null; selected = sem.id }, MSShape.md, if (on) c.surfaceSelected else androidx.compose.ui.graphics.Color.Transparent, if (on) c.surfaceSelected else c.surfaceHover)
+                            .padding(horizontal = MSSpace.md, vertical = 5.dp),
                     ) {
                         Txt(sem.name, MSType.bodyStrong, if (on) c.textOnAccent else c.text, maxLines = 1)
                         Txt(status, MSType.caption, if (on) c.textOnAccent else c.textSecondary, maxLines = 1)
@@ -168,13 +170,13 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDone: (Semest
     val dirty = f.indices.count { f[it] != original[it] } + if (name != sem.name) 1 else 0
 
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
                 MSInput(name, { name = it }, Modifier.width(260.dp), invalid = name.isBlank())
                 Txt("이 학기의 사용 ${usageCount}건", MSType.table, c.textSecondary)
             }
             listOf("정규학기" to 0, "계절학기" to 4, "방학" to 2).forEach { (label, i) ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                     Txt(label, MSType.tableStrong, modifier = Modifier.width(72.dp))
                     DateField(f[i], { set(i, it) })
                     d[i]?.let { Txt("(${dayName(it.dayOfWeek)})", MSType.table, c.textSecondary) }
@@ -227,7 +229,7 @@ private fun SemesterTimeline(sm: SemesterDTO) {
     val end = LocalDate(lastDay.year, lastDay.month.number, 1).plus(1, DateTimeUnit.MONTH)
     val total = start.daysUntil(end).toFloat()
     MSPanel(Modifier.fillMaxWidth()) {
-        BoxWithConstraints(Modifier.fillMaxWidth().height(150.dp).padding(16.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().height(150.dp).padding(MSSpace.xl)) {
             fun x(d: LocalDate): Dp = maxWidth * (start.daysUntil(d) / total)
             var m = start
             while (m < end) {
@@ -239,8 +241,8 @@ private fun SemesterTimeline(sm: SemesterDTO) {
             fun bar(a: LocalDate, b: LocalDate, row: Int, label: String, filled: Boolean) {
                 Box(
                     Modifier.offset(x = x(a), y = 24.dp + 30.dp * row).width(x(b.plus(1, DateTimeUnit.DAY)) - x(a)).height(22.dp)
-                        .background(if (filled) c.accent else c.surfaceSelectedMuted, RoundedCornerShape(4.dp))
-                        .border(1.dp, if (filled) c.accent else c.lineStrong, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp),
+                        .background(if (filled) c.accent else c.surfaceSelectedMuted, MSShape.sm)
+                        .border(MSStroke.thin, if (filled) c.accent else c.lineStrong, MSShape.sm).padding(horizontal = MSSpace.sm),
                     contentAlignment = Alignment.CenterStart,
                 ) { Txt(label, MSType.caption, if (filled) c.textOnAccent else c.text, maxLines = 1) }
             }

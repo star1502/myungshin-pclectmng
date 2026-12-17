@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -90,6 +89,10 @@ import com.example.pclectmng.occupy.ui.start.StartScreen
 import com.example.pclectmng.occupy.ui.week.WeekScreen
 import kotlinx.coroutines.delay
 import java.nio.file.Path
+import com.example.pclectmng.occupy.ui.common.MSStroke
+import com.example.pclectmng.occupy.ui.common.MSSpace
+import com.example.pclectmng.occupy.ui.common.MSShape
+import com.example.pclectmng.occupy.ui.common.ControlHeight
 
 /**
  * 앱 화면의 뿌리. 파일이 열려 있지 않으면 시작 화면, 열려 있으면 사이드바 + 본문 + 사이드 피크.
@@ -165,7 +168,7 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit) {
                 delay(6_000)
                 appState.toast = null
             }
-            Box(Modifier.fillMaxSize().padding(bottom = 24.dp), contentAlignment = Alignment.BottomCenter) { MSToast(message) }
+            Box(Modifier.fillMaxSize().padding(bottom = MSSpace.xxxl), contentAlignment = Alignment.BottomCenter) { MSToast(message) }
         }
         // 에러창
         appState.error?.let { message ->
@@ -205,9 +208,9 @@ private fun TopBar(appState: AppState, rooms: List<ClassroomDTO>, showMenu: Bool
     }
     var more by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().height(TopbarHeight).background(c.surface).padding(start = 16.dp, end = 12.dp),
+        Modifier.fillMaxWidth().height(TopbarHeight).background(c.surface).padding(start = MSSpace.xl, end = MSSpace.lg),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
     ) {
         appState.returnToOverview?.let { date ->
             MSButton("전체 현황", { appState.day = date; appState.go(View.Overview) }, kind = Btn.Plain, icon = Lucide.chevronLeft, size = BtnSize.Sm)
@@ -252,8 +255,8 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
             .clickable(remember { MutableInteractionSource() }, null) {},
     ) {
         val short = maxHeight < 680.dp
-        Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxSize().padding(MSSpace.md), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Row(Modifier.fillMaxWidth().padding(bottom = MSSpace.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
                 SemesterButton(appState, Modifier.weight(1f))
                 MSButton(null, onCollapse, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.panelLeftClose, tooltip = "사이드바 접기 (Ctrl+\\)")
             }
@@ -273,9 +276,9 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                     if (inCampus.isEmpty()) return@forEach
                     Row(
                         Modifier.fillMaxWidth().height(26.dp).interactive({ folded = if (campus in folded) folded - campus else folded + campus })
-                            .padding(start = 4.dp, end = 8.dp),
+                            .padding(start = MSSpace.xs, end = MSSpace.md),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(MSSpace.xs),
                     ) {
                         Ic(if (campus in folded) Lucide.chevronRight else Lucide.chevronDown, c.textSecondary, size = 14.dp)
                         Txt(campus.label, MSType.tableStrong, c.textSecondary)
@@ -316,10 +319,10 @@ private fun SemesterButton(appState: AppState, modifier: Modifier) {
     Box(modifier) {
         Row(
             Modifier.fillMaxWidth().height(36.dp)
-                .interactive({ open = true }, RoundedCornerShape(6.dp), if (open) c.surfaceHover else Color.Transparent)
-                .padding(horizontal = 8.dp),
+                .interactive({ open = true }, MSShape.md, if (open) c.surfaceHover else Color.Transparent)
+                .padding(horizontal = MSSpace.md),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(MSSpace.sm),
         ) {
             Txt(
                 current?.let { semesterTitle(it.name) } ?: "학기 선택",
@@ -332,13 +335,13 @@ private fun SemesterButton(appState: AppState, modifier: Modifier) {
         }
         MSMenu(open, { open = false }, Alignment.TopStart, offsetY = 40.dp) {
             if (semesters.isEmpty()) {
-                Txt("학기가 없어요. 설정의 ‘학기’에서 추가해 주세요.", MSType.table, c.textSecondary, Modifier.padding(8.dp).width(220.dp))
+                Txt("학기가 없어요. 설정의 ‘학기’에서 추가해 주세요.", MSType.table, c.textSecondary, Modifier.padding(MSSpace.md).width(220.dp))
             }
             val todayDate = today()
             semesters.sortedByDescending { it.regularStartDate }
                 .groupBy { semesterParts(it.name)?.first?.let { y -> "${y}학년도" } ?: "학기" }
                 .forEach { (year, list) ->
-                    Txt(year, MSType.caption.copy(fontWeight = FontWeight.SemiBold), c.textSecondary, Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 2.dp))
+                    Txt(year, MSType.caption.copy(fontWeight = FontWeight.SemiBold), c.textSecondary, Modifier.padding(start = MSSpace.md, end = MSSpace.md, top = MSSpace.sm, bottom = MSSpace.xxs))
                     list.forEach { sem ->
                         SemesterItem(
                             semesterParts(sem.name)?.second ?: sem.name,
@@ -361,12 +364,12 @@ private fun SemesterItem(label: String, selected: Boolean, now: Boolean, upcomin
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
     Row(
-        Modifier.width(240.dp).height(32.dp).clip(RoundedCornerShape(4.dp))
+        Modifier.width(240.dp).height(ControlHeight).clip(MSShape.sm)
             .background(if (hovered) c.surfaceSelected else Color.Transparent)
             .hoverable(source).pointerHoverIcon(PointerIcon.Hand).clickable(source, null, onClick = onClick)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = MSSpace.md),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
     ) {
         Box(Modifier.width(16.dp)) { if (selected) Ic(Lucide.check, if (hovered) c.textOnAccent else c.accent) }
         Txt(label, MSType.body, if (hovered) c.textOnAccent else c.text, Modifier.weight(1f), 1)
@@ -384,9 +387,9 @@ private fun FileButton(appState: AppState, onOpen: (Path) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         Row(
-            Modifier.fillMaxWidth().interactive({ open = true }).padding(horizontal = 8.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().interactive({ open = true }).padding(horizontal = MSSpace.md, vertical = MSSpace.sm),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
         ) {
             Column(Modifier.weight(1f)) {
                 Txt(appState.file.fileName.toString(), MSType.tableStrong.copy(fontWeight = FontWeight.Bold, lineHeight = 18.sp), maxLines = 1)
@@ -397,9 +400,9 @@ private fun FileButton(appState: AppState, onOpen: (Path) -> Unit) {
         MSMenu(open, { open = false }, Alignment.BottomStart, offsetY = (-52).dp) {
             val recent = Recent.list().filter { it != appState.file.toAbsolutePath() }.take(5)
             if (recent.isNotEmpty()) {
-                Txt("최근 파일", MSType.caption.copy(fontWeight = FontWeight.SemiBold), c.textSecondary, Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 2.dp))
+                Txt("최근 파일", MSType.caption.copy(fontWeight = FontWeight.SemiBold), c.textSecondary, Modifier.padding(start = MSSpace.md, end = MSSpace.md, top = MSSpace.sm, bottom = MSSpace.xxs))
                 recent.forEach { p -> MSMenuItem(p.fileName.toString(), { open = false; onOpen(p) }) }
-                MSDivider(Modifier.padding(vertical = 4.dp))
+                MSDivider(Modifier.padding(vertical = MSSpace.xs))
             }
             MSMenuItem("다른 파일 열기…", { open = false; chooseFile(save = false)?.let(onOpen) })
             MSMenuItem("새 파일 만들기…", { open = false; chooseFile(save = true)?.let(onOpen) })
@@ -432,7 +435,7 @@ fun TimetableNav(appState: AppState) {
 
 @Composable
 private fun NavSection(text: String) {
-    Txt(text, MSType.caption.copy(fontWeight = FontWeight.SemiBold), LocalPalette.current.textSecondary, Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 4.dp))
+    Txt(text, MSType.caption.copy(fontWeight = FontWeight.SemiBold), LocalPalette.current.textSecondary, Modifier.padding(start = MSSpace.md, end = MSSpace.md, top = MSSpace.lg, bottom = MSSpace.xs))
 }
 
 @Composable
@@ -446,14 +449,14 @@ private fun NavItem(
     trailing: @Composable () -> Unit = {},
 ) {
     val c = LocalPalette.current
-    val shape = RoundedCornerShape(6.dp)
+    val shape = MSShape.md
     Row(
         Modifier.fillMaxWidth().height(if (child) 28.dp else 30.dp)
             .interactive(onClick, shape, if (current) c.surface else Color.Transparent)
-            .border(1.dp, if (current) c.line else Color.Transparent, shape)
-            .padding(start = if (child) 26.dp else 8.dp, end = 8.dp),
+            .border(MSStroke.thin, if (current) c.line else Color.Transparent, shape)
+            .padding(start = if (child) 26.dp else MSSpace.md, end = MSSpace.md),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
     ) {
         if (icon != null) Ic(icon, if (current) c.brand else c.textSecondary)
         Txt(
@@ -483,8 +486,8 @@ fun chooseFile(save: Boolean): Path? {
 @Composable
 private fun NavigationRail(state: AppState, wide: Boolean) {
     val c = LocalPalette.current
-    Column(Modifier.width(48.dp).fillMaxHeight().background(c.surfaceWindow).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.width(48.dp).fillMaxHeight().background(c.surfaceWindow).verticalScroll(rememberScrollState()).padding(vertical = MSSpace.md),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
         MSButton(null, { state.toggleSidebar(wide) }, icon = Lucide.panelLeftOpen, kind = Btn.Quiet, tooltip = "메뉴 펼치기")
         listOf(View.Week to Lucide.calendarDays, View.Overview to Lucide.table, View.Classes to Lucide.calendarRange,
             View.List to Lucide.list, View.Conflicts to Lucide.triangleAlert, View.Rooms to Lucide.building,
