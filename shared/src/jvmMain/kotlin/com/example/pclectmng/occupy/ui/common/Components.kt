@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -578,6 +579,7 @@ fun MSMenu(
     onDismiss: () -> Unit,
     alignment: Alignment = Alignment.TopEnd,
     offsetY: Dp = 36.dp,
+    width: Dp = 264.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (!expanded) return
@@ -585,9 +587,9 @@ fun MSMenu(
     val y = with(LocalDensity.current) { offsetY.roundToPx() }
     Popup(alignment = alignment, offset = IntOffset(0, y), onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
         Column(
-            Modifier.widthIn(min = 200.dp).shadow(8.dp, RoundedCornerShape(8.dp))
+            Modifier.width(width).heightIn(max = 360.dp).shadow(8.dp, RoundedCornerShape(8.dp))
                 .background(c.surface, RoundedCornerShape(8.dp))
-                .border(1.dp, c.line, RoundedCornerShape(8.dp)).padding(4.dp),
+                .border(1.dp, c.line, RoundedCornerShape(8.dp)).verticalScroll(rememberScrollState()).padding(4.dp),
             content = content,
         )
     }
@@ -613,22 +615,25 @@ fun MSMenuItem(text: String, onClick: () -> Unit, danger: Boolean = false, trail
 
 /** 드롭다운 입력 (cr-input--select) */
 @Composable
-fun MSSelect(value: String, options: List<String>, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun MSSelect(value: String, options: List<String>, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, invalid: Boolean = false) {
     val c = LocalPalette.current
     var open by remember { mutableStateOf(false) }
-    Box(modifier) {
+    var fieldWidth by remember { mutableStateOf(200.dp) }
+    val density = LocalDensity.current
+    Box(modifier.onSizeChanged { fieldWidth = with(density) { it.width.toDp() } }) {
         Row(
             Modifier.fillMaxWidth().height(32.dp)
                 .interactive({ open = true }, RoundedCornerShape(6.dp), if (enabled) c.surface else c.surfaceWindow, enabled = enabled)
-                .border(1.dp, if (enabled) c.lineStrong else c.line, RoundedCornerShape(6.dp))
+                .border(1.dp, if (invalid) c.danger else if (enabled) c.lineStrong else c.line, RoundedCornerShape(6.dp))
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Txt(value, MSType.body, if (enabled) c.text else c.textDisabled, Modifier.weight(1f), 1)
             Ic(Lucide.chevronDown, c.textSecondary, size = 14.dp)
         }
-        MSMenu(open, { open = false }, Alignment.TopStart) {
-            options.forEachIndexed { i, o -> MSMenuItem(o, { open = false; onSelect(i) }) }
+        val longest = options.maxOfOrNull { it.length } ?: 0
+        MSMenu(open, { open = false }, Alignment.TopStart, width = maxOf(fieldWidth, (longest * 13 + 52).dp).coerceIn(180.dp, 440.dp)) {
+            options.forEachIndexed { i, o -> MSMenuItem(o, { open = false; onSelect(i) }, trailing = if (o == value) "✓" else null) }
         }
     }
 }
