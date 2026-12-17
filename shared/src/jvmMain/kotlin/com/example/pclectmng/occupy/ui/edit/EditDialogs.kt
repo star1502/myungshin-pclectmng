@@ -88,27 +88,36 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
     }
     var conflicts by remember(scope, st, et, roomId, effective, align) { mutableStateOf<List<ConflictDTO>>(emptyList()) }
     val c = LocalPalette.current
+    var confirmMove by remember { mutableStateOf(false) }
+    val movingClass = usage.usageType == UsageType.REGULAR_CLASS && roomId != (current?.newClassroomId ?: occ.classroomId)
+    fun saveChanges() {
+        val range = when (scope) {
+            0 -> EditScope.Only(date)
+            1 -> EditScope.From(from!!)
+            else -> EditScope.All
+        }
+        val result = appState.save("일정 변경 완료") {
+            saveScheduleEdit(occ, range, st!!, et!!, roomId, align || single, moveReason = note.takeIf { scope == 0 })
+        }
+        if (result != null) {
+            conflicts = result
+            if (result.isEmpty()) {
+                appState.sheet = null
+                appState.peekWhat = null
+                appState.roomId = roomId
+                if (scope == 1) appState.day = dates.first { it >= from!! }
+            }
+        }
+    }
     MSDialog("일정 수정", "‘${usage.usageName}’ · ${occ.ruleLabel()}", 560.dp, footer = {
         Spacer(Modifier.weight(1f))
         MSButton("닫기", { appState.sheet = null })
         MSButton("변경 확인", {
-            val range = when (scope) {
-                0 -> EditScope.Only(date)
-                1 -> EditScope.From(from!!)
-                else -> EditScope.All
+            if (movingClass) {
+                confirmMove = true
+                return@MSButton
             }
-            val result = appState.save("일정 변경 완료") {
-                saveScheduleEdit(occ, range, st!!, et!!, roomId, align || single, moveReason = note.takeIf { scope == 0 })
-            }
-            if (result != null) {
-                conflicts = result
-                if (result.isEmpty()) {
-                    appState.sheet = null
-                    appState.peekWhat = null
-                    appState.roomId = roomId
-                    if (scope == 1) appState.day = dates.first { it >= from!! }
-                }
-            }
+            saveChanges()
         }, kind = Btn.Primary, enabled = issue == null && conflicts.isEmpty() &&
             (newTime || newRoom || current != null || scope == 2 && align))
     }) {
@@ -144,6 +153,11 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
             }
         }
     }
+    if (confirmMove) MSDialog("정규수업을 이동하시겠습니까?",
+        "${usage.usageName} · ${rooms.find { it.id == roomId }?.name} · ${timeRange(st!!, et!!)}", footer = {
+            MSButton("돌아가기", { confirmMove = false })
+            MSButton("이동 확인", { confirmMove = false; saveChanges() }, kind = Btn.Primary)
+        })
 }
 
 /** 기존 예외의 해제까지 포함해 변경 전후를 한 번만 비교한다. */

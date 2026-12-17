@@ -266,7 +266,13 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                                             "${it.name} · ${it.campus.label} · ${it.capacity}석" + if (it in suitable) " · 추천" else ""
                                         }, { destination = candidates[it].id }, Modifier.weight(1f))
                                         MSButton("적용", {
-                                            applyMove()
+                                            if (u.usageType == UsageType.REGULAR_CLASS && target != null) {
+                                                appState.sheet = com.example.pclectmng.occupy.ui.Sheet.Confirm(
+                                                    "정규수업을 이동하시겠습니까?",
+                                                    "${u.usageName} · ${date.label()} · ${timeRange(side.start, side.end)} → ${target.name}",
+                                                    ::applyMove,
+                                                )
+                                            } else applyMove()
                                         }, enabled = target != null && note.isNotBlank(), kind = Btn.Primary, size = BtnSize.Sm)
                                     }
                                     if (target != null && target !in suitable) Txt("정원 또는 필요한 프로그램을 확인하세요.", MSType.caption, c.warningText)
