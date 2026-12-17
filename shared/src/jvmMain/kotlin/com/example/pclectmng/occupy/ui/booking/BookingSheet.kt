@@ -380,7 +380,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                         val title = if (other == null) "새 일정끼리 ${list.size}회 겹침"
                         else "이 사용이 ${quoted(other.usageName, "과", "와")} ${list.map { it.date }.distinct().size}회 겹침"
                         ConflictCard(title) {
-                            Txt(list.map { it.date }.distinct().sorted().take(4).joinToString(", ") { it.short() }, MSType.table.tnum())
+                            list.sortedBy { it.date }.forEach { cf -> Txt("${cf.date.label()} · ${timeRange(cf.startTime1, cf.endTime1)} / ${timeRange(cf.startTime2, cf.endTime2)}", MSType.table.tnum()) }
                             other?.let { Txt("${kindOf(it.usageType, it.isPending).tag} · ${listOfNotNull(it.userName, it.department).joinToString(" · ")}", MSType.table, c.textSecondary) }
                             MSButton("사유 입력 후 무시", { if (canSave) warn = true }, kind = Btn.Plain, size = BtnSize.Sm, enabled = canSave)
                         }
@@ -424,15 +424,12 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     // 처리하지 않은 중복 경고 — 시트 위에 뜨는 유일한 대화상자
     if (warn && conflicts.isNotEmpty()) {
         val pairs = conflictOthers.entries.map { (other, list) ->
-            val first = list.minBy { it.date }
             val labels = list.flatMap { newSide(it, other) }.distinct().joinToString(", ").ifEmpty { "새 일정" }
-            val (os, oe) = when {
-                other == null || first.usageId1 == other.id -> first.startTime1 to first.endTime1
-                else -> first.startTime2 to first.endTime2
-            }
-            val roomName = rooms.firstOrNull { it.id == first.classroomId }?.name.orEmpty()
             val title = if (other == null) "$labels · 새 일정끼리" else "$labels  ↔  ‘${other.usageName}’ ${kindOf(other.usageType, other.isPending).tag}"
-            title to "$roomName · ${first.date.label()} ${timeRange(os, oe)} · ${list.map { it.date }.distinct().size}회"
+            title to list.sortedBy { it.date }.joinToString("\n") { cf ->
+                val roomName = rooms.find { it.id == cf.classroomId }?.name.orEmpty()
+                "$roomName · ${cf.date.label()} · ${timeRange(cf.startTime1, cf.endTime1)} / ${timeRange(cf.startTime2, cf.endTime2)}"
+            }
         }
         UnresolvedConflictsDialog(pairs, total, reason, { reason = it }, onBack = { warn = false }, onRegister = { register() })
     }
@@ -454,7 +451,7 @@ internal fun UnresolvedConflictsDialog(
     val c = LocalPalette.current
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val shown = pairs.take(3)
+    val shown = pairs
     MSDialog(
         title = "처리되지 않은 중복 ${pairs.size}건",
         subtitle = "이대로 등록하면 아래 ${if (pairs.size == 1) "두 사용이" else "사용들이"} 같은 강의실·같은 시간대에 중복됩니다.",
@@ -482,7 +479,6 @@ internal fun UnresolvedConflictsDialog(
                 Txt(sub, MSType.table.tnum(), c.textSecondary)
             }
         }
-        if (pairs.size > shown.size) Txt("외 ${pairs.size - shown.size}건", MSType.table, c.textSecondary)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Txt("무시 사유", MSType.tableStrong)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
