@@ -194,7 +194,7 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
                 MSOption(option == 0, "이 날만 삭제", date!!.label(), { option = 0 })
                 MSOption(option == 1, "이 날부터 이후 일정 모두 삭제", "${date.short()}부터 같은 반복 일정의 모든 요일 삭제", { option = 1 })
             }
-            if (!repeated) MSOption(option == 2, if (repeated) "이 반복 일정 전체 삭제" else "이 일정 삭제",
+            MSOption(option == 2, if (repeated) "이 반복 일정 전체 삭제" else "이 일정 삭제",
                 "${rule!!.ruleLabel()} · 다른 강의실과 별도 일정은 유지", { option = 2 })
             if (usage.roomOccupancies.size == 1 && (option == 2 || option == 1 && date == rule.firstOccurrence))
                 Txt("마지막 일정이므로 신청 정보와 연결된 기록도 영구 삭제됩니다.", MSType.table, LocalPalette.current.danger)
