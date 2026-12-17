@@ -116,8 +116,9 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit) {
         SideEffect { appState.compact = compact }
         Row(Modifier.fillMaxSize()) {
             if (pinned) Sidebar(appState, rooms, conflicts, onOpen) { appState.toggleSidebar(true) }
+            else NavigationRail(appState, wide)
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                TopBar(appState, rooms, showMenu = !pinned, onMenu = { appState.toggleSidebar(wide) })
+                TopBar(appState, rooms, showMenu = false, onMenu = { appState.toggleSidebar(wide) })
                 Row(Modifier.weight(1f)) {
                     Box(Modifier.weight(1f).fillMaxHeight()) { Body(appState, rooms, conflicts, compact) }
                     if (wide && appState.peekWhat != null) Peek(appState, rooms, Modifier.width(PeekWidth).fillMaxHeight())
@@ -463,4 +464,19 @@ fun chooseFile(save: Boolean): Path? {
     dialog.isVisible = true
     val name = dialog.file ?: return null
     return Path.of(dialog.directory, if (save && !name.contains('.')) "$name.sqlite" else name)
+}
+
+@Composable
+private fun NavigationRail(state: AppState, wide: Boolean) {
+    val c = LocalPalette.current
+    Column(Modifier.width(48.dp).fillMaxHeight().background(c.surfaceWindow).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        MSButton(null, { state.toggleSidebar(wide) }, icon = Lucide.panelLeftOpen, kind = Btn.Quiet, tooltip = "메뉴 펼치기")
+        listOf(View.Week to Lucide.calendarDays, View.Overview to Lucide.table, View.Classes to Lucide.calendarRange,
+            View.List to Lucide.list, View.Conflicts to Lucide.triangleAlert, View.Rooms to Lucide.building,
+            View.Programs to Lucide.monitor, View.Semesters to Lucide.history).forEach { (target, icon) ->
+            MSButton(null, { state.go(target) }, kind = if (state.view == target) Btn.Primary else Btn.Quiet,
+                icon = icon, tooltip = target.title)
+        }
+    }
 }
