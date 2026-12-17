@@ -75,7 +75,12 @@ fun RoomsScreen(appState: AppState) {
     val rooms = remember(appState.revision) { appState.db.classrooms() }
     val programs = remember(appState.revision) { appState.db.programs() }
     val installs = remember(appState.revision) { appState.db.classroomPrograms() }
-    val upcoming = remember(appState.revision) { appState.db.effectiveOccupanciesBetween(today(), today().plus(2, DateTimeUnit.YEAR)) }
+    val upcoming = remember(appState.revision, today()) {
+        val end = appState.db.allOccupancies().maxOfOrNull { it.endDate }
+        if (end == null || end < today()) emptyList()
+        else appState.db.effectiveOccupanciesBetween(today(), end)
+            .filter { it.date > today() || it.endTime > com.example.pclectmng.occupy.ui.common.nowTime() }
+    }
     var selected by remember { mutableStateOf(rooms.firstOrNull()?.id) }
     var query by remember { mutableStateOf("") }
     val shown = rooms.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
@@ -89,7 +94,7 @@ fun RoomsScreen(appState: AppState) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 HeadRow {
                     Head("캠퍼스", Modifier.width(64.dp)); Head("강의실", Modifier.weight(1f)); Head("정원", Modifier.width(56.dp), TextAlign.End)
-                    Head("프로그램", Modifier.width(64.dp), TextAlign.End); Head("남은 사용", Modifier.width(72.dp), TextAlign.End)
+                    Head("프로그램", Modifier.width(64.dp), TextAlign.End); Head("미완료 사용", Modifier.width(88.dp), TextAlign.End)
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     shown.forEachIndexed { i, r ->
@@ -98,7 +103,7 @@ fun RoomsScreen(appState: AppState) {
                             Cell(r.name, Modifier.weight(1f), strong = true)
                             Cell("${r.capacity}", Modifier.width(56.dp), align = TextAlign.End)
                             Cell("${installs.count { it.classroomId == r.id }}", Modifier.width(64.dp), align = TextAlign.End)
-                            Cell("${upcoming.filter { it.classroomId == r.id }.map { it.usageId }.distinct().size}", Modifier.width(72.dp), align = TextAlign.End)
+                            Cell("${upcoming.filter { it.classroomId == r.id }.map { it.usageId }.distinct().size}", Modifier.width(88.dp), align = TextAlign.End)
                         }
                     }
                     if (rooms.isEmpty()) MSEmpty("강의실이 없어요", "오른쪽에서 첫 강의실을 추가해 주세요.", Modifier.fillMaxWidth())
@@ -143,7 +148,7 @@ private fun RoomDetail(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Column {
                 Txt(room?.name ?: "새 강의실", MSType.title2)
-                if (room != null) Txt("${room.campus.label} · 앞으로 남은 사용 ${usageCount}건", MSType.table, c.textSecondary)
+                if (room != null) Txt("${room.campus.label} · 완료되지 않은 사용 내역 ${usageCount}건", MSType.table, c.textSecondary)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 MSField("이름", Modifier.weight(1f)) { MSInput(name, { name = it }, Modifier.fillMaxWidth(), invalid = name.isBlank(), placeholder = "예: 명신관 301 PC실") }
@@ -205,7 +210,7 @@ private fun RoomDetail(
     }
     if (confirmDelete && room != null) {
         MSDialog(
-            if (usageCount > 0) "${room.name}에 남은 사용 ${usageCount}건 있음" else "강의실 ${quoted(room.name, "이", "가")} 지워짐",
+            if (usageCount > 0) "${room.name}에 미완료 사용 ${usageCount}건 있음" else "강의실 ${quoted(room.name, "이", "가")} 지워짐",
             if (usageCount > 0) "사용이 남은 강의실은 지워지지 않음. 사용을 다른 강의실로 옮기거나 취소한 뒤에 지워야 함."
             else "설치된 프로그램 목록도 함께 지워짐. 지난 사용 기록이 있으면 지워지지 않음.",
             footer = {
@@ -213,13 +218,13 @@ private fun RoomDetail(
                 MSButton("닫기", { confirmDelete = false })
                 if (usageCount == 0) MSButton("강의실 지우기", {
                     confirmDelete = false
-                    // 지우기 확인 창은 앞으로 2년 안의 사용만 센다. 외래 키로 막혔을 때 지금 다시 세어 보아 늘었으면 다른 곳에서 등록한 것이다
+                    // 지난 사용도 외래 키로 보호된다.
                     val blocked = { e: Throwable ->
                         when {
                             !e.isForeignKey -> null
                             appState.db.effectiveOccupanciesBetween(today(), today().plus(2, DateTimeUnit.YEAR)).any { it.classroomId == room.id } ->
                                 "다른 인스턴스에서 이 강의실에 먼저 사용을 등록했습니다."
-                            else -> "앞뒤로 2년 이전/이후에 이 강의실을 사용하는 대여/수업이 있어 강의실을 삭제할 수 없습니다."
+                            else -> "참조하는 대여/수업 기록이 있어 강의실을 삭제할 수 없습니다."
                         }
                     }
                     appState.write("강의실 ${quoted(room.name, "이", "가")} 삭제됨", onError = blocked) { deleteClassroom(room.id) }?.let {
