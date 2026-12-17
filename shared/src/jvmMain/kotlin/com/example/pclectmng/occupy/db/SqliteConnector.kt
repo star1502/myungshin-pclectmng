@@ -334,6 +334,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         programIds: Set<ProgramId> = emptySet(),
         overlapReason: String? = null,
     ): SaveResult<RoomUsageId> {
+        require(usage.usageType != UsageType.BLOCK || !usage.isCanceled) { "대여불가는 취소로 등록할 수 없습니다." }
         require(usage.id.value == 0L) { "이미 저장된 장소사용입니다: ${usage.id}" }
         require(occupancies.isNotEmpty()) { "세부내역이 하나 이상 필요합니다." }
         return saveCheckingOverlaps(overlapReason) {
@@ -365,13 +366,16 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     fun requiredProgramIds(usageId: RoomUsageId): Set<ProgramId> =
         query("SELECT program_id FROM room_usage_program WHERE usage_id = ?", usageId) { ProgramId(it.getLong(1)) }.toSet()
 
-    fun deleteUsage(id: RoomUsageId) {
-        check(execute("DELETE FROM room_usage WHERE id = ?", id) == 1) { "삭제할 신청이 없습니다." }
+    /** 대여불가는 취소 상태가 없으므로 삭제한다. */
+    fun cancelUsage(usageId: RoomUsageId) {
+        transaction {
+            if (findUsage(usageId)?.usageType == UsageType.BLOCK) deleteUsage(usageId)
+            else check(execute("UPDATE room_usage SET is_canceled = 1 WHERE id = ?", usageId) == 1) { "장소사용이 없습니다: $usageId" }
+        }
     }
 
-    /** 장소사용 전체를 취소한다 (행은 남기고 is_canceled = 1). */
-    fun cancelUsage(usageId: RoomUsageId) {
-        check(execute("UPDATE room_usage SET is_canceled = 1 WHERE id = ?", usageId) == 1) { "장소사용이 없습니다: $usageId" }
+    fun deleteUsage(id: RoomUsageId) {
+        check(execute("DELETE FROM room_usage WHERE id = ?", id) == 1) { "삭제할 신청이 없습니다." }
     }
 
     /**
@@ -384,6 +388,12 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     fun updateUsageInfo(usage: RoomUsageEntity, programIds: Set<ProgramId>? = null) {
         require(usage.id.value != 0L) { "아직 저장되지 않은 장소사용입니다." }
         transaction {
+            if (usage.usageType == UsageType.BLOCK) {
+                require(findUsage(usage.id)?.isCanceled != true &&
+                    exceptionsOfUsage(usage.id).none { it.type == ExceptionType.CANCEL }) {
+                    "취소 기록이 있는 신청은 대여불가로 바꿀 수 없습니다."
+                }
+            }
             val updated = execute(
                 """UPDATE room_usage
                       SET usage_type = ?, is_pending = ?, applied_on = ?, headcount = ?, usage_name = ?,
@@ -488,13 +498,20 @@ class SqliteConnector private constructor(private val connection: Connection, fi
      */
     fun addException(x: RoomOccupancyDeltaEntity, overlapReason: String? = null): SaveResult<RoomOccupancyDeltaId> {
         require(x.id.value == 0L) { "이미 저장된 예외입니다: ${x.id}" }
-        return saveCheckingOverlaps(overlapReason) { insertException(x) }
+        return saveCheckingOverlaps(overlapReason) {
+            if (x.type == ExceptionType.CANCEL) {
+                val rule = findOccupancy(x.occupancyId) ?: error("일정이 없습니다.")
+                require(findUsage(rule.usageId)?.usageType != UsageType.BLOCK) { "대여불가는 취소할 수 없습니다." }
+            }
+            insertException(x)
+        }
     }
 
     /** 세부내역 [occupancyId] 의 [date] 하루 사용분을 취소한다. 그 날짜에 이미 예외(변경)가 있으면 취소가 대신한다. */
     fun cancelOccurrence(occupancyId: RoomOccupancyId, date: LocalDate) {
         transaction {
             val occupancy = findOccupancy(occupancyId) ?: throw NoSuchElementException("세부내역이 없습니다: $occupancyId")
+            require(findUsage(occupancy.usageId)?.usageType != UsageType.BLOCK) { "대여불가는 취소할 수 없습니다." }
             clearExceptionOn(occupancy, date)
             insertException(RoomOccupancyDeltaEntity.cancel(occupancyId, date))
         }

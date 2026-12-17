@@ -19,7 +19,7 @@ enum class UsageType(val label: String) {
     EXAM_RENTAL("시험 대여"),
     EXTERNAL_RENTAL("외부 대여"),
     /** 대여불가 기간 등 강의실을 쓸 수 없게 막아 두는 사용 */
-    BLOCK("사용 블락"),
+    BLOCK("대여불가"),
 }
 
 /** room_occupancy_delta.exception_type */

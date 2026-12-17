@@ -169,7 +169,7 @@ enum class Kind(val tag: String, val prefix: String) {
     NonRegular("정규 외", "정규 외 · "),
     External("외부 대여", "외부 · "),
     Reserved("대여 예약", "예약 · "),
-    Block("사용 블락", "블락 · "),
+    Block("대여불가", "대여불가 · "),
 }
 
 fun kindOf(type: UsageType, pending: Boolean): Kind = when {
