@@ -136,6 +136,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     var perDate by remember { mutableStateOf(mapOf<LocalDate, DateDraft>()) }
     var month by remember { mutableStateOf(appState.day.minus(appState.day.day - 1, DateTimeUnit.DAY)) }
     var required by remember { mutableStateOf(setOf<ProgramId>()) }
+    var choosingPrograms by remember { mutableStateOf(false) }
     var reason by remember { mutableStateOf("") }
 
     // ---- 입력 → 일정 목록 + 고칠 곳 ----
@@ -251,7 +252,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     }
 
     fun submit() {
-        if (!canSave) return
+        if (!canSave || choosingPrograms || warn) return
         if (conflicts.isNotEmpty()) warn = true else register()
     }
 
@@ -350,9 +351,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     required.forEach { pid -> MSChip(programs.first { it.id == pid }.name, true, {}, onRemove = { required = required - pid }) }
-                    val rest = programs.filter { it.id !in required }
-                    if (rest.isNotEmpty()) MSSelect("프로그램 더하기", rest.map { it.name }, { required = required + rest[it].id }, Modifier.width(200.dp))
-                    else if (programs.isEmpty()) Txt("등록된 프로그램이 없어요. 설정의 ‘프로그램’에서 추가할 수 있어요.", MSType.caption, c.textSecondary)
+                    MSButton("프로그램 선택", { choosingPrograms = true }, size = BtnSize.Sm, enabled = programs.isNotEmpty())
                 }
             }
             // 오른쪽: 등록 결과
@@ -407,6 +406,17 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
         }
     }
 
+    if (choosingPrograms) {
+        var batch by remember { mutableStateOf(required) }
+        MSDialog("프로그램 선택", footer = {
+            MSButton("닫기", { choosingPrograms = false })
+            MSButton("선택 확인", { required = batch; choosingPrograms = false }, kind = Btn.Primary)
+        }) {
+            programs.forEach { p ->
+                MSCheckbox(p.id in batch, { batch = if (p.id in batch) batch - p.id else batch + p.id }, p.name)
+            }
+        }
+    }
     // 처리하지 않은 중복 경고 — 시트 위에 뜨는 유일한 대화상자
     if (warn && conflicts.isNotEmpty()) {
         val pairs = conflictOthers.entries.map { (other, list) ->
