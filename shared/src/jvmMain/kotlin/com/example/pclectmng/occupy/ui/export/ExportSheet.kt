@@ -43,6 +43,10 @@ import com.example.pclectmng.occupy.ui.common.BtnSize
 import com.example.pclectmng.occupy.ui.common.MSBannerText
 import com.example.pclectmng.occupy.ui.common.MSButton
 import com.example.pclectmng.occupy.ui.common.MSCheckbox
+import com.example.pclectmng.occupy.ui.common.DateField
+import com.example.pclectmng.occupy.ui.common.parseDate
+import kotlinx.datetime.daysUntil
+import java.nio.file.StandardCopyOption
 import com.example.pclectmng.occupy.ui.common.MSChip
 import com.example.pclectmng.occupy.ui.common.MSDivider
 import com.example.pclectmng.occupy.ui.common.MSModal
@@ -80,29 +84,47 @@ import java.nio.file.Path
 private const val PageW = 1123
 private const val PageH = 794
 
-/** 내보내기 — 강의실별 주간표를 A4 가로 PNG 로. 강의실 하나에 한 장. */
+/** 시작일부터 7일 단위로 나누되 선택한 기간 밖의 날짜는 인쇄하지 않는다. */
+internal fun printPeriods(start: LocalDate, end: LocalDate): List<ClosedRange<LocalDate>> {
+    require(start <= end)
+    return (0..start.daysUntil(end) step 7).map { offset ->
+        val first = start.plus(offset, DateTimeUnit.DAY)
+        first..minOf(end, first.plus(6, DateTimeUnit.DAY))
+    }
+}
+
+private data class PrintPage(val room: ClassroomDTO, val range: ClosedRange<LocalDate>)
+
 @Composable
 fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
     var chosen by remember { mutableStateOf(setOfNotNull(appState.roomId)) }
-    var monday by remember { mutableStateOf(appState.day.mondayOfWeek()) }
+    val monday = appState.day.mondayOfWeek()
+    var from by remember { mutableStateOf(monday.input()) }
+    var to by remember { mutableStateOf(monday.plus(6, DateTimeUnit.DAY).input()) }
     var mono by remember { mutableStateOf(true) }
-    var page by remember { mutableStateOf(0) }
-    val semesters = remember { appState.db.semesters() }
+    val start = parseDate(from)
+    val end = parseDate(to)
+    val valid = start != null && end != null && start <= end
     val ignored = remember(appState.revision) { appState.db.overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet() }
-    val week = remember(appState.revision, monday) { appState.db.effectiveOccupanciesBetween(monday, monday.plus(6, DateTimeUnit.DAY)) }
-    val contacts = remember(week) { week.map { it.usageId }.distinct().mapNotNull { appState.db.findUsage(it) }.associateBy { it.id } }
-    val pages = rooms.filter { it.id in chosen }
-    val empty = pages.filter { r -> week.none { it.classroomId == r.id } }
-
-    if (page >= pages.size) page = maxOf(0, pages.size - 1)
+    val bookings = remember(appState.revision, start, end) {
+        if (valid) appState.db.effectiveOccupanciesBetween(start!!, end!!).groupBy { it.classroomId } else emptyMap()
+    }
+    val selected = rooms.filter { it.id in chosen }
+    val empty = selected.filter { bookings[it.id].isNullOrEmpty() }
+    val pages = remember(start, end, chosen, rooms) {
+        if (valid) {
+            val periods = printPeriods(start!!, end!!)
+            selected.flatMap { room -> periods.map { PrintPage(room, it) } }
+        } else emptyList()
+    }
+    var page by remember(start, end, chosen) { mutableStateOf(0) }
 
     @Composable
-    fun sheet(room: ClassroomDTO) {
-        val list = week.filter { it.classroomId == room.id }
-        val contactNote = if (false) list.map { it.usageId }.distinct().mapNotNull { contacts[it] }
-            .filter { it.userContact != null }.joinToString("   ") { "${it.usageName}: ${it.userName} ${phone(it.userContact)}" } else ""
-        PrintSheet(room, monday, list, ignored, "", contactNote, if (mono) PrintPalette else ScreenPalette)
+    fun sheet(item: PrintPage) {
+        val list = bookings[item.room.id].orEmpty().filter { it.date in item.range }
+        PrintSheet(item.room, item.range.start, list, ignored, "", "", if (mono) PrintPalette else ScreenPalette,
+            last = item.range.endInclusive)
     }
 
     MSModal(1040.dp) {
@@ -123,17 +145,23 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         rooms.forEach { r -> MSChip(r.name, r.id in chosen, { chosen = if (r.id in chosen) chosen - r.id else chosen + r.id }) }
                     }
-                    if (empty.isNotEmpty()) {
-                        MSBannerText(Tone.Info, "이 주에는 ${empty.joinToString(", ") { it.name }} 강의실 사용이 없으므로 빈 표가 출력됨")
+                    if (valid && empty.isNotEmpty()) {
+                        MSBannerText(Tone.Info, "선택한 기간에는 ${empty.joinToString(", ") { it.name }} 강의실 사용이 없으므로 빈 표가 출력됨")
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionTitle("기간")
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MSButton(null, { monday = monday.minus(7, DateTimeUnit.DAY) }, size = BtnSize.Sm, icon = Lucide.chevronLeft, tooltip = "이전 주")
-                        Txt(period(monday, monday.plus(5, DateTimeUnit.DAY)), MSType.body.tnum())
-                        MSButton(null, { monday = monday.plus(7, DateTimeUnit.DAY) }, size = BtnSize.Sm, icon = Lucide.chevronRight, tooltip = "다음 주")
+                        DateField(from, { from = it })
+                        Txt("–", MSType.table)
+                        DateField(to, { to = it })
+                        MSButton("이번 주", {
+                            from = monday.input()
+                            to = monday.plus(6, DateTimeUnit.DAY).input()
+                        }, size = BtnSize.Sm)
                     }
+                    if (!valid) Txt("시작일과 종료일을 확인하세요.", MSType.table, c.danger)
+                    else Txt("시작일부터 7일씩 나누어 강의실별로 출력합니다.", MSType.caption, c.textSecondary)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionTitle("형식", "PNG 그림 · A4 가로")
@@ -153,7 +181,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                 }
                 // 저장할 그림과 같은 방법으로 그려서 보여 준다
                 val room = pages.getOrNull(page)
-                val preview = remember(room, monday, mono, false, week, ignored) { room?.let { r -> renderSheet(1f) { sheet(r) }.toComposeImageBitmap() } }
+                val preview = remember(room, mono, bookings, ignored) { room?.let { r -> renderSheet(1f) { sheet(r) }.use { it.toComposeImageBitmap() } } }
                 Box(Modifier.size(420.dp, (420f * PageH / PageW).dp).background(Color.White).border(1.dp, c.line)) {
                     if (preview != null) Image(preview, "주간표 미리보기", Modifier.fillMaxSize())
                 }
@@ -171,16 +199,17 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
             Spacer(Modifier.weight(1f))
             MSButton("닫기", { appState.sheet = null })
             MSButton("PNG 저장…", {
-                val target = chooseExport(monday, pages.singleOrNull()) ?: return@MSButton
+                val target = chooseExport("시간표_$start", "png") ?: return@MSButton
                 runCatching {
-                    pages.forEach { room ->
-                        val path = if (pages.size == 1) target else target.resolveSibling(target.fileName.toString().removeSuffix(".png") + "_${room.name.replace(Regex("[\\\\/:*?\"<>|]"), "_")}.png")
-                        Files.write(path, renderPng { sheet(room) })
+                    pages.forEachIndexed { i, item ->
+                        val path = if (i == 0) target else target.resolveSibling(
+                            target.fileName.toString().dropLast(4) + "_${i + 1}_${item.range.start}.png")
+                        saveFile(path, replace = i == 0) { Files.write(it, renderPng { sheet(item) }) }
                     }
                 }.onSuccess {
-                    appState.toast = "주간 사용시간표 ${pages.size}장이 저장됨"
+                    appState.toast = "시간표 ${pages.size}장 저장 완료"
                     appState.sheet = null
-                }.onFailure { appState.error = "주간표 저장 안 됨. 저장할 폴더 다시 선택 필요. (${it.message})" }
+                }.onFailure { appState.error = "시간표 저장 실패 (${it.message})" }
             }, kind = Btn.Primary, enabled = pages.isNotEmpty())
         }
     }
@@ -188,19 +217,19 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
 
 /** 인쇄용 주간표 한 장 (A4 가로, 여백 10mm). [palette] 가 PrintPalette 면 흑백. */
 @Composable
-fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupancyDTO>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>, term: String, footnote: String, palette: MSPalette) {
+fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupancyDTO>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>, term: String, footnote: String, palette: MSPalette, last: LocalDate = monday.plus(6, DateTimeUnit.DAY)) {
     CompositionLocalProvider(LocalPalette provides palette) {
         val c = palette
-        val days = (0..5).map { monday.plus(it, DateTimeUnit.DAY) }
+        val days = (0..monday.daysUntil(last)).map { monday.plus(it, DateTimeUnit.DAY) }
         val hours = hourRange(list)
         val hourHeight = (560f / (hours.last - hours.first)).dp
         Column(Modifier.size(PageW.dp, PageH.dp).background(Color.White).padding(38.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
-                    Txt("${room.name} · 주간 사용현황", MSType.printTitle, c.text)
-                    Txt("$term · 정원 ${room.capacity}석 · ${room.campus.label}", MSType.printMeta, c.textSecondary)
+                    Txt("${room.name} · 사용현황", MSType.printTitle, c.text)
+                    Txt("${if (term.isEmpty()) "" else "$term · "}정원 ${room.capacity}석 · ${room.campus.label}", MSType.printMeta, c.textSecondary)
                 }
-                Txt("${monday.year}년 ${period(monday, days.last())}", MSType.printTitle.tnum(), c.text)
+                Txt("${monday.input()} – ${last.input()}", MSType.printTitle.tnum(), c.text)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Legend(print = true)
@@ -231,12 +260,29 @@ fun renderSheet(scale: Float, content: @Composable () -> Unit): org.jetbrains.sk
 
 /** 한 장을 PNG 로 (2배 해상도 ≈ 192dpi). */
 fun renderPng(content: @Composable () -> Unit): ByteArray =
-    renderSheet(2f, content).encodeToData(EncodedImageFormat.PNG)?.bytes ?: error("PNG 로 바꾸지 못했어요")
+    renderSheet(2f, content).use { image ->
+        image.encodeToData(EncodedImageFormat.PNG)?.use { it.bytes } ?: error("PNG 변환 실패")
+    }
 
-private fun chooseExport(monday: LocalDate, single: ClassroomDTO?): Path? {
-    val dialog = java.awt.FileDialog(null as java.awt.Frame?, "주간표 저장", java.awt.FileDialog.SAVE)
-    dialog.file = "주간표_${monday.input().replace(". ", "").removeSuffix(".")}${single?.let { "_${it.name}" } ?: ""}.png"
-    dialog.isVisible = true
-    val name = dialog.file ?: return null
-    return Path.of(dialog.directory, if (name.endsWith(".png")) name else "$name.png")
+internal fun chooseExport(name: String, extension: String): Path? {
+    val dialog = java.awt.FileDialog(null as java.awt.Frame?, "내보내기", java.awt.FileDialog.SAVE)
+    try {
+        dialog.file = "$name.$extension"
+        dialog.isVisible = true
+        val file = dialog.file ?: return null
+        return Path.of(dialog.directory, if (file.endsWith(".$extension", true)) file else "$file.$extension")
+    } finally {
+        dialog.dispose()
+    }
+}
+
+internal fun saveFile(target: Path, replace: Boolean = true, write: (Path) -> Unit) {
+    val temp = Files.createTempFile(target.toAbsolutePath().parent, ".pclect-", ".tmp")
+    try {
+        write(temp)
+        if (replace) Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING)
+        else Files.move(temp, target)
+    } finally {
+        Files.deleteIfExists(temp)
+    }
 }
