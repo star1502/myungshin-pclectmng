@@ -221,8 +221,11 @@ private fun TopBar(appState: AppState, rooms: List<ClassroomDTO>, showMenu: Bool
             Txt(part, if (i == path.lastIndex) MSType.tableStrong else MSType.table, if (i == path.lastIndex) c.text else c.textSecondary, maxLines = 1)
         }
         Spacer(Modifier.weight(1f))
-        if (appState.view == View.Week || appState.view == View.Overview) {
-            MSButton("내보내기", { appState.sheet = Sheet.Export }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.download)
+        when (appState.view) {
+            View.Week, View.Overview -> MSButton("내보내기", { appState.sheet = Sheet.Export }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.download)
+            View.List, View.Classes -> MSButton("내보내기", { appState.listExport?.invoke() }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.download,
+                tooltip = "보이는 목록을 Excel로 저장")
+            else -> Unit
         }
         MSButton("사용 등록", { appState.sheet = Sheet.NewBooking }, kind = Btn.Primary, size = BtnSize.Sm, icon = Lucide.plus)
         Box {
