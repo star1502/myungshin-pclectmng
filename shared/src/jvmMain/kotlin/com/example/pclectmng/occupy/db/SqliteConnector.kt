@@ -36,6 +36,7 @@ import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.PreparedStatement
 import java.sql.ResultSet
+import java.sql.SQLException
 
 /** "강의실 사용 수정" 의 세 가지 범위. */
 sealed interface EditScope {
@@ -863,16 +864,26 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     //  JDBC 도우미
     // =====================================================================
 
-    private fun <T> query(sql: String, vararg args: Any?, map: (ResultSet) -> T): List<T> =
+    private fun <T> query(sql: String, vararg args: Any?, map: (ResultSet) -> T): List<T> = typedErrors {
         connection.prepareStatement(sql).use { statement ->
             statement.bind(args)
             statement.executeQuery().use { rs -> buildList { while (rs.next()) add(map(rs)) } }
         }
+    }
 
-    private fun execute(sql: String, vararg args: Any?): Int =
+    private fun execute(sql: String, vararg args: Any?): Int = typedErrors {
         connection.prepareStatement(sql).use { statement ->
             statement.bind(args)
             statement.executeUpdate()
+        }
+    }
+
+    /** 제약 위반을 [ConstraintViolation] 으로 바꿔 던진다. */
+    private inline fun <T> typedErrors(block: () -> T): T =
+        try {
+            block()
+        } catch (e: SQLException) {
+            throw e.typed()
         }
 
     /** INSERT … RETURNING id 를 실행하고, 새 행 id 를 [id] 로 감싸 돌려준다. */

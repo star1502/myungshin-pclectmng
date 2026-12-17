@@ -1,4 +1,4 @@
-package com.example.pclectmng.occupy.ui.edit
+package com.example.pclectmng.occupy.service
 
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
@@ -10,8 +10,6 @@ import com.example.pclectmng.occupy.db.entity.Campus
 import com.example.pclectmng.occupy.db.entity.ExceptionType
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.db.entity.UsageType
-import com.example.pclectmng.occupy.service.OccupyService
-import com.example.pclectmng.occupy.service.SaveResult
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -22,7 +20,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 /**
- * 일정 수정 대화상자의 저장([saveScheduleEdit]) — 고친 날짜에 이미 날짜별 변경이 걸려 있을 때.
+ * 일정 수정 대화상자의 저장([OccupyService.saveScheduleEdit]) — 고친 날짜에 이미 날짜별 변경이 걸려 있을 때.
  * 대화상자는 그 날짜의 실제 값(변경된 값)을 보여 주고, 저장하면 고른 범위가 적힌 값이 되어야 한다.
  */
 class ScheduleEditTest {

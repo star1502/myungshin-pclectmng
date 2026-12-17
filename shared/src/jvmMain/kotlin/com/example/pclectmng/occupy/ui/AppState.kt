@@ -13,6 +13,7 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import com.example.pclectmng.occupy.db.ConstraintViolation
 import com.example.pclectmng.occupy.service.SaveResult
 import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.db.entity.ClassroomId
@@ -25,7 +26,7 @@ import com.example.pclectmng.occupy.ui.common.NavUnit
 import com.example.pclectmng.occupy.ui.common.mondayOfWeek
 import com.example.pclectmng.occupy.ui.common.nowTime
 import com.example.pclectmng.occupy.ui.common.semesterOf
-import com.example.pclectmng.occupy.ui.common.today
+import com.example.pclectmng.occupy.format.today
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
@@ -234,10 +235,10 @@ class AppState(val db: OccupyService, val file: Path) {
 }
 
 /** SQLite 가 외래 키 제약으로 저장을 거부했다 */
-val Throwable.isForeignKey: Boolean get() = "FOREIGN KEY" in message.orEmpty()
+val Throwable.isForeignKey: Boolean get() = this is ConstraintViolation.ForeignKey
 
-/** SQLite 가 UNIQUE 제약으로 저장을 거부했다 (기본 키가 겹쳐도 SQLite 는 UNIQUE 로 알린다) */
-val Throwable.isUnique: Boolean get() = "UNIQUE" in message.orEmpty()
+/** SQLite 가 UNIQUE 제약으로 저장을 거부했다 (기본 키가 겹친 경우 포함) */
+val Throwable.isUnique: Boolean get() = this is ConstraintViolation.Unique
 
 /** [AppState.write]·[AppState.save] 의 onError: 외래 키 오류면 [text] */
 fun onForeignKey(text: String): (Throwable) -> String? = { e -> text.takeIf { e.isForeignKey } }
@@ -248,12 +249,12 @@ fun onUnique(text: String): (Throwable) -> String? = { e -> text.takeIf { e.isUn
 /** DB 오류를 화면 문장으로. 동작별 문장([AppState.write] 의 onError)이 없을 때 쓰는 기본 문장이다. */
 fun friendly(e: Throwable): String {
     val m = e.message.orEmpty()
-    return when {
-        e.isForeignKey -> "다른 기록이 이 항목을 쓰고 있어 변경 내용 저장 안 됨. 그 기록을 먼저 정리해야 함."
-        e.isUnique -> "같은 이름이 이미 있어 변경 내용 저장 안 됨. 다른 이름 입력 필요."
-        "within room_usage period" in m -> "세부 장소사용은 사용 기간 안에 있어야 합니다."
-        "overlaps another exception" in m -> "이 날짜에 이미 날짜별 변경 있음. 기존 변경을 먼저 지워야 함."
-        e is IllegalArgumentException || e is IllegalStateException -> m
+    return when (e) {
+        is ConstraintViolation.ForeignKey -> "다른 기록이 이 항목을 쓰고 있어 변경 내용 저장 안 됨. 그 기록을 먼저 정리해야 함."
+        is ConstraintViolation.Unique -> "같은 이름이 이미 있어 변경 내용 저장 안 됨. 다른 이름 입력 필요."
+        is ConstraintViolation.OccupancyOutsideUsage -> "세부 장소사용은 사용 기간 안에 있어야 합니다."
+        is ConstraintViolation.ExceptionOverlap -> "이 날짜에 이미 날짜별 변경 있음. 기존 변경을 먼저 지워야 함."
+        is IllegalArgumentException, is IllegalStateException -> m
         else -> "변경 내용 저장 안 됨. ($m)"
     }
 }

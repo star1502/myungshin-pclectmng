@@ -48,4 +48,13 @@ data class RoomUsageDTO(
         requireNotBlank(userContact, "userContact")
         requirePeriod(startDate, endDate, "장소사용")
     }
+
+    /** 대여불가는 취소 상태가 없고 이미 취소한 신청은 다시 취소할 수 없으므로, 영구 삭제만 할 수 있다. */
+    val onlyDeletable: Boolean get() = usageType == UsageType.BLOCK || isCanceled
+
+    /** 취소를 부르는 말: 정규수업은 ‘폐강’, 그 밖은 ‘사용 취소’ */
+    val cancelLabel: String get() = listOf(this).cancelLabel
 }
+
+/** 여러 신청을 한꺼번에 취소할 때 부르는 말: 모두 정규수업이면 ‘폐강’, 아니면 ‘사용 취소’ */
+val Collection<RoomUsageDTO>.cancelLabel: String get() = if (all { it.usageType == UsageType.REGULAR_CLASS }) "폐강" else "사용 취소"

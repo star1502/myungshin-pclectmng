@@ -53,10 +53,10 @@ import com.example.pclectmng.occupy.ui.common.SectionTitle
 import com.example.pclectmng.occupy.ui.common.Tone
 import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.ui.common.input
-import com.example.pclectmng.occupy.ui.common.parseDate
+import com.example.pclectmng.occupy.format.parseDate
 import com.example.pclectmng.occupy.ui.common.quoted
-import com.example.pclectmng.occupy.ui.common.today
-import com.example.pclectmng.occupy.ui.common.withJosa
+import com.example.pclectmng.occupy.format.today
+import com.example.pclectmng.occupy.format.withJosa
 import com.example.pclectmng.occupy.ui.isForeignKey
 import com.example.pclectmng.occupy.ui.onForeignKey
 import com.example.pclectmng.occupy.ui.onUnique

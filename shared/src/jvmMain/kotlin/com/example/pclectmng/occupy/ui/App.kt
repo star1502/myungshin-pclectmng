@@ -14,7 +14,7 @@ import com.example.pclectmng.occupy.ui.common.DatePickerPopup
 import com.example.pclectmng.occupy.ui.common.MiniCalendar
 import com.example.pclectmng.occupy.ui.common.semesterParts
 import com.example.pclectmng.occupy.ui.common.semesterTitle
-import com.example.pclectmng.occupy.ui.common.today
+import com.example.pclectmng.occupy.format.today
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -70,7 +70,7 @@ import com.example.pclectmng.occupy.ui.common.ScreenPalette
 import com.example.pclectmng.occupy.ui.common.SidebarWidth
 import com.example.pclectmng.occupy.ui.common.TopbarHeight
 import com.example.pclectmng.occupy.ui.common.Txt
-import com.example.pclectmng.occupy.ui.common.hm
+import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.ui.common.interactive
 import com.example.pclectmng.occupy.ui.conflicts.ConflictsScreen
 import com.example.pclectmng.occupy.ui.edit.BulkCancelDialog

@@ -45,7 +45,7 @@ import com.example.pclectmng.occupy.ui.common.MSButton
 import com.example.pclectmng.occupy.ui.common.MSSegmented
 import com.example.pclectmng.occupy.ui.common.MSCheckbox
 import com.example.pclectmng.occupy.ui.common.DateField
-import com.example.pclectmng.occupy.ui.common.parseDate
+import com.example.pclectmng.occupy.format.parseDate
 import kotlinx.datetime.daysUntil
 import java.nio.file.StandardCopyOption
 import com.example.pclectmng.occupy.ui.common.MSChip
@@ -61,15 +61,15 @@ import com.example.pclectmng.occupy.ui.common.ScreenPalette
 import com.example.pclectmng.occupy.ui.common.SectionTitle
 import com.example.pclectmng.occupy.ui.common.Tone
 import com.example.pclectmng.occupy.ui.common.Txt
-import com.example.pclectmng.occupy.ui.common.hm
+import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.ui.common.input
 import com.example.pclectmng.occupy.ui.common.mondayOfWeek
 import com.example.pclectmng.occupy.ui.common.nowTime
-import com.example.pclectmng.occupy.ui.common.period
+import com.example.pclectmng.occupy.format.period
 import com.example.pclectmng.occupy.ui.common.phone
 import com.example.pclectmng.occupy.ui.common.termLabel
 import com.example.pclectmng.occupy.ui.common.tnum
-import com.example.pclectmng.occupy.ui.common.today
+import com.example.pclectmng.occupy.format.today
 import com.example.pclectmng.occupy.ui.week.Legend
 import com.example.pclectmng.occupy.ui.week.WeekGrid
 import com.example.pclectmng.occupy.ui.week.hourRange

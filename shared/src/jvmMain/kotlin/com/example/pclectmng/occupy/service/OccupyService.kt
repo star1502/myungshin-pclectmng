@@ -21,6 +21,7 @@ import com.example.pclectmng.occupy.db.entity.RoomUsageEntity
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.db.entity.SemesterId
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import java.nio.file.Path
 import com.example.pclectmng.occupy.db.SaveResult as DbSaveResult
 
@@ -190,6 +191,27 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
         alignModified: Boolean = false,
         resetFirst: Boolean = false,
     ): SaveResult<Unit> = db.editOccupancy(occupancyId, scope, change, overlapReason, alignModified, resetFirst).toDTO()
+
+    /**
+     * 일정 수정 대화상자의 저장: [occ] 를 [scope] 범위에서 적힌 값(시간·강의실)으로 맞춘다.
+     * 하루만 고치는데 값이 규칙과 같으면 그 날짜를 규칙대로 되돌린다. 그 밖에는 기존 예외의 해제까지 포함해
+     * 변경 전후를 한 번만 비교한다 ([editOccupancy] 의 resetFirst).
+     */
+    fun saveScheduleEdit(
+        occ: RoomOccupancyDTO, scope: EditScope, startTime: LocalTime, endTime: LocalTime, classroomId: ClassroomId,
+        alignModified: Boolean = false, overlapReason: String? = null, moveReason: String? = null,
+    ): SaveResult<Unit> {
+        if (startTime == occ.startTime && endTime == occ.endTime && classroomId == occ.classroomId && scope is EditScope.Only) {
+            return restoreOccurrence(occ.id, scope.date, overlapReason)
+        }
+        val change = ScheduleChange(
+            classroomId = classroomId.takeIf { it != occ.classroomId },
+            startTime = startTime.takeIf { it != occ.startTime || scope !is EditScope.Only },
+            endTime = endTime.takeIf { it != occ.endTime },
+            reason = moveReason?.trim()?.ifEmpty { null },
+        )
+        return editOccupancy(occ.id, scope, change, overlapReason, alignModified, resetFirst = true)
+    }
 
     /** 세부내역 [occupancyId] 의 [date] 하루 사용분을 취소한다. 그 날짜에 이미 변경이 있으면 취소가 대신한다. */
     fun cancelOccurrence(occupancyId: RoomOccupancyId, date: LocalDate) = db.cancelOccurrence(occupancyId, date)

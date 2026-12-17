@@ -56,6 +56,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.example.pclectmng.occupy.DTO.SemesterDTO
+import com.example.pclectmng.occupy.format.parseDate
+import com.example.pclectmng.occupy.format.today
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate

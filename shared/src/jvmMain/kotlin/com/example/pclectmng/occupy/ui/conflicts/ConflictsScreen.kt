@@ -68,16 +68,17 @@ import com.example.pclectmng.occupy.ui.common.interactive
 import com.example.pclectmng.occupy.ui.common.kindOf
 import com.example.pclectmng.occupy.ui.common.kindTile
 import com.example.pclectmng.occupy.ui.common.tilePaddingStart
-import com.example.pclectmng.occupy.ui.common.label
+import com.example.pclectmng.occupy.format.label
 import com.example.pclectmng.occupy.ui.common.of
-import com.example.pclectmng.occupy.ui.common.period
+import com.example.pclectmng.occupy.format.period
 import com.example.pclectmng.occupy.ui.common.phone
 import com.example.pclectmng.occupy.ui.common.quoted
 import com.example.pclectmng.occupy.ui.common.ruleLabel
-import com.example.pclectmng.occupy.ui.common.short
+import com.example.pclectmng.occupy.format.short
 import com.example.pclectmng.occupy.ui.common.timeRange
 import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.ui.common.withRo
+import com.example.pclectmng.occupy.domain.fitRooms
 import com.example.pclectmng.occupy.ui.onForeignKey
 import kotlinx.datetime.LocalTime
 import com.example.pclectmng.occupy.ui.common.MSStroke
@@ -243,13 +244,10 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                         DlRow("인원", "${u.headcount}명")
                         Txt("${date.label()} · ${timeRange(side.start, side.end)}", MSType.tableStrong)
                         if (u.usageType != UsageType.BLOCK) key(rule.id, first) {
-                            val free = rooms.filter { room ->
-                                room.id != first.classroomId && busy.none {
-                                    it.classroomId == room.id && it.startTime < side.end && side.start < it.endTime
-                                }
-                            }
-                            val suitable = free.filter { r -> r.capacity >= u.headcount &&
-                                u.usingPrograms.all { needed -> r.programs.any { it.id == needed.id } } }
+                            val fits = fitRooms(rooms.filter { it.id != first.classroomId }, u.headcount, u.usingPrograms.map { it.id }, busy, side.start..<side.end)
+                                .filter { it.isFree }
+                            val free = fits.map { it.room }
+                            val suitable = fits.filter { it.isSuitable }.map { it.room }
                             val candidates = suitable + (free - suitable.toSet())
                             Txt("이 일정 시간에 빈 강의실 ${free.size}곳 · 정원과 프로그램 충족 ${suitable.size}곳", MSType.caption, c.textSecondary)
                             if (free.isNotEmpty()) {

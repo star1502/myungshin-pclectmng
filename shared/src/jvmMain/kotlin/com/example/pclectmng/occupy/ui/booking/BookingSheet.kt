@@ -37,17 +37,18 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
-import com.example.pclectmng.occupy.db.entity.ClassroomId
 import com.example.pclectmng.occupy.DTO.ConflictDTO
-import com.example.pclectmng.occupy.db.entity.ProgramId
-import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
+import com.example.pclectmng.occupy.domain.BookingForm
+import com.example.pclectmng.occupy.domain.DateDraft
+import com.example.pclectmng.occupy.domain.RuleDraft
+import com.example.pclectmng.occupy.domain.check
+import com.example.pclectmng.occupy.domain.fitRooms
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.db.entity.UsageType
 import com.example.pclectmng.occupy.db.entity.firstOnOrAfter
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.DateField
-import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.BtnSize
 import com.example.pclectmng.occupy.ui.common.ConflictCard
@@ -75,23 +76,21 @@ import com.example.pclectmng.occupy.ui.common.SectionTitle
 import com.example.pclectmng.occupy.ui.common.TimeInput
 import com.example.pclectmng.occupy.ui.common.Tone
 import com.example.pclectmng.occupy.ui.common.Txt
-import com.example.pclectmng.occupy.ui.common.dayName
-import com.example.pclectmng.occupy.ui.common.hm
+import com.example.pclectmng.occupy.format.dayName
+import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.ui.common.input
 import com.example.pclectmng.occupy.ui.common.interactive
 import com.example.pclectmng.occupy.ui.common.kindOf
-import com.example.pclectmng.occupy.ui.common.label
-import com.example.pclectmng.occupy.ui.common.parseDate
-import com.example.pclectmng.occupy.ui.common.parseTime
-import com.example.pclectmng.occupy.ui.common.period
+import com.example.pclectmng.occupy.format.label
+import com.example.pclectmng.occupy.format.parseDate
+import com.example.pclectmng.occupy.format.parseTime
+import com.example.pclectmng.occupy.format.period
 import com.example.pclectmng.occupy.ui.common.quoted
 import com.example.pclectmng.occupy.ui.common.semesterOf
-import com.example.pclectmng.occupy.ui.common.short
 import com.example.pclectmng.occupy.ui.common.termLabel
 import com.example.pclectmng.occupy.ui.common.timeRange
 import com.example.pclectmng.occupy.ui.common.tnum
-import com.example.pclectmng.occupy.ui.common.today
-import com.example.pclectmng.occupy.ui.common.withJosa
+import com.example.pclectmng.occupy.format.today
 import com.example.pclectmng.occupy.ui.onForeignKey
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
@@ -103,18 +102,6 @@ import kotlinx.datetime.plus
 import com.example.pclectmng.occupy.ui.common.MSStroke
 import com.example.pclectmng.occupy.ui.common.MSSpace
 import com.example.pclectmng.occupy.ui.common.MSShape
-
-private data class RuleDraft(
-    val days: Set<DayOfWeek> = emptySet(),
-    val start: String = "09:00",
-    val end: String = "10:15",
-    val rooms: List<ClassroomId> = emptyList(),
-    val original: RoomOccupancyDTO? = null,
-    val from: String? = null,
-    val to: String? = null,
-)
-
-private data class DateDraft(val start: String, val end: String, val room: ClassroomId?, val id: RoomOccupancyId = RoomOccupancyId(0))
 
 /** 사용 등록 — 매주 반복(강의실 여러 곳) 또는 날짜 지정(부정기). 오른쪽에 등록 결과와 중복을 미리 보여 준다. */
 @Composable
@@ -155,110 +142,46 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
     }
     var required by remember { mutableStateOf(editing?.usingPrograms.orEmpty().map { it.id }.toSet()) }
     var choosingPrograms by remember { mutableStateOf(false) }
-    // ---- 입력 → 일정 목록 + 고칠 곳 ----
-    val problems = mutableListOf<String>()
-    val occupancies = mutableListOf<RoomOccupancyDTO>()
-    val occupancyLabels = mutableListOf<String>()
-    fun add(days: Set<DayOfWeek>, a: LocalDate, b: LocalDate, room: ClassroomId, st: kotlinx.datetime.LocalTime, et: kotlinx.datetime.LocalTime, label: String, id: RoomOccupancyId = RoomOccupancyId(0)) {
-        runCatching { RoomOccupancyDTO(id = id, usageId = RoomUsageId(0), days = days, startDate = a, endDate = b, classroomId = room, startTime = st, endTime = et, deltas = emptyList()) }
-            .onSuccess { occupancies += it; occupancyLabels += label }.onFailure { problems += it.message.orEmpty() }
-    }
-    if (mode == 0) {
-        val f = parseDate(from)
-        val t = parseDate(to)
-        if (editing == null) when {
-            f == null || t == null -> problems += "시작일과 종료일을 입력하세요."
-            f > t -> problems += "기간의 끝은 시작(${f.short()}) 이후여야 합니다."
-        }
-        rules.forEachIndexed { i, r ->
-            val f = parseDate(r.from ?: from)
-            val t = parseDate(r.to ?: to)
-            val st = parseTime(r.start)
-            val et = parseTime(r.end)
-            when {
-                f == null || t == null || f > t -> problems += "일정 ${i + 1}의 시작일과 종료일을 확인하세요."
-                r.days.isEmpty() -> problems += "일정 ${i + 1}의 요일을 선택하세요."
-                st == null || et == null -> problems += "일정 ${i + 1}의 시작·종료 시간을 입력하세요. 예시 09, 0930"
-                st >= et -> problems += "일정 ${i + 1}의 종료 시간은 시작 시간(${st.hm()}) 이후여야 합니다."
-                r.rooms.isEmpty() -> problems += "일정 ${i + 1}의 강의실을 선택하세요."
-                else -> {
-                    // 고른 요일은 강의실마다 한 세부내역(매주 화·목)으로 넣는다
-                    val missing = r.days.sorted().filter { firstOnOrAfter(f, it) > t }
-                    if (missing.size == r.days.size || editing == null && missing.isNotEmpty()) problems += "${period(f, t)}에 ${missing.joinToString("·") { dayName(it) }}요일 없음. 기간을 늘리거나 요일 변경 필요."
-                    else r.rooms.forEachIndexed { n, room ->
-                        val original = r.original
-                        val keep = original != null && (room == original.classroomId || (original.classroomId !in r.rooms && n == 0))
-                        add(r.days, f, t, room, st, et, "일정 ${i + 1}", if (keep) original.id else RoomOccupancyId(0))
-                    }
-                }
-            }
-        }
-    } else {
-        if (picked.isEmpty()) problems += "사용 날짜를 선택하세요."
-        picked.sorted().forEach { d ->
-            perDate.getValue(d).forEach { dd ->
-                val st = parseTime(dd.start)
-                val et = parseTime(dd.end)
-                when {
-                    st == null || et == null -> problems += "${d.label()}의 시작·종료 시간을 입력하세요. 예시 09, 0930"
-                    st >= et -> problems += "${d.label()}의 종료 시간은 시작 시간(${st.hm()}) 이후여야 합니다."
-                    dd.room == null -> problems += "${d.label()}의 강의실을 선택하세요."
-                    else -> add(setOf(d.dayOfWeek), d, d, dd.room, st, et, d.label(), dd.id)
-                }
-            }
-        }
-    }
-    val start = occupancies.minOfOrNull { it.startDate }
-    val end = occupancies.maxOfOrNull { it.endDate }
+    // ---- 입력 → 일정 목록 + 고칠 곳 (domain/BookingForm.kt) ----
     val semester = semesters.find { it.id == termId }
-    var reason by remember(occupancies.toList(), termId, type) { mutableStateOf("") }
-    if (semester == null) problems += "설정에서 학기를 먼저 추가하세요."
-    if (name.isBlank()) problems += "사용 이름을 입력하세요."
-    if ((headcount.toIntOrNull() ?: 0) <= 0) problems += "사용 인원은 1명 이상이어야 합니다."
-    if (user.isBlank()) problems += "사용자를 입력하세요."
+    val form = BookingForm(type, semester, name, headcount, user, weekly = mode == 0, from, to, rules, perDate, required, editing)
+    val review = form.check(rooms, programs)
+    val occupancies = review.occupancies
+    val occupancyLabels = review.labels
+    val start = review.start
+    val end = review.end
+    var reason by remember(occupancies, termId, type) { mutableStateOf("") }
 
-    val total = occupancies.sumOf { it.occurrenceDates().count() }
-    val preview = remember(occupancies.toList(), semester?.id, type, pending, appState.revision) {
+    val total = review.total
+    val preview = remember(occupancies, semester?.id, type, pending, appState.revision) {
         runCatching {
             if (semester == null || start == null || end == null) emptyList()
             else {
                 val draft = RoomUsageDTO(
                     id = editing?.id ?: RoomUsageId(0), usageType = type, isPending = pending && type != UsageType.BLOCK, semesterId = semester.id,
                     appliedOn = editing?.appliedOn ?: today(), headcount = 1, usageName = "미리보기", userName = "미리보기",
-                    startDate = start, endDate = end, roomOccupancies = occupancies.toList(), usingPrograms = emptyList(),
+                    startDate = start, endDate = end, roomOccupancies = occupancies, usingPrograms = emptyList(),
                 )
                 if (editing == null) appState.db.previewUsageConflicts(draft) else appState.db.previewReplacement(draft)
             }
         }
     }
-    preview.exceptionOrNull()?.let { problems += "중복 확인 실패 · ${it.message}" }
-    var detected by remember(preview, occupancies.toList()) { mutableStateOf<List<ConflictDTO>?>(null) }
+    val problems = review.problems + listOfNotNull(preview.exceptionOrNull()?.let { "중복 확인 실패 · ${it.message}" })
+    var detected by remember(preview, occupancies) { mutableStateOf<List<ConflictDTO>?>(null) }
     val conflicts = detected ?: preview.getOrDefault(emptyList())
     val conflictOthers = remember(conflicts) {
         val names = conflicts.flatMap { listOf(it.usageId1,it.usageId2) }.distinct().filter { it != editing?.id }
             .associateWith { appState.db.findUsage(it) }
         conflicts.groupBy { cf -> names[cf.usageId1] ?: names[cf.usageId2] }
     }
-    val people = headcount.toIntOrNull() ?: 0
-    val usedRooms = occupancies.map { it.classroomId }.distinct().mapNotNull { id -> rooms.firstOrNull { it.id == id } }
-    val notes = buildList {
-        usedRooms.filter { people > it.capacity }.forEach { add("사용 인원이 ${it.name} 정원 (${it.capacity})명을 초과합니다.") }
-        usedRooms.forEach { r ->
-            required.filter { pid -> r.programs.none { it.id == pid } }.forEach { pid ->
-                add("${r.name}에는 ${withJosa(programs.first { it.id == pid }.name, "이", "가")} 설치되지 않았습니다.")
-            }
-        }
-        if (type == UsageType.REGULAR_CLASS && semester != null && start != null && end != null &&
-            (start < semester.regularStartDate || end > semester.regularEndDate) && (start < semester.seasonalStartDate || end > semester.seasonalEndDate)
-        ) add("정규수업이 지정한 학기 기간을 벗어납니다.")
-    }
+    val people = form.people
+    val usedRooms = review.usedRooms
+    val notes = review.notes
     // 입력 오류는 등록 버튼을 끄고, 중복은 등록을 누를 때 '처리하지 않은 중복' 경고 창으로 사유를 받는다.
     val canSave = problems.isEmpty()
     var warn by remember { mutableStateOf(false) }
     var confirmMove by remember { mutableStateOf(false) }
-    val movingClass = editing?.usageType == UsageType.REGULAR_CLASS && originals.any { old ->
-        occupancies.none { it.id == old.id && it.classroomId == old.classroomId }
-    }
+    val movingClass = review.movingClass
 
     /** 미리 본 중복에서 새 일정 쪽의 이름표 ('일정 2', '12월 28일 (월)') */
     fun newSide(cf: ConflictDTO, other: RoomUsageDTO?): List<String> = listOfNotNull(
@@ -278,7 +201,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
             headcount = people, usageName = name.trim(), userName = user.trim(),
             department = dept.trim().ifEmpty { null }, userContact = contact.trim().ifEmpty { null },
             startDate = start, endDate = end,
-            roomOccupancies = occupancies.toList(), usingPrograms = programs.filter { it.id in required },
+            roomOccupancies = occupancies, usingPrograms = programs.filter { it.id in required },
         )
         val result = appState.save("‘${usage.usageName}’ ${total}회 저장 완료", onError = onForeignKey("다른 인스턴스에서 이 학기/강의실/프로그램을 삭제하여 사용 등록할 수 없습니다.")) {
             val approval = reason.trim().takeIf { conflicts.isNotEmpty() && it.isNotEmpty() }
@@ -410,7 +333,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
                     MSButton("프로그램 선택", { choosingPrograms = true }, size = BtnSize.Sm, enabled = programs.isNotEmpty())
                 }
                 if (required.isNotEmpty()) {
-                    val candidates = rooms.filter { room -> room.capacity >= people && required.all { pid -> room.programs.any { it.id == pid } } }
+                    val candidates = fitRooms(rooms, people, required).filter { it.isSuitable }.map { it.room }
                     Txt("프로그램·정원 기준 추천 강의실  " + candidates.joinToString { it.name }.ifEmpty { "없음" }, MSType.table)
                 }
             }

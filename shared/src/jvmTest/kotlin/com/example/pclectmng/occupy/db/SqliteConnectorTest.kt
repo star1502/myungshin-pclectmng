@@ -321,6 +321,7 @@ class SqliteConnectorTest {
             )
         }
         assertTrue("within room_usage period" in error.message.orEmpty())
+        assertIs<ConstraintViolation.OccupancyOutsideUsage>(error)
         assertEquals(1, db.usagesOf(semester.id).size)
 
         // 엔티티 단계 검증: 기간 안에 해당 요일이 없음 / 취소 예외에 변경값
@@ -330,9 +331,34 @@ class SqliteConnectorTest {
                 startDate = d("2026-03-02"), endDate = d("2026-03-02"), newClassroomId = room302.id)
         }
         // FK: 존재하지 않는 강의실로는 바꿀 수 없다
-        assertFailsWith<SQLException> {
+        assertFailsWith<ConstraintViolation.ForeignKey> {
             db.editOccupancy(db.occupanciesOf(usageId).first().id, EditScope.All, ScheduleChange(classroomId = ClassroomId(999)))
         }
+    }
+
+    @Test
+    fun constraintViolationsAreTyped() {
+        val usageId = createDbClass()
+        // UNIQUE: 프로그램 이름은 대소문자 무시, 강의실은 (캠퍼스, 이름)
+        val unique = assertFailsWith<ConstraintViolation.Unique> { db.insertProgram(ProgramEntity(name = "python")) }
+        assertTrue("UNIQUE" in unique.message.orEmpty(), "원래 메시지를 그대로 가져야 합니다: ${unique.message}")
+        assertIs<SQLException>(unique.cause)
+        assertFailsWith<ConstraintViolation.Unique> { db.insertClassroom(ClassroomEntity(campus = Campus.CAMPUS_1, name = "301", capacity = 10)) }
+        // FK(RESTRICT): 사용이 남은 학기·강의실은 지울 수 없다. SQLite 는 이 경우를 SQLITE_CONSTRAINT_TRIGGER 로 알린다.
+        assertFailsWith<ConstraintViolation.ForeignKey> { db.deleteSemester(semester.id) }
+        assertFailsWith<ConstraintViolation.ForeignKey> { db.deleteClassroom(room301.id) }
+        // 트리거: 같은 세부내역의 예외 기간은 겹칠 수 없다
+        val rule = db.occupanciesOf(usageId).first()
+        db.addException(RoomOccupancyDeltaEntity(occupancyId = rule.id, type = ExceptionType.CANCEL, startDate = d("2026-03-02"), endDate = d("2026-03-16")))
+        val overlap = assertFailsWith<ConstraintViolation.ExceptionOverlap> {
+            db.addException(RoomOccupancyDeltaEntity(occupancyId = rule.id, type = ExceptionType.CANCEL, startDate = d("2026-03-09"), endDate = d("2026-03-09")))
+        }
+        assertTrue("overlaps another exception" in overlap.message.orEmpty())
+        // 그 밖의 트리거 오류는 SQLException 그대로
+        val other = assertFailsWith<SQLException> {
+            db.addException(RoomOccupancyDeltaEntity(occupancyId = rule.id, type = ExceptionType.CANCEL, startDate = d("2026-06-15"), endDate = d("2026-06-30")))
+        }
+        assertTrue(other !is ConstraintViolation, "분류하지 않는 오류: ${other.message}")
     }
 
     @Test
