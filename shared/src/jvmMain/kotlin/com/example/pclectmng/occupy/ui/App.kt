@@ -187,7 +187,7 @@ private fun TopBar(appState: AppState, rooms: List<ClassroomDTO>, showMenu: Bool
     val c = LocalPalette.current
     val room = rooms.firstOrNull { it.id == appState.roomId }
     val path: List<String> = when (appState.view) {
-        View.Week -> listOfNotNull(room?.let { it.campus.label }, room?.name ?: "강의실 시간표")
+        View.Week -> listOfNotNull(room?.let { it.campus.label }, room?.name ?: "주간 강의실 시간표")
         View.Rooms, View.Programs, View.Semesters, View.About -> listOf("설정", appState.view.title)
         else -> listOf(appState.view.title)
     }
@@ -251,7 +251,7 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                 NavItem("중복", Lucide.triangleAlert, appState.view == View.Conflicts, { appState.go(View.Conflicts) }, trailing = {
                     if (pairs > 0) MSBadge("$pairs", Badge.Warning, count = true)
                 })
-                NavSection("강의실 시간표")
+                NavSection("주간 강의실 시간표")
                 Campus.entries.forEach { campus ->
                     val inCampus = rooms.filter { it.campus == campus }
                     if (inCampus.isEmpty()) return@forEach
