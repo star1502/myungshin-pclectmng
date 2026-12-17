@@ -66,6 +66,8 @@ import com.example.pclectmng.occupy.ui.settings.HeadRow
 import com.example.pclectmng.occupy.ui.settings.ListRow
 import com.example.pclectmng.occupy.ui.settings.SettingsHeader
 import com.example.pclectmng.occupy.ui.settings.leftLine
+import com.example.pclectmng.occupy.ui.common.DateField
+import androidx.compose.foundation.layout.FlowRow
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.plus
 
@@ -124,7 +126,7 @@ private fun RoomDetail(
     appState: AppState,
     room: ClassroomDTO?,
     programs: List<ProgramDTO>,
-    installs: List<ClassroomProgramDTO>,
+    original: List<ClassroomProgramDTO>,
     upcoming: List<com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO>,
     onSelect: (ClassroomId?) -> Unit,
 ) {
@@ -133,13 +135,15 @@ private fun RoomDetail(
     var campus by remember { mutableStateOf(room?.campus ?: Campus.CAMPUS_1) }
     var capacity by remember { mutableStateOf(room?.capacity?.toString() ?: "") }
     var confirmDelete by remember { mutableStateOf(false) }
+    var installs by remember { mutableStateOf(original) }
     var addProgram by remember { mutableStateOf<ProgramDTO?>(null) }
     var addType by remember { mutableStateOf(InstallType.DEFAULT) }
     var addDate by remember { mutableStateOf(today().input()) }
     var addBy by remember { mutableStateOf("") }
 
     val cap = capacity.toIntOrNull()
-    val dirty = if (room == null) 0 else listOf(name != room.name, campus != room.campus, capacity != room.capacity.toString()).count { it }
+    val dirty = (if (room == null) 0 else listOf(name != room.name, campus != room.campus, capacity != room.capacity.toString()).count { it }) +
+        (installs - original.toSet()).size + (original - installs.toSet()).size
     val valid = name.isNotBlank() && cap != null && cap >= 0
     val usageCount = upcoming.map { it.usageId }.distinct().size
     val over = if (cap != null) upcoming.filter { it.headcount > cap }.map { it.usageId }.distinct().size else 0
@@ -158,20 +162,21 @@ private fun RoomDetail(
             if (room != null && cap != null && cap < room.capacity && over > 0) {
                 MSBannerText(Tone.Warning, "이렇게 강의실 정원을 수정하면 사용 인원이 초과되는 대여가 ${over}건 발생합니다. 이대로 저장하면 해당 대여에는 ‘정원 초과’ 경고가 표시됩니다.")
             }
-            if (room != null) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 MSDivider()
                 SectionTitle("설치된 프로그램", "${installs.size}개 · 기본 제공 ${installs.count { it.installType == InstallType.DEFAULT }} · 사용자 설치 ${installs.count { it.installType == InstallType.USER_INSTALLED }}")
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val candidates = programs.filter { p -> installs.none { it.programId == p.id } }
-                    MSSelect(addProgram?.name ?: "프로그램 고르기", candidates.map { it.name }, { addProgram = candidates[it] }, Modifier.weight(1f), enabled = candidates.isNotEmpty())
+                    MSSelect(addProgram?.name ?: "프로그램 고르기", candidates.map { it.name }, { addProgram = candidates[it] }, Modifier.width(200.dp), enabled = candidates.isNotEmpty())
                     MSSegmented(listOf("기본 제공", "사용자 설치"), InstallType.entries.indexOf(addType), { addType = InstallType.entries[it] })
-                    MSInput(addDate, { addDate = it }, Modifier.width(120.dp), invalid = parseDate(addDate) == null)
+                    DateField(addDate, { addDate = it })
                     if (addType == InstallType.USER_INSTALLED) MSInput(addBy, { addBy = it }, Modifier.width(100.dp), placeholder = "설치한 사람")
                     MSButton("추가", {
                         val p = addProgram ?: return@MSButton
-                        appState.write("${room.name}에 ${withJosa(p.name, "이", "가")} 추가됨", onError = onForeignKey("다른 인스턴스에서 이 프로그램을 삭제했으므로 이 프로그램을 사용한다고 사용 등록할 수 없습니다.")) {
-                            installProgram(ClassroomProgramDTO(room.id, p.id, addType, parseDate(addDate), addBy.trim().ifEmpty { null }))
-                        }
+                        installs = installs + ClassroomProgramDTO(room?.id ?: ClassroomId(0), p.id, addType, parseDate(addDate),
+                            addBy.trim().takeIf { addType == InstallType.USER_INSTALLED })
+                        addProgram = null
+                        addBy = ""
                     }, enabled = addProgram != null && parseDate(addDate) != null && (addType == InstallType.DEFAULT || addBy.isNotBlank()))
                 }
                 if (programs.isEmpty()) HelpText("등록된 프로그램이 없어요. 설정의 ‘프로그램’에서 먼저 추가해 주세요.", c.textSecondary)
@@ -184,7 +189,7 @@ private fun RoomDetail(
                             Box(Modifier.width(84.dp)) { MSBadge(if (cp.installType == InstallType.DEFAULT) "기본 제공" else "사용자 설치", if (cp.installType == InstallType.DEFAULT) Badge.Muted else Badge.Neutral) }
                             Cell(cp.installedOn?.input() ?: "—", Modifier.width(96.dp))
                             Cell(cp.installerName ?: "—", Modifier.width(84.dp))
-                            MSButton(null, { appState.write("${room.name}에서 ${withJosa(p.name, "이", "가")} 제거됨") { uninstallProgram(room.id, p.id) } }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.x, tooltip = "목록에서 빼기")
+                            MSButton(null, { installs = installs - cp }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.x, tooltip = "목록에서 빼기")
                         }
                     }
                 }
@@ -193,16 +198,22 @@ private fun RoomDetail(
         }
         DetailFooter(
             dirty = dirty,
-            onRevert = { name = room?.name ?: ""; campus = room?.campus ?: Campus.CAMPUS_1; capacity = room?.capacity?.toString() ?: "" },
+            onRevert = { installs = original; addProgram = null; name = room?.name ?: ""; campus = room?.campus ?: Campus.CAMPUS_1; capacity = room?.capacity?.toString() ?: "" },
             onSave = {
-                if (room == null) {
-                    appState.write("강의실 ${quoted(name.trim(), "이", "가")} 추가됨", onError = onUnique("같은 이름의 강의실이 이미 존재합니다.")) { insertClassroom(ClassroomDTO(campus = campus, name = name.trim(), capacity = cap!!, programs = emptyList())) }
-                        ?.let { onSelect(it.id) }
-                } else {
-                    appState.write("강의실 ${quoted(name.trim(), "이", "가")} 저장됨", onError = onUnique("같은 이름의 강의실이 이미 존재합니다.")) { updateClassroom(room.copy(name = name.trim(), campus = campus, capacity = cap!!)) }
+                appState.write("강의실 저장 완료", onError = onUnique("같은 이름의 강의실이 이미 존재합니다.")) {
+                    val saved = if (room == null) {
+                        insertClassroom(ClassroomDTO(campus = campus, name = name.trim(), capacity = cap!!, programs = emptyList()))
+                    } else room.copy(name = name.trim(), campus = campus, capacity = cap!!).also { updateClassroom(it) }
+                    original.filter { old -> installs.none { it.programId == old.programId } }
+                        .forEach { uninstallProgram(saved.id, it.programId) }
+                    (installs - original.toSet()).forEach { installProgram(it.copy(classroomId = saved.id)) }
+                    saved
+                }?.let {
+                    if (appState.roomId == null) appState.roomId = it.id
+                    onSelect(it.id)
                 }
             },
-            saveLabel = if (room == null) "추가" else "저장",
+            saveLabel = "저장 확인",
             canSave = valid && (room == null || dirty > 0),
         ) {
             if (room != null) MSButton("강의실 지우기…", { confirmDelete = true }, kind = Btn.DangerWeak, size = BtnSize.Sm)
@@ -216,7 +227,7 @@ private fun RoomDetail(
             footer = {
                 Spacer(Modifier.weight(1f))
                 MSButton("닫기", { confirmDelete = false })
-                if (usageCount == 0) MSButton("강의실 지우기", {
+                if (usageCount == 0) MSButton("삭제 확인", {
                     confirmDelete = false
                     // 지난 사용도 외래 키로 보호된다.
                     val blocked = { e: Throwable ->

@@ -129,8 +129,12 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 MSInput(rename, { rename = it }, Modifier.weight(1f))
-                                MSButton("이름 바꾸기", { appState.write("프로그램 이름이 ‘${rename.trim()}’${withRo(rename.trim()).removePrefix(rename.trim())} 변경됨", onError = onUnique("같은 이름의 프로그램이 이미 존재합니다.")) { renameProgram(p.id, rename.trim()) } }, enabled = rename.isNotBlank() && rename.trim() != p.name)
-                                MSButton("지우기", { appState.write("프로그램 ${quoted(p.name, "이", "가")} 삭제됨") { deleteProgram(p.id) }?.let { selected = null } }, kind = Btn.DangerWeak, enabled = ins.isEmpty() && needed.isEmpty())
+                                MSButton("변경 확인", { appState.write("프로그램 이름이 ‘${rename.trim()}’${withRo(rename.trim()).removePrefix(rename.trim())} 변경됨", onError = onUnique("같은 이름의 프로그램이 이미 존재합니다.")) { renameProgram(p.id, rename.trim()) } }, enabled = rename.isNotBlank() && rename.trim() != p.name)
+                                MSButton("삭제…", {
+                                    appState.sheet = com.example.pclectmng.occupy.ui.Sheet.Confirm("프로그램 삭제", "‘${p.name}’ 프로그램을 삭제하시겠습니까?") {
+                                        appState.write("프로그램 삭제 완료") { deleteProgram(p.id) }?.let { selected = null }
+                                    }
+                                }, kind = Btn.DangerWeak, enabled = ins.isEmpty() && needed.isEmpty())
                             }
                             if (ins.isNotEmpty() || needed.isNotEmpty()) {
                                 Txt("이 프로그램을 설치한 강의실이나 필요로 하는 사용이 있어서 지우기가 막혀 있어요.", MSType.caption, c.textSecondary)
@@ -145,7 +149,7 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
         MSDialog("새 프로그램의 이름을 써 주세요", "같은 프로그램이 두 이름으로 나뉘지 않도록, 이미 있는 이름과 비슷한지 확인해 주세요.", footer = {
             Spacer(Modifier.weight(1f))
             MSButton("닫기", { newName = null })
-            MSButton("추가", {
+            MSButton("추가 확인", {
                 appState.write("${quoted(value.trim(), "이", "가")} 프로그램 목록에 추가됨", onError = onUnique("같은 이름의 프로그램이 이미 존재합니다.")) { insertProgram(ProgramDTO(name = value.trim())) }?.let {
                     selected = it.id
                     newName = null
