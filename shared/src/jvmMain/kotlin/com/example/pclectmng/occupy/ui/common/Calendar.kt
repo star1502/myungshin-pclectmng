@@ -252,7 +252,7 @@ fun DatePickerPopup(
             SmallIconButton(Lucide.chevronLeft, "이전 달") { month = month.minus(1, DateTimeUnit.MONTH) }
             SmallIconButton(Lucide.chevronRight, "다음 달") { month = month.plus(1, DateTimeUnit.MONTH) }
         }
-        CalendarGrid(month, range, cell = 32.dp, onPick = onPick, weekLabels = labels, hoverRows = hoverRows, focus = focus.takeIf { keyboard })
+        CalendarGrid(month, range, cell = 32.dp, onPick = onPick, weekLabels = labels.takeIf { semesters.isNotEmpty() }, hoverRows = hoverRows, focus = focus.takeIf { keyboard })
         Column(
             Modifier.fillMaxWidth().padding(top = 4.dp)
                 .drawBehind { drawLine(c.lineSubtle, Offset(-12.dp.toPx(), 0f), Offset(size.width + 12.dp.toPx(), 0f), 1f) }
@@ -390,6 +390,23 @@ private fun CalendarGrid(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** 직접 입력과 달력 선택을 함께 제공한다. */
+@Composable
+fun DateField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier.width(158.dp)) {
+    var open by remember { mutableStateOf(false) }
+    val date = parseDate(value)
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        MSInput(value, onChange, Modifier.weight(1f), invalid = date == null, placeholder = "2026. 3. 2.")
+        Box {
+            MSButton(null, { open = true }, icon = Lucide.calendarDays, kind = Btn.Quiet, size = BtnSize.Sm, tooltip = "날짜 선택")
+            if (open) Popup(onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
+                DatePickerPopup(date ?: today(), date?.let { it..it }, emptyList(), NavUnit.Day, false,
+                    { open = false; onChange(it.input()) }, { open = false })
             }
         }
     }
