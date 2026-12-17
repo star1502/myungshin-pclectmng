@@ -37,7 +37,7 @@ enum class View(val title: String) {
     Overview("전체 현황"),
     List("사용 목록"),
     Conflicts("중복"),
-    Week("강의실 시간표"),
+    Week("주간 강의실 시간표"),
     Rooms("강의실"),
     Programs("프로그램"),
     Semesters("학기"),
