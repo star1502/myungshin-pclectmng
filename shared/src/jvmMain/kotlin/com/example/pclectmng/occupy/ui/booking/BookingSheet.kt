@@ -307,7 +307,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Txt("기본값", MSType.tableStrong)
+                        Txt("템플릿 값", MSType.tableStrong)
                         TimeInput(defaults.start, { defaults = defaults.copy(start = it) })
                         Txt("–", MSType.table, c.textSecondary)
                         TimeInput(defaults.end, { defaults = defaults.copy(end = it) })
