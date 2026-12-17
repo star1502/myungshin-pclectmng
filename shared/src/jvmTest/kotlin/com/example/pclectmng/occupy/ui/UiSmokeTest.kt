@@ -33,6 +33,7 @@ import com.example.pclectmng.occupy.ui.export.PrintSheet
 import com.example.pclectmng.occupy.ui.export.printPeriods
 import com.example.pclectmng.occupy.ui.export.savePdf
 import org.apache.pdfbox.Loader
+import com.example.pclectmng.occupy.ui.export.cellText
 import com.example.pclectmng.occupy.ui.export.writeUsageWorkbook
 import org.apache.poi.xssf.usermodel.XSSFWorkbook
 import com.example.pclectmng.occupy.ui.export.renderPng
@@ -139,15 +140,32 @@ class UiSmokeTest {
         val selected = state.db.allUsages().filter { it.usageName == "파이썬 프로그래밍" }
         val target = Files.createTempFile("usage-test", ".xlsx")
         try {
-            writeUsageWorkbook(target, selected, state.db.classrooms(), state.db.semesters(), d("2026-12-01"))
+            writeUsageWorkbook(target, selected, state.db.classrooms(), state.db.semesters(), d("2026-12-01"), asOf = d("2026-12-18"))
             XSSFWorkbook(target.toFile()).use { book ->
-                assertEquals(1, book.getSheetAt(0).lastRowNum)
+                // 신청서 목록: 2행 제목, 3~4행 머리글, 5행부터 신청 (A열 번호)
+                val form = book.getSheetAt(0)
+                assertEquals("2026학년도 2학기 신청서 목록", form.sheetName)
+                assertEquals("< 2026학년도 2학기 실습실 사용신청서 목록 > 2026년 12월", form.getRow(1).getCell(1).stringCellValue)
+                assertEquals("신청서\n받은 날짜", form.getRow(2).getCell(1).stringCellValue)
+                assertEquals(4, form.lastRowNum)
+                val row = form.getRow(4)
+                assertEquals(1.0, row.getCell(0).numericCellValue)
+                assertEquals(
+                    listOf(
+                        "2026-08-12", "정규수업", "9/1~12/15(화, 목)\n9:00~11:50", "명신관 301 PC실", "파이썬 프로그래밍", "데이터사이언스전공",
+                        "40", "", "027109312", "정하늘", "", "X", "완료",
+                    ),
+                    (1..13).map { cellText(row.getCell(it)) },
+                    "정규수업은 9/24(목) 추석 연휴에 걸쳐도 주말·공휴일 사용이 아니다",
+                )
+                // 날짜별 일정: 고른 달의 실제 날짜만, 일시 변경은 바뀐 강의실로
                 val rows = book.getSheetAt(1).drop(1)
                 assertEquals(5, rows.size)
-                assertTrue(rows.all { it.getCell(2).stringCellValue.startsWith("2026-12-") })
-                val moved = rows.single { it.getCell(2).stringCellValue == "2026-12-15" }
-                assertTrue("302" in moved.getCell(5).stringCellValue)
-                assertEquals("일시적으로 변경됨", moved.getCell(6).stringCellValue)
+                assertTrue(rows.all { cellText(it.getCell(2)).startsWith("2026-12-") })
+                val moved = rows.single { cellText(it.getCell(2)) == "2026-12-15" }
+                assertEquals("1", cellText(moved.getCell(0)))
+                assertTrue("302" in moved.getCell(6).stringCellValue)
+                assertEquals("일시적으로 변경됨", moved.getCell(7).stringCellValue)
             }
         } finally {
             Files.deleteIfExists(target)
