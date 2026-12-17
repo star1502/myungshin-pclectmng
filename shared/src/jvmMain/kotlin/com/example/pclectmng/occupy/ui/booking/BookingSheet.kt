@@ -124,6 +124,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     var user by remember { mutableStateOf("") }
     var dept by remember { mutableStateOf("") }
     var contact by remember { mutableStateOf("") }
+    var memo by remember { mutableStateOf("") }
     var mode by remember { mutableStateOf(0) }
     var from by remember { mutableStateOf((current?.regularStartDate ?: today()).input()) }
     var to by remember { mutableStateOf((current?.regularEndDate ?: today()).input()) }
@@ -231,6 +232,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
         if (!canSave || semester == null || start == null || end == null) return
         if (conflicts.isNotEmpty() && reason.isBlank()) return
         val usage = RoomUsageDTO(
+            memo = memo.trim().ifEmpty { null },
             usageType = type, isPending = pending, semesterId = semester.id, appliedOn = today(),
             headcount = people, usageName = name.trim(), userName = user.trim(),
             department = dept.trim().ifEmpty { null }, userContact = contact.trim().ifEmpty { null },
@@ -280,6 +282,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                     MSField("사용 부서", Modifier.weight(1f), optional = true) { MSInput(dept, { dept = it }, Modifier.fillMaxWidth()) }
                     MSField("연락처", Modifier.weight(1f), optional = true) { MSInput(contact, { contact = it }, Modifier.fillMaxWidth(), placeholder = "02-710-9312") }
                 }
+                MSField("메모", optional = true) { MSInput(memo, { memo = it }, Modifier.fillMaxWidth()) }
                 MSDivider()
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     SectionTitle("일정")
