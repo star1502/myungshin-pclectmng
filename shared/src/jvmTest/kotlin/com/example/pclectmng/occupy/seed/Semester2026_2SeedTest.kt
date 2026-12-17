@@ -29,9 +29,13 @@ import com.example.pclectmng.occupy.ui.common.PrintPalette
 import com.example.pclectmng.occupy.ui.common.kindOf
 import com.example.pclectmng.occupy.ui.common.termLabel
 import com.example.pclectmng.occupy.ui.export.PrintSheet
+import com.example.pclectmng.occupy.ui.export.cellText
 import com.example.pclectmng.occupy.ui.export.renderPng
+import com.example.pclectmng.occupy.ui.export.writeUsageWorkbook
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.plus
+import org.apache.poi.xssf.usermodel.XSSFCellStyle
+import org.apache.poi.xssf.usermodel.XSSFWorkbook
 import org.jetbrains.skia.EncodedImageFormat
 import java.nio.file.Files
 import java.nio.file.Path
@@ -47,7 +51,7 @@ import kotlin.test.assertTrue
  * 환경 변수
  *  - SEED_DB_OUT     : 이 경로에 예시 데이터를 넣은 DB 파일을 만든다 (이미 있으면 덮어쓰지 않고 실패).
  *  - UI_SNAPSHOT_DIR : 화면마다 PNG 를 이 폴더에 남긴다.
- * 넣은 결과(남긴 중복·무시한 중복·뺀 자료)는 build/seed-2026-2-report.txt 에 쓴다.
+ * 넣은 결과(남긴 중복·무시한 중복·뺀 자료)는 build/seed-2026-2-report.txt, 사용 목록 Excel 은 build/seed-2026-2-usages.xlsx 에 쓴다.
  */
 class Semester2026_2SeedTest {
 
@@ -298,6 +302,67 @@ class Semester2026_2SeedTest {
         val print = renderPng { PrintSheet(room(M103), monday, week, ignored, term, "", PrintPalette) }
         assertTrue(print.isNotEmpty())
         out?.let { Files.write(it.resolve("s24-print-m103-block.png"), print) }
+    }
+
+    // ---------------------------------------------------------------------
+    //  사용 목록 Excel — 원본 사용신청서 목록과 같은 양식
+    // ---------------------------------------------------------------------
+
+    @Test
+    fun usageWorkbookFollowsTheApplicationListForm() {
+        val target = Path.of("build/seed-2026-2-usages.xlsx")
+        val all = db.allUsages()
+        writeUsageWorkbook(target, all, db.classrooms(), db.semesters(), null, asOf = date("2026-12-18"))
+        XSSFWorkbook(target.toFile()).use { book ->
+            val form = book.getSheetAt(0)
+            assertEquals(listOf("2026-2학기 신청서 목록", "날짜별 일정"), book.map { it.sheetName })
+            assertEquals("< 2026-2학기 실습실 사용신청서 목록 >", form.getRow(1).getCell(1).stringCellValue)
+            assertEquals(
+                listOf("신청서\n받은 날짜", "수업 구분", "사용 기간", "배정 실습실", "교과목명/행사명", "학과/부서", "사용인원수",
+                    "작성자", "연락처", "담당 교수", "비고", "주말·공휴일\n사용 포함", "진행상황"),
+                (1..13).map { form.getRow(2).getCell(it).stringCellValue },
+            )
+            val rows = (4..form.lastRowNum).map { r -> form.getRow(r) }
+            assertEquals(all.size, rows.size)
+            assertEquals((1..all.size).map { "$it" }, rows.map { cellText(it.getCell(0)) })
+            val applied = rows.map { cellText(it.getCell(1)) }
+            assertEquals(applied.sorted(), applied, "신청서 받은 날짜 순")
+            fun row(name: String) = rows.single { it.getCell(5).stringCellValue == name }
+            fun values(name: String) = (1..13).map { cellText(row(name).getCell(it)) }
+
+            // 원본 신청서 목록 5행(#1)과 같은 값 — 작성자는 신청서 작성자, 담당 교수는 사용자
+            assertEquals(
+                listOf("2026-07-30", "정규수업 외", "9/2~12/30(수)\n13:00~18:00", "창학 B113-A", "AI활용 비즈니스 마스터 클래스(8,9,10,11기)",
+                    "미래교육원 교학팀", "28", "배딸기", "7101234", "길병아리", "신청서 #1", "X", "진행중"),
+                values("AI활용 비즈니스 마스터 클래스(8,9,10,11기)"),
+            )
+            // 토요일 사용: 두 강의실을 줄바꿈으로, 사용 기간·배정 실습실 칸은 노랗게
+            val english = "2026 서울 초/중등 영어교사 연수"
+            assertEquals(
+                listOf("10/17~11/14(토)\n8:30~16:00", "프라임관 B203\n프라임관 B204", "O", "완료"),
+                values(english).let { listOf(it[2], it[3], it[11], it[12]) },
+            )
+            for (col in listOf(3, 4)) assertEquals("FFFFFF00", (row(english).getCell(col).cellStyle as XSSFCellStyle).fillForegroundXSSFColor?.argbHex)
+            assertEquals(null, (row("AI활용 비즈니스 마스터 클래스(8,9,10,11기)").getCell(3).cellStyle as XSSFCellStyle).fillForegroundXSSFColor)
+            // 날짜 지정 (원본 신청서 목록과 같은 표기)
+            assertEquals("10/22(목), 10/23(금)\n17:00~20:30", values("교직 적성 및 인성 검사")[2])
+            assertEquals(listOf("11/14(토), 12/29(화)\n10:00~18:00", "O", "진행중"), values("실무 AI TOOL 특강").let { listOf(it[2], it[11], it[12]) })
+            // 요일마다 강의실이 다른 같은 기간의 매주 반복은 한 줄로 합친다
+            assertEquals(
+                listOf("11/3~2/25(화, 수, 목)\n9:00~18:00", "창학 B113-A\n창학 B112"),
+                values("청년취업사관학교 AI 융합과정").let { listOf(it[2], it[3]) },
+            )
+            // 학기가 시작한 해가 아니면 연도를 붙인다
+            assertEquals("2027년 1/4~1/15(월~금)\n13:00~17:00", values("자격취득단기특강_SQLD")[2])
+            // 정규수업: 신청서가 없으니 작성자는 비우고, 사용자(교수)를 담당 교수로
+            val regular = values("AI와융합비즈니스 (001분반)")
+            assertEquals(listOf("정규수업", "", "라돋보기"), listOf(regular[1], regular[7], regular[9]))
+            assertTrue(rows.any { it.getCell(2).stringCellValue == "대여불가" })
+            // 주말·공휴일: 정규수업은 토·일만, 그 밖은 매주 반복이 평일 공휴일(9/24 추석 연휴)에 걸쳐도 O
+            assertEquals("X", regular[11], "화·목 정규수업은 9/24(목)에 걸쳐도 X")
+            assertEquals("O", values("사례연구 (001분반)")[11], "토요일 정규수업은 O")
+            assertEquals(listOf("9/10~11/19(목)\n16:00~21:00", "O"), values("AI ART 뇌건강지도사과정").let { listOf(it[2], it[11]) })
+        }
     }
 
     // ---------------------------------------------------------------------
