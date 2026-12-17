@@ -27,6 +27,7 @@ kotlin {
         jvmMain.dependencies {
             implementation(libs.sqlite.jdbc)
             implementation(libs.pdfbox)
+            implementation(libs.poi.ooxml)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

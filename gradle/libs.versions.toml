@@ -9,6 +9,7 @@ sqlite-jdbc = "3.55.0.0"
 
 [libraries]
 pdfbox = { module = "org.apache.pdfbox:pdfbox", version = "3.0.7" }
+poi-ooxml = { module = "org.apache.poi:poi-ooxml", version = "5.5.1" }
 androidx-lifecycle-viewmodelCompose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "androidx-lifecycle" }
 androidx-lifecycle-runtimeCompose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidx-lifecycle" }
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "composeMultiplatform" }
