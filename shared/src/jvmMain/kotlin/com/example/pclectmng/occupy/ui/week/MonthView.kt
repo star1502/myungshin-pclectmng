@@ -300,7 +300,7 @@ private fun MonthEvent(appState: AppState, o: EffectiveOccupancyDTO, conflict: B
     val c = LocalPalette.current
     val kind = kindOf(o.usageType, o.isPending)
     val k = c.of(kind)
-    val selected = appState.peekWhat?.occupancyId == o.occupancyId && appState.peekWhat?.date == o.date
+    val selected = appState.peekWhat?.usageId == o.usageId
     val fg = tileText(k, selected)
     val time = if (withRange) timeRange(o.startTime, o.endTime) else o.startTime.hm()
     TooltipArea(tooltip = { Tooltip("${kind.prefix}${o.usageName} ${timeRange(o.startTime, o.endTime)}") }, delayMillis = 500) {
@@ -332,7 +332,7 @@ private fun SpanBar(appState: AppState, span: Span, conflicts: Set<Pair<RoomOccu
     val o = span.first
     val kind = kindOf(o.usageType, o.isPending)
     val k = c.of(kind)
-    val selected = appState.peekWhat?.usageId == o.usageId && appState.peekWhat?.date in span.dates && span.items.any { it.occupancyId == appState.peekWhat?.occupancyId }
+    val selected = appState.peekWhat?.usageId == o.usageId
     val fg = tileText(k, selected)
     val conflict = span.items.any { (it.occupancyId to it.date) in conflicts }
     val detail = "${shortSpan(span.from, span.to)} 매일 ${timeRange(o.startTime, o.endTime)}"

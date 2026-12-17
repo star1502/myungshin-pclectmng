@@ -224,7 +224,7 @@ private fun DayColumn(
             val laneWidth = colWidth / p.lanes
             Block(
                 p,
-                selected = selected?.occupancyId == p.o.occupancyId && selected.date == date,
+                selected = selected?.usageId == p.o.usageId,
                 print = print,
                 onClick = onSelect?.let { { it(p.o) } },
                 modifier = Modifier.offset(x = 3.dp + laneWidth * p.lane, y = top).size(laneWidth - 3.dp, height - 1.dp),

@@ -180,7 +180,7 @@ private fun DayList(appState: AppState, days: List<LocalDate>, occurrences: List
             val o = p.o
             val kind = kindOf(o.usageType, o.isPending)
             val k = c.of(kind)
-            val selected = appState.peekWhat?.occupancyId == o.occupancyId && appState.peekWhat?.date == o.date
+            val selected = appState.peekWhat?.usageId == o.usageId
             val fg = tileText(k, selected)
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Txt(timeRange(o.startTime, o.endTime), MSType.bodyStrong.tnum(), modifier = Modifier.width(110.dp).padding(top = 8.dp))

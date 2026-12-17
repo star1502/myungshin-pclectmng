@@ -63,6 +63,7 @@ fun Modifier.kindTile(
     if (c.boxedTiles) return this.clip(shape).background(k.bg).border(1.dp, k.line, shape).hoverable(source).then(click)
     val on = selected
     return this.clip(shape).background(if (on) k.strong else k.bg)
+        .then(if (on) Modifier.border(2.dp, c.brand, shape) else Modifier)
         .drawBehind {
             drawRect(if (on) k.strong else k.line, size = Size(3.dp.toPx(), size.height))
             if (hovered && onClick != null && !on) {
