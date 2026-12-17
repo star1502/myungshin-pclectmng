@@ -36,6 +36,11 @@ import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.View
+import com.example.pclectmng.occupy.ui.TimetableNav
+import com.example.pclectmng.occupy.ui.common.MSSegmented
+import com.example.pclectmng.occupy.db.entity.ExceptionType
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.number
 import com.example.pclectmng.occupy.db.entity.UsageType
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.Sheet
@@ -79,20 +84,29 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     // 학기는 사이드바의 학기 선택과 같은 값을 쓴다 (학기를 바꾸면 모든 화면이 그 학기 기준)
     val semesterId = appState.semesterId
     val classes = appState.view == View.Classes
+    val month = if (appState.monthlyList) appState.day.let { LocalDate(it.year, it.month, 1) } else null
     var query by remember(classes, semesterId) { mutableStateOf("") }
     var kinds by remember(classes, semesterId) { mutableStateOf(setOf<Kind>()) }
     var onlyConflicts by remember(classes, semesterId) { mutableStateOf(false) }
     var withCanceled by remember(classes, semesterId) { mutableStateOf(false) }
-    var checked by remember(classes, semesterId) { mutableStateOf(setOf<RoomUsageId>()) }
+    var checked by remember(classes, semesterId, month, appState.revision) { mutableStateOf(setOf<RoomUsageId>()) }
 
-    val all = remember(appState.revision, semesterId, classes) {
-        val id = semesterId ?: return@remember emptyList()
-        appState.db.usagesOf(id, includeCanceled = true).filter { (it.usageType == UsageType.REGULAR_CLASS) == classes }.map { u ->
-            UsageRow(u, u.roomOccupancies, u.roomOccupancies.sumOf { it.occurrenceDates().count() })
+    val all = remember(appState.revision, semesterId, classes, month) {
+        val source = if (month != null) appState.db.allUsages()
+            else semesterId?.let { appState.db.usagesOf(it, includeCanceled = true) }.orEmpty()
+        source.filter { (it.usageType == UsageType.REGULAR_CLASS) == classes }.mapNotNull { u ->
+            val counts = u.roomOccupancies.associateWith { rule ->
+                rule.occurrenceDates().count { day ->
+                    (month == null || day.year == month.year && day.month == month.month) &&
+                        rule.deltas.none { it.type == ExceptionType.CANCEL && day in it.startDate..it.endDate }
+                }
+            }
+            if (month != null && counts.values.none { it > 0 }) null
+            else UsageRow(u, counts.filterValues { month == null || it > 0 }.keys.toList(), counts.values.sum())
         }
     }
     val roomName = rooms.associate { it.id to it.name }
-    val conflictPairs = conflicts.flatMap { listOf(it.usageId1 to (it.occupancyId1 to it.occupancyId2), it.usageId2 to (it.occupancyId1 to it.occupancyId2)) }
+    val conflictPairs = conflicts.filter { month == null || it.date.year == month.year && it.date.month == month.month }.flatMap { listOf(it.usageId1 to (it.occupancyId1 to it.occupancyId2), it.usageId2 to (it.occupancyId1 to it.occupancyId2)) }
         .distinct().groupBy({ it.first }, { it.second }).mapValues { it.value.size }
     val q = query.trim()
     val rows = all.filter { r ->
@@ -108,12 +122,19 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     val confirmable = cancelable.filter { it.usage.isPending }
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
-        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f)) {
+        FlowRow(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 12.dp), itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.width(160.dp)) {
                 Txt(appState.view.title, MSType.title1)
                 Txt("${all.size}건 중 ${rows.size}건 표시 중", MSType.caption, c.textSecondary)
             }
-            MSSelect(semesters.firstOrNull { it.id == semesterId }?.let { semesterTitle(it.name) } ?: "학기 없음", semesters.map { semesterTitle(it.name) }, { appState.selectSemester(semesters[it]); checked = emptySet() }, Modifier.width(220.dp))
+            MSSegmented(listOf("학기별", "월별"), if (month == null) 0 else 1, {
+                appState.monthlyList = it == 1
+                appState.peekWhat = null
+            })
+            if (month != null) {
+                Txt("${month.year}년 ${month.month.number}월", MSType.tableStrong)
+                TimetableNav(appState)
+            } else MSSelect(semesters.firstOrNull { it.id == semesterId }?.let { semesterTitle(it.name) } ?: "학기 없음", semesters.map { semesterTitle(it.name) }, { appState.selectSemester(semesters[it]); checked = emptySet() }, Modifier.width(220.dp))
         }
         FlowRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MSInput(query, { query = it }, Modifier.width(260.dp), placeholder = "목록에서 찾기", leading = Lucide.search)
@@ -181,7 +202,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
         MSDivider(color = c.line)
         if (rows.isEmpty()) {
             MSEmpty(
-                if (all.isEmpty()) "이 학기에는 사용이 없어요" else "조건에 맞는 사용이 없어요",
+                if (all.isEmpty()) "해당 기간에 일정이 없습니다" else "조건에 맞는 사용이 없어요",
                 if (all.isEmpty()) "위 막대의 ‘사용 등록’으로 첫 사용을 넣어 주세요." else "필터를 바꾸거나 ‘필터 지우기’를 눌러 주세요.",
                 Modifier.fillMaxWidth(),
             )
