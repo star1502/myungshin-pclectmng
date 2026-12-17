@@ -207,6 +207,8 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
     fun conflicts(classroomId: ClassroomId? = null, from: LocalDate? = null, to: LocalDate? = null): List<ConflictDTO> =
         db.conflicts(classroomId, from, to).map { it.toDTO() }
 
+    fun allOverlaps(): List<ConflictDTO> = db.allOverlaps().map { it.toDTO() }
+
     fun overlapIgnores(): List<SuppressDuplicateOccupancyDTO> = db.overlapIgnores().map { it.toDTO() }
 
     /** 두 세부내역의 중복 경고를 사유와 함께 무시한다. */

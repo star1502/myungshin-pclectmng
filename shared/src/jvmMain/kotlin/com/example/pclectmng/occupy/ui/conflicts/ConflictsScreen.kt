@@ -159,7 +159,19 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                     }
                 } else {
                     val ig = ignores.firstOrNull { (it.occupancyId1 to it.occupancyId2) == selected } ?: ignores.firstOrNull()
-                    if (ig != null) IgnoredDetail(appState, ig, usageOf(ig.occupancyId1), usageOf(ig.occupancyId2))
+                    if (ig != null) {
+                        val ids = ig.occupancyId1 to ig.occupancyId2
+                        val dates = remember(ids, appState.revision) {
+                            appState.db.allOverlaps().filter { it.occupancyId1 == ids.first && it.occupancyId2 == ids.second }.sortedBy { it.date }
+                        }
+                        val a = rules[ids.first]
+                        val b = rules[ids.second]
+                        val ua = usageOf(ids.first)
+                        val ub = usageOf(ids.second)
+                        if (dates.isNotEmpty() && a != null && b != null && ua != null && ub != null) {
+                            OpenDetail(appState, rooms, Pair2(ids, dates), a, b, ua, ub, ig)
+                        } else IgnoredDetail(appState, ig, ua, ub)
+                    }
                 }
             }
         }
@@ -186,7 +198,7 @@ private fun PairCard(on: Boolean, room: String, count: String?, a: String, b: St
 }
 
 @Composable
-private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, a: RoomOccupancyDTO, b: RoomOccupancyDTO, ua: RoomUsageDTO, ub: RoomUsageDTO) {
+private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, a: RoomOccupancyDTO, b: RoomOccupancyDTO, ua: RoomUsageDTO, ub: RoomUsageDTO, ignored: SuppressDuplicateOccupancyDTO? = null) {
     val c = LocalPalette.current
     var index by remember(p.ids, p.dates) { mutableStateOf(0) }
     val first = p.dates[index]
@@ -208,6 +220,7 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                 }
             }
         }
+        if (ignored != null) IgnoredDetail(appState, ignored, ua, ub)
         Timeline(first, ua, ub, overlapMinutes)
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             listOf(Side(a, ua, first.startTime1, first.endTime1), Side(b, ub, first.startTime2, first.endTime2)).forEach { side ->
@@ -286,7 +299,7 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                 }
             }
         }
-        MSPanel(Modifier.fillMaxWidth()) {
+        if (ignored == null) MSPanel(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Txt("사유 입력 후 무시", MSType.title3)
@@ -312,13 +325,13 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
 @Composable
 private fun Timeline(cf: ConflictDTO, ua: RoomUsageDTO, ub: RoomUsageDTO, overlapMinutes: Int) {
     val c = LocalPalette.current
-    val startH = minOf(cf.startTime1.hour, cf.startTime2.hour) - 1
-    val endH = maxOf(cf.endTime1.hour, cf.endTime2.hour) + 2
+    val startH = maxOf(0, minOf(cf.startTime1.hour, cf.startTime2.hour) - 1)
+    val endH = minOf(24, maxOf(cf.endTime1.hour, cf.endTime2.hour) + 2)
     val span = (endH - startH).toFloat()
     MSPanel(Modifier.fillMaxWidth()) {
         BoxWithConstraints(Modifier.fillMaxWidth().height(120.dp).padding(horizontal = 16.dp, vertical = 12.dp)) {
             fun x(t: kotlinx.datetime.LocalTime) = maxWidth * ((t.toSecondOfDay() / 3600f - startH) / span)
-            for (h in startH..endH) {
+            for (h in startH until endH) {
                 Box(Modifier.offset(x = maxWidth * ((h - startH) / span)).width(1.dp).fillMaxHeight().background(c.lineSubtle))
                 Txt("%02d:00".format(h), MSType.caption.tnum(), c.textSecondary, Modifier.offset(x = maxWidth * ((h - startH) / span) + 4.dp))
             }
@@ -341,7 +354,7 @@ private fun Timeline(cf: ConflictDTO, ua: RoomUsageDTO, ub: RoomUsageDTO, overla
 @Composable
 private fun IgnoredDetail(appState: AppState, ig: SuppressDuplicateOccupancyDTO, ua: RoomUsageDTO?, ub: RoomUsageDTO?) {
     val c = LocalPalette.current
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Txt("${quoted(ua?.usageName.orEmpty(), "과", "와")} ‘${ub?.usageName.orEmpty()}’의 중복이 무시됨", MSType.title2)
         var reason by remember(ig) { mutableStateOf(ig.reason) }
         MSInput(reason, { reason = it }, Modifier.fillMaxWidth(), placeholder = "중복 무시 사유")
@@ -356,6 +369,6 @@ private fun IgnoredDetail(appState: AppState, ig: SuppressDuplicateOccupancyDTO,
                 }
             })
         }
-        Txt("무시를 풀면 이 두 일정은 다시 ‘처리할 중복’에 나와요.", MSType.table, c.textSecondary)
+        Txt("무시를 해제하면 아직 겹치는 일정이 ‘처리할 중복’에 나타납니다.", MSType.table, c.textSecondary)
     }
 }

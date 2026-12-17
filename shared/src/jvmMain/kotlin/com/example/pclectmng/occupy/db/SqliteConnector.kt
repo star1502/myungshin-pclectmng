@@ -693,14 +693,14 @@ class SqliteConnector private constructor(private val connection: Connection, fi
             SuppressDuplicateOccupancyEntity(RoomOccupancyId(it.getLong("occupancy_id_1")), RoomOccupancyId(it.getLong("occupancy_id_2")), it.getString("reason"))
         }
 
+    // 무시된 두 규칙도 다른 날짜 또는 시간에 새로 겹치면 다시 검토한다.
+    fun allOverlaps() = query("SELECT * FROM v_overlap") { it.toConflict() }
+
     /**
      * [block] 을 트랜잭션으로 실행하고, 실행 전에 없던 중복이 생겼는지 본다.
      * 새 중복이 있는데 [overlapReason] 이 없으면 되돌리고 [SaveResult.Conflicted],
      * 사유가 있으면 새 중복 쌍을 모두 그 사유로 무시 처리하고 [SaveResult.Saved].
      */
-    // 무시된 두 규칙도 다른 날짜 또는 시간에 새로 겹치면 다시 검토한다.
-    private fun allOverlaps() = query("SELECT * FROM v_overlap") { it.toConflict() }
-
     private fun <T> saveCheckingOverlaps(overlapReason: String?, block: () -> T): SaveResult<T> {
         require(overlapReason == null || overlapReason.isNotBlank()) { "무시 사유가 비어 있습니다." }
         return try {
