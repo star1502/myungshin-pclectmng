@@ -110,9 +110,15 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                 ConflictCard("$subject ${quoted(other.usageName, "과", "와")} 겹침") {
                     Txt("${otherKind.tag} · ${timeRange(os, oe)}", MSType.table.tnum())
                     Txt(listOfNotNull(other.department, other.userName).joinToString(" · "), MSType.table, c.textSecondary)
+                    var reason by remember(conflict) { mutableStateOf("") }
+                    MSInput(reason, { reason = it }, Modifier.fillMaxWidth(), placeholder = "중복 무시 사유")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MSButton("이 날짜 취소…", { appState.sheet = Sheet.Cancel(t) }, size = BtnSize.Sm)
-                        MSButton("사유 입력 후 무시", {
+                        MSButton("무시 확인", {
+                            appState.write("중복 무시 사유 저장 완료") {
+                                ignoreOverlap(SuppressDuplicateOccupancyDTO.of(conflict.occupancyId1, conflict.occupancyId2, reason.trim()))
+                            }
+                        }, size = BtnSize.Sm, enabled = reason.isNotBlank())
+                        MSButton("중복 상세", {
                             appState.conflictPair = conflict.occupancyId1 to conflict.occupancyId2
                             appState.go(View.Conflicts)
                         }, kind = Btn.Plain, size = BtnSize.Sm)
