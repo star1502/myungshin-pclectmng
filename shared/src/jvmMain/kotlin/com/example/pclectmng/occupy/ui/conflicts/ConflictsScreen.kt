@@ -31,6 +31,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.db.EditScope
+import com.example.pclectmng.occupy.db.entity.UsageType
+import com.example.pclectmng.occupy.db.entity.ClassroomId
+import com.example.pclectmng.occupy.ui.common.MSSelect
+import com.example.pclectmng.occupy.ui.common.MSDialog
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.runtime.key
 import com.example.pclectmng.occupy.db.ScheduleChange
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
@@ -217,7 +223,7 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                         DlRow("사용자", listOfNotNull(u.userName, u.department).joinToString(" · "))
                         DlRow("연락처", phone(u.userContact))
                         DlRow("인원", "${u.headcount}명")
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (u.usageType != UsageType.BLOCK) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             MSButton("이 날짜만 취소", {
                                 appState.write("${date.label()} ‘${u.usageName}’ 사용이 취소됨") { cancelOccurrence(rule.id, date) }
                             }, size = BtnSize.Sm)
