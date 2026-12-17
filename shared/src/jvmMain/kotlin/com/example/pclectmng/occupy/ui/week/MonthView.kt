@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -267,23 +269,27 @@ private fun DayCell(
 private fun DayNumber(d: LocalDate, out: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = LocalPalette.current
     val isToday = d == today()
-    val text = if (d.day == 1) "${d.month.number}월 1일" else "${d.day}일"
-    Box(
-        modifier.height(24.dp).interactive(onClick, RoundedCornerShape(12.dp), if (isToday) c.gridNow else androidx.compose.ui.graphics.Color.Transparent, if (isToday) c.gridNow else c.surfaceHover)
-            .padding(horizontal = 6.dp),
-        contentAlignment = Alignment.Center,
+    val style = MSType.title3.copy(lineHeight = 20.sp, fontWeight = if (out && !isToday) FontWeight.Medium else FontWeight.SemiBold).tnum()
+    val color = when {
+        out -> c.textDisabled
+        d.dayOfWeek == DayOfWeek.SUNDAY -> c.danger
+        else -> c.text
+    }
+    // 오늘은 숫자에만 빨간 동그라미 (Apple 캘린더처럼) — ‘일’과 ‘12월’은 동그라미 밖에 둔다
+    Row(
+        modifier.height(24.dp).interactive(onClick, RoundedCornerShape(12.dp)).padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Txt(
-            text,
-            MSType.title3.copy(lineHeight = 20.sp, fontWeight = if (out && !isToday) FontWeight.Medium else FontWeight.SemiBold).tnum(),
-            when {
-                isToday -> c.textOnAccent
-                out -> c.textDisabled
-                d.dayOfWeek == DayOfWeek.SUNDAY -> c.danger
-                else -> c.text
-            },
-            maxLines = 1,
-        )
+        if (d.day == 1) Txt("${d.month.number}월 ", style, color, maxLines = 1)
+        if (isToday) {
+            Box(
+                Modifier.widthIn(min = 24.dp).height(24.dp).background(c.gridNow, CircleShape).padding(horizontal = 3.dp),
+                contentAlignment = Alignment.Center,
+            ) { Txt("${d.day}", style.copy(fontWeight = FontWeight.Bold), c.textOnAccent, maxLines = 1) }
+        } else {
+            Txt("${d.day}", style, color, maxLines = 1)
+        }
+        Txt("일", style, color, Modifier.padding(start = if (isToday) 2.dp else 0.dp), maxLines = 1)
     }
 }
 
