@@ -616,4 +616,19 @@ class SqliteConnectorTest {
         assertFailsWith<IllegalArgumentException> { rule(tueThu, room301, "09:00", "10:00", "2026-03-02", "2026-03-02") }
         assertFailsWith<IllegalArgumentException> { rule(emptySet(), room301, "09:00", "10:00") }
     }
+
+    @Test
+    fun previewAndSaveCheckEveryOccurrenceAndAdjacentTimes() {
+        createDbClass()
+        val overlap = rule(DayOfWeek.MONDAY, room301, "11:55", "12:10")
+        val preview = db.previewUsageConflicts(usage("미리보기"), listOf(overlap))
+        assertEquals(16, preview.size)
+        assertEquals(1, db.usagesOf(semester.id).size)
+        val conflict = assertIs<SaveResult.Conflicted>(db.createUsage(usage("실제"), listOf(overlap)))
+        assertEquals(preview.map { it.date }.sorted(), conflict.conflicts.map { it.date }.sorted())
+        val adjacent = rule(DayOfWeek.MONDAY, room301, "12:00", "13:00")
+        assertTrue(db.previewUsageConflicts(usage("연속"), listOf(adjacent)).isEmpty())
+        assertEquals(1, db.usagesOf(semester.id).size)
+        assertIs<SaveResult.Saved<*>>(db.createUsage(usage("연속"), listOf(adjacent)))
+    }
 }
