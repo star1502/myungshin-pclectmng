@@ -155,7 +155,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
             val et = parseTime(r.end)
             when {
                 r.days.isEmpty() -> problems += "일정 ${i + 1}의 요일을 하나 이상 선택 필요."
-                st == null || et == null -> problems += "일정 ${i + 1}의 시간은 10:30 꼴로 입력 필요."
+                st == null || et == null -> problems += "일정 ${i + 1}의 시작·종료 시간을 입력하세요. 예시 09, 0930"
                 st >= et -> problems += "일정 ${i + 1}의 종료 시간은 시작 시간(${st.hm()}) 이후여야 함."
                 r.rooms.isEmpty() -> problems += "일정 ${i + 1}의 강의실 선택 필요."
                 f != null && t != null && f <= t -> {
@@ -173,7 +173,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
             val st = parseTime(dd.start)
             val et = parseTime(dd.end)
             when {
-                st == null || et == null -> problems += "${d.label()}의 시간은 10:30 꼴로 입력 필요."
+                st == null || et == null -> problems += "${d.label()}의 시작·종료 시간을 입력하세요. 예시 09, 0930"
                 st >= et -> problems += "${d.label()}의 종료 시간은 시작 시간(${st.hm()}) 이후여야 함."
                 dd.room == null -> problems += "${d.label()}의 강의실 선택 필요."
                 else -> add(setOf(d.dayOfWeek), d, d, dd.room, st, et, d.label())
