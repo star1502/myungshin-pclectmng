@@ -245,7 +245,7 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                                 val w = maxWidth * ((o.endTime.toSecondOfDay() - o.startTime.toSecondOfDay()) / 3600f / span)
                                 val kind = kindOf(o.usageType, o.isPending)
                                 val k = c.of(kind)
-                                val selected = appState.peekWhat?.occupancyId == o.occupancyId && appState.peekWhat?.date == o.date
+                                val selected = appState.peekWhat?.usageId == o.usageId
                                 Box(
                                     Modifier.offset(x = x + 1.dp, y = 10.dp).size(w - 2.dp, 32.dp)
                                         .kindTile(k, selected, { appState.peekWhat = PeekTarget(o.usageId, o.occupancyId, o.date) })
