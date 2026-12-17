@@ -710,4 +710,22 @@ class SqliteConnectorTest {
         }
         assertEquals(semester, db.findSemester(semester.id))
     }
+
+    @Test
+    fun sameDateWithSeveralRoomsAndBackToBackTimes() {
+        val day = "2026-04-06"
+        fun once(room: ClassroomEntity, from: String, to: String) =
+            rule(DayOfWeek.MONDAY, room, from, to, day, day)
+        val rules = listOf(once(room301, "09:00", "10:00"), once(room301, "10:00", "11:00"), once(room302, "09:00", "10:00"))
+        val u = usage("실습", day, day)
+        assertEquals(2, db.previewUsageConflicts(u, rules + once(room301, "09:30", "10:30")).size)
+        val id = assertIs<SaveResult.Saved<RoomUsageId>>(db.createUsage(u, rules)).value
+        assertEquals(3, db.occupanciesOf(id).size)
+        val target = db.occupanciesOf(id).first { it.classroomId == room302.id }
+        assertIs<SaveResult.Conflicted>(db.editOccupancy(target.id, EditScope.Only(d(day)), ScheduleChange(classroomId = room301.id)))
+        assertEquals(1, db.effectiveOccupancies(room302.id, d(day), d(day)).size)
+        db.deleteOccupancy(target.id, EditScope.Only(d(day)))
+        assertEquals(null, db.findOccupancy(target.id))
+        assertEquals(2, db.occupanciesOf(id).size)
+    }
 }
