@@ -131,9 +131,9 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     var from by remember { mutableStateOf((current?.regularStartDate ?: today()).input()) }
     var to by remember { mutableStateOf((current?.regularEndDate ?: today()).input()) }
     var rules by remember { mutableStateOf(listOf(RuleDraft(rooms = listOfNotNull(appState.roomId)))) }
-    var picked by remember { mutableStateOf(setOf<LocalDate>()) }
     var defaults by remember { mutableStateOf(DateDraft("10:00", "12:00", appState.roomId)) }
-    var perDate by remember { mutableStateOf(mapOf<LocalDate, DateDraft>()) }
+    var perDate by remember { mutableStateOf(mapOf<LocalDate, List<DateDraft>>()) }
+    val picked = perDate.keys
     var month by remember { mutableStateOf(appState.day.minus(appState.day.day - 1, DateTimeUnit.DAY)) }
     var required by remember { mutableStateOf(setOf<ProgramId>()) }
     var choosingPrograms by remember { mutableStateOf(false) }
@@ -171,16 +171,17 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
             }
         }
     } else {
-        if (picked.isEmpty()) problems += "달력에서 날짜 선택 필요."
+        if (picked.isEmpty()) problems += "사용 날짜를 선택하세요."
         picked.sorted().forEach { d ->
-            val dd = perDate[d] ?: defaults
-            val st = parseTime(dd.start)
-            val et = parseTime(dd.end)
-            when {
-                st == null || et == null -> problems += "${d.label()}의 시작·종료 시간을 입력하세요. 예시 09, 0930"
-                st >= et -> problems += "${d.label()}의 종료 시간은 시작 시간(${st.hm()}) 이후여야 함."
-                dd.room == null -> problems += "${d.label()}의 강의실 선택 필요."
-                else -> add(setOf(d.dayOfWeek), d, d, dd.room, st, et, d.label())
+            perDate.getValue(d).forEach { dd ->
+                val st = parseTime(dd.start)
+                val et = parseTime(dd.end)
+                when {
+                    st == null || et == null -> problems += "${d.label()}의 시작·종료 시간을 입력하세요. 예시 09, 0930"
+                    st >= et -> problems += "${d.label()}의 종료 시간은 시작 시간(${st.hm()}) 이후여야 합니다."
+                    dd.room == null -> problems += "${d.label()}의 강의실을 선택하세요."
+                    else -> add(setOf(d.dayOfWeek), d, d, dd.room, st, et, d.label())
+                }
             }
         }
     }
@@ -315,32 +316,34 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                     }
                     MSButton("일정 추가", { rules = rules + RuleDraft(rooms = rules.last().rooms) }, size = BtnSize.Sm, icon = Lucide.plus)
                 } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                        MonthGrid(month, picked) { d -> picked = if (d in picked) picked - d else picked + d }
-                        MonthGrid(month.plus(1, DateTimeUnit.MONTH), picked) { d -> picked = if (d in picked) picked - d else picked + d }
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            MSButton(null, { month = month.minus(1, DateTimeUnit.MONTH) }, size = BtnSize.Sm, icon = Lucide.chevronLeft, tooltip = "이전 달")
-                            MSButton(null, { month = month.plus(1, DateTimeUnit.MONTH) }, size = BtnSize.Sm, icon = Lucide.chevronRight, tooltip = "다음 달")
-                        }
+                    fun pick(d: LocalDate) {
+                        perDate = if (d in picked) perDate - d else perDate + (d to listOf(defaults))
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(Modifier.then(if (picked.isEmpty()) Modifier.border(1.dp, c.danger, RoundedCornerShape(6.dp)) else Modifier).padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        MonthGrid(month, picked, ::pick)
+                        MonthGrid(month.plus(1, DateTimeUnit.MONTH), picked, ::pick)
+                        MSButton("이전 달", { month = month.minus(1, DateTimeUnit.MONTH) }, size = BtnSize.Sm)
+                        MSButton("다음 달", { month = month.plus(1, DateTimeUnit.MONTH) }, size = BtnSize.Sm)
+                    }
+                    val labels = rooms.map { "${it.name} · ${it.campus.label}" }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Txt("템플릿 값", MSType.tableStrong)
                         TimeInput(defaults.start, { defaults = defaults.copy(start = it) })
-                        Txt("–", MSType.table, c.textSecondary)
                         TimeInput(defaults.end, { defaults = defaults.copy(end = it) })
-                        MSSelect(rooms.firstOrNull { it.id == defaults.room }?.name ?: "강의실", rooms.map { it.name }, { defaults = defaults.copy(room = rooms[it].id) }, Modifier.width(200.dp))
-                        Txt("새로 고른 날짜에는 이 값이 들어가요", MSType.caption, c.textSecondary)
+                        MSSelect(rooms.find { it.id == defaults.room }?.name ?: "강의실", labels, { defaults = defaults.copy(room = rooms[it].id) }, Modifier.width(160.dp))
                     }
                     picked.sorted().forEach { d ->
-                        val dd = perDate[d] ?: defaults
-                        fun set(v: DateDraft) { perDate = perDate + (d to v) }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Txt(d.label(), MSType.tableStrong.tnum(), modifier = Modifier.width(130.dp))
-                            TimeInput(dd.start, { set(dd.copy(start = it)) })
-                            Txt("–", MSType.table, c.textSecondary)
-                            TimeInput(dd.end, { set(dd.copy(end = it)) }, invalid = parseTime(dd.start)?.let { st -> parseTime(dd.end)?.let { it <= st } } ?: false)
-                            MSSelect(rooms.firstOrNull { it.id == dd.room }?.name ?: "강의실", rooms.map { it.name }, { set(dd.copy(room = rooms[it].id)) }, Modifier.width(200.dp))
-                            MSButton(null, { picked = picked - d; perDate = perDate - d }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.x, tooltip = "이 날짜 빼기")
+                        val items = perDate.getValue(d)
+                        MSButton("${d.label()} 일정 추가", { perDate = perDate + (d to (items + defaults)) }, size = BtnSize.Sm, icon = Lucide.plus)
+                        items.forEachIndexed { i, dd ->
+                            fun set(v: DateDraft) { perDate = perDate + (d to items.toMutableList().also { it[i] = v }) }
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TimeInput(dd.start, { set(dd.copy(start = it)) }, parseTime(dd.start)==null)
+                                TimeInput(dd.end, { set(dd.copy(end = it)) }, parseTime(dd.end).let { end -> end == null || parseTime(dd.start)?.let { it >= end } == true })
+                                MSSelect(rooms.find { it.id == dd.room }?.name ?: "강의실", labels, { set(dd.copy(room = rooms[it].id)) }, Modifier.width(170.dp), invalid = dd.room == null)
+                                MSButton("빼기", { perDate = if (items.size == 1) perDate - d else perDate + (d to items.filterIndexed { n, _ -> n != i }) }, size = BtnSize.Sm)
+                            }
                         }
                     }
                 }
