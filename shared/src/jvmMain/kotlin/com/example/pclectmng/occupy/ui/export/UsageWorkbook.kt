@@ -3,9 +3,8 @@ package com.example.pclectmng.occupy.ui.export
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
-import com.example.pclectmng.occupy.db.entity.ExceptionType
 import com.example.pclectmng.occupy.db.entity.UsageType
-import com.example.pclectmng.occupy.ui.common.hm
+import com.example.pclectmng.occupy.format.hm
 import kotlinx.datetime.LocalDate
 import org.apache.poi.ss.usermodel.IndexedColors
 import org.apache.poi.ss.usermodel.FillPatternType
@@ -57,13 +56,9 @@ internal fun writeUsageWorkbook(
             summary.append(u.id.value, terms[u.semesterId], u.usageType.label, u.usageName, status,
                 u.startDate, u.endDate, u.userName, u.department, u.userContact, u.headcount,
                 u.usingPrograms.joinToString { it.name }, u.memo, u.appliedOn)
-            for (rule in u.roomOccupancies) for (date in rule.occurrenceDates()) {
-                if (month != null && (month.year != date.year || month.month != date.month)) continue
-                val delta = rule.deltas.find { date in it.startDate..it.endDate }
-                if (delta?.type == ExceptionType.CANCEL) continue
-                details.append(u.id.value, u.usageName, date, (delta?.newStartTime ?: rule.startTime).hm(),
-                    (delta?.newEndTime ?: rule.endTime).hm(), names[delta?.newClassroomId ?: rule.classroomId],
-                    if (u.isCanceled || delta == null) status else "일시적으로 변경됨", delta?.reason)
+            for (rule in u.roomOccupancies) for (o in rule.effectiveOccurrences(month)) {
+                details.append(u.id.value, u.usageName, o.date, o.startTime.hm(), o.endTime.hm(), names[o.classroomId],
+                    if (u.isCanceled || o.delta == null) status else "일시적으로 변경됨", o.delta?.reason)
             }
         }
         for (sheet in listOf(summary, details)) {

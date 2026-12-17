@@ -49,13 +49,13 @@ import com.example.pclectmng.occupy.ui.common.Kind
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.Txt
-import com.example.pclectmng.occupy.ui.common.dayName
+import com.example.pclectmng.occupy.format.dayName
 import com.example.pclectmng.occupy.ui.common.interactive
 import com.example.pclectmng.occupy.ui.common.kindOf
-import com.example.pclectmng.occupy.ui.common.label
+import com.example.pclectmng.occupy.format.label
 import com.example.pclectmng.occupy.ui.common.mondayOfWeek
 import com.example.pclectmng.occupy.ui.common.of
-import com.example.pclectmng.occupy.ui.common.short
+import com.example.pclectmng.occupy.format.short
 import com.example.pclectmng.occupy.ui.common.termLabel
 import com.example.pclectmng.occupy.ui.common.timeRange
 import com.example.pclectmng.occupy.ui.common.tnum

@@ -54,14 +54,15 @@ import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.TimeInput
 import com.example.pclectmng.occupy.ui.common.Txt
-import com.example.pclectmng.occupy.ui.common.dayName
+import com.example.pclectmng.occupy.format.dayName
 import com.example.pclectmng.occupy.ui.common.interactive
 import com.example.pclectmng.occupy.ui.common.kindOf
 import com.example.pclectmng.occupy.ui.common.mondayOfWeek
 import com.example.pclectmng.occupy.ui.common.of
-import com.example.pclectmng.occupy.ui.common.parseTime
+import com.example.pclectmng.occupy.format.parseTime
 import com.example.pclectmng.occupy.ui.common.tnum
-import com.example.pclectmng.occupy.ui.common.today
+import com.example.pclectmng.occupy.format.today
+import com.example.pclectmng.occupy.domain.fitRooms
 import com.example.pclectmng.occupy.ui.week.Legend
 import com.example.pclectmng.occupy.ui.week.hourRange
 import kotlinx.datetime.DateTimeUnit
@@ -69,9 +70,9 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.LocalDate
 import com.example.pclectmng.occupy.ui.common.MSChip
 import com.example.pclectmng.occupy.ui.common.DateField
-import com.example.pclectmng.occupy.ui.common.parseDate
+import com.example.pclectmng.occupy.format.parseDate
 import com.example.pclectmng.occupy.ui.common.input
-import com.example.pclectmng.occupy.ui.common.short
+import com.example.pclectmng.occupy.format.short
 import kotlinx.datetime.plus
 import com.example.pclectmng.occupy.ui.common.MSSpace
 import com.example.pclectmng.occupy.ui.common.TableHeadHeight
@@ -86,9 +87,9 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val day = appState.day
     val monday = day.mondayOfWeek()
     val data = remember(appState.revision, day) {
-        Triple(appState.db.effectiveOccupanciesBetween(day, day), appState.db.programs(), appState.db.classroomPrograms())
+        appState.db.effectiveOccupanciesBetween(day, day) to appState.db.programs()
     }
-    val (occurrences, programs, installed) = data
+    val (occurrences, programs) = data
     var campus by remember { mutableStateOf(0) }
     var from by remember { mutableStateOf("") }
     var to by remember { mutableStateOf("") }
@@ -106,18 +107,20 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val shown = rooms.filter { campus == 0 || it.campus == Campus.entries[campus - 1] }
     val byRoom = occurrences.groupBy { it.classroomId }
 
-    val occupied = remember(appState.revision, days, day, f, t) {
-        if (!searching) emptyMap() else days.sorted().flatMap { date ->
+    // 검색 날짜들의 실제 사용
+    val searched = remember(appState.revision, days, day, f, t) {
+        if (!searching) emptyList() else days.sorted().flatMap { date ->
             if (date == day) occurrences else appState.db.effectiveOccupanciesBetween(date, date)
-        }.filter { it.startTime < t && f < it.endTime }.groupBy { it.classroomId }
+        }
     }
+    val fits = if (searching) fitRooms(shown, minPeople, listOfNotNull(program?.id), searched, f..<t).associateBy { it.room.id } else emptyMap()
 
     fun why(room: ClassroomDTO): String? {
-        if (!searching) return null
+        val fit = fits[room.id] ?: return null
         return when {
-            room.id in occupied -> occupied.getValue(room.id).first().date.short() + " 사용 중"
-            room.capacity < minPeople -> "정원 ${room.capacity}석"
-            program != null && installed.none { it.classroomId == room.id && it.programId == program.id } -> "${program.name} 없음"
+            !fit.isFree -> fit.busy.first().date.short() + " 사용 중"
+            fit.tooSmall -> "정원 ${room.capacity}석"
+            program != null && fit.missingPrograms.isNotEmpty() -> "${program.name} 없음"
             else -> null
         }
     }

@@ -42,7 +42,6 @@ import com.example.pclectmng.occupy.ui.export.writeUsageWorkbook
 import com.example.pclectmng.occupy.ui.TimetableNav
 import com.example.pclectmng.occupy.ui.common.MSSegmented
 import com.example.pclectmng.occupy.ui.common.MSDialog
-import com.example.pclectmng.occupy.db.entity.ExceptionType
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.number
 import com.example.pclectmng.occupy.db.entity.UsageType
@@ -68,12 +67,12 @@ import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.ui.common.interactive
 import com.example.pclectmng.occupy.ui.common.kindOf
-import com.example.pclectmng.occupy.ui.common.period
+import com.example.pclectmng.occupy.format.period
 import com.example.pclectmng.occupy.ui.common.ruleLabel
 import com.example.pclectmng.occupy.ui.common.semesterTitle
 import com.example.pclectmng.occupy.ui.common.timeRange
 import com.example.pclectmng.occupy.ui.common.tnum
-import com.example.pclectmng.occupy.ui.common.today
+import com.example.pclectmng.occupy.format.today
 import com.example.pclectmng.occupy.ui.common.weekly
 import com.example.pclectmng.occupy.ui.common.MSSpace
 import com.example.pclectmng.occupy.ui.common.TableRowHeight
@@ -103,12 +102,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
         val source = if (month != null) appState.db.allUsages()
             else semesterId?.let { appState.db.usagesOf(it, includeCanceled = true) }.orEmpty()
         source.filter { (it.usageType == UsageType.REGULAR_CLASS) == classes }.mapNotNull { u ->
-            val counts = u.roomOccupancies.associateWith { rule ->
-                rule.occurrenceDates().count { day ->
-                    (month == null || day.year == month.year && day.month == month.month) &&
-                        rule.deltas.none { it.type == ExceptionType.CANCEL && day in it.startDate..it.endDate }
-                }
-            }
+            val counts = u.roomOccupancies.associateWith { rule -> rule.effectiveOccurrences(month).count() }
             if (month != null && counts.values.none { it > 0 }) null
             else UsageRow(u, counts.filterValues { month == null || it > 0 }.keys.toList(), counts.values.sum())
         }
@@ -119,11 +113,9 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     val q = query.trim()
     val changes = all.associate { row ->
         row.usage.id to row.rules.flatMap { rule ->
-            rule.deltas.filter { delta ->
-                delta.type == ExceptionType.MODIFY && rule.occurrenceDates().any { day ->
-                    day in delta.startDate..delta.endDate && (month == null || day.year == month.year && day.month == month.month)
-                }
-            }
+            // 그 기간(달)의 실제 사용에 적용된 MODIFY 예외
+            val applied = rule.effectiveOccurrences(month).mapNotNull { it.delta }.toSet()
+            rule.deltas.filter { it in applied }
         }
     }
     val rows = all.filter { r ->

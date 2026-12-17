@@ -1,11 +1,13 @@
 package com.example.pclectmng.occupy.ui.common
 
 import com.example.pclectmng.occupy.DTO.SemesterDTO
+import com.example.pclectmng.occupy.format.hm
+import com.example.pclectmng.occupy.format.parseTime
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import kotlin.test.Test
-import com.example.pclectmng.occupy.ui.settings.semesters.nextSemester
+import com.example.pclectmng.occupy.domain.nextSemester
 import kotlin.test.assertEquals
 
 /** 주차는 개강일부터 7일씩 센다 (달력의 월~일 주가 아니다). */

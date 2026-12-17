@@ -41,17 +41,18 @@ import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.Tone
 import com.example.pclectmng.occupy.ui.common.Txt
-import com.example.pclectmng.occupy.ui.common.dayName
+import com.example.pclectmng.occupy.format.dayName
 import com.example.pclectmng.occupy.ui.common.input
 import com.example.pclectmng.occupy.ui.common.interactive
-import com.example.pclectmng.occupy.ui.common.parseDate
+import com.example.pclectmng.occupy.format.parseDate
 import com.example.pclectmng.occupy.ui.common.quoted
 import com.example.pclectmng.occupy.ui.common.semesterOf
-import com.example.pclectmng.occupy.ui.common.short
+import com.example.pclectmng.occupy.format.short
 import com.example.pclectmng.occupy.ui.common.termLabel
-import com.example.pclectmng.occupy.ui.common.today
+import com.example.pclectmng.occupy.format.today
 import com.example.pclectmng.occupy.ui.onForeignKey
 import com.example.pclectmng.occupy.ui.onUnique
+import com.example.pclectmng.occupy.domain.nextSemester
 import com.example.pclectmng.occupy.ui.settings.DetailFooter
 import com.example.pclectmng.occupy.ui.settings.SettingsHeader
 import com.example.pclectmng.occupy.ui.settings.leftLine
@@ -65,29 +66,6 @@ import kotlinx.datetime.plus
 import com.example.pclectmng.occupy.ui.common.MSStroke
 import com.example.pclectmng.occupy.ui.common.MSSpace
 import com.example.pclectmng.occupy.ui.common.MSShape
-
-/** 최근 학기 다음 날부터 반년. 학기 정보가 없을 때는 해당 학년의 3월/9월 기준. */
-internal fun nextSemester(semesters: List<SemesterDTO>, today: LocalDate): SemesterDTO {
-    val start = semesters.maxOfOrNull { it.vacationEndDate }?.plus(1, DateTimeUnit.DAY)
-        ?: when (today.month.number) {
-            1, 2 -> LocalDate(today.year - 1, 9, 1)
-            in 3..8 -> LocalDate(today.year, 3, 1)
-            else -> LocalDate(today.year, 9, 1)
-        }
-    val first = start.month.number in 3..8
-    val year = if (start.month.number < 3) start.year - 1 else start.year
-    val label = "$year-${if (first) 1 else 2}"
-    var name = label
-    var n = 2
-    while (semesters.any { it.name == name }) name = "$label (${n++})"
-    val seasonal = start.plus(16 * 7, DateTimeUnit.DAY)
-    return SemesterDTO(
-        name = name, regularStartDate = start, regularEndDate = seasonal.plus(-1, DateTimeUnit.DAY),
-        seasonalStartDate = seasonal, seasonalEndDate = seasonal.plus(20, DateTimeUnit.DAY),
-        vacationStartDate = seasonal.plus(21, DateTimeUnit.DAY),
-        vacationEndDate = start.plus(6, DateTimeUnit.MONTH).plus(-1, DateTimeUnit.DAY),
-    )
-}
 
 @Composable
 fun SemestersScreen(appState: AppState) {

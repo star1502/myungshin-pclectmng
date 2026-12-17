@@ -48,7 +48,7 @@ import com.example.pclectmng.occupy.ui.common.Kind
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.NowPill
 import com.example.pclectmng.occupy.ui.common.Txt
-import com.example.pclectmng.occupy.ui.common.dayName
+import com.example.pclectmng.occupy.format.dayName
 import com.example.pclectmng.occupy.ui.common.interactive
 import com.example.pclectmng.occupy.ui.common.kindOf
 import com.example.pclectmng.occupy.ui.common.kindTile
@@ -58,7 +58,7 @@ import com.example.pclectmng.occupy.ui.common.tilePaddingStart
 import com.example.pclectmng.occupy.ui.common.tileText
 import com.example.pclectmng.occupy.ui.common.timeRange
 import com.example.pclectmng.occupy.ui.common.tnum
-import com.example.pclectmng.occupy.ui.common.today
+import com.example.pclectmng.occupy.format.today
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import com.example.pclectmng.occupy.ui.common.MSStroke

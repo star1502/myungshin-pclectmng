@@ -3,6 +3,11 @@ package com.example.pclectmng.occupy.ui.common
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.db.entity.UsageType
+import com.example.pclectmng.occupy.format.dayName
+import com.example.pclectmng.occupy.format.hm
+import com.example.pclectmng.occupy.format.label
+import com.example.pclectmng.occupy.format.short
+import com.example.pclectmng.occupy.format.withJosa
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -12,51 +17,16 @@ import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
-import kotlinx.datetime.toKotlinLocalDate
 import kotlinx.datetime.toKotlinLocalTime
 
-// 날짜·시간 표기 — 디자인 시스템 "숫자·날짜" 규칙
+// 날짜·시간 표기 — 디자인 시스템 "숫자·날짜" 규칙. 입력 확인에도 쓰는 기본 표기·해석은 occupy/format/Format.kt 에 있다.
 
-fun today(): LocalDate = java.time.LocalDate.now().toKotlinLocalDate()
 fun nowTime(): LocalTime = java.time.LocalTime.now().withSecond(0).withNano(0).toKotlinLocalTime()
 
-fun dayName(d: DayOfWeek): String = "월화수목금토일"[d.isoDayNumber - 1].toString()
-
-/** 12월 16일 (수) — 올해가 아니면 2027년 3월 2일 (화) */
-fun LocalDate.label(): String =
-    (if (year == today().year) "" else "${year}년 ") + "${month.number}월 ${day}일 (${dayName(dayOfWeek)})"
-
-/** 12월 16일 — 올해가 아니면 연도 포함 */
-fun LocalDate.short(): String = (if (year == today().year) "" else "${year}년 ") + "${month.number}월 ${day}일"
-
-/** 9월 1일 – 12월 19일 */
-fun period(from: LocalDate, to: LocalDate): String = if (from == to) from.short() else "${from.short()} – ${to.short()}"
-
-fun LocalTime.hm(): String = "%02d:%02d".format(hour, minute)
 fun timeRange(from: LocalTime, to: LocalTime) = "${from.hm()}–${to.hm()}"
 
 /** 입력란에 보여 주는 날짜: 2026. 9. 1. */
 fun LocalDate.input(): String = "$year. ${month.number}. $day."
-
-/** 2026-09-01, 2026. 9. 1., 2026/9/1 모두 받는다. */
-fun parseDate(text: String): LocalDate? {
-    val n = Regex("\\d+").findAll(text).map { it.value.toIntOrNull() ?: -1 }.toList()
-    if (n.size != 3 || n[0] !in 1..9999) return null
-    return runCatching { LocalDate(n[0], n[1], n[2]) }.getOrNull()
-}
-
-/** 10:30, 1030, 9:00 을 받는다. */
-fun parseTime(text: String): LocalTime? {
-    val raw = text.trim()
-    val (h, m) = when {
-        raw.matches(Regex("[0-9]{1,2}:[0-9]{2}")) -> raw.substringBefore(':').toInt() to raw.substringAfter(':').toInt()
-        raw.matches(Regex("[0-9]{4}")) -> raw.take(2).toInt() to raw.drop(2).toInt()
-        raw.matches(Regex("[0-9]{1,2}")) -> raw.toInt() to 0
-        else -> return null
-    }
-    if (h !in 0..23 || m !in 0..59) return null
-    return LocalTime(h, m)
-}
 
 /** 매주 월·수 */
 fun weekly(days: Collection<DayOfWeek>) = "매주 " + days.sorted().joinToString("·") { dayName(it) }
@@ -200,18 +170,7 @@ fun MSPalette.of(kind: Kind): KindColors = when (kind) {
     Kind.Block -> KindColors(catBlockBg, catBlockFg, catBlockLine, catBlockStrong)
 }
 
-// 조사 — 받침에 따라 이/가, 을/를, 로/으로를 고른다
-
-/** 받침에 따라 조사를 붙인다: withJosa("SPSS 29", "이", "가") */
-fun withJosa(word: String, withBatchim: String, without: String): String {
-    val last = word.lastOrNull { it.isLetterOrDigit() } ?: return word + without
-    val batchim = when (last) {
-        in '가'..'힣' -> (last - '가') % 28 != 0
-        in '0'..'9' -> last in "0136789"
-        else -> last.lowercaseChar() in "lmnr"
-    }
-    return word + if (batchim) withBatchim else without
-}
+// 조사 — 받침에 따라 이/가, 을/를, 로/으로를 고른다 (withJosa 는 occupy/format/Format.kt)
 
 /** ‘이름’과 — 따옴표로 묶고 조사를 붙인다. */
 fun quoted(word: String, withBatchim: String, without: String): String =

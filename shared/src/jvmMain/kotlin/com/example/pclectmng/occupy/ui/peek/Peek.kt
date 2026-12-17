@@ -52,8 +52,8 @@ import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.ui.common.kindOf
-import com.example.pclectmng.occupy.ui.common.label
-import com.example.pclectmng.occupy.ui.common.period
+import com.example.pclectmng.occupy.format.label
+import com.example.pclectmng.occupy.format.period
 import com.example.pclectmng.occupy.ui.common.phone
 import com.example.pclectmng.occupy.ui.common.quoted
 import com.example.pclectmng.occupy.ui.common.ruleLabel
@@ -202,7 +202,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
             } else {
                 if (!u.isCanceled) MSButton("신청 수정", { appState.sheet = Sheet.EditInfo(u.id) }, Modifier.weight(1f))
                 val label = when {
-                    u.isCanceled || u.usageType == UsageType.BLOCK -> "영구 삭제"
+                    u.onlyDeletable -> "영구 삭제"
                     u.usageType == UsageType.REGULAR_CLASS -> "폐강·삭제"
                     else -> "취소·삭제"
                 }
