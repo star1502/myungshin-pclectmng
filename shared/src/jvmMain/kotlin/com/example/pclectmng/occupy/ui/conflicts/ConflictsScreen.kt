@@ -252,7 +252,6 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Txt("사유 입력 후 무시", MSType.title3)
-                    Txt("사유를 남기면 이 두 일정에는 경고가 다시 뜨지 않아요. 사유는 기록으로 남아 다음 사람이 봐요.", MSType.table, c.textSecondary)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("기말고사 대체", "담당 교수 협의 완료", "같은 시험 분반", "합반 수업").forEach { preset ->
