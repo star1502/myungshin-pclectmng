@@ -66,6 +66,12 @@ import com.example.pclectmng.occupy.ui.week.Legend
 import com.example.pclectmng.occupy.ui.week.hourRange
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.LocalDate
+import com.example.pclectmng.occupy.ui.common.MSChip
+import com.example.pclectmng.occupy.ui.common.DateField
+import com.example.pclectmng.occupy.ui.common.parseDate
+import com.example.pclectmng.occupy.ui.common.input
+import com.example.pclectmng.occupy.ui.common.short
 import kotlinx.datetime.plus
 
 /** 전체 현황 — 강의실 × 시간. 빈 강의실 찾기. */
@@ -84,6 +90,9 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     var people by remember { mutableStateOf("") }
     var programIndex by remember { mutableStateOf(-1) }
 
+    var extra by remember { mutableStateOf(emptySet<LocalDate>()) }
+    var addDate by remember(day) { mutableStateOf(day.plus(1, DateTimeUnit.DAY).input()) }
+    val days = extra + day
     val f = parseTime(from)
     val t = parseTime(to)
     val searching = f != null && t != null && f < t
@@ -92,17 +101,23 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val shown = rooms.filter { campus == 0 || it.campus == Campus.entries[campus - 1] }
     val byRoom = occurrences.groupBy { it.classroomId }
 
+    val occupied = remember(appState.revision, days, day, f, t) {
+        if (!searching) emptyMap() else days.sorted().flatMap { date ->
+            if (date == day) occurrences else appState.db.effectiveOccupanciesBetween(date, date)
+        }.filter { it.startTime < t && f < it.endTime }.groupBy { it.classroomId }
+    }
+
     fun why(room: ClassroomDTO): String? {
         if (!searching) return null
         return when {
-            byRoom[room.id].orEmpty().any { it.startTime < t && f < it.endTime } -> "그 시간에 사용 중"
+            room.id in occupied -> occupied.getValue(room.id).first().date.short() + " 사용 중"
             room.capacity < minPeople -> "정원 ${room.capacity}석"
             program != null && installed.none { it.classroomId == room.id && it.programId == program.id } -> "${program.name} 없음"
             else -> null
         }
     }
     val free = if (searching) shown.filter { why(it) == null } else emptyList()
-    val hours = hourRange(occurrences).let { minOf(it.first, 8)..maxOf(it.last, 22) }
+    val hours = hourRange(occurrences).let { minOf(it.first, 8, f?.hour ?: 8)..maxOf(it.last, 22, (t?.hour ?: 21) + 1) }
     val span = (hours.last - hours.first).toFloat()
     // 오늘을 보고 있고 지금이 시간 축 안이면 빨간 세로 선이 모든 강의실 행을 가로지르고, 시간 머리 줄에 알약
     val now = rememberNow()
@@ -117,16 +132,35 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
         ) {
             Txt("전체 현황", MSType.title1)
             TimetableNav(appState)
-            val week = (0..5).map { monday.plus(it, DateTimeUnit.DAY) }
+            val week = (0..6).map { monday.plus(it, DateTimeUnit.DAY) }
             MSSegmented(week.map { "${it.day} ${dayName(it.dayOfWeek)}" }, week.indexOf(day), { appState.day = week[it] })
             MSSegmented(listOf("전체", "1캠퍼스", "2캠퍼스"), campus, { campus = it })
             Spacer(Modifier.weight(1f))
             Legend()
         }
         MSDivider(color = c.line)
-        Row(
+        FlowRow(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 10.dp),
+            itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Txt("검색 날짜", MSType.tableStrong)
+            MSChip(day.short(), true, { appState.datePicker = true })
+            (extra - day).sorted().forEach { date ->
+                MSChip(date.short(), true, { appState.day = date; extra = days - date }, onRemove = { extra = extra - date })
+            }
+            DateField(addDate, { addDate = it })
+            val candidate = parseDate(addDate)
+            MSButton("날짜 추가", {
+                candidate?.let {
+                    extra = extra + it
+                    addDate = it.plus(1, DateTimeUnit.DAY).input()
+                }
+            }, size = BtnSize.Sm, enabled = candidate != null && candidate !in days)
+            if (days.size > 1) Txt("선택한 ${days.size}일 모두 비어 있는 강의실", MSType.caption, c.textSecondary)
+        }
+        FlowRow(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            itemVerticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Txt("빈 강의실 찾기", MSType.tableStrong)
@@ -138,7 +172,7 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
             Txt("명 이상", MSType.table, c.textSecondary)
             Txt("프로그램", MSType.table, c.textSecondary, Modifier.padding(start = 8.dp))
             MSSelect(program?.name ?: "상관없음", listOf("상관없음") + programs.map { it.name }, { programIndex = it - 1 }, Modifier.width(180.dp))
-            MSButton("조건 지우기", { from = ""; to = ""; people = ""; programIndex = -1 }, kind = Btn.Plain, size = BtnSize.Sm)
+            MSButton("조건 지우기", { from = ""; to = ""; people = ""; programIndex = -1; extra = emptySet() }, kind = Btn.Plain, size = BtnSize.Sm)
             Spacer(Modifier.weight(1f))
             if (searching) {
                 Txt(
