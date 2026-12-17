@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -134,22 +136,31 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     var confirming by remember(checked) { mutableStateOf(false) }
     val confirmable = cancelable.filter { it.usage.isPending }
 
+    // Excel 저장: 위 막대 ‘내보내기’는 보이는 행 전체, 선택 막대 ‘내보내기’는 선택한 행 중 보이는 것만
+    fun exportExcel(target: List<UsageRow>) {
+        if (target.isEmpty()) {
+            appState.toast = "내보낼 사용 없음"
+            return
+        }
+        val file = chooseExport(appState.view.title, "xlsx") ?: return
+        runCatching {
+            saveFile(file) { writeUsageWorkbook(it, target.map { r -> r.usage }, rooms, semesters, month) }
+        }.onSuccess { appState.toast = "Excel ${target.size}건 저장 완료" }
+            .onFailure { appState.error = "Excel 저장 실패 (${it.message})" }
+    }
+    val visibleChecked = rows.filter { it.usage.id in checked }
+    val exportVisible by rememberUpdatedState<() -> Unit>({ exportExcel(rows) })
+    DisposableEffect(appState) {
+        appState.listExport = { exportVisible() }
+        onDispose { appState.listExport = null }
+    }
+
     Column(Modifier.fillMaxSize().background(c.surface)) {
         FlowRow(Modifier.fillMaxWidth().padding(start = MSSpace.xxxl, end = MSSpace.xxxl, top = MSSpace.xs, bottom = MSSpace.lg), itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(MSSpace.sm), horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
             Column(Modifier.width(160.dp)) {
                 Txt(appState.view.title, MSType.title1)
                 Txt("${all.size}건 중 ${rows.size}건 표시 중", MSType.caption, c.textSecondary)
             }
-            MSButton(if (checked.isEmpty()) "Excel 저장…" else "선택 항목 Excel 저장…", {
-                val exportRows = if (checked.isEmpty()) rows else rows.filter { it.usage.id in checked }
-                val target = chooseExport(appState.view.title, "xlsx") ?: return@MSButton
-                runCatching {
-                    saveFile(target) { file ->
-                        writeUsageWorkbook(file, exportRows.map { it.usage }, rooms, semesters, month)
-                    }
-                }.onSuccess { appState.toast = "Excel ${exportRows.size}건 저장 완료" }
-                    .onFailure { appState.error = "Excel 저장 실패 (${it.message})" }
-            }, size = BtnSize.Sm, enabled = rows.isNotEmpty() && (checked.isEmpty() || rows.any { it.usage.id in checked }))
             MSSegmented(listOf("학기별", "월별"), if (month == null) 0 else 1, {
                 appState.monthlyList = it == 1
                 appState.peekWhat = null
@@ -189,6 +200,8 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
                 if (notes.isNotEmpty()) Txt(notes.joinToString(" · "), MSType.table, c.textSecondary)
                 MSButton("선택 해제", { checked = emptySet() }, kind = Btn.Plain, size = BtnSize.Sm)
                 Spacer(Modifier.weight(1f))
+                MSButton("내보내기", { exportExcel(visibleChecked) }, size = BtnSize.Sm, icon = Lucide.download, enabled = visibleChecked.isNotEmpty(),
+                    tooltip = "선택한 행 중 보이는 것만 Excel로 저장")
                 if (confirmable.isNotEmpty()) {
                     MSButton(
                         "확정 (${confirmable.size}건)",

@@ -94,6 +94,9 @@ class AppState(val db: OccupyService, val file: Path) {
     var sidebarOverlay by mutableStateOf(false)
     var returnToOverview by mutableStateOf<LocalDate?>(null)
     var monthlyList by mutableStateOf(false)
+
+    /** 위 막대 ‘내보내기’를 누르면 실행할 사용·수업 목록의 Excel 저장(필터로 보이는 행 전체). 목록 화면이 아니면 비어 있다. */
+    var listExport: (() -> Unit)? = null
     var conflictPair by mutableStateOf<Pair<RoomOccupancyId, RoomOccupancyId>?>(null)
     var toast by mutableStateOf<String?>(null)
     var error by mutableStateOf<String?>(null)
