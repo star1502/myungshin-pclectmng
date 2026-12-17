@@ -117,10 +117,13 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
         }
     }
     val free = if (searching) shown.filter { why(it) == null } else emptyList()
-    val hours = hourRange(occurrences).let { minOf(it.first, 8, f?.hour ?: 8)..maxOf(it.last, 22, (t?.hour ?: 21) + 1) }
-    val span = (hours.last - hours.first).toFloat()
     // 오늘을 보고 있고 지금이 시간 축 안이면 빨간 세로 선이 모든 강의실 행을 가로지르고, 시간 머리 줄에 알약
     val now = rememberNow()
+    val todayHour = now.hour.takeIf { day == today() }
+    val hours = hourRange(occurrences).let {
+        minOf(it.first, 8, f?.hour ?: 8, todayHour ?: 8)..maxOf(it.last, 22, (t?.hour ?: 21) + 1, (todayHour ?: 21) + 1)
+    }
+    val span = (hours.last - hours.first).toFloat()
     val nowAt = (now.toSecondOfDay() / 3600f).takeIf { day == today() && it >= hours.first && it <= hours.last }
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
