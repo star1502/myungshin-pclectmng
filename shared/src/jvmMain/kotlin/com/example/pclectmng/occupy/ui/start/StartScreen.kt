@@ -38,6 +38,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import com.example.pclectmng.occupy.ui.common.MSSpace
 
 /** 시작 — 파일 열기. 기록은 .sqlite 파일 하나에 저장된다. */
 @Composable
@@ -45,8 +46,8 @@ fun StartScreen(onOpen: (Path) -> Unit, error: String?) {
     val c = LocalPalette.current
     var recent by remember { mutableStateOf(Recent.list()) }
     Box(Modifier.fillMaxSize().background(c.surfaceWindow).verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.width(600.dp).padding(top = 96.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.width(600.dp).padding(top = 96.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(MSSpace.xxxl)) {
+            Column(verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                 Txt("시작하기", MSType.title1)
                 Txt("강의실 사용 기록은 데이터베이스 파일 하나(.sqlite)에 저장돼요.", MSType.body, c.textSecondary)
             }
@@ -62,13 +63,13 @@ fun StartScreen(onOpen: (Path) -> Unit, error: String?) {
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
                 MSButton("다른 파일 열기…", { chooseFile(save = false)?.let(onOpen) }, Modifier.weight(1f), icon = Lucide.folderOpen)
                 MSButton("새 데이터베이스 만들기", { chooseFile(save = true)?.let(onOpen) }, Modifier.weight(1f), icon = Lucide.plus)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Ic(Lucide.lock, c.textSecondary, Modifier.padding(top = 2.dp), 14.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+                    Ic(Lucide.lock, c.textSecondary, Modifier.padding(top = MSSpace.xxs), 14.dp)
                     Txt("공유 폴더의 파일이라면, 같은 데이터베이스를 동시에 여러 사람이 사용하지 않도록 주의하세요.", MSType.table, c.textSecondary)
                 }
             }
@@ -81,11 +82,11 @@ private fun RecentRow(path: Path, primary: Boolean, onOpen: () -> Unit, onForget
     val c = LocalPalette.current
     val exists = Files.exists(path)
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().padding(horizontal = MSSpace.xl, vertical = MSSpace.lg),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(MSSpace.lg),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
             Txt(path.fileName.toString(), MSType.bodyStrong, if (exists) c.text else c.textSecondary, maxLines = 1)
             if (exists) {
                 val modified = Files.getLastModifiedTime(path).toInstant().atZone(ZoneId.systemDefault())

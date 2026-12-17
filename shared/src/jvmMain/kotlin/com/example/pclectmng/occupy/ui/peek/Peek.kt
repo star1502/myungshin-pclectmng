@@ -60,6 +60,7 @@ import com.example.pclectmng.occupy.ui.common.ruleLabel
 import com.example.pclectmng.occupy.ui.common.termKind
 import com.example.pclectmng.occupy.ui.common.timeRange
 import com.example.pclectmng.occupy.ui.common.tnum
+import com.example.pclectmng.occupy.ui.common.MSSpace
 
 /** 블록·행을 고르면 오른쪽에 열리는 상세. Esc 로 닫는다. */
 @Composable
@@ -81,7 +82,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
             .drawBehind { drawLine(c.line, Offset(0f, 0f), Offset(0f, size.height), 1f) },
     ) {
         // 종류+횟수+닫기버튼
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = MSSpace.xl, end = MSSpace.lg, top = MSSpace.lg, bottom = MSSpace.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
             MSTag(kind)
             if (u.isCanceled) MSBadge(if (u.usageType == UsageType.REGULAR_CLASS) "폐강" else "취소됨", Badge.Danger)
             peekTarget.repeatLabel?.let { Txt(it, MSType.caption, c.textSecondary) }
@@ -91,11 +92,11 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
 
         //
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = MSSpace.xl, end = MSSpace.xl, bottom = MSSpace.xl),
+            verticalArrangement = Arrangement.spacedBy(MSSpace.xl),
         ) {
             // 강의실명+점유시간+프로그램이름
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
                 Txt(u.usageName, MSType.title2)
                 peekTarget.when_?.let { Txt(it, MSType.bodyStrong.tnum()) }
                 room?.let { Txt(it.name, MSType.table, c.textSecondary) }
@@ -112,7 +113,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                     Txt(listOfNotNull(other.department, other.userName).joinToString(" · "), MSType.table, c.textSecondary)
                     var reason by remember(conflict) { mutableStateOf("") }
                     MSInput(reason, { reason = it }, Modifier.fillMaxWidth(), placeholder = "중복 무시 사유")
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                         MSButton("무시 확인", {
                             appState.write("중복 무시 사유 저장 완료") {
                                 ignoreOverlap(SuppressDuplicateOccupancyDTO.of(conflict.occupancyId1, conflict.occupancyId2, reason.trim()))
@@ -137,7 +138,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                 DlRow("반복") {
                     Column {
                         peekTarget.rules.forEach { r ->
@@ -160,11 +161,11 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
             // 강의실사용에서 필요한 프로그램 있는경우
             if (peekTarget.required.isNotEmpty()) {
                 MSDivider()
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
                     Txt("필요한 프로그램", MSType.tableStrong, c.textSecondary)
                     peekTarget.required.forEach { (name, installed) ->
                         if (installed) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
                                 Ic(Lucide.check, c.text, size = 14.dp)
                                 Txt(name, MSType.table)
                             }
@@ -178,7 +179,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
         MSDivider()
 
         // 맨 밑 열
-        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(MSSpace.xl), horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
             // 시간표에서 고른 일정이면 ‘일정 수정’이 앞에 오고, 정보 수정은 더 보기 메뉴로 간다.
             val canEditSchedule = t.occupancyId != null && t.date != null && !u.isCanceled
             if (u.isPending && !u.isCanceled) {

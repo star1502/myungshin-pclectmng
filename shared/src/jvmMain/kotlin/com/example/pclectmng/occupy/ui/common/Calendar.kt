@@ -89,10 +89,10 @@ fun DateNav(
     picker: @Composable () -> Unit,
 ) {
     val c = LocalPalette.current
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.height(28.dp).clip(RoundedCornerShape(6.dp)).background(c.surface)
-                .border(1.dp, c.lineStrong, RoundedCornerShape(6.dp)),
+            Modifier.height(28.dp).clip(MSShape.md).background(c.surface)
+                .border(MSStroke.thin, c.lineStrong, MSShape.md),
         ) {
             NavCell(Lucide.chevronsLeft, null, "이전 ${unit.big} (Shift+←)") { onStep(false, true) }
             NavSeparator()
@@ -108,8 +108,8 @@ fun DateNav(
             WithTooltip("날짜 고르기 (Ctrl+G)") {
                 Box(
                     Modifier.size(28.dp)
-                        .interactive({ onPickerOpen(!pickerOpen) }, RoundedCornerShape(6.dp), if (pickerOpen) c.surfacePressed else c.surface)
-                        .border(1.dp, c.lineStrong, RoundedCornerShape(6.dp)),
+                        .interactive({ onPickerOpen(!pickerOpen) }, MSShape.md, if (pickerOpen) c.surfacePressed else c.surface)
+                        .border(MSStroke.thin, c.lineStrong, MSShape.md),
                     contentAlignment = Alignment.Center,
                 ) { Ic(Lucide.calendarDays, c.text) }
             }
@@ -132,7 +132,7 @@ private fun NavCell(icon: ImageVector?, text: String?, tooltip: String, onClick:
     WithTooltip(tooltip) {
         Box(
             Modifier.fillMaxHeight().widthIn(min = 30.dp).interactive(onClick, RoundedCornerShape(0.dp))
-                .padding(horizontal = if (text != null) 12.dp else 6.dp),
+                .padding(horizontal = if (text != null) MSSpace.lg else MSSpace.sm),
             contentAlignment = Alignment.Center,
         ) {
             if (icon != null) Ic(icon, c.text)
@@ -172,8 +172,8 @@ fun monthTitle(d: LocalDate) = "${d.year}년 ${d.month.number}월"
 @Composable
 fun MiniCalendar(anchor: LocalDate, range: ClosedRange<LocalDate>?, onPick: (LocalDate) -> Unit, modifier: Modifier = Modifier) {
     var month by remember(anchor.year, anchor.month) { mutableStateOf(anchor.firstOfMonth()) }
-    Column(modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(Modifier.fillMaxWidth().height(26.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier.fillMaxWidth().padding(start = MSSpace.xs, end = MSSpace.xs, top = MSSpace.md, bottom = MSSpace.xs), verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
+        Row(Modifier.fillMaxWidth().height(26.dp).padding(start = MSSpace.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
             Txt(monthTitle(month), MSType.tableStrong.copy(fontWeight = FontWeight.Bold, lineHeight = 18.sp).tnum(), modifier = Modifier.weight(1f), maxLines = 1)
             SmallIconButton(Lucide.chevronLeft, "이전 달") { month = month.minus(1, DateTimeUnit.MONTH) }
             SmallIconButton(Lucide.chevronRight, "다음 달") { month = month.plus(1, DateTimeUnit.MONTH) }
@@ -215,8 +215,8 @@ fun DatePickerPopup(
     }
     val requester = remember { FocusRequester() }
     Column(
-        Modifier.width(312.dp).shadow(8.dp, RoundedCornerShape(8.dp)).background(c.surface, RoundedCornerShape(8.dp))
-            .border(1.dp, c.line, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp))
+        Modifier.width(312.dp).shadow(8.dp, MSShape.lg).background(c.surface, MSShape.lg)
+            .border(MSStroke.thin, c.line, MSShape.lg).clip(MSShape.lg)
             .focusRequester(requester).focusable()
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -235,8 +235,8 @@ fun DatePickerPopup(
                 }
                 true
             }
-            .padding(start = 12.dp, end = 12.dp, top = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(start = MSSpace.lg, end = MSSpace.lg, top = MSSpace.lg),
+        verticalArrangement = Arrangement.spacedBy(MSSpace.xs),
     ) {
         // 열면 포커스는 지금 보고 있는 날짜에 (키보드로 바로 옮길 수 있게)
         LaunchedEffect(Unit) {
@@ -246,18 +246,18 @@ fun DatePickerPopup(
                 // 아직 화면에 붙지 않았으면 키보드 대신 마우스로 고르면 된다
             }
         }
-        Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Txt(monthTitle(month), MSType.title3.copy(fontWeight = FontWeight.Bold).tnum(), modifier = Modifier.weight(1f).padding(start = 4.dp), maxLines = 1)
+        Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
+            Txt(monthTitle(month), MSType.title3.copy(fontWeight = FontWeight.Bold).tnum(), modifier = Modifier.weight(1f).padding(start = MSSpace.xs), maxLines = 1)
             MSButton("오늘", { onPick(today()) }, kind = Btn.Plain, size = BtnSize.Sm)
             SmallIconButton(Lucide.chevronLeft, "이전 달") { month = month.minus(1, DateTimeUnit.MONTH) }
             SmallIconButton(Lucide.chevronRight, "다음 달") { month = month.plus(1, DateTimeUnit.MONTH) }
         }
         CalendarGrid(month, range, cell = 32.dp, onPick = onPick, weekLabels = labels.takeIf { semesters.isNotEmpty() }, hoverRows = hoverRows, focus = focus.takeIf { keyboard })
         Column(
-            Modifier.fillMaxWidth().padding(top = 4.dp)
+            Modifier.fillMaxWidth().padding(top = MSSpace.xs)
                 .drawBehind { drawLine(c.lineSubtle, Offset(-12.dp.toPx(), 0f), Offset(size.width + 12.dp.toPx(), 0f), 1f) }
-                .padding(top = 8.dp, bottom = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(top = MSSpace.md, bottom = MSSpace.ml),
+            verticalArrangement = Arrangement.spacedBy(MSSpace.sm),
         ) {
             val seasonal = labels.any { it.startsWith("계절") }
             Txt(
@@ -266,8 +266,8 @@ fun DatePickerPopup(
                 c.textSecondary,
             )
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
+                verticalArrangement = Arrangement.spacedBy(MSSpace.xs),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 KeyGroup("날짜", "←", "→")
@@ -282,7 +282,7 @@ fun DatePickerPopup(
 /** 단축키 묶음: [←][→] 날짜 — 줄이 모자라면 묶음째 다음 줄로 */
 @Composable
 private fun KeyGroup(text: String, vararg keys: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
         keys.forEach { Kbd(it) }
         Txt(text, MSType.caption.copy(fontWeight = FontWeight.Normal), LocalPalette.current.textSecondary, maxLines = 1)
     }
@@ -293,7 +293,7 @@ private fun KeyGroup(text: String, vararg keys: String) {
 private fun SmallIconButton(icon: ImageVector, tooltip: String, onClick: () -> Unit) {
     val c = LocalPalette.current
     WithTooltip(tooltip) {
-        Box(Modifier.size(24.dp).interactive(onClick, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(24.dp).interactive(onClick, MSShape.md), contentAlignment = Alignment.Center) {
             Ic(icon, c.text, size = 14.dp)
         }
     }
@@ -318,9 +318,9 @@ private fun CalendarGrid(
     val big = cell > 24.dp
     val dot = if (big) 28.dp else 22.dp
     val dayStyle = MSType.caption.copy(fontSize = if (big) 13.sp else 12.sp, fontWeight = FontWeight.Normal).tnum()
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
         Row(Modifier.fillMaxWidth().height(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (weekLabels != null) Txt("주차", MSType.caption.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold), c.textSecondary, Modifier.width(36.dp).padding(start = 2.dp))
+            if (weekLabels != null) Txt("주차", MSType.caption.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold), c.textSecondary, Modifier.width(36.dp).padding(start = MSSpace.xxs))
             listOf("일", "월", "화", "수", "목", "금", "토").forEach {
                 Txt(it, MSType.caption.copy(fontSize = 11.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold), c.textSecondary, Modifier.weight(1f), align = androidx.compose.ui.text.style.TextAlign.Center)
             }
@@ -330,7 +330,7 @@ private fun CalendarGrid(
             val rowHovered by rowSource.collectIsHoveredAsState()
             Row(Modifier.fillMaxWidth().height(cell).hoverable(rowSource), verticalAlignment = Alignment.CenterVertically) {
                 if (weekLabels != null) {
-                    Txt(weekLabels[r], MSType.caption.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold).tnum(), c.textSecondary, Modifier.width(36.dp).padding(start = 2.dp), maxLines = 1)
+                    Txt(weekLabels[r], MSType.micro.tnum(), c.textSecondary, Modifier.width(36.dp).padding(start = MSSpace.xxs), maxLines = 1)
                 }
                 week.forEachIndexed { i, d ->
                     val inRange = range != null && d in range
@@ -373,7 +373,7 @@ private fun CalendarGrid(
                                         else -> Color.Transparent
                                     },
                                 )
-                                .then(if (d == focus) Modifier.border(2.dp, c.accent, CircleShape) else Modifier),
+                                .then(if (d == focus) Modifier.border(MSStroke.thick, c.accent, CircleShape) else Modifier),
                             contentAlignment = Alignment.Center,
                         ) {
                             Txt(

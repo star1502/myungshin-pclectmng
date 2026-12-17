@@ -9,7 +9,6 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,7 +51,7 @@ fun Modifier.kindTile(
     k: KindColors,
     selected: Boolean = false,
     onClick: (() -> Unit)? = null,
-    shape: Shape = RoundedCornerShape(4.dp),
+    shape: Shape = MSShape.sm,
 ): Modifier {
     val c = LocalPalette.current
     val source = remember { MutableInteractionSource() }
@@ -60,10 +59,10 @@ fun Modifier.kindTile(
     val click = if (onClick != null) {
         Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(source, indication = null, onClick = onClick)
     } else Modifier
-    if (c.boxedTiles) return this.clip(shape).background(k.bg).border(1.dp, k.line, shape).hoverable(source).then(click)
+    if (c.boxedTiles) return this.clip(shape).background(k.bg).border(MSStroke.thin, k.line, shape).hoverable(source).then(click)
     val on = selected
     return this.clip(shape).background(if (on) k.strong else k.bg)
-        .then(if (on) Modifier.border(2.dp, c.brand, shape) else Modifier)
+        .then(if (on) Modifier.border(MSStroke.thick, c.brand, shape) else Modifier)
         .drawBehind {
             drawRect(if (on) k.strong else k.line, size = Size(3.dp.toPx(), size.height))
             if (hovered && onClick != null && !on) {
@@ -101,7 +100,7 @@ fun MSTag(kind: Kind, text: String = kind.tag, off: Boolean = false, legend: Boo
     val k = p.of(kind)
     Box(
         Modifier.height(20.dp).kindTile(if (off) k.copy(bg = p.surface, fg = p.textDisabled, line = p.line) else k, onClick = onClick)
-            .padding(start = tilePaddingStart(), end = 6.dp),
+            .padding(start = tilePaddingStart(), end = MSSpace.sm),
         contentAlignment = Alignment.Center,
     ) {
         Txt(
@@ -136,7 +135,7 @@ fun rememberNow(): LocalTime {
 fun NowPill(time: LocalTime, modifier: Modifier = Modifier) {
     val c = LocalPalette.current
     Box(
-        modifier.height(18.dp).clip(RoundedCornerShape(9.dp)).background(c.gridNow).padding(horizontal = 5.dp),
+        modifier.height(18.dp).clip(MSShape.pill).background(c.gridNow).padding(horizontal = 5.dp),
         contentAlignment = Alignment.Center,
     ) {
         Txt(time.hm(), MSType.caption.copy(fontWeight = FontWeight.Bold).tnum(), c.textOnAccent, maxLines = 1)

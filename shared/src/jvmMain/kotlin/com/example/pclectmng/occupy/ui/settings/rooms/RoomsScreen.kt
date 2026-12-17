@@ -70,6 +70,8 @@ import com.example.pclectmng.occupy.ui.common.DateField
 import androidx.compose.foundation.layout.FlowRow
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.plus
+import com.example.pclectmng.occupy.ui.common.MSSpace
+import com.example.pclectmng.occupy.ui.common.SearchFieldWidth
 
 @Composable
 fun RoomsScreen(appState: AppState) {
@@ -89,7 +91,7 @@ fun RoomsScreen(appState: AppState) {
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
         SettingsHeader("강의실", "${rooms.size}곳") {
-            MSInput(query, { query = it }, Modifier.width(220.dp), placeholder = "강의실 찾기", leading = Lucide.search)
+            MSInput(query, { query = it }, Modifier.width(SearchFieldWidth), placeholder = "강의실 찾기", leading = Lucide.search)
             MSButton("강의실 추가", { selected = null }, icon = Lucide.plus)
         }
         Row(Modifier.weight(1f)) {
@@ -149,12 +151,12 @@ private fun RoomDetail(
     val over = if (cap != null) upcoming.filter { it.headcount > cap }.map { it.usageId }.distinct().size else 0
 
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) {
             Column {
                 Txt(room?.name ?: "새 강의실", MSType.title2)
                 if (room != null) Txt("${room.campus.label} · 완료되지 않은 사용 내역 ${usageCount}건", MSType.table, c.textSecondary)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
                 MSField("이름", Modifier.weight(1f)) { MSInput(name, { name = it }, Modifier.fillMaxWidth(), invalid = name.isBlank(), placeholder = "예: 명신관 301 PC실") }
                 MSField("캠퍼스") { MSSegmented(listOf("1캠퍼스", "2캠퍼스"), Campus.entries.indexOf(campus), { campus = Campus.entries[it] }) }
                 MSField("정원", Modifier.width(100.dp)) { MSInput(capacity, { capacity = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), suffix = "석", invalid = cap == null) }
@@ -162,10 +164,10 @@ private fun RoomDetail(
             if (room != null && cap != null && cap < room.capacity && over > 0) {
                 MSBannerText(Tone.Warning, "이렇게 강의실 정원을 수정하면 사용 인원이 초과되는 대여가 ${over}건 발생합니다. 이대로 저장하면 해당 대여에는 ‘정원 초과’ 경고가 표시됩니다.")
             }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(MSSpace.ml)) {
                 MSDivider()
                 SectionTitle("설치된 프로그램", "${installs.size}개 · 기본 제공 ${installs.count { it.installType == InstallType.DEFAULT }} · 사용자 설치 ${installs.count { it.installType == InstallType.USER_INSTALLED }}")
-                FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
                     val candidates = programs.filter { p -> installs.none { it.programId == p.id } }
                     MSSelect(addProgram?.name ?: "프로그램 고르기", candidates.map { it.name }, { addProgram = candidates[it] }, Modifier.width(200.dp), enabled = candidates.isNotEmpty())
                     MSSegmented(listOf("기본 제공", "사용자 설치"), InstallType.entries.indexOf(addType), { addType = InstallType.entries[it] })

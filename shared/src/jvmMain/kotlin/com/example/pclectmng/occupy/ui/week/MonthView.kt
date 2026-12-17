@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -82,6 +81,9 @@ import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
+import com.example.pclectmng.occupy.ui.common.MSStroke
+import com.example.pclectmng.occupy.ui.common.MSSpace
+import com.example.pclectmng.occupy.ui.common.MSShape
 
 // ---------------------------------------------------------------------------
 //  월 보기 — 한 강의실의 한 달 대여 일정 (정규수업은 빼고)
@@ -158,7 +160,7 @@ fun MonthGrid(appState: AppState, data: MonthData, modifier: Modifier = Modifier
                     w,
                     MSType.caption.copy(fontWeight = FontWeight.SemiBold),
                     if (i == 0) c.danger else c.textSecondary,
-                    Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 6.dp),
+                    Modifier.weight(1f).padding(horizontal = MSSpace.md, vertical = MSSpace.sm),
                     align = TextAlign.End,
                 )
             }
@@ -249,18 +251,18 @@ private fun DayCell(
                 if (col > 0) drawLine(c.lineSubtle, Offset(0.5f, 0f), Offset(0.5f, size.height), 1f)
                 drawLine(c.lineSubtle, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f)
             }
-            .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+            .padding(start = MSSpace.xs, end = MSSpace.xs, top = MSSpace.xs, bottom = MSSpace.xxs),
+        verticalArrangement = Arrangement.spacedBy(MSSpace.xxs),
     ) {
         Box(Modifier.fillMaxWidth().height(NumberRow)) {
-            if (note != null) Txt(note, MSType.caption.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold), c.textSecondary, Modifier.align(Alignment.TopStart).padding(start = 4.dp, top = 4.dp), maxLines = 1)
+            if (note != null) Txt(note, MSType.micro, c.textSecondary, Modifier.align(Alignment.TopStart).padding(start = MSSpace.xs, top = MSSpace.xs), maxLines = 1)
             DayNumber(d, out, Modifier.align(Alignment.CenterEnd)) {
                 // 날짜 숫자를 누르면 그 주의 주간 시간표로
                 appState.day = d
                 appState.monthView = false
             }
         }
-        repeat(reserve) { Spacer(Modifier.height(20.dp)) }
+        repeat(reserve) { Spacer(Modifier.height(MSSpace.xxl)) }
         events.take(shown).forEach { o -> MonthEvent(appState, o, (o.occupancyId to o.date) in conflicts) }
         if (more > 0) MoreButton(appState, d, more, events, spansHere, conflicts)
     }
@@ -278,7 +280,7 @@ private fun DayNumber(d: LocalDate, out: Boolean, modifier: Modifier, onClick: (
     }
     // 오늘은 숫자에만 빨간 동그라미 (Apple 캘린더처럼) — ‘일’과 ‘12월’은 동그라미 밖에 둔다
     Row(
-        modifier.height(24.dp).interactive(onClick, RoundedCornerShape(12.dp)).padding(horizontal = 4.dp),
+        modifier.height(24.dp).interactive(onClick, MSShape.xl).padding(horizontal = MSSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (d.day == 1) Txt("${d.month.number}월 ", style, color, maxLines = 1)
@@ -290,7 +292,7 @@ private fun DayNumber(d: LocalDate, out: Boolean, modifier: Modifier, onClick: (
         } else {
             Txt("${d.day}", style, color, maxLines = 1)
         }
-        Txt("일", style, color, Modifier.padding(start = if (isToday) 2.dp else 0.dp), maxLines = 1)
+        Txt("일", style, color, Modifier.padding(start = if (isToday) MSSpace.xxs else 0.dp), maxLines = 1)
     }
 }
 
@@ -308,9 +310,9 @@ private fun MonthEvent(appState: AppState, o: EffectiveOccupancyDTO, conflict: B
         Row(
             Modifier.fillMaxWidth().height(20.dp)
                 .kindTile(k, selected, { appState.peekWhat = PeekTarget(o.usageId, o.occupancyId, o.date); onOpen() })
-                .padding(start = tilePaddingStart(), end = 4.dp),
+                .padding(start = tilePaddingStart(), end = MSSpace.xs),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(MSSpace.sm),
         ) {
             Text(
                 (if (o.isModified) "(일시적으로 변경됨) " else "") + kind.prefix + o.usageName,
@@ -320,7 +322,7 @@ private fun MonthEvent(appState: AppState, o: EffectiveOccupancyDTO, conflict: B
                 overflow = TextOverflow.Ellipsis,
             )
             if (conflict) WarnMark()
-            Txt(time, MSType.caption.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Normal).tnum(), fg, Modifier.padding(end = 2.dp), maxLines = 1)
+            Txt(time, MSType.micro.copy(fontWeight = FontWeight.Normal).tnum(), fg, Modifier.padding(end = MSSpace.xxs), maxLines = 1)
         }
     }
 }
@@ -340,9 +342,9 @@ private fun SpanBar(appState: AppState, span: Span, conflicts: Set<Pair<RoomOccu
     TooltipArea(tooltip = { Tooltip("${kind.prefix}${o.usageName} $detail") }, delayMillis = 500, modifier = modifier) {
         Row(
             Modifier.fillMaxSize().kindTile(k, selected, { appState.peekWhat = PeekTarget(o.usageId, o.occupancyId, o.date) })
-                .padding(start = tilePaddingStart(), end = 6.dp),
+                .padding(start = tilePaddingStart(), end = MSSpace.sm),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(MSSpace.sm),
         ) {
             Text(
                 buildAnnotatedString {
@@ -364,7 +366,7 @@ private fun SpanBar(appState: AppState, span: Span, conflicts: Set<Pair<RoomOccu
 private fun WarnMark() {
     val c = LocalPalette.current
     Box(
-        Modifier.size(16.dp).background(c.warning, RoundedCornerShape(3.dp)).border(1.dp, c.warningStrong, RoundedCornerShape(3.dp)),
+        Modifier.size(16.dp).background(c.warning, MSShape.xs).border(MSStroke.thin, c.warningStrong, MSShape.xs),
         contentAlignment = Alignment.Center,
     ) { Ic(Lucide.triangleAlert, c.onWarning, size = 12.dp) }
 }
@@ -383,19 +385,19 @@ private fun MoreButton(
     var open by remember { mutableStateOf(false) }
     Box {
         Box(
-            Modifier.height(18.dp).interactive({ open = true }, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp),
+            Modifier.height(18.dp).interactive({ open = true }, MSShape.sm).padding(horizontal = MSSpace.sm),
             contentAlignment = Alignment.CenterStart,
         ) { Txt("+${more}개 더", MSType.caption.copy(fontWeight = FontWeight.SemiBold), c.textSecondary, maxLines = 1) }
         if (open) {
             val y = with(LocalDensity.current) { 22.dp.roundToPx() }
             Popup(alignment = Alignment.TopStart, offset = IntOffset(0, y), onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
                 Column(
-                    Modifier.width(280.dp).heightIn(max = 360.dp).shadow(8.dp, RoundedCornerShape(8.dp))
-                        .background(c.surface, RoundedCornerShape(8.dp)).border(1.dp, c.line, RoundedCornerShape(8.dp))
-                        .verticalScroll(rememberScrollState()).padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    Modifier.width(280.dp).heightIn(max = 360.dp).shadow(8.dp, MSShape.lg)
+                        .background(c.surface, MSShape.lg).border(MSStroke.thin, c.line, MSShape.lg)
+                        .verticalScroll(rememberScrollState()).padding(MSSpace.lg),
+                    verticalArrangement = Arrangement.spacedBy(MSSpace.xs),
                 ) {
-                    Txt(d.label(), MSType.title3, modifier = Modifier.padding(bottom = 4.dp))
+                    Txt(d.label(), MSType.title3, modifier = Modifier.padding(bottom = MSSpace.xs))
                     val all = (spans.mapNotNull { sp -> sp.items.firstOrNull { it.date == d } } + events).sortedBy { it.startTime }
                     all.forEach { o -> MonthEvent(appState, o, (o.occupancyId to o.date) in conflicts, withRange = true) { open = false } }
                 }
@@ -409,13 +411,13 @@ private fun MoreButton(
 @Composable
 fun MonthLegend() {
     val c = LocalPalette.current
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalAlignment = Alignment.CenterVertically) {
         Legend(kinds = listOf(Kind.Exam, Kind.NonRegular, Kind.Reserved))
         TooltipArea(tooltip = { Tooltip("월 보기에서는 정규수업을 빼고 대여 일정만 보여요") }, delayMillis = 500) {
             Row(
-                Modifier.height(20.dp).background(c.surface, RoundedCornerShape(4.dp)).border(1.dp, c.lineStrong, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp),
+                Modifier.height(20.dp).background(c.surface, MSShape.sm).border(MSStroke.thin, c.lineStrong, MSShape.sm).padding(horizontal = MSSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(MSSpace.xs),
             ) {
                 Ic(Lucide.eyeOff, c.textSecondary, size = 12.dp)
                 Txt("정규수업 숨김", MSType.caption.copy(fontWeight = FontWeight.SemiBold), c.textSecondary, maxLines = 1)

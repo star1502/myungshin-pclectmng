@@ -100,7 +100,7 @@ fun Txt(
 @Composable
 fun Modifier.interactive(
     onClick: (() -> Unit)?,
-    shape: Shape = RoundedCornerShape(6.dp),
+    shape: Shape = MSShape.md,
     base: Color = Color.Transparent,
     hover: Color = LocalPalette.current.surfaceHover,
     pressed: Color = LocalPalette.current.surfacePressed,
@@ -130,10 +130,10 @@ fun MSDivider(modifier: Modifier = Modifier, color: Color = LocalPalette.current
 fun Kbd(text: String) {
     val c = LocalPalette.current
     Box(
-        Modifier.height(18.dp).clip(RoundedCornerShape(4.dp)).background(c.surface)
-            .border(1.dp, c.line, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp),
+        Modifier.height(18.dp).clip(MSShape.sm).background(c.surface)
+            .border(MSStroke.thin, c.line, MSShape.sm).padding(horizontal = 5.dp),
         contentAlignment = Alignment.Center,
-    ) { Txt(text, MSType.caption.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold), c.textSecondary) }
+    ) { Txt(text, MSType.micro, c.textSecondary) }
 }
 
 // ---------------------------------------------------------------------------
@@ -171,7 +171,7 @@ fun MSButton(
         kind == Btn.Danger -> listOf(c.danger, c.dangerHover, c.dangerHover, c.textOnAccent, Color.Transparent)
         else -> listOf(c.surface, c.dangerTint, c.dangerTint, c.danger, c.danger)
     }
-    val shape = RoundedCornerShape(6.dp)
+    val shape = MSShape.md
     val iconOnly = text == null
     val pad = if (kind == Btn.Plain) 8.dp else size.padding
     val button = @Composable {
@@ -179,9 +179,9 @@ fun MSButton(
             modifier.height(size.height)
                 .then(if (iconOnly) Modifier.width(size.height) else Modifier.widthIn(min = size.height))
                 .interactive(onClick, shape, colors[0], colors[1], colors[2], enabled)
-                .border(1.dp, colors[4], shape)
+                .border(MSStroke.thin, colors[4], shape)
                 .padding(horizontal = if (iconOnly) 0.dp else pad),
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(MSSpace.sm, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) Ic(icon, colors[3])
@@ -199,8 +199,8 @@ fun MSButton(
 fun Tooltip(text: String) {
     val c = LocalPalette.current
     Box(
-        Modifier.shadow(4.dp, RoundedCornerShape(6.dp)).background(c.text, RoundedCornerShape(6.dp))
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+        Modifier.shadow(4.dp, MSShape.md).background(c.text, MSShape.md)
+            .padding(horizontal = MSSpace.md, vertical = MSSpace.xs),
     ) { Txt(text, MSType.caption, c.surface) }
 }
 
@@ -222,7 +222,7 @@ fun MSInput(
 ) {
     val c = LocalPalette.current
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(6.dp)
+    val shape = MSShape.md
     val border = when {
         !enabled -> c.line
         invalid -> c.danger
@@ -244,12 +244,12 @@ fun MSInput(
         cursorBrush = SolidColor(c.text),
         decorationBox = { inner ->
             Row(
-                Modifier.fillMaxWidth().height(32.dp).clip(shape)
+                Modifier.fillMaxWidth().height(ControlHeight).clip(shape)
                     .background(if (invalid) c.dangerTint else if (enabled) c.surface else c.surfaceWindow)
                     .border(if ((focused || invalid) && enabled) 2.dp else 1.dp, border, shape)
-                    .padding(horizontal = 10.dp),
+                    .padding(horizontal = MSSpace.ml),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(MSSpace.sm),
             ) {
                 if (leading != null) Ic(leading, c.textSecondary)
                 Box(Modifier.weight(1f), contentAlignment = if (center) Alignment.Center else Alignment.CenterStart) {
@@ -284,8 +284,8 @@ fun MSField(
     content: @Composable () -> Unit,
 ) {
     val c = LocalPalette.current
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
             Txt(label, MSType.tableStrong.copy(lineHeight = 18.sp))
             if (optional) Txt("(선택)", MSType.table.copy(lineHeight = 18.sp), c.textSecondary)
         }
@@ -299,7 +299,7 @@ fun MSField(
 
 @Composable
 fun HelpText(text: String, color: Color, icon: ImageVector? = null) {
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
         if (icon != null) Ic(icon, color, Modifier.padding(top = 1.dp), 14.dp)
         Txt(text, MSType.caption.copy(fontWeight = FontWeight.Normal), color)
     }
@@ -314,12 +314,12 @@ fun MSCheckbox(checked: Boolean?, onClick: () -> Unit, label: String? = null, en
         Modifier.heightIn(min = 24.dp).pointerHoverIcon(PointerIcon.Hand)
             .clickable(remember { MutableInteractionSource() }, null, enabled = enabled, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
     ) {
         Box(
-            Modifier.size(16.dp).clip(RoundedCornerShape(4.dp))
+            Modifier.size(16.dp).clip(MSShape.sm)
                 .background(if (!enabled) c.surfaceWindow else if (on) c.accent else c.surface)
-                .border(1.dp, if (!enabled) c.line else if (on) c.accent else c.lineStrong, RoundedCornerShape(4.dp)),
+                .border(MSStroke.thin, if (!enabled) c.line else if (on) c.accent else c.lineStrong, MSShape.sm),
             contentAlignment = Alignment.Center,
         ) {
             when (checked) {
@@ -337,7 +337,7 @@ fun MSRadio(selected: Boolean) {
     val c = LocalPalette.current
     Box(
         Modifier.size(16.dp).clip(CircleShape).background(if (selected) c.accent else c.surface)
-            .border(1.dp, if (selected) c.accent else c.lineStrong, CircleShape),
+            .border(MSStroke.thin, if (selected) c.accent else c.lineStrong, CircleShape),
         contentAlignment = Alignment.Center,
     ) { if (selected) Box(Modifier.size(8.dp).clip(CircleShape).background(c.surface)) }
 }
@@ -353,16 +353,16 @@ fun MSOption(
     extra: (@Composable () -> Unit)? = null,
 ) {
     val c = LocalPalette.current
-    val shape = RoundedCornerShape(8.dp)
+    val shape = MSShape.lg
     Row(
         Modifier.fillMaxWidth()
             .interactive(onClick, shape, if (!enabled) c.surfaceWindow else if (selected) c.surfaceSelectedMuted else c.surface, c.surfaceWindow, c.surfaceWindow, enabled)
             .border(if (selected) 2.dp else 1.dp, if (selected) c.accent else c.line, shape)
-            .padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(MSSpace.lg),
+        horizontalArrangement = Arrangement.spacedBy(MSSpace.lg),
     ) {
         Box(Modifier.padding(top = 3.dp)) { MSRadio(selected) }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
             Txt(title, MSType.bodyStrong, if (enabled) c.text else c.textDisabled)
             if (description != null) Txt(description, MSType.table, if (enabled) c.textSecondary else c.textDisabled)
             extra?.invoke()
@@ -374,17 +374,17 @@ fun MSOption(
 fun MSSegmented(items: List<String>, selected: Int, onSelect: (Int) -> Unit, large: Boolean = false) {
     val c = LocalPalette.current
     Row(
-        Modifier.clip(RoundedCornerShape(6.dp)).background(c.surfaceWindow)
-            .border(1.dp, c.line, RoundedCornerShape(6.dp)).padding(2.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        Modifier.clip(MSShape.md).background(c.surfaceWindow)
+            .border(MSStroke.thin, c.line, MSShape.md).padding(MSSpace.xxs),
+        horizontalArrangement = Arrangement.spacedBy(MSSpace.xxs),
     ) {
         items.forEachIndexed { i, item ->
             val on = i == selected
             Box(
                 Modifier.height(if (large) 30.dp else 26.dp)
-                    .interactive({ onSelect(i) }, RoundedCornerShape(4.dp), if (on) c.surface else Color.Transparent)
-                    .border(1.dp, if (on) c.lineStrong else Color.Transparent, RoundedCornerShape(4.dp))
-                    .padding(horizontal = if (large) 16.dp else 12.dp),
+                    .interactive({ onSelect(i) }, MSShape.sm, if (on) c.surface else Color.Transparent)
+                    .border(MSStroke.thin, if (on) c.lineStrong else Color.Transparent, MSShape.sm)
+                    .padding(horizontal = if (large) MSSpace.xl else MSSpace.lg),
                 contentAlignment = Alignment.Center,
             ) {
                 Txt(
@@ -405,13 +405,13 @@ fun MSSegmented(items: List<String>, selected: Int, onSelect: (Int) -> Unit, lar
 @Composable
 fun MSWeekdays(selected: Set<DayOfWeek>, onToggle: (DayOfWeek) -> Unit) {
     val c = LocalPalette.current
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
         DayOfWeek.entries.forEach { d ->
             val on = d in selected
             Box(
                 Modifier.size(32.dp)
-                    .interactive({ onToggle(d) }, RoundedCornerShape(6.dp), if (on) c.accent else c.surface, if (on) c.accentHover else c.surfaceHover)
-                    .border(1.dp, if (selected.isEmpty()) c.danger else if (on) c.accent else c.lineStrong, RoundedCornerShape(6.dp)),
+                    .interactive({ onToggle(d) }, MSShape.md, if (on) c.accent else c.surface, if (on) c.accentHover else c.surfaceHover)
+                    .border(MSStroke.thin, if (selected.isEmpty()) c.danger else if (on) c.accent else c.lineStrong, MSShape.md),
                 contentAlignment = Alignment.Center,
             ) { Txt(dayName(d), MSType.tableStrong, if (on) c.textOnAccent else c.text) }
         }
@@ -421,14 +421,14 @@ fun MSWeekdays(selected: Set<DayOfWeek>, onToggle: (DayOfWeek) -> Unit) {
 @Composable
 fun MSChip(text: String, selected: Boolean, onClick: () -> Unit, onRemove: (() -> Unit)? = null) {
     val c = LocalPalette.current
-    val shape = RoundedCornerShape(999.dp)
+    val shape = MSShape.pill
     Row(
         Modifier.height(26.dp)
             .interactive(onClick, shape, if (selected) c.surfaceSelectedMuted else c.surface)
-            .border(1.dp, if (selected) c.accent else c.lineStrong, shape)
-            .padding(start = 10.dp, end = if (onRemove != null) 6.dp else 10.dp),
+            .border(MSStroke.thin, if (selected) c.accent else c.lineStrong, shape)
+            .padding(start = MSSpace.ml, end = if (onRemove != null) MSSpace.sm else MSSpace.ml),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(MSSpace.xs),
     ) {
         Txt(
             text,
@@ -460,13 +460,13 @@ fun MSBadge(text: String, style: Badge, icon: ImageVector? = null, count: Boolea
         Badge.Danger -> Triple(c.surface, c.danger, c.danger)
         Badge.Info -> Triple(c.surfaceSelectedMuted, c.textLink, c.accent)
     }
-    val shape = RoundedCornerShape(if (count) 999.dp else 4.dp)
+    val shape = if (count) MSShape.pill else MSShape.sm
     Row(
         Modifier.height(if (count) 18.dp else 20.dp).widthIn(min = if (count) 18.dp else 0.dp)
-            .clip(shape).background(bg).border(1.dp, line, shape)
-            .padding(horizontal = if (count) 5.dp else 6.dp),
+            .clip(shape).background(bg).border(MSStroke.thin, line, shape)
+            .padding(horizontal = if (count) 5.dp else MSSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(MSSpace.xs, Alignment.CenterHorizontally),
     ) {
         if (icon != null) Ic(icon, fg, size = 12.dp)
         Txt(
@@ -493,12 +493,12 @@ fun MSBanner(tone: Tone, modifier: Modifier = Modifier, content: @Composable Row
         Tone.Danger -> Triple(c.dangerTint, c.danger, c.danger)
     }
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(bg)
-            .border(1.dp, line, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier.fillMaxWidth().clip(MSShape.lg).background(bg)
+            .border(MSStroke.thin, line, MSShape.lg).padding(horizontal = MSSpace.lg, vertical = MSSpace.ml),
+        horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Ic(if (tone == Tone.Info) Lucide.info else Lucide.triangleAlert, icon, Modifier.padding(top = 2.dp))
+        Ic(if (tone == Tone.Info) Lucide.info else Lucide.triangleAlert, icon, Modifier.padding(top = MSSpace.xxs))
         content()
     }
 }
@@ -516,7 +516,7 @@ fun DlRow(label: String, value: String, valueColor: Color = Color.Unspecified) {
 
 @Composable
 fun DlRow(label: String, content: @Composable () -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
         Txt(label, MSType.table, LocalPalette.current.textSecondary, Modifier.width(72.dp))
         Box(Modifier.weight(1f)) { content() }
     }
@@ -526,14 +526,14 @@ fun DlRow(label: String, content: @Composable () -> Unit) {
 fun MSPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalPalette.current
     Column(
-        modifier.clip(RoundedCornerShape(8.dp)).background(c.surface).border(1.dp, c.line, RoundedCornerShape(8.dp)),
+        modifier.clip(MSShape.lg).background(c.surface).border(MSStroke.thin, c.line, MSShape.lg),
         content = content,
     )
 }
 
 @Composable
 fun SectionTitle(text: String, trailing: String? = null) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
         Txt(text, MSType.title3)
         if (trailing != null) Txt(trailing, MSType.table, LocalPalette.current.textSecondary)
     }
@@ -543,9 +543,9 @@ fun SectionTitle(text: String, trailing: String? = null) {
 fun MSEmpty(title: String, description: String, modifier: Modifier = Modifier) {
     val c = LocalPalette.current
     Column(
-        modifier.padding(horizontal = 24.dp, vertical = 40.dp),
+        modifier.padding(horizontal = MSSpace.xxxl, vertical = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(MSSpace.md),
     ) {
         Txt(title, MSType.title3)
         Txt(description, MSType.table, c.textSecondary, Modifier.widthIn(max = 360.dp), align = TextAlign.Center)
@@ -560,18 +560,18 @@ fun Head(text: String, modifier: Modifier, align: TextAlign = TextAlign.Start) {
 @Composable
 fun ConflictCard(title: String, ignored: Boolean = false, content: @Composable () -> Unit) {
     val c = LocalPalette.current
-    val shape = RoundedCornerShape(8.dp)
-    Column(Modifier.fillMaxWidth().background(c.surface, shape).border(1.dp, if (ignored) c.line else c.warningStrong, shape)) {
+    val shape = MSShape.lg
+    Column(Modifier.fillMaxWidth().background(c.surface, shape).border(MSStroke.thin, if (ignored) c.line else c.warningStrong, shape)) {
         Row(
-            Modifier.fillMaxWidth().background(if (ignored) c.surfaceWindow else c.warningTint, RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxWidth().background(if (ignored) c.surfaceWindow else c.warningTint, RoundedCornerShape(topStart = MSRadius.lg, topEnd = MSRadius.lg))
+                .padding(horizontal = MSSpace.lg, vertical = MSSpace.ml),
+            horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Ic(Lucide.triangleAlert, if (ignored) c.textSecondary else c.warningStrong)
             Txt(title, MSType.bodyStrong, modifier = Modifier.weight(1f))
         }
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+        Column(Modifier.padding(MSSpace.lg), verticalArrangement = Arrangement.spacedBy(MSSpace.md)) { content() }
     }
 }
 
@@ -593,9 +593,9 @@ fun MSMenu(
     val y = with(LocalDensity.current) { offsetY.roundToPx() }
     Popup(alignment = alignment, offset = IntOffset(0, y), onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
         Column(
-            Modifier.width(width).heightIn(max = 360.dp).shadow(8.dp, RoundedCornerShape(8.dp))
-                .background(c.surface, RoundedCornerShape(8.dp))
-                .border(1.dp, c.line, RoundedCornerShape(8.dp)).verticalScroll(rememberScrollState()).padding(4.dp),
+            Modifier.width(width).heightIn(max = 360.dp).shadow(8.dp, MSShape.lg)
+                .background(c.surface, MSShape.lg)
+                .border(MSStroke.thin, c.line, MSShape.lg).verticalScroll(rememberScrollState()).padding(MSSpace.xs),
             content = content,
         )
     }
@@ -607,12 +607,12 @@ fun MSMenuItem(text: String, onClick: () -> Unit, danger: Boolean = false, trail
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
     Row(
-        Modifier.fillMaxWidth().height(32.dp).clip(RoundedCornerShape(4.dp))
+        Modifier.fillMaxWidth().height(ControlHeight).clip(MSShape.sm)
             .background(if (hovered) c.surfaceSelected else Color.Transparent)
             .hoverable(source).pointerHoverIcon(PointerIcon.Hand).clickable(source, null, onClick = onClick)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = MSSpace.md),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
     ) {
         Txt(text, MSType.body, if (hovered) c.textOnAccent else if (danger) c.danger else c.text, Modifier.weight(1f), 1)
         if (trailing != null) Txt(trailing, MSType.caption, if (hovered) c.textOnAccent else c.textSecondary, maxLines = 1)
@@ -628,10 +628,10 @@ fun MSSelect(value: String, options: List<String>, onSelect: (Int) -> Unit, modi
     val density = LocalDensity.current
     Box(modifier.onSizeChanged { fieldWidth = with(density) { it.width.toDp() } }) {
         Row(
-            Modifier.fillMaxWidth().height(32.dp)
-                .interactive({ open = true }, RoundedCornerShape(6.dp), if (invalid) c.dangerTint else if (enabled) c.surface else c.surfaceWindow, enabled = enabled)
-                .border(1.dp, if (invalid) c.danger else if (enabled) c.lineStrong else c.line, RoundedCornerShape(6.dp))
-                .padding(horizontal = 10.dp),
+            Modifier.fillMaxWidth().height(ControlHeight)
+                .interactive({ open = true }, MSShape.md, if (invalid) c.dangerTint else if (enabled) c.surface else c.surfaceWindow, enabled = enabled)
+                .border(MSStroke.thin, if (invalid) c.danger else if (enabled) c.lineStrong else c.line, MSShape.md)
+                .padding(horizontal = MSSpace.ml),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Txt(value, MSType.body, if (enabled) c.text else c.textDisabled, Modifier.weight(1f), 1)
@@ -655,10 +655,10 @@ fun MSModal(width: Dp, modifier: Modifier = Modifier, content: @Composable Colum
     ) {
         Column(
             modifier.width(minOf(width, maxWidth - 48.dp)).heightIn(max = maxHeight - 80.dp)
-                .shadow(24.dp, RoundedCornerShape(12.dp))
-                .background(c.surface, RoundedCornerShape(12.dp))
-                .border(1.dp, c.line, RoundedCornerShape(12.dp))
-                .clip(RoundedCornerShape(12.dp)),
+                .shadow(24.dp, MSShape.xl)
+                .background(c.surface, MSShape.xl)
+                .border(MSStroke.thin, c.line, MSShape.xl)
+                .clip(MSShape.xl),
             content = content,
         )
     }
@@ -680,9 +680,9 @@ fun MSDialog(
 ) {
     val c = LocalPalette.current
     MSModal(width, modifier) {
-        Row(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.padding(start = MSSpace.xxxl, end = MSSpace.xxxl, top = MSSpace.xxxl, bottom = MSSpace.md), horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
             if (warning) Ic(Lucide.triangleAlert, c.warningStrong, Modifier.padding(top = 5.dp), 18.dp)
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
                 Txt(title, MSType.title2)
                 if (subtitle != null) Txt(subtitle, MSType.body, c.textSecondary)
             }
@@ -690,15 +690,15 @@ fun MSDialog(
         if (content != null) {
             Column(
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
-                    .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(start = MSSpace.xxxl, end = MSSpace.xxxl, top = MSSpace.md, bottom = MSSpace.xl),
+                verticalArrangement = Arrangement.spacedBy(MSSpace.lg),
                 content = content,
             )
-        } else Spacer(Modifier.height(8.dp))
+        } else Spacer(Modifier.height(MSSpace.md))
         MSDivider()
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.xl),
+            horizontalArrangement = Arrangement.spacedBy(MSSpace.md, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
             content = footer,
         )
@@ -709,10 +709,10 @@ fun MSDialog(
 fun MSToast(text: String) {
     val c = LocalPalette.current
     Row(
-        Modifier.heightIn(min = 44.dp).shadow(12.dp, RoundedCornerShape(12.dp))
-            .background(c.text, RoundedCornerShape(12.dp)).padding(start = 16.dp, end = 16.dp),
+        Modifier.heightIn(min = 44.dp).shadow(12.dp, MSShape.xl)
+            .background(c.text, MSShape.xl).padding(start = MSSpace.xl, end = MSSpace.xl),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(MSSpace.lg),
     ) {
         Ic(Lucide.check, c.accentOnDark)
         Txt(text, MSType.body.copy(lineHeight = 20.sp), c.surface)
