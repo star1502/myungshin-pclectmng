@@ -365,6 +365,10 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     fun requiredProgramIds(usageId: RoomUsageId): Set<ProgramId> =
         query("SELECT program_id FROM room_usage_program WHERE usage_id = ?", usageId) { ProgramId(it.getLong(1)) }.toSet()
 
+    fun deleteUsage(id: RoomUsageId) {
+        check(execute("DELETE FROM room_usage WHERE id = ?", id) == 1) { "삭제할 신청이 없습니다." }
+    }
+
     /** 장소사용 전체를 취소한다 (행은 남기고 is_canceled = 1). */
     fun cancelUsage(usageId: RoomUsageId) {
         check(execute("UPDATE room_usage SET is_canceled = 1 WHERE id = ?", usageId) == 1) { "장소사용이 없습니다: $usageId" }

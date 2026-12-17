@@ -26,6 +26,10 @@ import com.example.pclectmng.occupy.db.entity.ClassroomId
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.ui.AppState
+import com.example.pclectmng.occupy.db.entity.UsageType
+import com.example.pclectmng.occupy.DTO.SuppressDuplicateOccupancyDTO
+import com.example.pclectmng.occupy.ui.common.MSInput
+import com.example.pclectmng.occupy.ui.common.MSField
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.Sheet
 import com.example.pclectmng.occupy.ui.View
@@ -79,7 +83,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
         // 종류+횟수+닫기버튼
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MSTag(kind)
-            if (u.isCanceled) MSBadge("취소됨", Badge.Danger)
+            if (u.isCanceled) MSBadge(if (u.usageType == UsageType.REGULAR_CLASS) "폐강" else "취소됨", Badge.Danger)
             peekTarget.repeatLabel?.let { Txt(it, MSType.caption, c.textSecondary) }
             Spacer(Modifier.weight(1f))
             MSButton(null, { appState.peekWhat = null }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.x, tooltip = "닫기 (Esc)")

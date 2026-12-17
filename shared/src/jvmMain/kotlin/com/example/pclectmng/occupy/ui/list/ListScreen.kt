@@ -118,7 +118,8 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     }
     val visibleIds = rows.map { it.usage.id }.toSet()
     val outside = checked - visibleIds
-    val cancelable = all.filter { it.usage.id in checked && !it.usage.isCanceled }
+    val selectedRows = all.filter { it.usage.id in checked }
+    val cancelable = selectedRows.filterNot { it.usage.isCanceled }
     val confirmable = cancelable.filter { it.usage.isPending }
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
@@ -144,7 +145,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
             }
             Spacer(Modifier.width(6.dp))
             MSChip("중복 있는 것만", onlyConflicts, { onlyConflicts = !onlyConflicts })
-            MSChip("취소된 사용 포함", withCanceled, { withCanceled = !withCanceled })
+            MSChip(if (classes) "폐강 포함" else "취소된 사용 포함", withCanceled, { withCanceled = !withCanceled })
             Spacer(Modifier.weight(1f))
             MSButton("필터 지우기", { query = ""; kinds = emptySet(); onlyConflicts = false; withCanceled = false }, kind = Btn.Plain, size = BtnSize.Sm)
         }
@@ -160,7 +161,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
                 Txt("${checked.size}건 선택", MSType.bodyStrong.copy(fontWeight = FontWeight.Bold).tnum())
                 val notes = listOfNotNull(
                     outside.size.takeIf { it > 0 }?.let { "필터 밖 ${it}건 포함" },
-                    (checked.size - cancelable.size).takeIf { it > 0 }?.let { "${it}건은 이미 취소됐어요" },
+                    (checked.size - cancelable.size).takeIf { it > 0 }?.let { if (classes) "폐강 ${it}건" else "취소 ${it}건" },
                 )
                 if (notes.isNotEmpty()) Txt(notes.joinToString(" · "), MSType.table, c.textSecondary)
                 MSButton("선택 해제", { checked = emptySet() }, kind = Btn.Plain, size = BtnSize.Sm)
@@ -173,11 +174,11 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
                     )
                 }
                 MSButton(
-                    "사용 취소 (${cancelable.size}건)",
-                    { appState.sheet = Sheet.BulkCancel(cancelable.map { it.usage.id }) },
+                    "선택한 신청 처리 (${selectedRows.size}건)",
+                    { appState.sheet = Sheet.BulkCancel(selectedRows.map { it.usage.id }) },
                     kind = Btn.DangerWeak,
                     size = BtnSize.Sm,
-                    enabled = cancelable.isNotEmpty(),
+                    enabled = selectedRows.isNotEmpty(),
                 )
             }
         }
@@ -230,7 +231,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
                     Box(Modifier.width(96.dp).padding(start = 12.dp)) {
                         val n = conflictPairs[u.id] ?: 0
                         when {
-                            u.isCanceled -> MSBadge("취소됨", Badge.Danger)
+                            u.isCanceled -> MSBadge(if (classes) "폐강" else "취소됨", Badge.Danger)
                             n > 0 -> MSBadge("중복 $n", Badge.Warning)
                             u.isPending && u.endDate < today() -> MSBadge("확정 안 됨", Badge.Neutral)
                         }

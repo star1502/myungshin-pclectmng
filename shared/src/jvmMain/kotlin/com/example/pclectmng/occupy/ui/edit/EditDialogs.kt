@@ -52,6 +52,7 @@ import com.example.pclectmng.occupy.db.entity.ClassroomId
 import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.service.SaveResult
 import com.example.pclectmng.occupy.ui.onForeignKey
+import com.example.pclectmng.occupy.db.entity.UsageType
 import kotlinx.datetime.LocalTime
 
 /**
@@ -258,27 +259,23 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
     }
 }
 
-/** 여러 건을 한 번에 취소 — 되돌릴 수 없는 일괄 작업이라 확인을 받는다. */
 @Composable
 fun BulkCancelDialog(appState: AppState, usageIds: List<RoomUsageId>) {
-    val c = LocalPalette.current
     val usages = remember(usageIds) { usageIds.mapNotNull { appState.db.findUsage(it) } }
-    MSDialog(
-        title = "선택한 사용 ${usages.size}건 취소",
-        subtitle = "앞으로 남은 날짜가 시간표에서 빠짐. 지난 날짜의 기록은 그대로 남음.",
-        footer = {
-            Spacer(Modifier.weight(1f))
-            MSButton("닫기", { appState.sheet = null })
-            MSButton("${usages.size}건 사용 취소", {
-                appState.write("사용 ${usages.size}건이 취소됨") { usages.forEach { cancelUsage(it.id) } }?.let { appState.sheet = null }
-            }, kind = Btn.Danger)
-        },
-    ) {
-        MSPanel(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                usages.take(4).forEach { Txt(it.usageName, MSType.table, maxLines = 1) }
-                if (usages.size > 4) Txt("외 ${usages.size - 4}건", MSType.table, c.textSecondary)
-            }
-        }
+    val onlyDelete = usages.any { it.usageType == UsageType.BLOCK || it.isCanceled }
+    var delete by remember { mutableStateOf(onlyDelete) }
+    val status = if (usages.all { it.usageType == UsageType.REGULAR_CLASS }) "폐강" else "사용 취소"
+    MSDialog("선택한 신청 ${usages.size}건 처리", footer = {
+        Spacer(Modifier.weight(1f))
+        MSButton("닫기", { appState.sheet = null })
+        MSButton(if (delete) "영구 삭제 확인" else "$status 확인", {
+            appState.write("신청 ${usages.size}건 처리 완료") {
+                usages.forEach { if (delete) deleteUsage(it.id) else cancelUsage(it.id) }
+            }?.let { appState.sheet = null; appState.peekWhat = null }
+        }, kind = Btn.Danger)
+    }) {
+        if (!onlyDelete) MSOption(!delete, status, "신청은 목록에 남고 모든 날짜의 시간표에서 제외됩니다.", { delete = false })
+        MSOption(delete, "신청 전체 영구 삭제", "선택한 신청과 모든 일정이 삭제됩니다. 복구할 수 없습니다.", { delete = true })
+        usages.forEach { Txt(it.usageName, MSType.table) }
     }
 }
