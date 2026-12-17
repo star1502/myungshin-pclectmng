@@ -130,15 +130,15 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
             }
         }
         if (!single) {
-            MSOption(scope == 0, "이 날짜만", date.label(), { scope = 0 })
+            MSOption(scope == 0, "${date.label()} 하루만 수정", "다른 날짜의 일정은 유지됩니다.", { scope = 0 })
             if (scope == 0) MSField("변경 사유", optional = true) { MSInput(note, { note = it }, Modifier.fillMaxWidth()) }
-            MSOption(scope == 1, "지정일부터 이후 모두", "선택한 반복 일정의 모든 요일에 적용", { scope = 1 })
+            MSOption(scope == 1, "지정한 날부터 수정", "시작일을 포함해 이 반복 일정의 모든 요일이 바뀝니다.", { scope = 1 })
             if (scope == 1) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Txt("적용 시작일", MSType.tableStrong)
                 DateField(effective, { effective = it })
-                if (from != null) Txt("총 ${dates.count { it >= from }}회", MSType.table, c.textSecondary)
+                if (from != null) Txt("총 ${dates.count { day -> day >= from && occ.deltas.none { it.type == ExceptionType.CANCEL && day in it.startDate..it.endDate } }}회", MSType.table, c.textSecondary)
             }
-            MSOption(scope == 2, "반복 일정 전체", "${dates.first().short()}부터 ${dates.last().short()}까지", { scope = 2 })
+            MSOption(scope == 2, "반복 일정 전체 수정", "${dates.first().short()}부터 ${dates.last().short()}까지 · 지난 일정 포함", { scope = 2 })
             if (scope == 2 && occ.deltas.any { it.type == ExceptionType.MODIFY }) {
                 com.example.pclectmng.occupy.ui.common.MSCheckbox(align, { align = !align }, "일시 변경된 일정도 새 값으로 통일")
             }
