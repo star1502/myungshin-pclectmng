@@ -169,17 +169,23 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                 MSButton("확정", { appState.write("‘${u.usageName}’ 사용이 확정됨") { confirmUsage(u.id) } }, Modifier.weight(1f), kind = Btn.Primary)
             }
             if (canEditSchedule) {
-                MSButton("일정 수정", { appState.sheet = Sheet.Edit(t) }, Modifier.weight(1f))
-            } else {
-                MSButton("정보 수정", { appState.sheet = Sheet.EditInfo(u.id) }, Modifier.weight(1f))
-            }
-            if (!u.isCanceled) Box {
-                MSButton(null, { more = true }, icon = Lucide.ellipsis, tooltip = "더 보기")
-                MSMenu(more, { more = false }, Alignment.BottomEnd, offsetY = (-36).dp) {
-                    if (canEditSchedule) MSMenuItem("정보 수정…", { more = false; appState.sheet = Sheet.EditInfo(u.id) })
-                    if (t.date != null) MSMenuItem("이 날짜 취소…", { more = false; appState.sheet = Sheet.Cancel(t) })
-                    MSMenuItem("사용 취소…", { more = false; appState.sheet = Sheet.Cancel(PeekTarget(u.id)) }, danger = true)
+                MSButton("수정", { appState.sheet = Sheet.Edit(t) }, Modifier.weight(1f))
+                MSButton("삭제", { appState.sheet = Sheet.Cancel(t) }, Modifier.weight(1f), kind = Btn.DangerWeak)
+                Box {
+                    MSButton(null, { more = true }, icon = Lucide.ellipsis, tooltip = "신청 전체 관리")
+                    MSMenu(more, { more = false }, Alignment.BottomEnd, offsetY = (-36).dp) {
+                        MSMenuItem("신청 전체 수정", { more = false; appState.sheet = Sheet.EditInfo(u.id) })
+                        MSMenuItem("신청 전체 처리", { more = false; appState.sheet = Sheet.Cancel(PeekTarget(u.id)) }, danger = true)
+                    }
                 }
+            } else {
+                if (!u.isCanceled) MSButton("신청 수정", { appState.sheet = Sheet.EditInfo(u.id) }, Modifier.weight(1f))
+                val label = when {
+                    u.isCanceled || u.usageType == UsageType.BLOCK -> "영구 삭제"
+                    u.usageType == UsageType.REGULAR_CLASS -> "폐강·삭제"
+                    else -> "취소·삭제"
+                }
+                MSButton(label, { appState.sheet = Sheet.Cancel(PeekTarget(u.id)) }, Modifier.weight(1f), kind = Btn.DangerWeak)
             }
         }
     }
