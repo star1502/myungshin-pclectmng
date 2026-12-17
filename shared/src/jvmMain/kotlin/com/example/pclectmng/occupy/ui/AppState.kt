@@ -36,6 +36,7 @@ import java.util.prefs.Preferences
 enum class View(val title: String) {
     Overview("전체 현황"),
     List("사용 목록"),
+    Classes("수업 목록"),
     Conflicts("중복"),
     Week("주간 강의실 시간표"),
     Rooms("강의실"),

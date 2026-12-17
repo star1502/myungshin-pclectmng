@@ -2,6 +2,7 @@ package com.example.pclectmng.occupy.ui.list
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +35,8 @@ import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.ui.AppState
+import com.example.pclectmng.occupy.ui.View
+import com.example.pclectmng.occupy.db.entity.UsageType
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.Sheet
 import com.example.pclectmng.occupy.ui.common.Badge
@@ -75,15 +78,16 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     val semesters = remember(appState.revision) { appState.db.semesters() }
     // 학기는 사이드바의 학기 선택과 같은 값을 쓴다 (학기를 바꾸면 모든 화면이 그 학기 기준)
     val semesterId = appState.semesterId
-    var query by remember { mutableStateOf("") }
-    var kinds by remember { mutableStateOf(setOf<Kind>()) }
-    var onlyConflicts by remember { mutableStateOf(false) }
-    var withCanceled by remember { mutableStateOf(false) }
-    var checked by remember { mutableStateOf(setOf<RoomUsageId>()) }
+    val classes = appState.view == View.Classes
+    var query by remember(classes, semesterId) { mutableStateOf("") }
+    var kinds by remember(classes, semesterId) { mutableStateOf(setOf<Kind>()) }
+    var onlyConflicts by remember(classes, semesterId) { mutableStateOf(false) }
+    var withCanceled by remember(classes, semesterId) { mutableStateOf(false) }
+    var checked by remember(classes, semesterId) { mutableStateOf(setOf<RoomUsageId>()) }
 
-    val all = remember(appState.revision, semesterId) {
+    val all = remember(appState.revision, semesterId, classes) {
         val id = semesterId ?: return@remember emptyList()
-        appState.db.usagesOf(id, includeCanceled = true).map { u ->
+        appState.db.usagesOf(id, includeCanceled = true).filter { (it.usageType == UsageType.REGULAR_CLASS) == classes }.map { u ->
             UsageRow(u, u.roomOccupancies, u.roomOccupancies.sumOf { it.occurrenceDates().count() })
         }
     }
@@ -106,15 +110,15 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     Column(Modifier.fillMaxSize().background(c.surface)) {
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
-                Txt("사용 목록", MSType.title1)
+                Txt(appState.view.title, MSType.title1)
                 Txt("${all.size}건 중 ${rows.size}건 표시 중", MSType.caption, c.textSecondary)
             }
             MSSelect(semesters.firstOrNull { it.id == semesterId }?.let { semesterTitle(it.name) } ?: "학기 없음", semesters.map { semesterTitle(it.name) }, { appState.selectSemester(semesters[it]); checked = emptySet() }, Modifier.width(220.dp))
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MSInput(query, { query = it }, Modifier.width(260.dp), placeholder = "목록에서 찾기", leading = Lucide.search)
             Spacer(Modifier.width(6.dp))
-            listOf(Kind.Regular, Kind.Exam, Kind.NonRegular, Kind.External, Kind.Reserved, Kind.Block).forEach { k ->
+            (if (classes) listOf(Kind.Regular, Kind.Reserved) else listOf(Kind.Exam, Kind.NonRegular, Kind.External, Kind.Reserved, Kind.Block)).forEach { k ->
                 MSChip(k.tag, k in kinds, { kinds = if (k in kinds) kinds - k else kinds + k })
             }
             Spacer(Modifier.width(6.dp))

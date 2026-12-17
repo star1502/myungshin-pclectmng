@@ -98,7 +98,7 @@ import java.nio.file.Path
 @Composable
 fun App(state: AppState?, onOpen: (Path) -> Unit, openError: String? = null) {
     CompositionLocalProvider(LocalPalette provides ScreenPalette) {
-        if (state == null) StartScreen(onOpen, openError) else MainWindow(state, onOpen)
+        if (state == null) StartScreen(onOpen, openError) else androidx.compose.runtime.key(state) { MainWindow(state, onOpen) }
     }
 }
 
@@ -169,7 +169,7 @@ private fun Body(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<
     when (appState.view) {
         View.Week -> WeekScreen(appState, rooms, compact)
         View.Overview -> OverviewScreen(appState, rooms)
-        View.List -> ListScreen(appState, rooms, conflicts)
+        View.List, View.Classes -> ListScreen(appState, rooms, conflicts)
         View.Conflicts -> ConflictsScreen(appState, rooms, conflicts)
         View.Rooms -> RoomsScreen(appState)
         View.Programs -> ProgramsScreen(appState, rooms)
@@ -247,6 +247,7 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
             Column(Modifier.weight(1f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 NavSection("보기")
                 NavItem("전체 현황", Lucide.table, appState.view == View.Overview, { appState.go(View.Overview) })
+                NavItem("수업 목록", Lucide.calendarRange, appState.view == View.Classes, { appState.go(View.Classes) })
                 NavItem("사용 목록", Lucide.list, appState.view == View.List, { appState.go(View.List) })
                 NavItem("중복", Lucide.triangleAlert, appState.view == View.Conflicts, { appState.go(View.Conflicts) }, trailing = {
                     if (pairs > 0) MSBadge("$pairs", Badge.Warning, count = true)
