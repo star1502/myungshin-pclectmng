@@ -90,6 +90,8 @@ class AppState(val db: OccupyService, val file: Path) {
     var sheet by mutableStateOf<Sheet?>(null)
     var sidebarCollapsed by mutableStateOf(false)
     var sidebarOverlay by mutableStateOf(false)
+    var returnToOverview by mutableStateOf<LocalDate?>(null)
+    var monthlyList by mutableStateOf(false)
     var conflictPair by mutableStateOf<Pair<RoomOccupancyId, RoomOccupancyId>?>(null)
     var toast by mutableStateOf<String?>(null)
     var error by mutableStateOf<String?>(null)
@@ -143,6 +145,8 @@ class AppState(val db: OccupyService, val file: Path) {
     }
 
     fun go(to: View, room: ClassroomId? = roomId) {
+        returnToOverview = if (view == View.Overview && to == View.Week) day else null
+        if (returnToOverview != null) monthView = false
         view = to
         roomId = room
         peekWhat = null
