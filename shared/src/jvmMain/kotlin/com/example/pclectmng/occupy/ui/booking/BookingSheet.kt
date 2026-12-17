@@ -284,7 +284,6 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     SectionTitle("일정")
                     MSSegmented(listOf("매주 반복", "날짜 지정"), mode, { mode = it })
-                    if (mode == 1) Txt("날짜를 하나씩 선택하세요", MSType.caption, c.textSecondary)
                 }
                 if (mode == 0) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
