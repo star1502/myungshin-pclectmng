@@ -78,6 +78,11 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import org.jetbrains.skia.EncodedImageFormat
+import org.apache.pdfbox.pdmodel.PDDocument
+import org.apache.pdfbox.pdmodel.PDPage
+import org.apache.pdfbox.pdmodel.PDPageContentStream
+import org.apache.pdfbox.pdmodel.common.PDRectangle
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -111,13 +116,13 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     val valid = start != null && end != null && start <= end
     val ignored = remember(appState.revision) { appState.db.overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet() }
     val bookings = remember(appState.revision, start, end) {
-        if (valid) appState.db.effectiveOccupanciesBetween(start!!, end!!).groupBy { it.classroomId } else emptyMap()
+        if (valid) appState.db.effectiveOccupanciesBetween(start, end).groupBy { it.classroomId } else emptyMap()
     }
     val selected = rooms.filter { it.id in chosen }
     val empty = selected.filter { bookings[it.id].isNullOrEmpty() }
     val pages = remember(start, end, chosen, rooms) {
         if (valid) {
-            val periods = printPeriods(start!!, end!!)
+            val periods = printPeriods(start, end)
             selected.flatMap { room -> periods.map { PrintPage(room, it) } }
         } else emptyList()
     }
@@ -154,11 +159,11 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionTitle("기간")
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DateField(from, { from = it })
                         Txt("–", MSType.table)
                         DateField(to, { to = it })
-                        MSButton("이번 주", {
+                        MSButton("선택 주", {
                             from = monday.input()
                             to = monday.plus(6, DateTimeUnit.DAY).input()
                         }, size = BtnSize.Sm)
@@ -174,7 +179,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
             }
             // 우측 시간표 이미지로 내보내기 미리보기 영역
             Column(
-                Modifier.width(460.dp).fillMaxHeight().background(c.surfaceWindow)
+                Modifier.width(460.dp).fillMaxHeight().verticalScroll(rememberScrollState()).background(c.surfaceWindow)
                     .drawBehind { drawLine(c.line, Offset(0f, 0f), Offset(0f, size.height), 1f) }.padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -199,16 +204,30 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
         }
         MSDivider()
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Txt("${pages.size}장 · $layout · PNG", MSType.table, c.textSecondary)
+            Txt("${pages.size}장 · $layout", MSType.table, c.textSecondary)
             Spacer(Modifier.weight(1f))
             MSButton("닫기", { appState.sheet = null })
+            MSButton("PDF 저장…", {
+                val target = chooseExport("시간표_$start", "pdf") ?: return@MSButton
+                runCatching {
+                    saveFile(target) { path ->
+                        savePdf(path, pages.size, portrait) { i -> renderPng(portrait) { sheet(pages[i]) } }
+                    }
+                }.onSuccess {
+                    appState.toast = "PDF ${pages.size}장 저장 완료"
+                    appState.sheet = null
+                }.onFailure { appState.error = "PDF 저장 실패 (${it.message})" }
+            }, enabled = pages.isNotEmpty())
             MSButton("PNG 저장…", {
                 val target = chooseExport("시간표_$start", "png") ?: return@MSButton
                 runCatching {
-                    pages.forEachIndexed { i, item ->
-                        val path = if (i == 0) target else target.resolveSibling(
+                    val paths = pages.mapIndexed { i, item ->
+                        if (i == 0) target else target.resolveSibling(
                             target.fileName.toString().dropLast(4) + "_${i + 1}_${item.range.start}.png")
-                        saveFile(path, replace = i == 0) { Files.write(it, renderPng(portrait) { sheet(item) }) }
+                    }
+                    require(paths.drop(1).none { Files.exists(it) }) { "같은 이름의 PNG가 있습니다. 다른 파일 이름을 선택하세요." }
+                    pages.forEachIndexed { i, item ->
+                        saveFile(paths[i], replace = i == 0) { Files.write(it, renderPng(portrait) { sheet(item) }) }
                     }
                 }.onSuccess {
                     appState.toast = "시간표 ${pages.size}장 저장 완료"
@@ -288,5 +307,21 @@ internal fun saveFile(target: Path, replace: Boolean = true, write: (Path) -> Un
         else Files.move(temp, target)
     } finally {
         Files.deleteIfExists(temp)
+    }
+}
+
+/** 미리보기와 같은 글꼴과 배치를 유지하도록 한 장씩 렌더링한다. */
+internal fun savePdf(path: Path, count: Int, portrait: Boolean, render: (Int) -> ByteArray) {
+    require(count > 0)
+    PDDocument().use { document ->
+        val a4 = PDRectangle.A4
+        val size = if (portrait) a4 else PDRectangle(a4.height, a4.width)
+        repeat(count) { i ->
+            val page = PDPage(size)
+            document.addPage(page)
+            val image = PDImageXObject.createFromByteArray(document, render(i), "page-$i")
+            PDPageContentStream(document, page).use { it.drawImage(image, 0f, 0f, size.width, size.height) }
+        }
+        document.save(path.toFile())
     }
 }

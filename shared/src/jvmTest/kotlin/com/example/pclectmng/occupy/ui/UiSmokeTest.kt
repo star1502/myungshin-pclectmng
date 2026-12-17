@@ -30,6 +30,9 @@ import com.example.pclectmng.occupy.ui.common.NavUnit
 import com.example.pclectmng.occupy.ui.common.PrintPalette
 import com.example.pclectmng.occupy.ui.common.ScreenPalette
 import com.example.pclectmng.occupy.ui.export.PrintSheet
+import com.example.pclectmng.occupy.ui.export.printPeriods
+import com.example.pclectmng.occupy.ui.export.savePdf
+import org.apache.pdfbox.Loader
 import com.example.pclectmng.occupy.ui.export.renderPng
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -97,6 +100,36 @@ class UiSmokeTest {
         assertEquals(state.day..state.day, state.viewRange)
         state.go(View.Week, room301.id)
         assertEquals(state.day, state.returnToOverview)
+    }
+
+    @Test
+    fun pdfIncludesSundayAndFinalPartialPageInBothOrientations() {
+        val periods = printPeriods(d("2026-12-15"), d("2026-12-22"))
+        assertEquals(listOf(d("2026-12-15")..d("2026-12-21"), d("2026-12-22")..d("2026-12-22")), periods)
+        for (portrait in listOf(true, false)) {
+            val target = Files.createTempFile("print-test", ".pdf")
+            try {
+                savePdf(target, periods.size, portrait) { i ->
+                    val range = periods[i]
+                    val room = room301
+                    val list = state.db.effectiveOccupancies(room.id, range.start, range.endInclusive)
+                    renderPng(portrait) {
+                        PrintSheet(room, range.start, list, emptySet(), "", "", PrintPalette, range.endInclusive, portrait)
+                    }.also { bytes ->
+                        if (i == 0 && portrait) out?.let { Files.write(it.resolve("24-portrait.png"), bytes) }
+                    }
+                }
+                Loader.loadPDF(target.toFile()).use { doc ->
+                    assertEquals(2, doc.numberOfPages)
+                    doc.pages.forEach { page ->
+                        assertEquals(portrait, page.mediaBox.height > page.mediaBox.width)
+                        assertTrue(page.resources.xObjectNames.any())
+                    }
+                }
+            } finally {
+                Files.deleteIfExists(target)
+            }
+        }
     }
 
     @Test
