@@ -188,7 +188,8 @@ private fun PairCard(on: Boolean, room: String, count: String?, a: String, b: St
 @Composable
 private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, a: RoomOccupancyDTO, b: RoomOccupancyDTO, ua: RoomUsageDTO, ub: RoomUsageDTO) {
     val c = LocalPalette.current
-    val first = p.dates.first()
+    var index by remember(p.ids, p.dates) { mutableStateOf(0) }
+    val first = p.dates[index]
     val date = first.date
     var reason by remember(p.ids) { mutableStateOf("") }
     val room = rooms.firstOrNull { it.id == first.classroomId }
@@ -203,7 +204,13 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Txt("${room?.name.orEmpty()} · ${date.label()}", MSType.caption, c.textSecondary)
             Txt("${quoted(ua.usageName, "과", "와")} ${quoted(ub.usageName, "이", "가")} 겹침", MSType.title2)
-            Txt("두 일정이 ${p.dates.size}회 겹침: ${p.dates.take(5).joinToString(", ") { it.date.short() }}" + if (p.dates.size > 5) " 외 ${p.dates.size - 5}회" else "", MSType.body, c.textSecondary)
+            Txt("겹치는 날짜 및 시간 · ${p.dates.size}회", MSType.tableStrong)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                p.dates.forEachIndexed { i, item ->
+                    val overlap = timeRange(maxOf(item.startTime1, item.startTime2), minOf(item.endTime1, item.endTime2))
+                    MSChip("${item.date.short()} $overlap · ${rooms.find { it.id == item.classroomId }?.name}", index == i, { index = i })
+                }
+            }
         }
         Timeline(first, ua, ub, overlapMinutes)
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
