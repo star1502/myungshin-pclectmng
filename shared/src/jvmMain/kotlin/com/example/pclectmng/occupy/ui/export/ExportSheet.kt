@@ -42,6 +42,7 @@ import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.BtnSize
 import com.example.pclectmng.occupy.ui.common.MSBannerText
 import com.example.pclectmng.occupy.ui.common.MSButton
+import com.example.pclectmng.occupy.ui.common.MSSegmented
 import com.example.pclectmng.occupy.ui.common.MSCheckbox
 import com.example.pclectmng.occupy.ui.common.DateField
 import com.example.pclectmng.occupy.ui.common.parseDate
@@ -102,6 +103,8 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     val monday = appState.day.mondayOfWeek()
     var from by remember { mutableStateOf(monday.input()) }
     var to by remember { mutableStateOf(monday.plus(6, DateTimeUnit.DAY).input()) }
+    var portrait by remember { mutableStateOf(false) }
+    val layout = if (portrait) "A4 세로" else "A4 가로"
     var mono by remember { mutableStateOf(true) }
     val start = parseDate(from)
     val end = parseDate(to)
@@ -124,7 +127,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     fun sheet(item: PrintPage) {
         val list = bookings[item.room.id].orEmpty().filter { it.date in item.range }
         PrintSheet(item.room, item.range.start, list, ignored, "", "", if (mono) PrintPalette else ScreenPalette,
-            last = item.range.endInclusive)
+            last = item.range.endInclusive, portrait = portrait)
     }
 
     MSModal(1040.dp) {
@@ -164,7 +167,8 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                     else Txt("시작일부터 7일씩 나누어 강의실별로 출력합니다.", MSType.caption, c.textSecondary)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionTitle("형식", "PNG 그림 · A4 가로")
+                    SectionTitle("용지 방향")
+                    MSSegmented(listOf("A4 가로", "A4 세로"), if (portrait) 1 else 0, { portrait = it == 1 })
                     MSCheckbox(mono, { mono = !mono }, "흑백 프린터용 색으로 변경")
                 }
             }
@@ -177,12 +181,12 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
             ) {
                 Row(Modifier.fillMaxWidth()) {
                     Txt("미리보기 · ${if (pages.isEmpty()) 0 else page + 1} / ${pages.size}", MSType.caption, c.textSecondary, Modifier.weight(1f))
-                    Txt("A4 가로", MSType.caption, c.textSecondary)
+                    Txt(layout, MSType.caption, c.textSecondary)
                 }
                 // 저장할 그림과 같은 방법으로 그려서 보여 준다
                 val room = pages.getOrNull(page)
-                val preview = remember(room, mono, bookings, ignored) { room?.let { r -> renderSheet(1f) { sheet(r) }.use { it.toComposeImageBitmap() } } }
-                Box(Modifier.size(420.dp, (420f * PageH / PageW).dp).background(Color.White).border(1.dp, c.line)) {
+                val preview = remember(room, mono, portrait, bookings, ignored) { room?.let { r -> renderSheet(1f, portrait) { sheet(r) }.use { it.toComposeImageBitmap() } } }
+                Box(Modifier.size(if (portrait) 294.dp else 420.dp, if (portrait) 416.dp else 297.dp).background(Color.White).border(1.dp, c.line)) {
                     if (preview != null) Image(preview, "주간표 미리보기", Modifier.fillMaxSize())
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -195,7 +199,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
         }
         MSDivider()
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Txt("${pages.size}장 · A4 가로 · PNG", MSType.table, c.textSecondary)
+            Txt("${pages.size}장 · $layout · PNG", MSType.table, c.textSecondary)
             Spacer(Modifier.weight(1f))
             MSButton("닫기", { appState.sheet = null })
             MSButton("PNG 저장…", {
@@ -204,7 +208,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                     pages.forEachIndexed { i, item ->
                         val path = if (i == 0) target else target.resolveSibling(
                             target.fileName.toString().dropLast(4) + "_${i + 1}_${item.range.start}.png")
-                        saveFile(path, replace = i == 0) { Files.write(it, renderPng { sheet(item) }) }
+                        saveFile(path, replace = i == 0) { Files.write(it, renderPng(portrait) { sheet(item) }) }
                     }
                 }.onSuccess {
                     appState.toast = "시간표 ${pages.size}장 저장 완료"
@@ -215,15 +219,15 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     }
 }
 
-/** 인쇄용 주간표 한 장 (A4 가로, 여백 10mm). [palette] 가 PrintPalette 면 흑백. */
+/** 인쇄용 시간표 한 장 (A4, 여백 10mm). [palette] 가 PrintPalette 면 흑백. */
 @Composable
-fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupancyDTO>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>, term: String, footnote: String, palette: MSPalette, last: LocalDate = monday.plus(6, DateTimeUnit.DAY)) {
+fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupancyDTO>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>, term: String, footnote: String, palette: MSPalette, last: LocalDate = monday.plus(6, DateTimeUnit.DAY), portrait: Boolean = false) {
     CompositionLocalProvider(LocalPalette provides palette) {
         val c = palette
         val days = (0..monday.daysUntil(last)).map { monday.plus(it, DateTimeUnit.DAY) }
         val hours = hourRange(list)
-        val hourHeight = (560f / (hours.last - hours.first)).dp
-        Column(Modifier.size(PageW.dp, PageH.dp).background(Color.White).padding(38.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val hourHeight = ((if (portrait) 880f else 560f) / (hours.last - hours.first)).dp
+        Column(Modifier.size(if (portrait) PageH.dp else PageW.dp, if (portrait) PageW.dp else PageH.dp).background(Color.White).padding(38.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
                     Txt("${room.name} · 사용현황", MSType.printTitle, c.text)
@@ -249,8 +253,8 @@ fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupa
 
 /** 한 장을 [scale] 배 해상도로 그린다. */
 @OptIn(ExperimentalComposeUiApi::class)
-fun renderSheet(scale: Float, content: @Composable () -> Unit): org.jetbrains.skia.Image {
-    val scene = ImageComposeScene((PageW * scale).toInt(), (PageH * scale).toInt(), Density(scale), content = content)
+fun renderSheet(scale: Float, portrait: Boolean = false, content: @Composable () -> Unit): org.jetbrains.skia.Image {
+    val scene = ImageComposeScene(((if (portrait) PageH else PageW) * scale).toInt(), ((if (portrait) PageW else PageH) * scale).toInt(), Density(scale), content = content)
     try {
         return scene.render()
     } finally {
@@ -259,8 +263,8 @@ fun renderSheet(scale: Float, content: @Composable () -> Unit): org.jetbrains.sk
 }
 
 /** 한 장을 PNG 로 (2배 해상도 ≈ 192dpi). */
-fun renderPng(content: @Composable () -> Unit): ByteArray =
-    renderSheet(2f, content).use { image ->
+fun renderPng(portrait: Boolean = false, content: @Composable () -> Unit): ByteArray =
+    renderSheet(2f, portrait, content).use { image ->
         image.encodeToData(EncodedImageFormat.PNG)?.use { it.bytes } ?: error("PNG 변환 실패")
     }
 
