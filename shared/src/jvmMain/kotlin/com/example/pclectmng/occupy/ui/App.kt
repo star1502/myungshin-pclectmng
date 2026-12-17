@@ -143,6 +143,13 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit) {
 
         // 여기가 앱 메인 화면 나오는곳
         when (val sheet = appState.sheet) {
+            is Sheet.Confirm -> MSDialog(sheet.title, sheet.detail, footer = {
+                MSButton("돌아가기", { appState.sheet = null })
+                MSButton("확인", {
+                    appState.sheet = null
+                    sheet.action()
+                }, kind = Btn.Primary)
+            })
             Sheet.NewBooking -> BookingSheet(appState, rooms)
             Sheet.Export -> ExportSheet(appState, rooms)
             is Sheet.Edit -> EditDialog(appState, sheet.target, rooms)

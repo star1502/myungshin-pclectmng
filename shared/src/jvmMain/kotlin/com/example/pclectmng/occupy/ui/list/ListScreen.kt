@@ -41,6 +41,7 @@ import com.example.pclectmng.occupy.ui.export.saveFile
 import com.example.pclectmng.occupy.ui.export.writeUsageWorkbook
 import com.example.pclectmng.occupy.ui.TimetableNav
 import com.example.pclectmng.occupy.ui.common.MSSegmented
+import com.example.pclectmng.occupy.ui.common.MSDialog
 import com.example.pclectmng.occupy.db.entity.ExceptionType
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.number
@@ -123,6 +124,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     val outside = checked - visibleIds
     val selectedRows = all.filter { it.usage.id in checked }
     val cancelable = selectedRows.filterNot { it.usage.isCanceled }
+    var confirming by remember(checked) { mutableStateOf(false) }
     val confirmable = cancelable.filter { it.usage.isPending }
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
@@ -182,7 +184,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
                 if (confirmable.isNotEmpty()) {
                     MSButton(
                         "확정 (${confirmable.size}건)",
-                        { appState.write("사용 ${confirmable.size}건이 확정됨") { confirmable.forEach { confirmUsage(it.usage.id) } } },
+                        { confirming = true },
                         size = BtnSize.Sm,
                     )
                 }
@@ -261,6 +263,14 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
             Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         )
     }
+    if (confirming) MSDialog("예약 ${confirmable.size}건을 확정하시겠습니까?", footer = {
+        MSButton("닫기", { confirming = false })
+        MSButton("확정 확인", {
+            appState.write("예약 ${confirmable.size}건 확정 완료") {
+                confirmable.forEach { confirmUsage(it.usage.id) }
+            }?.let { confirming = false }
+        }, kind = Btn.Primary)
+    }) { confirmable.forEach { Txt(it.usage.usageName, MSType.table) } }
 }
 
 /** 일정 칸: 규칙이 하나면 그 규칙, 같은 시간이면 요일을 묶고, 아니면 개수 */

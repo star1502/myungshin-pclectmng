@@ -50,6 +50,7 @@ data class PeekTarget(val usageId: RoomUsageId, val occupancyId: RoomOccupancyId
 
 /** 창 가운데에 뜨는 시트·대화상자. 한 번에 하나만 뜬다. */
 sealed interface Sheet {
+    data class Confirm(val title: String, val detail: String, val action: () -> Unit) : Sheet
     data object NewBooking : Sheet
     data object Export : Sheet
     data class Edit(val target: PeekTarget) : Sheet
@@ -129,7 +130,7 @@ class AppState(val db: OccupyService, val file: Path) {
         }
     }
 
-    /** 미니 달력에 파란 띠로 보여 줄 ‘지금 보고 있는 범위’: 주 보기는 월–토, 하루 보기·전체 현황은 그 날, 월 보기는 없음 */
+    /** 미니 달력에 파란 띠로 보여 줄 ‘지금 보고 있는 범위’: 주 보기는 월–일, 하루 보기·전체 현황은 그 날, 월 보기는 없음 */
     val viewRange: ClosedRange<LocalDate>?
         get() = when {
             (view == View.List || view == View.Classes) && monthlyList -> LocalDate(day.year, day.month, 1).let {
@@ -141,7 +142,7 @@ class AppState(val db: OccupyService, val file: Path) {
             else -> null
         }
 
-    /** 미니 달력에서 날짜를 골랐을 때: 시간표·전체 현황이면 그 날짜로, 다른 화면이면 그 주의 강의실 시간표로 */
+    /** 미니 달력에서 날짜를 골랐을 때: 목록에서는 월별 조회, 전체 현황에서는 해당 날짜, 그 외에는 시간표 */
     fun jumpTo(date: LocalDate) {
         day = date
         datePicker = false

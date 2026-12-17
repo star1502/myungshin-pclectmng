@@ -91,27 +91,25 @@ internal fun nextSemester(semesters: List<SemesterDTO>, today: LocalDate): Semes
 fun SemestersScreen(appState: AppState) {
     val c = LocalPalette.current
     val semesters = remember(appState.revision) { appState.db.semesters() }
+    var draft by remember { mutableStateOf<SemesterDTO?>(null) }
     var selected by remember { mutableStateOf(semesterOf(semesters, today())?.id ?: semesters.firstOrNull()?.id) }
     Column(Modifier.fillMaxSize().background(c.surface)) {
         SettingsHeader("학기", "${semesters.size}개 학기") {
             MSButton("학기 추가", {
-                val next = nextSemester(semesters, today())
-                appState.write("학기 추가", onError = onUnique("이미 존재하는 학기입니다.")) {
-                    insertSemester(next)
-                }?.let { selected = it.id }
+                draft = nextSemester(semesters, today())
             }, icon = Lucide.plus)
         }
         Row(Modifier.weight(1f)) {
             Column(Modifier.width(280.dp).fillMaxHeight().background(c.surfaceWindow).verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 semesters.forEach { sem ->
-                    val on = sem.id == selected
+                    val on = draft == null && sem.id == selected
                     val status = when {
                         today() < sem.regularStartDate -> "예정 · ${sem.regularStartDate.short()} 시작"
                         today() > sem.vacationEndDate -> "끝남"
                         else -> "지금 · ${termLabel(sem, today()).substringAfter(" · ")}"
                     }
                     Column(
-                        Modifier.fillMaxWidth().interactive({ selected = sem.id }, RoundedCornerShape(6.dp), if (on) c.surfaceSelected else androidx.compose.ui.graphics.Color.Transparent, if (on) c.surfaceSelected else c.surfaceHover)
+                        Modifier.fillMaxWidth().interactive({ draft = null; selected = sem.id }, RoundedCornerShape(6.dp), if (on) c.surfaceSelected else androidx.compose.ui.graphics.Color.Transparent, if (on) c.surfaceSelected else c.surfaceHover)
                             .padding(horizontal = 8.dp, vertical = 5.dp),
                     ) {
                         Txt(sem.name, MSType.bodyStrong, if (on) c.textOnAccent else c.text, maxLines = 1)
@@ -121,15 +119,24 @@ fun SemestersScreen(appState: AppState) {
                 if (semesters.isEmpty()) MSEmpty("학기가 없어요", "‘학기 추가’로 첫 학기를 만들어 주세요.")
             }
             Box(Modifier.weight(1f).fillMaxHeight().leftLine(c.line)) {
-                semesters.firstOrNull { it.id == selected }?.let { sem -> key(sem.id, appState.revision) { SemesterDetail(appState, sem) { selected = null } } }
+                (draft ?: semesters.firstOrNull { it.id == selected })?.let { sem ->
+                    key(sem.id, appState.revision) {
+                        SemesterDetail(appState, sem) { saved ->
+                            if (draft == null || saved != null) selected = saved?.id
+                            draft = null
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDeleted: () -> Unit) {
+private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDone: (SemesterDTO?) -> Unit) {
     val c = LocalPalette.current
+    val adding = sem.id.value == 0L
+    var deleting by remember { mutableStateOf(false) }
     val usageCount = remember(sem.id, appState.revision) { appState.db.usagesOf(sem.id, includeCanceled = true).size }
     var name by remember { mutableStateOf(sem.name) }
     val fields = remember {
@@ -180,15 +187,35 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDeleted: () -
             candidate.exceptionOrNull()?.let { if (invalid.isEmpty()) MSBannerText(Tone.Danger, it.message.orEmpty()) }
         }
         DetailFooter(
-            dirty = dirty,
-            onRevert = { name = sem.name; f = original },
-            onSave = { candidate.getOrNull()?.let { sm -> appState.write("학기 ${quoted(sm.name, "이", "가")} 저장됨", onError = onUnique("이미 존재하는 학기입니다.")) { updateSemester(sm) } } },
-            canSave = dirty > 0 && candidate.isSuccess && invalid.isEmpty(),
+            dirty = if (adding) dirty + 1 else dirty,
+            onRevert = { if (adding) onDone(null) else { name = sem.name; f = original } },
+            saveLabel = "저장 확인",
+            onSave = {
+                val sm = candidate.getOrThrow()
+                appState.write("학기 저장 완료", onError = onUnique("이미 존재하는 학기입니다.")) {
+                    if (adding) insertSemester(sm) else { updateSemester(sm); sm }
+                }?.let {
+                    appState.selectSemester(it)
+                    onDone(it)
+                }
+            },
+            canSave = (adding || dirty > 0) && candidate.isSuccess && invalid.isEmpty(),
         ) {
-            MSButton("학기 지우기", { appState.write("학기 ${quoted(sem.name, "이", "가")} 삭제됨", onError = onForeignKey("다른 인스턴스에서 이 학기에 사용을 등록했으므로 이 학기를 삭제할 수 없습니다.")) { deleteSemester(sem.id) }?.let { onDeleted() } }, kind = Btn.DangerWeak, size = BtnSize.Sm, enabled = usageCount == 0)
-            if (usageCount > 0) Txt("이 학기에는 사용이 ${usageCount}건 있어서 학기 지우기가 막혀 있어요", MSType.caption, c.textSecondary)
+            if (!adding) MSButton("학기 삭제…", { deleting = true }, kind = Btn.DangerWeak, size = BtnSize.Sm, enabled = usageCount == 0)
+            if (usageCount > 0) Txt("신청 내역이 있는 학기는 삭제할 수 없습니다.", MSType.caption, c.textSecondary)
         }
     }
+    if (deleting) MSDialog("‘${sem.name}’ 학기를 삭제하시겠습니까?", footer = {
+        MSButton("닫기", { deleting = false })
+        MSButton("삭제 확인", {
+            appState.write("학기 삭제 완료", onError = onForeignKey("신청 내역이 있는 학기는 삭제할 수 없습니다.")) {
+                deleteSemester(sem.id)
+            }?.let {
+                if (appState.semesterId == sem.id) appState.semesterId = appState.db.semesters().firstOrNull()?.id
+                onDone(null)
+            }
+        }, kind = Btn.Danger)
+    })
 }
 
 /** 정규학기·방학·계절학기를 달 축 위에 막대로 */
