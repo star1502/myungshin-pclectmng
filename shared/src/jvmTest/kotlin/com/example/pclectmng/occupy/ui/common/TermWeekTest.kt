@@ -75,4 +75,12 @@ class TermWeekTest {
         assertEquals("월요일 개강 · 16주차", termLabel(listOf(monday), week("2026-12-14")))
         assertEquals(17, weekOfTerm(monday, d("2026-12-21")))
     }
+
+    @Test
+    fun timeEntryRecognizesHoursAndFourDigits() {
+        assertEquals("09:00", parseTime("09")?.hm())
+        assertEquals("18:30", parseTime("1830")?.hm())
+        assertEquals("18:30", parseTime("18:30")?.hm())
+        listOf("", "2400", "10:60", "931", "aa09").forEach { assertEquals(null, parseTime(it)) }
+    }
 }

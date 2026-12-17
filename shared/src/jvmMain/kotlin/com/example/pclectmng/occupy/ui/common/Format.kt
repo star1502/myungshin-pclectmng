@@ -47,14 +47,14 @@ fun parseDate(text: String): LocalDate? {
 
 /** 10:30, 1030, 9:00 을 받는다. */
 fun parseTime(text: String): LocalTime? {
-    val digits = text.filter { it.isDigit() }
+    val raw = text.trim()
     val (h, m) = when {
-        ':' in text -> text.split(':').let { it[0].trim().toIntOrNull() to it.getOrNull(1)?.trim()?.toIntOrNull() }
-        digits.length == 4 -> digits.take(2).toInt() to digits.drop(2).toInt()
-        digits.length in 1..2 -> digits.toInt() to 0
-        else -> null to null
+        raw.matches(Regex("[0-9]{1,2}:[0-9]{2}")) -> raw.substringBefore(':').toInt() to raw.substringAfter(':').toInt()
+        raw.matches(Regex("[0-9]{4}")) -> raw.take(2).toInt() to raw.drop(2).toInt()
+        raw.matches(Regex("[0-9]{1,2}")) -> raw.toInt() to 0
+        else -> return null
     }
-    if (h == null || m == null || h !in 0..23 || m !in 0..59) return null
+    if (h !in 0..23 || m !in 0..59) return null
     return LocalTime(h, m)
 }
 
