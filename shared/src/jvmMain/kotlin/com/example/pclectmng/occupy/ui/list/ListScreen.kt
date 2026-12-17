@@ -92,6 +92,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     var query by remember(classes, semesterId) { mutableStateOf("") }
     var kinds by remember(classes, semesterId) { mutableStateOf(setOf<Kind>()) }
     var onlyConflicts by remember(classes, semesterId) { mutableStateOf(false) }
+    var onlyMoved by remember(classes, semesterId) { mutableStateOf(false) }
     var withCanceled by remember(classes, semesterId) { mutableStateOf(false) }
     var checked by remember(classes, semesterId, month, appState.revision) { mutableStateOf(setOf<RoomUsageId>()) }
 
@@ -113,12 +114,23 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     val conflictPairs = conflicts.filter { month == null || it.date.year == month.year && it.date.month == month.month }.flatMap { listOf(it.usageId1 to (it.occupancyId1 to it.occupancyId2), it.usageId2 to (it.occupancyId1 to it.occupancyId2)) }
         .distinct().groupBy({ it.first }, { it.second }).mapValues { it.value.size }
     val q = query.trim()
+    val changes = all.associate { row ->
+        row.usage.id to row.rules.flatMap { rule ->
+            rule.deltas.filter { delta ->
+                delta.type == ExceptionType.MODIFY && rule.occurrenceDates().any { day ->
+                    day in delta.startDate..delta.endDate && (month == null || day.year == month.year && day.month == month.month)
+                }
+            }
+        }
+    }
     val rows = all.filter { r ->
         (withCanceled || !r.usage.isCanceled) &&
+            (!onlyMoved || changes[r.usage.id].orEmpty().isNotEmpty()) &&
             (kinds.isEmpty() || r.kind in kinds) &&
             (!onlyConflicts || (conflictPairs[r.usage.id] ?: 0) > 0) &&
             (q.isEmpty() || listOfNotNull(r.usage.usageName, r.usage.userName, r.usage.department).any { it.contains(q, ignoreCase = true) } ||
-                r.rules.any { roomName[it.classroomId].orEmpty().contains(q, ignoreCase = true) })
+                r.rules.any { roomName[it.classroomId].orEmpty().contains(q, ignoreCase = true) } ||
+                changes[r.usage.id].orEmpty().any { roomName[it.newClassroomId].orEmpty().contains(q, ignoreCase = true) })
     }
     val visibleIds = rows.map { it.usage.id }.toSet()
     val outside = checked - visibleIds
@@ -159,10 +171,11 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
                 MSChip(k.tag, k in kinds, { kinds = if (k in kinds) kinds - k else kinds + k })
             }
             Spacer(Modifier.width(6.dp))
+            MSChip("일시 변경만", onlyMoved, { onlyMoved = !onlyMoved })
             MSChip("중복 있는 것만", onlyConflicts, { onlyConflicts = !onlyConflicts })
             MSChip(if (classes) "폐강 포함" else "취소된 사용 포함", withCanceled, { withCanceled = !withCanceled })
             Spacer(Modifier.weight(1f))
-            MSButton("필터 지우기", { query = ""; kinds = emptySet(); onlyConflicts = false; withCanceled = false }, kind = Btn.Plain, size = BtnSize.Sm)
+            MSButton("필터 지우기", { query = ""; kinds = emptySet(); onlyConflicts = false; onlyMoved = false; withCanceled = false }, kind = Btn.Plain, size = BtnSize.Sm)
         }
         MSDivider(color = c.line)
         if (checked.isNotEmpty()) {
@@ -239,8 +252,10 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
                     Box(Modifier.width(96.dp)) { MSTag(r.kind) }
                     Txt(u.usageName, MSType.table, text, Modifier.weight(2.2f), 1, if (u.isCanceled) TextDecoration.LineThrough else null)
                     Txt(listOfNotNull(u.userName, u.department).joinToString(" · "), MSType.table, text, Modifier.weight(1.4f), 1)
-                    Txt(r.rules.map { roomName[it.classroomId].orEmpty() }.distinct().joinToString(", "), MSType.table, text, Modifier.weight(1.2f), 1)
-                    Txt(scheduleLabel(r.rules), MSType.table.tnum(), text, Modifier.weight(1.6f), 1)
+                    val moved = changes[u.id].orEmpty()
+                    val roomLabels = r.rules.map { roomName[it.classroomId].orEmpty() } + moved.mapNotNull { roomName[it.newClassroomId] }
+                    Txt(roomLabels.distinct().joinToString(", "), MSType.table, text, Modifier.weight(1.2f), 1)
+                    Txt((if (moved.isEmpty()) "" else "(일시적으로 변경됨) ") + scheduleLabel(r.rules), MSType.table.tnum(), text, Modifier.weight(1.6f), 1)
                     Txt(period(u.startDate, u.endDate), MSType.table.tnum(), text, Modifier.width(150.dp), 1)
                     Txt("${u.headcount}", MSType.table.tnum(), text, Modifier.width(56.dp), 1, align = TextAlign.End)
                     Box(Modifier.width(96.dp).padding(start = 12.dp)) {
