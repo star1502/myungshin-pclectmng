@@ -353,6 +353,10 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                     required.forEach { pid -> MSChip(programs.first { it.id == pid }.name, true, {}, onRemove = { required = required - pid }) }
                     MSButton("프로그램 선택", { choosingPrograms = true }, size = BtnSize.Sm, enabled = programs.isNotEmpty())
                 }
+                if (required.isNotEmpty()) {
+                    val candidates = rooms.filter { room -> room.capacity >= people && required.all { pid -> room.programs.any { it.id == pid } } }
+                    Txt("프로그램·정원 기준 추천 강의실  " + candidates.joinToString { it.name }.ifEmpty { "없음" }, MSType.table)
+                }
             }
             // 오른쪽: 등록 결과
             Column(
