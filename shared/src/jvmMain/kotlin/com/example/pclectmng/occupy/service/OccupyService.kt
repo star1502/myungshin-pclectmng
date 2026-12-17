@@ -177,15 +177,17 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
         scope: EditScope,
         change: ScheduleChange,
         overlapReason: String? = null,
-    ): SaveResult<Unit> = db.editOccupancy(occupancyId, scope, change, overlapReason).toDTO()
+        alignModified: Boolean = false,
+        resetFirst: Boolean = false,
+    ): SaveResult<Unit> = db.editOccupancy(occupancyId, scope, change, overlapReason, alignModified, resetFirst).toDTO()
 
     /** 세부내역 [occupancyId] 의 [date] 하루 사용분을 취소한다. 그 날짜에 이미 변경이 있으면 취소가 대신한다. */
     fun cancelOccurrence(occupancyId: RoomOccupancyId, date: LocalDate) = db.cancelOccurrence(occupancyId, date)
 
     /** 세부내역 [occupancyId] 의 [date] 하루를 규칙대로 되돌린다 — 그 날짜에 걸린 변경·취소를 걷는다. */
-    fun restoreOccurrence(occupancyId: RoomOccupancyId, date: LocalDate) = db.restoreOccurrence(occupancyId, date)
+    fun restoreOccurrence(occupancyId: RoomOccupancyId, date: LocalDate, overlapReason: String? = null) = db.restoreOccurrence(occupancyId, date, overlapReason).toDTO()
 
-    fun deleteException(exceptionId: RoomOccupancyDeltaId) = db.deleteException(exceptionId)
+    fun deleteException(exceptionId: RoomOccupancyDeltaId) = db.deleteException(exceptionId).toDTO()
 
     // =====================================================================
     //  사용현황 · 중복
