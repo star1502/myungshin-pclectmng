@@ -265,7 +265,13 @@ fun MSInput(
 /** 시간 입력 (76dp, 가운데 정렬, HH:MM) */
 @Composable
 fun TimeInput(value: String, onValueChange: (String) -> Unit, invalid: Boolean = false) {
-    MSInput(value, onValueChange, Modifier.width(76.dp), placeholder = "00:00", invalid = invalid, center = true)
+    var active by remember { mutableStateOf(false) }
+    MSInput(value, { raw ->
+        onValueChange(if (raw.length == 4 && raw.all { it in '0'..'9' }) raw.take(2) + ":" + raw.drop(2) else raw)
+    }, Modifier.width(76.dp).onFocusChanged { focus ->
+        if (active && !focus.isFocused) parseTime(value)?.hm()?.let(onValueChange)
+        active = focus.isFocused
+    }, placeholder = "00:00", invalid = invalid, center = true)
 }
 
 @Composable
