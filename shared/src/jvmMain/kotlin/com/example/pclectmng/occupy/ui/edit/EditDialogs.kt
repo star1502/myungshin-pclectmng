@@ -71,11 +71,12 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
     var end by remember { mutableStateOf((current?.newEndTime ?: occ.endTime).hm()) }
     var roomId by remember { mutableStateOf(current?.newClassroomId ?: occ.classroomId) }
     var scope by remember { mutableStateOf(if (single) 2 else 0) }
+    var effective by remember { mutableStateOf(date.input()) }
     var align by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf(current?.reason.orEmpty()) }
     val st = parseTime(start)
     val et = parseTime(end)
-    val from = date
+    val from = parseDate(effective)
     val newRoom = roomId != occ.classroomId
     val newTime = st != occ.startTime || et != occ.endTime
     val issue = when {
@@ -85,7 +86,7 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
         scope == 1 && (from == null || from !in occ.startDate..dates.last()) -> "적용 시작일이 일정 기간을 벗어났습니다."
         else -> null
     }
-    var conflicts by remember(scope, st, et, roomId, align) { mutableStateOf<List<ConflictDTO>>(emptyList()) }
+    var conflicts by remember(scope, st, et, roomId, effective, align) { mutableStateOf<List<ConflictDTO>>(emptyList()) }
     val c = LocalPalette.current
     MSDialog("일정 수정", "‘${usage.usageName}’ · ${occ.ruleLabel()}", 560.dp, footer = {
         Spacer(Modifier.weight(1f))
@@ -122,7 +123,12 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
         if (!single) {
             MSOption(scope == 0, "이 날짜만", date.label(), { scope = 0 })
             if (scope == 0) MSField("변경 사유", optional = true) { MSInput(note, { note = it }, Modifier.fillMaxWidth()) }
-            MSOption(scope == 1, "${date.label()}부터 이후 모두", "선택한 반복 일정의 모든 요일에 적용", { scope = 1 })
+            MSOption(scope == 1, "지정일부터 이후 모두", "선택한 반복 일정의 모든 요일에 적용", { scope = 1 })
+            if (scope == 1) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Txt("적용 시작일", MSType.tableStrong)
+                DateField(effective, { effective = it })
+                if (from != null) Txt("총 ${dates.count { it >= from }}회", MSType.table, c.textSecondary)
+            }
             MSOption(scope == 2, "반복 일정 전체", "${dates.first().short()}부터 ${dates.last().short()}까지", { scope = 2 })
             if (scope == 2 && occ.deltas.any { it.type == ExceptionType.MODIFY }) {
                 com.example.pclectmng.occupy.ui.common.MSCheckbox(align, { align = !align }, "일시 변경된 일정도 새 값으로 통일")
