@@ -194,9 +194,9 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
         MSButton("$action 확인", {
             appState.write("${usage.usageName} · $action 완료") {
                 if (tile) {
-                    deleteOccupancy(rule!!.id, when (option) {
-                        0 -> EditScope.Only(date!!)
-                        1 -> EditScope.From(date!!)
+                    deleteOccupancy(rule.id, when (option) {
+                        0 -> EditScope.Only(date)
+                        1 -> EditScope.From(date)
                         else -> EditScope.All
                     })
                 } else if (option == 1) deleteUsage(usage.id) else cancelUsage(usage.id)
@@ -205,15 +205,18 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
     }) {
         if (tile) {
             if (repeated) {
-                MSOption(option == 0, "이 날만 삭제", date!!.label(), { option = 0 })
+                MSOption(option == 0, "이 날만 삭제", date.label(), { option = 0 })
                 MSOption(option == 1, "이 날부터 이후 일정 모두 삭제", "${date.short()}부터 같은 반복 일정의 모든 요일 삭제", { option = 1 })
             }
             MSOption(option == 2, if (repeated) "이 반복 일정 전체 삭제" else "이 일정 삭제",
-                "${rule!!.ruleLabel()} · 다른 강의실과 별도 일정은 유지", { option = 2 })
+                "${rule.ruleLabel()} · 다른 강의실과 별도 일정은 유지", { option = 2 })
             if (usage.roomOccupancies.size == 1 && (option == 2 || option == 1 && date == rule.firstOccurrence))
                 Txt("마지막 일정이므로 신청 정보와 연결된 기록도 영구 삭제됩니다.", MSType.table, LocalPalette.current.danger)
         } else {
-            if (!permanent) MSOption(option == 0, status, "신청 기록은 목록에 남고 모든 날짜의 시간표에서 제외됩니다.", { option = 0 })
+            if (!permanent) {
+                val filter = if (usage.usageType == UsageType.REGULAR_CLASS) "수업 목록의 ‘폐강 포함’" else "사용 목록의 ‘취소된 사용 포함’"
+                MSOption(option == 0, status, "모든 날짜의 시간표에서 빠집니다. ${filter}을 선택하면 기록을 볼 수 있습니다.", { option = 0 })
+            }
             MSOption(option == 1, "신청 전체 영구 삭제", "신청과 모든 일정, 날짜별 변경 및 중복 무시 기록을 삭제합니다. 복구할 수 없습니다.", { option = 1 })
         }
     }
@@ -234,7 +237,12 @@ fun BulkCancelDialog(appState: AppState, usageIds: List<RoomUsageId>) {
             }?.let { appState.sheet = null; appState.peekWhat = null }
         }, kind = Btn.Danger)
     }) {
-        if (!onlyDelete) MSOption(!delete, status, "신청은 목록에 남고 모든 날짜의 시간표에서 제외됩니다.", { delete = false })
+        if (!onlyDelete) {
+            val filter = if (status == "폐강") "폐강 포함" else "취소된 사용 포함"
+            MSOption(!delete, status, "모든 날짜의 시간표에서 빠집니다. 목록에서 ‘$filter’을 선택하면 기록을 볼 수 있습니다.", { delete = false })
+        } else {
+            Txt("대여불가 또는 이미 처리한 신청을 선택했습니다. 영구 삭제만 가능합니다.", MSType.table, LocalPalette.current.danger)
+        }
         MSOption(delete, "신청 전체 영구 삭제", "선택한 신청과 모든 일정이 삭제됩니다. 복구할 수 없습니다.", { delete = true })
         usages.forEach { Txt(it.usageName, MSType.table) }
     }
