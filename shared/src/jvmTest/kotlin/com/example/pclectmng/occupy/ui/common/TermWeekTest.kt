@@ -17,7 +17,7 @@ class TermWeekTest {
         name = "2026-2",
         regularStartDate = d("2026-09-01"), regularEndDate = d("2026-12-21"),
         seasonalStartDate = d("2026-12-22"), seasonalEndDate = d("2027-01-13"),
-        vacationStartDate = d("2026-12-22"), vacationEndDate = d("2027-02-28"),
+        vacationStartDate = d("2027-01-14"), vacationEndDate = d("2027-02-28"),
     )
 
     /** 수요일 개강 학기 */
@@ -25,7 +25,7 @@ class TermWeekTest {
         name = "2027-1",
         regularStartDate = d("2027-03-03"), regularEndDate = d("2027-06-22"),
         seasonalStartDate = d("2027-06-23"), seasonalEndDate = d("2027-07-14"),
-        vacationStartDate = d("2027-06-23"), vacationEndDate = d("2027-08-31"),
+        vacationStartDate = d("2027-07-15"), vacationEndDate = d("2027-08-31"),
     )
 
     @Test

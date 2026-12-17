@@ -104,7 +104,7 @@ object Semester2026_2 {
         name = "2026-2",
         regularStartDate = date("2026-09-01"), regularEndDate = date("2026-12-21"),
         seasonalStartDate = date("2026-12-22"), seasonalEndDate = date("2027-01-13"),
-        vacationStartDate = date("2026-12-22"), vacationEndDate = date("2027-02-28"),
+        vacationStartDate = date("2027-01-14"), vacationEndDate = date("2027-02-28"),
     )
 
     const val M103 = "명신관 103"

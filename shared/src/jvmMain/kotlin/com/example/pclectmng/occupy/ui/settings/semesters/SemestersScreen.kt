@@ -58,6 +58,8 @@ import com.example.pclectmng.occupy.ui.settings.SettingsHeader
 import com.example.pclectmng.occupy.ui.settings.leftLine
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import com.example.pclectmng.occupy.ui.common.DateField
+import com.example.pclectmng.occupy.ui.common.MSDialog
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
@@ -70,7 +72,7 @@ fun SemestersScreen(appState: AppState) {
     Column(Modifier.fillMaxSize().background(c.surface)) {
         SettingsHeader("학기", "${semesters.size}개 학기") {
             MSButton("학기 추가", {
-                // 마지막 학기의 방학 다음 날부터: 정규학기 16주, 이어서 방학 10주, 방학 안에 계절학기 약 3주
+                // 마지막 학기의 방학 다음 날부터: 정규학기 16주, 이어서 계절학기 약 3주 후 방학
                 val regularStart = semesters.firstOrNull()?.vacationEndDate?.plus(1, DateTimeUnit.DAY) ?: today()
                 val regularEnd = regularStart.plus(15 * 7 + 4, DateTimeUnit.DAY)
                 val vacationStart = regularEnd.plus(1, DateTimeUnit.DAY)
@@ -84,7 +86,7 @@ fun SemestersScreen(appState: AppState) {
                             regularEndDate = regularEnd,
                             seasonalStartDate = vacationStart.plus(5, DateTimeUnit.DAY),
                             seasonalEndDate = vacationStart.plus(5 + 3 * 7 - 1, DateTimeUnit.DAY),
-                            vacationStartDate = vacationStart,
+                            vacationStartDate = vacationStart.plus(26, DateTimeUnit.DAY),
                             vacationEndDate = vacationStart.plus(10 * 7 - 1, DateTimeUnit.DAY),
                         ),
                     )
@@ -130,7 +132,6 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDeleted: () -
     }
     var f by fields
     fun set(i: Int, v: String) { f = f.toMutableList().also { it[i] = v } }
-    // 입력 순서: 정규학기 시작·끝, 방학 시작·끝, 계절학기 시작·끝 — 모두 필수
     val d = f.map { parseDate(it) }
     val invalid = f.indices.filter { d[it] == null }
     val candidate = runCatching {
@@ -143,7 +144,10 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDeleted: () -
             seasonalEndDate = d[5]!!,
             vacationStartDate = d[2]!!,
             vacationEndDate = d[3]!!,
-        )
+        ).also {
+            require(it.regularEndDate < it.seasonalStartDate) { "계절학기 시작일은 정규학기 종료일 이후로 지정하세요." }
+            require(it.seasonalEndDate < it.vacationStartDate) { "방학 시작일은 계절학기 종료일 이후로 지정하세요." }
+        }
     }
     val original = listOf(sem.regularStartDate, sem.regularEndDate, sem.vacationStartDate, sem.vacationEndDate, sem.seasonalStartDate, sem.seasonalEndDate).map { it.input() }
     val dirty = f.indices.count { f[it] != original[it] } + if (name != sem.name) 1 else 0
@@ -154,20 +158,18 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDeleted: () -
                 MSInput(name, { name = it }, Modifier.width(260.dp), invalid = name.isBlank())
                 Txt("이 학기의 사용 ${usageCount}건", MSType.table, c.textSecondary)
             }
-            listOf("정규학기" to 0, "방학" to 2, "계절학기" to 4).forEach { (label, i) ->
+            listOf("정규학기" to 0, "계절학기" to 4, "방학" to 2).forEach { (label, i) ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Txt(label, MSType.tableStrong, modifier = Modifier.width(72.dp))
-                    MSInput(f[i], { set(i, it) }, Modifier.width(150.dp), invalid = i in invalid)
+                    DateField(f[i], { set(i, it) })
                     d[i]?.let { Txt("(${dayName(it.dayOfWeek)})", MSType.table, c.textSecondary) }
                     Txt("–", MSType.table, c.textSecondary)
-                    MSInput(f[i + 1], { set(i + 1, it) }, Modifier.width(150.dp), invalid = i + 1 in invalid)
+                    DateField(f[i + 1], { set(i + 1, it) })
                     d[i + 1]?.let { Txt("(${dayName(it.dayOfWeek)})", MSType.table, c.textSecondary) }
-                    if (i == 4) Txt("계절학기는 방학 안에 있어야 해요", MSType.caption, c.textSecondary)
                 }
             }
             candidate.getOrNull()?.let { SemesterTimeline(it) }
             candidate.exceptionOrNull()?.let { if (invalid.isEmpty()) MSBannerText(Tone.Danger, it.message.orEmpty()) }
-            candidate.getOrNull()?.let { sm -> SemesterChecks(sm) }
         }
         DetailFooter(
             dirty = dirty,
@@ -208,37 +210,12 @@ private fun SemesterTimeline(sm: SemesterDTO) {
                 ) { Txt(label, MSType.caption, if (filled) c.textOnAccent else c.text, maxLines = 1) }
             }
             bar(sm.regularStartDate, sm.regularEndDate, 0, "정규학기", true)
-            bar(sm.vacationStartDate, sm.vacationEndDate, 1, "방학", false)
-            bar(sm.seasonalStartDate, sm.seasonalEndDate, 2, "계절학기", false)
+            bar(sm.vacationStartDate, sm.vacationEndDate, 2, "방학", false)
+            bar(sm.seasonalStartDate, sm.seasonalEndDate, 1, "계절학기", false)
             val t = today()
             if (t in start..end) {
                 Box(Modifier.offset(x = x(t)).width(2.dp).fillMaxHeight().background(c.danger))
                 Txt("오늘", MSType.caption, c.danger, Modifier.offset(x = x(t) + 4.dp, y = 104.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun SemesterChecks(sm: SemesterDTO) {
-    val c = LocalPalette.current
-    val vs = sm.vacationStartDate
-    val ve = sm.vacationEndDate
-    val ss = sm.seasonalStartDate
-    val se = sm.seasonalEndDate
-    val inside = ss >= vs && se <= ve
-    val gap = sm.regularEndDate.daysUntil(vs) - 1
-    // 맞는 점검은 따로 알리지 않고, 어긋난 것만 보여 준다
-    val warnings = buildList {
-        if (vs <= sm.regularEndDate) add("정규학기와 방학이 겹침. 방학 시작일은 정규학기 종료일 이후여야 함.")
-        if (!inside) add("계절학기가 방학 밖으로 나감. 계절학기 기간을 방학 안으로 조정 필요.")
-        if (gap > 0) add("정규학기 끝(${sm.regularEndDate.short()})과 방학 시작(${vs.short()}) 사이에 어느 기간에도 속하지 않는 날 ${gap}일 있음")
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        warnings.forEach { text ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Ic(Lucide.triangleAlert, c.warningStrong, Modifier.padding(top = 2.dp), 14.dp)
-                Txt(text, MSType.table, c.warningText)
             }
         }
     }
