@@ -46,6 +46,7 @@ import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.db.entity.RoomUsageId
 import com.example.pclectmng.occupy.db.entity.UsageType
 import com.example.pclectmng.occupy.db.entity.firstOnOrAfter
+import com.example.pclectmng.occupy.ui.common.DateField
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.BtnSize
@@ -117,6 +118,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     val programs = remember { appState.db.programs() }
     val current = semesterOf(semesters, appState.day) ?: semesters.firstOrNull()
 
+    var termId by remember { mutableStateOf(current?.id) }
     var type by remember { mutableStateOf(UsageType.REGULAR_CLASS) }
     var pending by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
@@ -183,7 +185,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     }
     val start = occupancies.minOfOrNull { it.startDate }
     val end = occupancies.maxOfOrNull { it.endDate }
-    val semester = start?.let { semesterOf(semesters, it) } ?: current
+    val semester = semesters.find { it.id == termId }
     if (semester == null) problems += "학기 없음. 설정의 ‘학기’에서 학기 추가 필요."
     if (name.isBlank()) problems += "사용 이름 입력 필요."
     if ((headcount.toIntOrNull() ?: 0) <= 0) problems += "사용 인원은 숫자로 입력 필요."
@@ -212,8 +214,8 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
             }
         }
         if (type == UsageType.REGULAR_CLASS && semester != null && start != null && end != null &&
-            (start < semester.regularStartDate || end > semester.regularEndDate)
-        ) add("정규수업이 정규학기 기간을 초과합니다.")
+            (start < semester.regularStartDate || end > semester.regularEndDate) && (start < semester.seasonalStartDate || end > semester.seasonalEndDate)
+        ) add("정규수업이 지정한 학기 기간을 벗어납니다.")
     }
     // 입력 오류는 등록 버튼을 끄고, 중복은 등록을 누를 때 '처리하지 않은 중복' 경고 창으로 사유를 받는다.
     val canSave = problems.isEmpty()
@@ -273,6 +275,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                 SectionTitle("기본 정보")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     MSSelect(type.label, UsageType.entries.map { it.label }, { type = UsageType.entries[it] }, Modifier.width(134.dp))
+                    MSSelect(semester?.name ?: "학기 선택", semesters.map { it.name }, { termId = semesters[it].id }, Modifier.width(152.dp), invalid = semester == null)
                     if (type != UsageType.BLOCK) MSCheckbox(pending, { pending = !pending }, "확정 전 예약")
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -291,11 +294,20 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                     MSSegmented(listOf("매주 반복", "날짜 지정"), mode, { mode = it })
                 }
                 if (mode == 0) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Txt("기간", MSType.tableStrong, modifier = Modifier.width(36.dp))
-                        MSInput(from, { from = it }, Modifier.width(150.dp), invalid = parseDate(from) == null)
+                    if (type == UsageType.REGULAR_CLASS && semester != null) {
+                        fun applyPeriod(a: LocalDate, b: LocalDate) {
+                            from = a.input()
+                            to = b.input()
+                        }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MSButton("정규학기 적용", { applyPeriod(semester.regularStartDate, semester.regularEndDate) }, size = BtnSize.Sm)
+                            MSButton("계절학기 적용", { applyPeriod(semester.seasonalStartDate, semester.seasonalEndDate) }, size = BtnSize.Sm)
+                        }
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DateField(from, { from = it })
                         Txt("–", MSType.table, c.textSecondary)
-                        MSInput(to, { to = it }, Modifier.width(150.dp), invalid = parseDate(to) == null)
+                        DateField(to, { to = it })
                     }
                     rules.forEachIndexed { i, r ->
                         RuleRow(i, r, rooms, parseDate(from), parseDate(to), onChange = { nr -> rules = rules.toMutableList().also { it[i] = nr } }, onRemove = if (rules.size > 1) ({ rules = rules.filterIndexed { j, _ -> j != i } }) else null)
