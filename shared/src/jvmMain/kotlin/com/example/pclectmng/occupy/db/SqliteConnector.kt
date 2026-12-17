@@ -476,6 +476,60 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         execute("UPDATE room_usage SET start_date = ?, end_date = ? WHERE id = ?", start, end, id)
     }
 
+    /** 등록 양식에서 수정한 신청 전체를 저장한다. 같은 규칙 ID의 예외와 무시 이력은 유지한다. */
+    fun replaceUsage(
+        usage: RoomUsageEntity,
+        rules: List<RoomOccupancyEntity>,
+        programs: Set<ProgramId>,
+        overlapReason: String? = null,
+    ): SaveResult<RoomUsageId> = saveCheckingOverlaps(overlapReason) {
+        val old = findUsage(usage.id) ?: error("수정할 신청이 없습니다.")
+        require(!old.isCanceled || usage.usageType != UsageType.BLOCK) { "취소된 신청을 대여불가로 변경할 수 없습니다." }
+        require(rules.isNotEmpty()) { "일정이 하나 이상 필요합니다." }
+        val existing = occupanciesOf(old.id).associateBy { it.id }
+        val retained = rules.map { it.id }.filter { it.value != 0L }
+        require(retained.distinct().size == retained.size && existing.keys.containsAll(retained)) { "신청이 변경되었습니다. 다시 열어 주세요." }
+        val start = rules.minOf { it.startDate }
+        val end = rules.maxOf { it.endDate }
+        setUsagePeriod(old.id, minOf(start, old.startDate), maxOf(end, old.endDate))
+        updateUsageInfo(usage, programs)
+        execute("UPDATE room_usage SET semester_id = ? WHERE id = ?", usage.semesterId, old.id)
+        (existing.keys - retained.toSet()).forEach(::removeRule)
+        rules.forEach { r ->
+            val rule = r.copy(usageId = old.id)
+            if (rule.id.value == 0L) insertOccupancy(rule)
+            else if (rule != existing.getValue(rule.id)) {
+                val before = existing.getValue(rule.id)
+                for (x in exceptionsOf(rule.id)) {
+                    val from = maxOf(x.startDate, rule.startDate)
+                    val to = minOf(x.endDate, rule.endDate)
+                    if (from > to || rule.days.intersect(before.days).none {
+                            com.example.pclectmng.occupy.db.entity.firstOnOrAfter(from, it) <= to
+                        }) {
+                        execute("DELETE FROM room_occupancy_delta WHERE id = ?", x.id)
+                    } else if (x.startDate != from || x.endDate != to) {
+                        execute("UPDATE room_occupancy_delta SET start_date = ?, end_date = ? WHERE id = ?", from, to, x.id)
+                    }
+                }
+                updateOccupancy(rule)
+            }
+        }
+        setUsagePeriod(old.id, start, end)
+        old.id
+    }
+
+    fun previewReplacement(usage: RoomUsageEntity, rules: List<RoomOccupancyEntity>, programs: Set<ProgramId>): List<ConflictView> {
+        var found = emptyList<ConflictView>()
+        try {
+            transaction {
+                found = (replaceUsage(usage, rules, programs) as? SaveResult.Conflicted)?.conflicts.orEmpty()
+                throw PreviewRollback()
+            }
+        } catch (_: PreviewRollback) {
+        }
+        return found
+    }
+
     /** 장소사용 [usageId] 의 모든 세부내역에 걸린 예외. */
     fun exceptionsOfUsage(usageId: RoomUsageId): List<RoomOccupancyDeltaEntity> =
         query(

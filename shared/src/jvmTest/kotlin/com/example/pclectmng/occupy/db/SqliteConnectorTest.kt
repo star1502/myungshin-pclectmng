@@ -687,6 +687,32 @@ class SqliteConnectorTest {
     }
 
     @Test
+    fun replaceUsagePreviewAndLateFailureRollBackMetadataProgramsRulesAndExceptions() {
+        val id = createDbClass()
+        val original = db.findUsage(id)!!
+        val rules = db.occupanciesOf(id)
+        val first = rules.first()
+        db.editOccupancy(first.id, EditScope.Only(first.firstOccurrence), ScheduleChange(classroomId = room302.id))
+        val exceptions = db.allExceptions()
+        val updated = original.copy(usageName = "수정", memo = "메모")
+        val newRules = rules.map { it.copy(endTime = t("11:00")) }
+        assertTrue(db.previewReplacement(updated, newRules, emptySet()).isEmpty())
+        assertEquals(original, db.findUsage(id))
+        assertFailsWith<SQLException> {
+            db.replaceUsage(updated, newRules + rules.last().copy(id = RoomOccupancyId(0), classroomId = ClassroomId(999)), emptySet())
+        }
+        assertEquals(original, db.findUsage(id))
+        assertEquals(rules, db.occupanciesOf(id))
+        assertEquals(setOf(python.id), db.requiredProgramIds(id))
+        assertEquals(exceptions, db.allExceptions())
+        assertIs<SaveResult.Saved<*>>(db.replaceUsage(updated, newRules, emptySet()))
+        assertEquals(updated, db.findUsage(id))
+        assertEquals(newRules, db.occupanciesOf(id))
+        assertEquals(exceptions, db.allExceptions())
+        assertTrue(db.requiredProgramIds(id).isEmpty())
+    }
+
+    @Test
     fun ignoredPairStillWarnsOnNewTimeAndKeepsOriginalApproval() {
         createDbClass()
         val exam = rule(DayOfWeek.MONDAY, room301, "11:00", "13:00")

@@ -155,6 +155,14 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
     fun updateUsageInfo(usage: RoomUsageDTO) =
         db.updateUsageInfo(usage.toEntity(), usage.usingPrograms.map { it.id }.toSet())
 
+    fun replaceUsage(usage: RoomUsageDTO, overlapReason: String? = null) =
+        db.replaceUsage(usage.toEntity(), usage.roomOccupancies.map { it.toEntity() },
+            usage.usingPrograms.map { it.id }.toSet(), overlapReason).toDTO()
+
+    fun previewReplacement(usage: RoomUsageDTO) =
+        db.previewReplacement(usage.toEntity(), usage.roomOccupancies.map { it.toEntity() },
+            usage.usingPrograms.map { it.id }.toSet()).map { it.toDTO() }
+
     fun deleteUsage(id: RoomUsageId) = db.deleteUsage(id)
 
     fun deleteOccupancy(id: RoomOccupancyId, scope: EditScope) = db.deleteOccupancy(id, scope)
