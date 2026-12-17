@@ -292,7 +292,6 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                         MSInput(from, { from = it }, Modifier.width(150.dp), invalid = parseDate(from) == null)
                         Txt("–", MSType.table, c.textSecondary)
                         MSInput(to, { to = it }, Modifier.width(150.dp), invalid = parseDate(to) == null)
-                        parseDate(from)?.let { Txt(termLabel(semesterOf(semesters, it), it), MSType.caption, c.textSecondary) }
                     }
                     rules.forEachIndexed { i, r ->
                         RuleRow(i, r, rooms, parseDate(from), parseDate(to), onChange = { nr -> rules = rules.toMutableList().also { it[i] = nr } }, onRemove = if (rules.size > 1) ({ rules = rules.filterIndexed { j, _ -> j != i } }) else null)

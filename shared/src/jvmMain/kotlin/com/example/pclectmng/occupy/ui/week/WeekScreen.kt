@@ -111,7 +111,7 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
                 }
                 !compact -> Column {
                     Txt("${days.first().short()} – ${days.last().day}일", MSType.title3.tnum(), maxLines = 1)
-                    Txt(termLabel(data.semesters, days), MSType.caption, c.textSecondary, maxLines = 1)
+                    Txt(days.first().year.toString() + "년", MSType.caption, c.textSecondary, maxLines = 1)
                 }
             }
             Spacer(Modifier.weight(1f))
