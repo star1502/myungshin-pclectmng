@@ -154,7 +154,8 @@ fun termKind(s: SemesterDTO?, date: LocalDate): String = when {
     s == null -> "학기 밖"
     date in s.regularStartDate..s.regularEndDate -> "정규학기"
     date in s.seasonalStartDate..s.seasonalEndDate -> "계절학기"
-    else -> "방학"
+    date in s.vacationStartDate..s.vacationEndDate -> "방학"
+    else -> "학기 사이"
 }
 
 fun dates(from: LocalDate, to: LocalDate): List<LocalDate> =

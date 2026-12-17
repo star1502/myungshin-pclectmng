@@ -43,7 +43,7 @@ class ScheduleEditTest {
                 name = "2026-1",
                 regularStartDate = d("2026-03-02"), regularEndDate = d("2026-06-19"),
                 seasonalStartDate = d("2026-06-25"), seasonalEndDate = d("2026-07-15"),
-                vacationStartDate = d("2026-06-20"), vacationEndDate = d("2026-08-31"),
+                vacationStartDate = d("2026-07-16"), vacationEndDate = d("2026-08-31"),
             ),
         )
         room301 = service.insertClassroom(ClassroomDTO(campus = Campus.CAMPUS_1, name = "301", capacity = 40, programs = emptyList()))

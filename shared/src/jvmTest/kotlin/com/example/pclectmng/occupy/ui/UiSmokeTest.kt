@@ -192,14 +192,14 @@ class UiSmokeTest {
             SemesterEntity(
                 name = "2026학년도 2학기", regularStartDate = d("2026-09-01"), regularEndDate = d("2026-12-16"),
                 seasonalStartDate = d("2026-12-22"), seasonalEndDate = d("2027-01-13"),
-                vacationStartDate = d("2026-12-17"), vacationEndDate = d("2027-02-28"),
+                vacationStartDate = d("2027-01-14"), vacationEndDate = d("2027-02-28"),
             ),
         )
         db.insertSemester(
             SemesterEntity(
                 name = "2026학년도 1학기", regularStartDate = d("2026-03-02"), regularEndDate = d("2026-06-19"),
                 seasonalStartDate = d("2026-06-25"), seasonalEndDate = d("2026-07-15"),
-                vacationStartDate = d("2026-06-20"), vacationEndDate = d("2026-08-31"),
+                vacationStartDate = d("2026-07-16"), vacationEndDate = d("2026-08-31"),
             ),
         )
         val rooms = listOf(

@@ -50,7 +50,7 @@ class SqliteConnectorTest {
                 name = "2026-1",
                 regularStartDate = d("2026-03-02"), regularEndDate = d("2026-06-19"),
                 seasonalStartDate = d("2026-06-25"), seasonalEndDate = d("2026-07-15"),
-                vacationStartDate = d("2026-06-20"), vacationEndDate = d("2026-08-31"),
+                vacationStartDate = d("2026-07-16"), vacationEndDate = d("2026-08-31"),
             ),
         )
         room301 = db.insertClassroom(ClassroomEntity(campus = Campus.CAMPUS_1, name = "301", capacity = 40))
@@ -630,5 +630,13 @@ class SqliteConnectorTest {
         assertTrue(db.previewUsageConflicts(usage("연속"), listOf(adjacent)).isEmpty())
         assertEquals(1, db.usagesOf(semester.id).size)
         assertIs<SaveResult.Saved<*>>(db.createUsage(usage("연속"), listOf(adjacent)))
+    }
+
+    @Test
+    fun cannotSaveVacationOverlappingSeasonalTerm() {
+        assertFailsWith<IllegalArgumentException> {
+            db.updateSemester(semester.copy(vacationStartDate = semester.seasonalEndDate))
+        }
+        assertEquals(semester, db.findSemester(semester.id))
     }
 }

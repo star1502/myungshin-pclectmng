@@ -242,7 +242,14 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     //  기준 정보: 학기 / 강의실 / 프로그램
     // =====================================================================
 
+    // 과거 파일의 잘못된 기간도 읽어서 고칠 수 있도록 쓰기 시점에 검사한다.
+    private fun validateOrder(s: SemesterEntity) {
+        require(s.regularEndDate < s.seasonalStartDate) { "계절학기는 정규학기 종료 후 시작해야 합니다." }
+        require(s.seasonalEndDate < s.vacationStartDate) { "방학은 계절학기 종료 후 시작해야 합니다." }
+    }
+
     fun insertSemester(s: SemesterEntity): SemesterEntity {
+        validateOrder(s)
         require(s.id.value == 0L) { "이미 저장된 학기입니다: ${s.id}" }
         val id = insert(
             """INSERT INTO semester (name, regular_start_date, regular_end_date, seasonal_start_date, seasonal_end_date,
@@ -649,6 +656,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         query("SELECT * FROM semester ORDER BY regular_start_date DESC") { it.toSemester() }
 
     fun updateSemester(s: SemesterEntity) {
+        validateOrder(s)
         execute(
             """UPDATE semester SET name = ?, regular_start_date = ?, regular_end_date = ?, seasonal_start_date = ?,
                       seasonal_end_date = ?, vacation_start_date = ?, vacation_end_date = ?
