@@ -203,7 +203,7 @@ fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupa
                 Txt("${monday.year}년 ${period(monday, days.last())}", MSType.printTitle.tnum(), c.text)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Legend()
+                Legend(print = true)
                 Txt("[중복] 겹친 사용 · [무시] 사유를 남긴 중복", MSType.printMeta, c.textSecondary)
             }
             Box(Modifier.fillMaxWidth().height(hourHeight * (hours.last - hours.first) + 64.dp).border(1.dp, c.lineStrong)) {

@@ -65,9 +65,9 @@ import kotlinx.datetime.LocalTime
 
 /** 사용 유형 범례. [onToggle] 이 있으면 누를 때 그 유형을 숨기거나 다시 보여 준다(범례·필터). */
 @Composable
-fun Legend(hidden: Set<Kind> = emptySet(), kinds: List<Kind> = LegendKinds, onToggle: ((Kind) -> Unit)? = null) {
+fun Legend(hidden: Set<Kind> = emptySet(), kinds: List<Kind> = LegendKinds, print: Boolean = false, onToggle: ((Kind) -> Unit)? = null) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        kinds.forEach { kind -> MSTag(kind, legendLabel(kind), off = kind in hidden, legend = true, onClick = onToggle?.let { { it(kind) } }) }
+        kinds.forEach { kind -> MSTag(kind, if (print && kind == Kind.NonRegular) "대여" else legendLabel(kind), off = kind in hidden, legend = true, onClick = onToggle?.let { { it(kind) } }) }
     }
 }
 
@@ -267,7 +267,8 @@ private fun Block(p: Placed, selected: Boolean, print: Boolean, onClick: (() -> 
         val title = buildAnnotatedString {
             if (print && p.conflict) append("[중복] ")
             if (print && p.ignored) append("[무시] ")
-            withStyle(SpanStyle(fontSize = if (print) 10.sp else 11.sp, fontWeight = FontWeight.Bold)) { append(kind.prefix) }
+            if (print && o.isModified) append("(일시적으로 변경됨) ")
+            withStyle(SpanStyle(fontSize = if (print) 10.sp else 11.sp, fontWeight = FontWeight.Bold)) { if (!(print && kind == Kind.NonRegular)) append(kind.prefix) }
             append(o.usageName)
         }
         val meta = "${timeRange(o.startTime, o.endTime)} · ${who(o)}"
