@@ -619,6 +619,26 @@ class SqliteConnectorTest {
     }
 
     @Test
+    fun deleteFromTruncatesAllWeekdaysAndKeepsOtherRooms() {
+        val days = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY)
+        val id = assertIs<SaveResult.Saved<RoomUsageId>>(db.createUsage(usage("반복"), listOf(
+            rule(days, room301, "09:00", "11:00"), rule(days, room302, "09:00", "11:00")
+        ))).value
+        val a = db.occupanciesOf(id).first { it.classroomId == room301.id }
+        db.addException(RoomOccupancyDeltaEntity.modify(a.id, d("2026-03-09"), d("2026-03-23"), newEndTime = t("10:00")))
+        db.cancelOccurrence(a.id, d("2026-04-01"))
+        db.deleteOccupancy(a.id, EditScope.From(d("2026-03-16")))
+        assertEquals(d("2026-03-15"), db.findOccupancy(a.id)!!.endDate)
+        assertEquals(d("2026-03-15"), db.exceptionsOf(a.id).single().endDate)
+        assertEquals(0, db.weekEffectiveOccupancies(room301.id, d("2026-03-16")).size)
+        assertEquals(2, db.weekEffectiveOccupancies(room302.id, d("2026-03-16")).size)
+        db.deleteOccupancy(a.id, EditScope.All)
+        assertEquals(1, db.occupanciesOf(id).size)
+        db.deleteOccupancy(db.occupanciesOf(id).single().id, EditScope.All)
+        assertEquals(null, db.findUsage(id))
+    }
+
+    @Test
     fun movingOneDateDoesNotSilentlyRestoreAnOccupiedRoom() {
         val id = assertIs<SaveResult.Saved<RoomUsageId>>(db.createUsage(usage("A"), listOf(rule(DayOfWeek.MONDAY,room301,"09:00","11:00")))).value
         val r = db.occupanciesOf(id).single()
