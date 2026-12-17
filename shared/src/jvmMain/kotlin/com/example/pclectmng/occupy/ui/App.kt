@@ -198,6 +198,9 @@ private fun TopBar(appState: AppState, rooms: List<ClassroomDTO>, showMenu: Bool
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        appState.returnToOverview?.let { date ->
+            MSButton("전체 현황", { appState.day = date; appState.go(View.Overview) }, kind = Btn.Plain, icon = Lucide.chevronLeft, size = BtnSize.Sm)
+        }
         if (showMenu) MSButton(null, onMenu, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.panelLeftOpen, tooltip = "사이드바 열기 (Ctrl+\\)")
         path.forEachIndexed { i, part ->
             if (i > 0) Txt("/", MSType.table, c.textSecondary)
