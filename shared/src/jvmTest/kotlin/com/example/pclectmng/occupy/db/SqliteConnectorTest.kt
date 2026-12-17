@@ -424,7 +424,7 @@ class SqliteConnectorTest {
 
         assertEquals(listOf(listOf<Any?>(SqliteConnector.SCHEMA_VERSION)), rows(url, "PRAGMA user_version"))
         assertEquals(
-            listOf(listOf<Any?>("v_conflict"), listOf("v_effective_occupancy")),
+            listOf(listOf<Any?>("v_conflict"), listOf("v_effective_occupancy"), listOf("v_overlap")),
             rows(url, "SELECT name FROM sqlite_master WHERE type = 'view' ORDER BY name"),
         )
     }
@@ -435,7 +435,7 @@ class SqliteConnectorTest {
             schedule(url),
             rows(url, "SELECT * FROM overlap_ignore ORDER BY 1, 2"),
             rows(url, "SELECT * FROM room_usage_program ORDER BY 1, 2"),
-            rows(url, "SELECT * FROM room_occupancy_delta ORDER BY 1"),
+            rows(url, "SELECT id, occupancy_id, exception_type, start_date, end_date, new_start_time, new_end_time, new_classroom_id FROM room_occupancy_delta ORDER BY 1"),
         )
 
         // 스키마 3 DB 에 사용·세부내역·예외·필요한 프로그램·중복 무시를 넣는다.

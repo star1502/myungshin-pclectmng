@@ -94,7 +94,7 @@ internal fun RoomOccupancyDTO.toEntity() = RoomOccupancyEntity(
 
 internal fun RoomOccupancyDeltaEntity.toDTO() = RoomOccupancyDeltaDTO(
     id = id, type = type, startDate = startDate, endDate = endDate,
-    newStartTime = newStartTime, newEndTime = newEndTime, newClassroomId = newClassroomId,
+    newStartTime = newStartTime, newEndTime = newEndTime, newClassroomId = newClassroomId, reason = reason,
 )
 
 // ---- 중복 ----

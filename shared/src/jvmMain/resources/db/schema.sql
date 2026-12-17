@@ -171,6 +171,7 @@ CREATE TABLE room_occupancy_delta (
     new_start_time   TEXT             CHECK (new_start_time IS strftime('%H:%M', new_start_time) AND (new_start_time IS NULL OR new_start_time < '24:00')),
     new_end_time     TEXT             CHECK (new_end_time   IS strftime('%H:%M', new_end_time)   AND (new_end_time   IS NULL OR new_end_time   < '24:00')),
     new_classroom_id INTEGER          REFERENCES classroom (id) ON DELETE RESTRICT,
+    reason           TEXT             CHECK (reason IS NULL OR length(trim(reason)) > 0),
 
     CHECK (start_date <= end_date),
     -- CANCEL 은 변경값을 가질 수 없고, MODIFY 는 최소 하나의 변경값을 가져야 한다.
@@ -359,9 +360,16 @@ SELECT e.occupancy_id,
  WHERE e.occurrence_date <= e.last_date
    AND (x.id IS NULL OR x.exception_type = 'MODIFY');
 
--- 같은 강의실·같은 날짜에 시간이 겹치는 발생분 쌍 (무시 처리된 쌍은 제외).
+CREATE TRIGGER trg_delta_change_kind_insert
+BEFORE INSERT ON room_occupancy_delta
+WHEN NEW.new_classroom_id IS NOT NULL AND (NEW.new_start_time IS NOT NULL OR NEW.new_end_time IS NOT NULL)
+BEGIN
+    SELECT RAISE(ABORT, 'change room or time, not both');
+END;
+
+-- 같은 강의실·같은 날짜에 시간이 겹치는 발생분 쌍 (경고를 무시한 쌍도 저장 검사에 포함).
 --   occupancy_id_1 < occupancy_id_2 로 한 쌍당 한 행만 나온다.
-CREATE VIEW v_conflict AS
+CREATE VIEW v_overlap AS
 SELECT a.classroom_id,
        a.occurrence_date,
        a.occupancy_id AS occupancy_id_1,
@@ -378,10 +386,12 @@ SELECT a.classroom_id,
    AND b.occurrence_date = a.occurrence_date
    AND b.occupancy_id    > a.occupancy_id
    AND b.start_time      < a.end_time
-   AND a.start_time      < b.end_time
+   AND a.start_time      < b.end_time;
+
+CREATE VIEW v_conflict AS
+SELECT o.* FROM v_overlap o
  WHERE NOT EXISTS (SELECT 1 FROM overlap_ignore i
-                    WHERE i.occupancy_id_1 = a.occupancy_id
-                      AND i.occupancy_id_2 = b.occupancy_id);
+                    WHERE i.occupancy_id_1 = o.occupancy_id_1
+                      AND i.occupancy_id_2 = o.occupancy_id_2);
 
-
-PRAGMA user_version = 4;
+PRAGMA user_version = 5;

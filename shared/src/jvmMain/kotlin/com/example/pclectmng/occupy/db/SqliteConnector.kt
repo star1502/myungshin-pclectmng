@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.db
 
+import com.example.pclectmng.occupy.db.entity.UsageType
+import com.example.pclectmng.occupy.db.entity.ExceptionType
 import com.example.pclectmng.occupy.db.entity.Campus
 import com.example.pclectmng.occupy.db.entity.ClassroomId
 import com.example.pclectmng.occupy.db.entity.EntityId
@@ -50,6 +52,7 @@ sealed interface EditScope {
 /** 세부내역에서 바꿀 값. null 인 값은 그대로 둔다. [days] 는 반복 요일 전체를 그 묶음으로 바꾼다. */
 data class ScheduleChange(
     val days: Set<DayOfWeek>? = null,
+    val reason: String? = null,
     val classroomId: ClassroomId? = null,
     val startTime: LocalTime? = null,
     val endTime: LocalTime? = null,
@@ -110,7 +113,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     companion object {
-        const val SCHEMA_VERSION = 4
+        const val SCHEMA_VERSION = 5
         private const val SCHEMA_RESOURCE = "/db/schema.sql"
 
         /** 파일 DB 를 연다. 파일이 없으면 만들고 스키마를 생성한다. */
@@ -462,7 +465,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
                         newStartTime = change.startTime,
                         newEndTime = change.endTime,
                         newClassroomId = change.classroomId,
-                    ),
+                    ).copy(reason = change.reason),
                 )
             }
         }
@@ -559,9 +562,9 @@ class SqliteConnector private constructor(private val connection: Connection, fi
 
     private fun insertException(x: RoomOccupancyDeltaEntity): RoomOccupancyDeltaId = insert(
         """INSERT INTO room_occupancy_delta (occupancy_id, exception_type, start_date, end_date,
-                                            new_start_time, new_end_time, new_classroom_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?)""",
-        x.occupancyId, x.type, x.startDate, x.endDate, x.newStartTime, x.newEndTime, x.newClassroomId,
+                                            new_start_time, new_end_time, new_classroom_id, reason)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+        x.occupancyId, x.type, x.startDate, x.endDate, x.newStartTime, x.newEndTime, x.newClassroomId, x.reason,
     ) { RoomOccupancyDeltaId(it) }
 
     // =====================================================================
@@ -833,6 +836,7 @@ private fun ResultSet.toOccupancyException() = RoomOccupancyDeltaEntity(
     newStartTime = timeOrNull("new_start_time"),
     newEndTime = timeOrNull("new_end_time"),
     newClassroomId = longOrNull("new_classroom_id")?.let(::ClassroomId),
+    reason = getString("reason"),
 )
 
 private fun ResultSet.toEffectiveOccupancy() = EffectiveOccupancyView(
