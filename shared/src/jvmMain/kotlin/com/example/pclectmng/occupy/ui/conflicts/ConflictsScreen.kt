@@ -247,6 +247,12 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                                     val errors = appState.save("${date.label()} · ${u.usageName} → ${r.name}") {
                                         editOccupancy(rule.id, EditScope.Only(date), ScheduleChange(classroomId = r.id, reason = note.trim()))
                                     }
+                                    if (errors != null && errors.isEmpty()) {
+                                        appState.day = date
+                                        appState.go(com.example.pclectmng.occupy.ui.View.Week, r.id)
+                                        appState.monthView = false
+                                        appState.peekWhat = com.example.pclectmng.occupy.ui.PeekTarget(u.id, rule.id, date)
+                                    }
                                     if (!errors.isNullOrEmpty()) appState.error = errors.joinToString("\n") {
                                         "${it.date.label()} · ${timeRange(it.startTime1, it.endTime1)} / ${timeRange(it.startTime2, it.endTime2)} 중복"
                                     }
