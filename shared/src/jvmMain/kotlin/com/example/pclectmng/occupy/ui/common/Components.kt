@@ -245,7 +245,7 @@ fun MSInput(
         decorationBox = { inner ->
             Row(
                 Modifier.fillMaxWidth().height(32.dp).clip(shape)
-                    .background(if (enabled) c.surface else c.surfaceWindow)
+                    .background(if (invalid) c.dangerTint else if (enabled) c.surface else c.surfaceWindow)
                     .border(if ((focused || invalid) && enabled) 2.dp else 1.dp, border, shape)
                     .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -411,7 +411,7 @@ fun MSWeekdays(selected: Set<DayOfWeek>, onToggle: (DayOfWeek) -> Unit) {
             Box(
                 Modifier.size(32.dp)
                     .interactive({ onToggle(d) }, RoundedCornerShape(6.dp), if (on) c.accent else c.surface, if (on) c.accentHover else c.surfaceHover)
-                    .border(1.dp, if (on) c.accent else c.lineStrong, RoundedCornerShape(6.dp)),
+                    .border(1.dp, if (selected.isEmpty()) c.danger else if (on) c.accent else c.lineStrong, RoundedCornerShape(6.dp)),
                 contentAlignment = Alignment.Center,
             ) { Txt(dayName(d), MSType.tableStrong, if (on) c.textOnAccent else c.text) }
         }
@@ -629,7 +629,7 @@ fun MSSelect(value: String, options: List<String>, onSelect: (Int) -> Unit, modi
     Box(modifier.onSizeChanged { fieldWidth = with(density) { it.width.toDp() } }) {
         Row(
             Modifier.fillMaxWidth().height(32.dp)
-                .interactive({ open = true }, RoundedCornerShape(6.dp), if (enabled) c.surface else c.surfaceWindow, enabled = enabled)
+                .interactive({ open = true }, RoundedCornerShape(6.dp), if (invalid) c.dangerTint else if (enabled) c.surface else c.surfaceWindow, enabled = enabled)
                 .border(1.dp, if (invalid) c.danger else if (enabled) c.lineStrong else c.line, RoundedCornerShape(6.dp))
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,

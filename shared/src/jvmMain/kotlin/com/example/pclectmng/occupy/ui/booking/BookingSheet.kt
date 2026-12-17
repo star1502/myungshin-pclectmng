@@ -280,11 +280,11 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                     if (type != UsageType.BLOCK) MSCheckbox(pending, { pending = !pending }, "확정 전 예약")
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    MSField("사용 이름", Modifier.weight(1f)) { MSInput(name, { name = it }, Modifier.fillMaxWidth(), placeholder = "예: 데이터베이스설계 (01분반)") }
-                    MSField("사용 인원", Modifier.width(120.dp)) { MSInput(headcount, { headcount = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), suffix = "명") }
+                    MSField("사용 이름", Modifier.weight(1f)) { MSInput(name, { name = it }, Modifier.fillMaxWidth(), invalid = name.isBlank(), placeholder = "예: 데이터베이스설계 (01분반)") }
+                    MSField("사용 인원", Modifier.width(120.dp)) { MSInput(headcount, { headcount = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), suffix = "명", invalid = people <= 0) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    MSField("사용자", Modifier.weight(1f)) { MSInput(user, { user = it }, Modifier.fillMaxWidth()) }
+                    MSField("사용자", Modifier.weight(1f)) { MSInput(user, { user = it }, Modifier.fillMaxWidth(), invalid = user.isBlank()) }
                     MSField("사용 부서", Modifier.weight(1f), optional = true) { MSInput(dept, { dept = it }, Modifier.fillMaxWidth()) }
                     MSField("연락처", Modifier.weight(1f), optional = true) { MSInput(contact, { contact = it }, Modifier.fillMaxWidth(), placeholder = "02-710-9312") }
                 }
@@ -516,7 +516,7 @@ private fun RuleRow(index: Int, r: RuleDraft, rooms: List<ClassroomDTO>, from: L
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     chosen.forEach { room -> MSChip(room.name, false, {}, onRemove = { onChange(r.copy(rooms = r.rooms - room.id)) }) }
                     Box {
-                        MSButton("강의실", { picking = true }, kind = Btn.Plain, size = BtnSize.Sm, icon = Lucide.plus)
+                        MSButton("강의실", { picking = true }, kind = if (chosen.isEmpty()) Btn.DangerWeak else Btn.Plain, size = BtnSize.Sm, icon = Lucide.plus)
                         MSMenu(picking, { picking = false }, Alignment.TopStart) {
                             rooms.filter { it.id !in r.rooms }.forEach { room ->
                                 MSMenuItem(room.name, { picking = false; onChange(r.copy(rooms = r.rooms + room.id)) }, trailing = "${room.capacity}석")
