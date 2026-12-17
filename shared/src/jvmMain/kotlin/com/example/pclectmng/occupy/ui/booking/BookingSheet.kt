@@ -456,8 +456,8 @@ internal fun UnresolvedConflictsDialog(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Txt("무시 사유", MSType.tableStrong)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("정규수업 우선으로 조치", "해당일 휴강", "해당일 이전에 이미 종강", "합반 수업").forEach { preset ->
-                    MSChip(preset, reason.startsWith(preset), { onReason(preset) })
+                listOf("해당일 휴강", "조기 종강", "합반 수업", "공동 시험").forEach { preset ->
+                    MSChip(preset, reason == preset, { onReason(if (reason == preset) "" else preset) })
                 }
             }
             MSInput(reason, onReason, Modifier.fillMaxWidth().focusRequester(focus), placeholder = "예: 담당 교수 협의 완료 — 1월 8일 수업 휴강")
