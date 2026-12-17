@@ -471,13 +471,24 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         scope: EditScope,
         change: ScheduleChange,
         overlapReason: String? = null,
+        alignModified: Boolean = false,
+        resetFirst: Boolean = false,
     ): SaveResult<Unit> = saveCheckingOverlaps<Unit>(overlapReason) {
         val old = findOccupancy(occupancyId) ?: throw NoSuchElementException("세부내역이 없습니다: $occupancyId")
         when (scope) {
-            EditScope.All -> updateOccupancy(change.applyTo(old))
-            is EditScope.From -> splitOccupancy(old, scope.from, change)
+            EditScope.All -> {
+                if (alignModified) execute("DELETE FROM room_occupancy_delta WHERE occupancy_id = ? AND exception_type = 'MODIFY'", old.id)
+                updateOccupancy(change.applyTo(old))
+            }
+            is EditScope.From -> {
+                if (resetFirst && old.occursOn(scope.from)) clearExceptionOn(old, scope.from)
+                splitOccupancy(old, scope.from, change)
+            }
             is EditScope.Only -> {
                 require(change.days == null) { "하루치 변경으로는 요일을 옮길 수 없습니다. 그 날짜를 취소하고 새 세부내역을 추가하세요." }
+                require(change.classroomId == null || (change.startTime == null && change.endTime == null)) {
+                    "하루만 변경할 때는 시간과 강의실 중 하나만 변경할 수 있습니다."
+                }
                 clearExceptionOn(old, scope.date)
                 insertException(
                     RoomOccupancyDeltaEntity.modify(
@@ -518,14 +529,13 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     /** 세부내역 [occupancyId] 의 [date] 하루를 규칙대로 되돌린다 — 그 날짜에 걸린 예외(변경·취소)를 걷는다. 예외가 없으면 그대로 둔다. */
-    fun restoreOccurrence(occupancyId: RoomOccupancyId, date: LocalDate) {
-        transaction {
+    fun restoreOccurrence(occupancyId: RoomOccupancyId, date: LocalDate, overlapReason: String? = null) =
+        saveCheckingOverlaps<Unit>(overlapReason) {
             val occupancy = findOccupancy(occupancyId) ?: throw NoSuchElementException("세부내역이 없습니다: $occupancyId")
             clearExceptionOn(occupancy, date)
         }
-    }
 
-    fun deleteException(exceptionId: RoomOccupancyDeltaId) {
+    fun deleteException(exceptionId: RoomOccupancyDeltaId) = saveCheckingOverlaps<Unit>(null) {
         check(execute("DELETE FROM room_occupancy_delta WHERE id = ?", exceptionId) == 1) { "예외가 없습니다: $exceptionId" }
     }
 

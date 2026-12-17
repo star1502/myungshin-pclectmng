@@ -550,7 +550,8 @@ class SqliteConnectorTest {
             )
             // 모은 규칙도 여느 규칙처럼 하루만 취소하고 되돌릴 수 있다
             f.cancelOccurrence(RoomOccupancyId(1), d("2026-03-05"))
-            f.restoreOccurrence(RoomOccupancyId(1), d("2026-03-05"))
+            assertIs<SaveResult.Conflicted>(f.restoreOccurrence(RoomOccupancyId(1), d("2026-03-05")))
+            assertIs<SaveResult.Saved<Unit>>(f.restoreOccurrence(RoomOccupancyId(1), d("2026-03-05"), "합반"))
         }
 
         assertEquals(before, schedule(url), "날짜별 사용과 중복 경고는 올리기 전과 같아야 합니다")
@@ -615,6 +616,24 @@ class SqliteConnectorTest {
         }
         assertFailsWith<IllegalArgumentException> { rule(tueThu, room301, "09:00", "10:00", "2026-03-02", "2026-03-02") }
         assertFailsWith<IllegalArgumentException> { rule(emptySet(), room301, "09:00", "10:00") }
+    }
+
+    @Test
+    fun movingOneDateDoesNotSilentlyRestoreAnOccupiedRoom() {
+        val id = assertIs<SaveResult.Saved<RoomUsageId>>(db.createUsage(usage("A"), listOf(rule(DayOfWeek.MONDAY,room301,"09:00","11:00")))).value
+        val r = db.occupanciesOf(id).single()
+        val date = d("2026-03-09")
+        db.editOccupancy(r.id, EditScope.Only(date), ScheduleChange(classroomId=room302.id, reason="공사"))
+        assertEquals("공사", db.exceptionsOf(r.id).single().reason)
+        val b = rule(DayOfWeek.MONDAY, room301, "09:00","10:00","2026-03-09","2026-03-09")
+        assertIs<SaveResult.Saved<RoomUsageId>>(db.createUsage(usage("B"), listOf(b)))
+        assertIs<SaveResult.Conflicted>(db.restoreOccurrence(r.id,date))
+        assertEquals("공사", db.exceptionsOf(r.id).single().reason)
+        assertEquals(r.id, db.effectiveOccupancies(room302.id,date,date).single().occupancyId)
+        assertFailsWith<IllegalArgumentException> {
+            db.editOccupancy(r.id, EditScope.Only(date), ScheduleChange(classroomId=room302.id,endTime=t("10:30")))
+        }
+        assertEquals(emptyList(),db.conflicts())
     }
 
     @Test
