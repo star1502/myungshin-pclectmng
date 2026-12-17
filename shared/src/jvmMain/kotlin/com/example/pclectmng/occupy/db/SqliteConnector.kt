@@ -432,6 +432,50 @@ class SqliteConnector private constructor(private val connection: Connection, fi
             it.toOccupancyException()
         }
 
+    /** 규칙 단위 삭제. 여러 요일도 한 규칙이며, 다른 강의실의 규칙은 유지한다. */
+    fun deleteOccupancy(id: RoomOccupancyId, scope: EditScope) = transaction {
+        val old = findOccupancy(id) ?: error("삭제할 일정이 없습니다.")
+        val usage = findUsage(old.usageId) ?: error("신청이 없습니다.")
+        val last = old.occurrenceDates().last()
+        when {
+            scope is EditScope.Only && !old.occursOn(scope.date) -> error("선택한 날짜에 일정이 없습니다.")
+            scope is EditScope.From && scope.from > last -> error("삭제할 일정이 없습니다.")
+            scope is EditScope.Only && old.firstOccurrence != last -> {
+                if (usage.usageType != UsageType.BLOCK) {
+                    cancelOccurrence(id, scope.date)
+                } else {
+                    // 대여불가에는 CANCEL을 남기지 않고 해당 날짜를 전후 규칙에서 제외한다.
+                    val date = scope.date
+                    if (date < last) {
+                        splitOccupancy(old, date.plus(1, DateTimeUnit.DAY), ScheduleChange(days = old.days))
+                    }
+                    if (date == old.firstOccurrence) removeRule(id)
+                    else shorten(id, date.minus(1, DateTimeUnit.DAY))
+                }
+            }
+            scope is EditScope.From && scope.from > old.firstOccurrence ->
+                shorten(id, scope.from.minus(1, DateTimeUnit.DAY))
+            else -> removeRule(id)
+        }
+        val remaining = occupanciesOf(old.usageId)
+        if (remaining.isEmpty()) deleteUsage(old.usageId)
+        else setUsagePeriod(old.usageId, remaining.minOf { it.startDate }, remaining.maxOf { it.endDate })
+    }
+
+    private fun shorten(id: RoomOccupancyId, last: LocalDate) {
+        execute("DELETE FROM room_occupancy_delta WHERE occupancy_id = ? AND start_date > ?", id, last)
+        execute("UPDATE room_occupancy_delta SET end_date = ? WHERE occupancy_id = ? AND end_date > ?", last, id, last)
+        execute("UPDATE room_occupancy SET end_date = ? WHERE id = ?", last, id)
+    }
+
+    private fun removeRule(id: RoomOccupancyId) {
+        check(execute("DELETE FROM room_occupancy WHERE id = ?", id) == 1) { "삭제할 일정이 없습니다." }
+    }
+
+    private fun setUsagePeriod(id: RoomUsageId, start: LocalDate, end: LocalDate) {
+        execute("UPDATE room_usage SET start_date = ?, end_date = ? WHERE id = ?", start, end, id)
+    }
+
     /** 장소사용 [usageId] 의 모든 세부내역에 걸린 예외. */
     fun exceptionsOfUsage(usageId: RoomUsageId): List<RoomOccupancyDeltaEntity> =
         query(

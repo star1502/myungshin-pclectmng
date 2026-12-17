@@ -163,38 +163,43 @@ internal fun OccupyService.saveScheduleEdit(
     return editOccupancy(occ.id, scope, change, overlapReason, alignModified, resetFirst = true)
 }
 
-/** 취소 범위 — 이 날짜만 취소 / 사용 전체 취소 */
 @Composable
 fun CancelDialog(appState: AppState, t: PeekTarget) {
-    val usage = remember(t) { appState.db.findUsage(t.usageId) } ?: run { appState.sheet = null; return }
-    val canDate = t.occupancyId != null && t.date != null
-    var scope by remember { mutableStateOf(if (canDate) 0 else 1) }
-    MSDialog(
-        title = "취소할 범위를 골라 주세요",
-        subtitle = "‘${usage.usageName}’" + (t.date?.let { "의 ${it.label()} 사용이에요." } ?: "이에요."),
-        width = 520.dp,
-        footer = {
-            Spacer(Modifier.weight(1f))
-            MSButton("닫기", { appState.sheet = null })
-            if (scope == 0) {
-                MSButton("이 날짜 취소", {
-                    appState.write("${t.date!!.label()} ‘${usage.usageName}’ 사용이 취소됨") { cancelOccurrence(t.occupancyId!!, t.date) }
-                        ?.let { appState.sheet = null }
-                }, kind = Btn.DangerWeak)
-            } else {
-                MSButton("사용 취소", {
-                    appState.write("‘${usage.usageName}’ 사용 1건이 취소됨") { cancelUsage(usage.id) }?.let {
-                        appState.sheet = null
-                        appState.peekWhat = null
-                    }
-                }, kind = Btn.Danger)
+    val usage = remember(t) { appState.db.findUsage(t.usageId) } ?: return
+    val rule = usage.roomOccupancies.firstOrNull { it.id == t.occupancyId }
+    val date = t.date
+    val tile = rule != null && date != null
+    val repeated = rule != null && rule.occurrenceDates().take(2).count() > 1
+    val permanent = usage.usageType == UsageType.BLOCK || usage.isCanceled
+    val status = if (usage.usageType == UsageType.REGULAR_CLASS) "폐강" else "사용 취소"
+    var option by remember { mutableStateOf(if (tile && !repeated) 2 else if (!tile && permanent) 1 else 0) }
+    val action = if (tile || option == 1) "삭제" else status
+    MSDialog(if (tile) "일정 삭제" else "신청 처리", "‘${usage.usageName}’", width = 540.dp, footer = {
+        Spacer(Modifier.weight(1f))
+        MSButton("닫기", { appState.sheet = null })
+        MSButton("$action 확인", {
+            appState.write("${usage.usageName} · $action 완료") {
+                if (tile) {
+                    deleteOccupancy(rule!!.id, when (option) {
+                        0 -> EditScope.Only(date!!)
+                        else -> EditScope.All
+                    })
+                } else if (option == 1) deleteUsage(usage.id) else cancelUsage(usage.id)
+            }?.let { appState.sheet = null; appState.peekWhat = null }
+        }, kind = Btn.Danger)
+    }) {
+        if (tile) {
+            if (repeated) {
+                MSOption(option == 0, "이 날만 삭제", date!!.label(), { option = 0 })
             }
-        },
-    ) {
-        if (canDate) {
-            MSOption(scope == 0, "${t.date.label()}만 취소", "이 날짜의 사용만 취소됩니다.", { scope = 0 })
+            if (!repeated) MSOption(option == 2, if (repeated) "이 반복 일정 전체 삭제" else "이 일정 삭제",
+                "${rule!!.ruleLabel()} · 다른 강의실과 별도 일정은 유지", { option = 2 })
+            if (usage.roomOccupancies.size == 1 && (option == 2 || option == 1 && date == rule.firstOccurrence))
+                Txt("마지막 일정이므로 신청 정보와 연결된 기록도 영구 삭제됩니다.", MSType.table, LocalPalette.current.danger)
+        } else {
+            if (!permanent) MSOption(option == 0, status, "신청 기록은 목록에 남고 모든 날짜의 시간표에서 제외됩니다.", { option = 0 })
+            MSOption(option == 1, "신청 전체 영구 삭제", "신청과 모든 일정, 날짜별 변경 및 중복 무시 기록을 삭제합니다. 복구할 수 없습니다.", { option = 1 })
         }
-        MSOption(scope == 1, "사용 전체 취소", "앞으로 남은 모든 사용이 삭제됩니다.", { scope = 1 })
     }
 }
 

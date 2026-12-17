@@ -157,6 +157,8 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
 
     fun deleteUsage(id: RoomUsageId) = db.deleteUsage(id)
 
+    fun deleteOccupancy(id: RoomOccupancyId, scope: EditScope) = db.deleteOccupancy(id, scope)
+
     fun cancelUsage(usageId: RoomUsageId) = db.cancelUsage(usageId)
 
     fun confirmUsage(usageId: RoomUsageId) = db.confirmUsage(usageId)
