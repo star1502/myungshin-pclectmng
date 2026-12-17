@@ -64,6 +64,29 @@ import kotlinx.datetime.daysUntil
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
 
+/** 최근 학기 다음 날부터 반년. 학기 정보가 없을 때는 해당 학년의 3월/9월 기준. */
+internal fun nextSemester(semesters: List<SemesterDTO>, today: LocalDate): SemesterDTO {
+    val start = semesters.maxOfOrNull { it.vacationEndDate }?.plus(1, DateTimeUnit.DAY)
+        ?: when (today.month.number) {
+            1, 2 -> LocalDate(today.year - 1, 9, 1)
+            in 3..8 -> LocalDate(today.year, 3, 1)
+            else -> LocalDate(today.year, 9, 1)
+        }
+    val first = start.month.number in 3..8
+    val year = if (start.month.number < 3) start.year - 1 else start.year
+    val label = "$year-${if (first) 1 else 2}"
+    var name = label
+    var n = 2
+    while (semesters.any { it.name == name }) name = "$label (${n++})"
+    val seasonal = start.plus(16 * 7, DateTimeUnit.DAY)
+    return SemesterDTO(
+        name = name, regularStartDate = start, regularEndDate = seasonal.plus(-1, DateTimeUnit.DAY),
+        seasonalStartDate = seasonal, seasonalEndDate = seasonal.plus(20, DateTimeUnit.DAY),
+        vacationStartDate = seasonal.plus(21, DateTimeUnit.DAY),
+        vacationEndDate = start.plus(6, DateTimeUnit.MONTH).plus(-1, DateTimeUnit.DAY),
+    )
+}
+
 @Composable
 fun SemestersScreen(appState: AppState) {
     val c = LocalPalette.current
@@ -72,24 +95,9 @@ fun SemestersScreen(appState: AppState) {
     Column(Modifier.fillMaxSize().background(c.surface)) {
         SettingsHeader("학기", "${semesters.size}개 학기") {
             MSButton("학기 추가", {
-                // 마지막 학기의 방학 다음 날부터: 정규학기 16주, 이어서 계절학기 약 3주 후 방학
-                val regularStart = semesters.firstOrNull()?.vacationEndDate?.plus(1, DateTimeUnit.DAY) ?: today()
-                val regularEnd = regularStart.plus(15 * 7 + 4, DateTimeUnit.DAY)
-                val vacationStart = regularEnd.plus(1, DateTimeUnit.DAY)
-                var n = 1
-                while (semesters.any { it.name == "새 학기 $n" }) n++
-                appState.write("학기 ‘새 학기 $n’이 추가됨", onError = onUnique("다른 인스턴스에서 동일한 학기를 추가하려고 시도하므로 학기를 추가할 수 없습니다.")) {
-                    insertSemester(
-                        SemesterDTO(
-                            name = "새 학기 $n",
-                            regularStartDate = regularStart,
-                            regularEndDate = regularEnd,
-                            seasonalStartDate = vacationStart.plus(5, DateTimeUnit.DAY),
-                            seasonalEndDate = vacationStart.plus(5 + 3 * 7 - 1, DateTimeUnit.DAY),
-                            vacationStartDate = vacationStart.plus(26, DateTimeUnit.DAY),
-                            vacationEndDate = vacationStart.plus(10 * 7 - 1, DateTimeUnit.DAY),
-                        ),
-                    )
+                val next = nextSemester(semesters, today())
+                appState.write("학기 추가", onError = onUnique("이미 존재하는 학기입니다.")) {
+                    insertSemester(next)
                 }?.let { selected = it.id }
             }, icon = Lucide.plus)
         }

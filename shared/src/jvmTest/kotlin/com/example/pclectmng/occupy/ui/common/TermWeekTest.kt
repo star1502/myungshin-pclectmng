@@ -5,6 +5,7 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import kotlin.test.Test
+import com.example.pclectmng.occupy.ui.settings.semesters.nextSemester
 import kotlin.test.assertEquals
 
 /** 주차는 개강일부터 7일씩 센다 (달력의 월~일 주가 아니다). */
@@ -74,6 +75,19 @@ class TermWeekTest {
         val monday = fall.copy(name = "월요일 개강", regularStartDate = d("2026-08-31"))
         assertEquals("월요일 개강 · 16주차", termLabel(listOf(monday), week("2026-12-14")))
         assertEquals(17, weekOfTerm(monday, d("2026-12-21")))
+    }
+
+    @Test
+    fun automaticSemesterCrossesLeapDayAndStartsAfterLatestVacation() {
+        val fall = nextSemester(emptyList(), d("2024-01-20"))
+        assertEquals(d("2023-09-01"), fall.regularStartDate)
+        assertEquals(d("2024-02-29"), fall.vacationEndDate)
+        assertEquals("계절학기", termKind(fall, fall.seasonalEndDate))
+        assertEquals("방학", termKind(fall, fall.vacationStartDate))
+        val spring = nextSemester(listOf(fall), d("2024-01-20"))
+        assertEquals(d("2024-03-01"), spring.regularStartDate)
+        assertEquals(d("2024-08-31"), spring.vacationEndDate)
+        assertEquals(d("2024-09-01"), nextSemester(listOf(fall, spring), d("2024-01-20")).regularStartDate)
     }
 
     @Test
