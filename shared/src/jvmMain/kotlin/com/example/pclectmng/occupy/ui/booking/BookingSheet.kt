@@ -194,7 +194,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
         if (semester == null || start == null || end == null) emptyList()
         else appState.db.previewUsageConflicts(
             RoomUsageDTO(
-                usageType = type, isPending = pending, semesterId = semester.id, appliedOn = today(), headcount = 1, usageName = "미리보기", userName = "미리보기",
+                usageType = type, isPending = pending && type != UsageType.BLOCK, semesterId = semester.id, appliedOn = today(), headcount = 1, usageName = "미리보기", userName = "미리보기",
                 startDate = start, endDate = end, roomOccupancies = occupancies.toList(), usingPrograms = emptyList(),
             ),
         )
@@ -233,7 +233,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
         if (conflicts.isNotEmpty() && reason.isBlank()) return
         val usage = RoomUsageDTO(
             memo = memo.trim().ifEmpty { null },
-            usageType = type, isPending = pending, semesterId = semester.id, appliedOn = today(),
+            usageType = type, isPending = pending && type != UsageType.BLOCK, semesterId = semester.id, appliedOn = today(),
             headcount = people, usageName = name.trim(), userName = user.trim(),
             department = dept.trim().ifEmpty { null }, userContact = contact.trim().ifEmpty { null },
             startDate = start, endDate = end,
@@ -264,8 +264,6 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Txt("사용 등록", MSType.title2)
-            MSSegmented(UsageType.entries.map { it.label }, UsageType.entries.indexOf(type), { type = UsageType.entries[it] })
-            MSCheckbox(pending, { pending = !pending }, "확정 전 예약으로 두기")
             Spacer(Modifier.weight(1f))
             Txt("Esc 닫기 · Ctrl+Enter 등록", MSType.caption, c.textSecondary)
         }
@@ -273,6 +271,10 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>) {
         Row(Modifier.weight(1f)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 SectionTitle("기본 정보")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MSSelect(type.label, UsageType.entries.map { it.label }, { type = UsageType.entries[it] }, Modifier.width(134.dp))
+                    if (type != UsageType.BLOCK) MSCheckbox(pending, { pending = !pending }, "확정 전 예약")
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     MSField("사용 이름", Modifier.weight(1f)) { MSInput(name, { name = it }, Modifier.fillMaxWidth(), placeholder = "예: 데이터베이스설계 (01분반)") }
                     MSField("사용 인원", Modifier.width(120.dp)) { MSInput(headcount, { headcount = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), suffix = "명") }
