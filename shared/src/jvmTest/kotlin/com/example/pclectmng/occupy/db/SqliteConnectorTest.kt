@@ -637,6 +637,21 @@ class SqliteConnectorTest {
     }
 
     @Test
+    fun blockDeletionNeverLeavesCancellationRecords() {
+        val id = assertIs<SaveResult.Saved<RoomUsageId>>(db.createUsage(usage("금지",type=UsageType.BLOCK),
+            listOf(rule(DayOfWeek.MONDAY,room301,"08:00","18:00")))).value
+        val a = db.occupanciesOf(id).single()
+        assertFailsWith<IllegalArgumentException> { db.cancelOccurrence(a.id, d("2026-03-09")) }
+        assertFailsWith<IllegalArgumentException> { db.addException(RoomOccupancyDeltaEntity.cancel(a.id, d("2026-03-09"))) }
+        db.deleteOccupancy(a.id,EditScope.Only(d("2026-03-09")))
+        assertEquals(emptyList(),db.allExceptions())
+        assertEquals(0,db.weekEffectiveOccupancies(room301.id,d("2026-03-09")).size)
+        assertEquals(1,db.weekEffectiveOccupancies(room301.id,d("2026-03-16")).size)
+        db.cancelUsage(id)
+        assertEquals(null,db.findUsage(id))
+    }
+
+    @Test
     fun previewAndSaveCheckEveryOccurrenceAndAdjacentTimes() {
         createDbClass()
         val overlap = rule(DayOfWeek.MONDAY, room301, "11:55", "12:10")
