@@ -41,6 +41,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
+import kotlin.test.assertEquals
 
 /**
  * 모든 화면을 창 없이 그려 보는 연기 시험. 그리다가 예외가 나면 실패한다.
@@ -78,6 +79,25 @@ class UiSmokeTest {
     }
 
     private val room301 get() = state.db.classrooms().first { it.name == "명신관 301 PC실" }
+
+    @Test
+    fun listCalendarAndOverviewNavigateIndependently() {
+        state.go(View.List)
+        state.jumpTo(d("2026-12-15"))
+        assertEquals(View.List, state.view)
+        assertTrue(state.monthlyList)
+        assertEquals(d("2026-12-01")..d("2026-12-31"), state.viewRange)
+        render("22-month-list")
+        state.go(View.Classes)
+        render("23-class-list")
+        state.go(View.Overview)
+        state.jumpTo(d("2026-12-20"))
+        state.step(forward = true)
+        assertEquals(d("2026-12-21"), state.day)
+        assertEquals(state.day..state.day, state.viewRange)
+        state.go(View.Week, room301.id)
+        assertEquals(state.day, state.returnToOverview)
+    }
 
     @Test
     fun everyScreenRenders() {

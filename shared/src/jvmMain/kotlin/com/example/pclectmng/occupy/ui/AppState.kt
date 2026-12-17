@@ -113,7 +113,8 @@ class AppState(val db: OccupyService, val file: Path) {
     /** 날짜 이동 단위: 주 보기는 주(큰 단위 달), 월 보기는 달(큰 단위 해), 하루 보기는 하루(큰 단위 주) */
     val navUnit: NavUnit
         get() = when {
-            view == View.Week && monthView -> NavUnit.Month
+            view == View.List || view == View.Classes || view == View.Week && monthView -> NavUnit.Month
+            view == View.Overview -> NavUnit.Day
             view == View.Week && compact -> NavUnit.Day
             else -> NavUnit.Week
         }
@@ -131,8 +132,11 @@ class AppState(val db: OccupyService, val file: Path) {
     /** 미니 달력에 파란 띠로 보여 줄 ‘지금 보고 있는 범위’: 주 보기는 월–토, 하루 보기·전체 현황은 그 날, 월 보기는 없음 */
     val viewRange: ClosedRange<LocalDate>?
         get() = when {
+            (view == View.List || view == View.Classes) && monthlyList -> LocalDate(day.year, day.month, 1).let {
+                it..it.plus(1, DateTimeUnit.MONTH).plus(-1, DateTimeUnit.DAY)
+            }
             view == View.Week && monthView -> null
-            view == View.Week && !compact -> day.mondayOfWeek().let { it..it.plus(5, DateTimeUnit.DAY) }
+            view == View.Week && !compact -> day.mondayOfWeek().let { it..it.plus(6, DateTimeUnit.DAY) }
             view == View.Week || view == View.Overview -> day..day
             else -> null
         }
@@ -141,7 +145,9 @@ class AppState(val db: OccupyService, val file: Path) {
     fun jumpTo(date: LocalDate) {
         day = date
         datePicker = false
-        if (view != View.Week && view != View.Overview) go(View.Week)
+        peekWhat = null
+        if (view == View.List || view == View.Classes) monthlyList = true
+        else if (view != View.Week && view != View.Overview) go(View.Week)
     }
 
     fun go(to: View, room: ClassroomId? = roomId) {
@@ -199,15 +205,17 @@ class AppState(val db: OccupyService, val file: Path) {
         if (e.type != KeyEventType.KeyDown) return false
         val ctrl = e.isCtrlPressed || e.isMetaPressed
         val onTimetable = sheet == null && (view == View.Week || view == View.Overview)
+        val onList = sheet == null && (view == View.List || view == View.Classes)
         when {
             e.key == Key.Escape && datePicker -> datePicker = false
             e.key == Key.Escape && sheet != null -> sheet = null
             e.key == Key.Escape && peekWhat != null -> peekWhat = null
+            sheet != null -> return false
             ctrl && e.key == Key.N -> sheet = Sheet.NewBooking
             ctrl && e.key == Key.P -> sheet = Sheet.Export
             ctrl && e.key == Key.Backslash -> toggleSidebar(wide)
             ctrl && e.key == Key.F -> go(View.List)
-            ctrl && e.key == Key.G && onTimetable -> datePicker = true
+            ctrl && e.key == Key.G && (onList || onTimetable) -> { if (onList) monthlyList = true; datePicker = true }
             ctrl || e.isAltPressed -> return false
             onTimetable && e.key == Key.DirectionLeft -> step(forward = false, big = e.isShiftPressed)
             onTimetable && e.key == Key.DirectionRight -> step(forward = true, big = e.isShiftPressed)
