@@ -40,8 +40,8 @@ fun LocalDate.input(): String = "$year. ${month.number}. $day."
 
 /** 2026-09-01, 2026. 9. 1., 2026/9/1 모두 받는다. */
 fun parseDate(text: String): LocalDate? {
-    val n = Regex("\\d+").findAll(text).map { it.value.toInt() }.toList()
-    if (n.size != 3) return null
+    val n = Regex("\\d+").findAll(text).map { it.value.toIntOrNull() ?: -1 }.toList()
+    if (n.size != 3 || n[0] !in 1..9999) return null
     return runCatching { LocalDate(n[0], n[1], n[2]) }.getOrNull()
 }
 
