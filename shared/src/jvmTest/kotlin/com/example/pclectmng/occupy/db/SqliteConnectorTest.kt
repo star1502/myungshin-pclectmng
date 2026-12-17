@@ -687,6 +687,23 @@ class SqliteConnectorTest {
     }
 
     @Test
+    fun ignoredPairStillWarnsOnNewTimeAndKeepsOriginalApproval() {
+        createDbClass()
+        val exam = rule(DayOfWeek.MONDAY, room301, "11:00", "13:00")
+        val id = assertIs<SaveResult.Saved<RoomUsageId>>(db.createUsage(
+            usage("시험"), listOf(exam), overlapReason = "합반"
+        )).value
+        val rule = db.occupanciesOf(id).single()
+        val date = d("2026-04-06")
+        val result = db.editOccupancy(rule.id, EditScope.Only(date), ScheduleChange(startTime = t("10:15")))
+        assertEquals(date, assertIs<SaveResult.Conflicted>(result).conflicts.single().date)
+        assertEquals("합반", db.overlapIgnores().single().reason)
+        assertTrue(db.exceptionsOf(rule.id).isEmpty())
+        db.ignoreOverlap(db.overlapIgnores().single().copy(reason = "공동 시험"))
+        assertEquals("공동 시험", db.overlapIgnores().single().reason)
+    }
+
+    @Test
     fun cannotSaveVacationOverlappingSeasonalTerm() {
         assertFailsWith<IllegalArgumentException> {
             db.updateSemester(semester.copy(vacationStartDate = semester.seasonalEndDate))

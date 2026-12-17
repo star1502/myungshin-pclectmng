@@ -305,7 +305,11 @@ private fun IgnoredDetail(appState: AppState, ig: SuppressDuplicateOccupancyDTO,
     val c = LocalPalette.current
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Txt("${quoted(ua?.usageName.orEmpty(), "과", "와")} ‘${ub?.usageName.orEmpty()}’의 중복이 무시됨", MSType.title2)
-        ConflictCard("무시한 사유", ignored = true) { Txt(ig.reason, MSType.body) }
+        var reason by remember(ig) { mutableStateOf(ig.reason) }
+        MSInput(reason, { reason = it }, Modifier.fillMaxWidth(), placeholder = "중복 무시 사유")
+        MSButton("사유 변경 확인", {
+            appState.write("무시 사유 변경 완료") { ignoreOverlap(ig.copy(reason = reason.trim())) }
+        }, kind = Btn.Primary, enabled = reason.isNotBlank() && reason.trim() != ig.reason)
         Row {
             Spacer(Modifier.weight(1f))
             MSButton("무시 풀기", {
