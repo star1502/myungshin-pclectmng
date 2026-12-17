@@ -255,9 +255,14 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                                     Txt("이미 시간이 변경된 일정입니다. 시간 변경을 복원한 뒤 이동하세요.", MSType.table, c.warningText)
                                 } else {
                                     MSInput(note, { note = it }, Modifier.fillMaxWidth(), placeholder = "이 날짜만 이동하는 사유")
-                                    MSSelect(target?.name ?: "강의실 옮기기", candidates.map { it.name },
-                                        { destination = candidates[it].id }, Modifier.fillMaxWidth())
-                                    MSButton("이 날짜만 이동", { applyMove() }, enabled = target != null && note.isNotBlank())
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        MSSelect(target?.name ?: "강의실 옮기기", candidates.map {
+                                            "${it.name} · ${it.campus.label} · ${it.capacity}석" + if (it in suitable) " · 추천" else ""
+                                        }, { destination = candidates[it].id }, Modifier.weight(1f))
+                                        MSButton("적용", {
+                                            applyMove()
+                                        }, enabled = target != null && note.isNotBlank(), kind = Btn.Primary, size = BtnSize.Sm)
+                                    }
                                     if (target != null && target !in suitable) Txt("정원 또는 필요한 프로그램을 확인하세요.", MSType.caption, c.warningText)
                                 }
                             }
