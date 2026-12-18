@@ -506,6 +506,56 @@ class SqliteConnectorTest {
     }
 
     @Test
+    fun migratedDatabaseKeepsItsNumbersAndStopsReusingThem() = withTempDb("v3-ids.db") { file, url ->
+        createV3Database(file) {
+            executeUpdate(
+                """INSERT INTO semester VALUES (1, '2026-1', '2026-03-02', '2026-06-19', '2026-06-25', '2026-07-15', '2026-06-20', '2026-08-31');
+                   INSERT INTO classroom VALUES (3, 'CAMPUS_1', '301', 40), (5, 'CAMPUS_1', '302', 30);
+                   INSERT INTO room_usage (id, usage_type, semester_id, applied_on, headcount, usage_name, user_name, start_date, end_date)
+                   VALUES (2, 'REGULAR_CLASS', 1, '2026-02-10', 30, '자료구조', '김교수', '2026-03-02', '2026-06-19'),
+                          (9, 'REGULAR_CLASS', 1, '2026-02-10', 30, '운영체제', '이교수', '2026-03-02', '2026-06-19');
+                   INSERT INTO room_occupancy VALUES
+                       (4, 2, 2, '2026-03-02', '2026-06-19', 3, '10:30', '11:45'),
+                       (7, 9, 2, '2026-03-02', '2026-06-19', 3, '11:00', '12:00');
+                   INSERT INTO room_occupancy_delta (id, occupancy_id, exception_type, start_date, end_date, new_start_time, new_end_time, new_classroom_id)
+                   VALUES (6, 4, 'MODIFY', '2026-04-21', '2026-04-21', NULL, NULL, 5);
+                   INSERT INTO overlap_ignore VALUES (4, 7, '합반');""",
+            )
+        }
+        val before = schedule(url)
+
+        SqliteConnector.open(file).use { f ->
+            // 번호와 내용은 그대로다.
+            assertEquals(listOf(3L, 5L), f.classrooms().map { it.id.value })
+            assertEquals(listOf(2L, 9L), f.usagesOf(SemesterId(1)).map { it.id.value })
+            assertEquals(listOf(4L), f.occupanciesOf(RoomUsageId(2)).map { it.id.value })
+            assertEquals(listOf(6L), f.exceptionsOf(RoomOccupancyId(4)).map { it.id.value })
+            assertEquals(listOf(Triple(4L, 7L, "합반")), f.overlapIgnores().map { Triple(it.occupancyId1.value, it.occupancyId2.value, it.reason) })
+
+            // 가장 큰 번호를 지워도 새 행이 그 번호를 이어받지 않는다.
+            f.deleteUsage(RoomUsageId(9))
+            val created = f.createUsage(
+                usage("새 신청"), listOf(rule(DayOfWeek.FRIDAY, ClassroomEntity(id = ClassroomId(5), campus = Campus.CAMPUS_1, name = "302", capacity = 30), "09:00", "10:00")),
+            )
+            assertEquals(10L, assertIs<SaveResult.Saved<RoomUsageId>>(created).value.value)
+            assertEquals(listOf(8L), f.occupanciesOf(RoomUsageId(10)).map { it.id.value })
+            f.deleteClassroom(f.insertClassroom(ClassroomEntity(campus = Campus.CAMPUS_1, name = "303", capacity = 10)).id)
+            assertEquals(7L, f.insertClassroom(ClassroomEntity(campus = Campus.CAMPUS_1, name = "304", capacity = 10)).id.value)
+        }
+
+        // 구조는 새로 만든 파일과 같다(테이블·색인·트리거·뷰의 이름).
+        val objects = "SELECT type, name FROM sqlite_master WHERE name NOT LIKE 'sqlite_autoindex%' ORDER BY 1, 2"
+        withTempDb("fresh.db") { fresh, freshUrl ->
+            SqliteConnector.open(fresh).use { }
+            assertEquals(rows(freshUrl, objects), rows(url, objects))
+        }
+        assertEquals(6, rows(url, "SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE '%AUTOINCREMENT%'").size)
+        assertEquals(listOf(listOf<Any?>("ok")), rows(url, "PRAGMA integrity_check"))
+        assertEquals(emptyList(), rows(url, "PRAGMA foreign_key_check"))
+        assertEquals(listOf(listOf<Any?>(SqliteConnector.SCHEMA_VERSION)), rows(url, "PRAGMA user_version"))
+    }
+
+    @Test
     fun schemaVersion1DatabaseIsMigrated() = withTempDb("v1.db") { file, url ->
         // 스키마 1처럼 만든다: 뷰 이름이 v_occurrence이고 user_version = 1.
         createV3Database(file) {
