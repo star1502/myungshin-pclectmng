@@ -74,7 +74,7 @@ class DatabaseErrorSentencesTest {
     private fun edit(name: String, day: String, range: EditRange, hours: String, from: String? = null, align: Boolean = false): ScheduleEditRequest {
         val o = usage(name).roomOccupancies.first()
         val (st, et) = hours.split("-").let { (a, b) -> time(a) to time(b) }
-        return ScheduleEditRequest(o.id, date(day), range, st, et, o.classroomId, from?.let(::date), alignModified = align)
+        return ScheduleEditRequest(o.id, date(day), range, st, et, o.classroomId, from?.let(::date), alignModified = align, seen = o)
     }
 
     private fun editForm(u: RoomUsageDTO) = BookingRequest(
@@ -177,8 +177,13 @@ class DatabaseErrorSentencesTest {
         val rule = usage(MessageScenarios.T02).roomOccupancies.single()
         val toFriday = editForm(usage(MessageScenarios.T02)).let { f -> f.copy(rules = f.rules.map { it.copy(days = setOf(kotlinx.datetime.DayOfWeek.FRIDAY)) }) }
         OccupyService.open(file).use { other -> assertIs<SaveResult.Saved<*>>(LocalOccupyApi(other).saveBooking(toFriday, null)) }
-        assertEquals(ApiError.INVALID to "선택한 날짜에 일정이 없습니다.", rejected { api.saveScheduleEdit(request) })
-        assertEquals("선택한 날짜에 일정이 없습니다.", api.reviewScheduleEdit(request).issue)
+        // 수정 창을 연 뒤 바뀐 일정은 창에 채워져 있던 값으로 저장되지 않는다.
+        assertEquals(ApiError.INVALID to "일정이 변경되었습니다. 다시 열어 주세요.", rejected { api.saveScheduleEdit(request) })
+        assertEquals("일정이 변경되었습니다. 다시 열어 주세요.", api.reviewScheduleEdit(request).issue)
+        // 바뀐 일정을 읽고 보낸 요청이라도 그 날짜에 일정이 없으면 거절된다.
+        val reopened = edit(MessageScenarios.T02, "2026-11-05", EditRange.ONLY, "16:00-19:00")
+        assertEquals(ApiError.INVALID to "선택한 날짜에 일정이 없습니다.", rejected { api.saveScheduleEdit(reopened) })
+        assertEquals("선택한 날짜에 일정이 없습니다.", api.reviewScheduleEdit(reopened).issue)
         assertEquals(ApiError.INVALID to "선택한 날짜에 일정이 없습니다.", rejected { api.moveOccurrence(rule.id, date("2026-11-05"), room(MessageScenarios.R103).id, "사유") })
     }
 

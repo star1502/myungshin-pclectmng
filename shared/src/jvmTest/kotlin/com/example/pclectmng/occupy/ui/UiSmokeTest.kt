@@ -235,7 +235,7 @@ class UiSmokeTest {
         render("01-week-peek")
         // 하루만 시간을 바꾸면 상세에 일시 변경과 ‘원래대로’ 버튼이 나온다. 되돌리면 그 날짜의 변경이 없어진다.
         // 12/16은 원래 시간이 시험 대여와 겹쳐 되돌릴 때 막히므로, 같은 일정의 12/14를 바꾼다.
-        val early = ScheduleEditRequest(wed.id, d("2026-12-14"), EditRange.ONLY, LocalTime(7, 0), LocalTime(8, 0), wed.classroomId, reason = "보강")
+        val early = ScheduleEditRequest(wed.id, d("2026-12-14"), EditRange.ONLY, LocalTime(7, 0), LocalTime(8, 0), wed.classroomId, reason = "보강", seen = wed)
         assertEquals(emptyList(), state.save("일정 변경 완료") { saveScheduleEdit(early) })
         render("24-peek-day-change")
         state.sheet = Sheet.Changes(listOf(dataStructure.id))

@@ -361,11 +361,14 @@ class LocalOccupyApi(
 
     override fun reviewScheduleEdit(edit: ScheduleEditRequest): ScheduleEditReview = call {
         val (usage, occ) = load(edit.occupancyId)
+        if (occ != edit.seen) return@call ScheduleEditReview(SCHEDULE_CHANGED, changed = false, needsMoveConfirm = false, affectedCount = null)
         decideScheduleEdit(usage, occ, edit)
     }
 
     override fun saveScheduleEdit(edit: ScheduleEditRequest, approval: OverlapApproval?): SaveResult<Unit> = call {
         val (usage, occ) = load(edit.occupancyId)
+        // 수정 창을 연 뒤 다른 곳에서 고친 일정은, 창에 채워져 있던 옛 값으로 되돌리지 않도록 거절한다.
+        if (occ != edit.seen) invalid(SCHEDULE_CHANGED)
         decideScheduleEdit(usage, occ, edit).issue?.let { invalid(it) }
         if (usage.isCanceled) invalid("취소된 신청의 일정은 수정할 수 없습니다.")
         // 범위와 일시 변경을 지우는지는 저장 전 검사(decideScheduleEdit)와 같은 함수로 정한다.
@@ -446,6 +449,9 @@ class LocalOccupyApi(
         usageWorkbookBytes(requireSelection(usageIds), classrooms(), semesters(), month, holidays().map { it.date }.toSet(), today())
     }
 }
+
+/** 수정 창을 연 뒤 다른 곳에서 그 일정을 고쳤다. */
+private const val SCHEDULE_CHANGED = "일정이 변경되었습니다. 다시 열어 주세요."
 
 private const val PROGRAM_IN_USE = "이 프로그램을 설치한 강의실이나 필요로 하는 사용이 있으므로 삭제할 수 없습니다. 강의실 관리에서 설치를 해제하고, 사용의 필요한 프로그램에서 제외하세요."
 

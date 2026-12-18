@@ -120,6 +120,7 @@ data class ScheduleEditTarget(val usageName: String, val rule: RoomOccupancyDTO,
 /**
  * 시간표 블록의 일정 수정. [date]는 고른 블록의 날짜, [range]가 [EditRange.FROM]이면 [effectiveFrom]부터 바꾼다.
  * 시간과 적용 시작일은 해석하지 못한 입력이면 null로 보낸다.
+ * [seen]은 수정 창을 열 때 읽은 일정(날짜별 변경 포함)이다. 저장소의 지금 값과 다르면 확인과 저장이 모두 거절된다.
  */
 data class ScheduleEditRequest(
     val occupancyId: RoomOccupancyId,
@@ -133,6 +134,7 @@ data class ScheduleEditRequest(
     val alignModified: Boolean = false,
     /** 하루만 수정의 변경 사유 */
     val reason: String? = null,
+    val seen: RoomOccupancyDTO? = null,
 )
 
 /**
