@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.domain
 
+import com.example.pclectmng.occupy.DTO.effectiveOccupancies
+
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.DTO.UsageListDTO
@@ -31,13 +33,13 @@ fun usageList(
         .flatMap { listOf(it.usageId1 to (it.occupancyId1 to it.occupancyId2), it.usageId2 to (it.occupancyId1 to it.occupancyId2)) }
         .distinct().groupBy({ it.first }, { it.second }).mapValues { it.value.size }
     val all = usages.filter { (it.usageType == UsageType.REGULAR_CLASS) == query.classes }.mapNotNull { u ->
-        val counts = u.roomOccupancies.associateWith { rule -> rule.effectiveOccurrences(month).count() }
+        val counts = u.roomOccupancies.associateWith { rule -> u.effectiveOccupancies(rule, month).count() }
         if (month != null && counts.values.none { it > 0 }) return@mapNotNull null
         val rules = counts.filterValues { month == null || it > 0 }.keys.toList()
         val changes = rules.flatMap { rule ->
             // 그 기간(달)의 실제 사용에 적용된 날짜별 변경
-            val applied = rule.effectiveOccurrences(month).mapNotNull { it.delta }.toSet()
-            rule.deltas.filter { it in applied }
+            val applied = u.effectiveOccupancies(rule, month).mapNotNull { it.exceptionId }.toSet()
+            rule.deltas.filter { it.id in applied }
         }
         val conflictCount = conflictPairs[u.id] ?: 0
         UsageRowDTO(

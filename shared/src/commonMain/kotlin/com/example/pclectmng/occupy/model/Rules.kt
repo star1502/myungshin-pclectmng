@@ -71,3 +71,28 @@ internal fun requireMinutePrecision(time: LocalTime?, column: String) {
         "$column 은(는) 분 단위(HH:MM)여야 합니다: $time"
     }
 }
+
+/** 규칙의 사용 날짜 중 [from]~[to] 안의 것 (끝을 주지 않으면 그쪽은 규칙의 기간 그대로). */
+internal fun ruleDates(days: Set<DayOfWeek>, startDate: LocalDate, endDate: LocalDate, from: LocalDate?, to: LocalDate?): Sequence<LocalDate> {
+    val first = if (from != null && from > startDate) from else startDate
+    val last = if (to != null && to < endDate) to else endDate
+    return if (first > last) emptySequence() else ruleDates(days, first, last)
+}
+
+/**
+ * 규칙의 사용 날짜([dates])에 날짜별 예외를 적용한다 — ‘실제 사용일’ 을 정하는 유일한 구현이다.
+ * 시간표·중복 판정이 쓰는 저장소의 계산과 목록·횟수가 쓰는 계산이 모두 이것을 거친다.
+ *
+ * 날짜마다 그 날짜를 덮는 예외([period])를 찾아, 취소([cancels])면 그 날짜를 빼고 아니면 그 예외와 함께 돌려준다(없으면 null).
+ * 같은 규칙의 예외 기간은 서로 겹치지 않는다(저장소의 트리거).
+ */
+fun <X : Any> effectiveDates(
+    dates: Sequence<LocalDate>,
+    exceptions: List<X>,
+    period: (X) -> ClosedRange<LocalDate>,
+    cancels: (X) -> Boolean,
+): Sequence<Pair<LocalDate, X?>> = dates.mapNotNull { date ->
+    val x = exceptions.firstOrNull { date in period(it) }
+    if (x != null && cancels(x)) null else date to x
+}
+

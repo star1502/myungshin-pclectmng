@@ -49,29 +49,7 @@ data class RoomOccupancyDTO(
 
     /** [date] 가 이 규칙의 사용 날짜인지. */
     fun occursOn(date: LocalDate): Boolean = date.dayOfWeek in days && date >= startDate && date <= endDate
-
-    /**
-     * 예외를 적용한 실제 사용 날짜들 (날짜순). CANCEL 예외가 걸린 날짜는 빠지고, MODIFY 예외가 걸린 날짜는 그 값으로 바뀐다.
-     * [month] 를 주면 그 달(연·월)의 날짜만. 같은 세부내역의 예외 기간은 겹치지 않는다(트리거).
-     * 장소사용의 취소 여부는 보지 않는다 — 취소된 사용의 날짜도 나온다.
-     */
-    fun effectiveOccurrences(month: LocalDate? = null): Sequence<Occurrence> = occurrenceDates()
-        .filter { month == null || it.year == month.year && it.month == month.month }
-        .mapNotNull { date ->
-            val delta = deltas.find { date in it.startDate..it.endDate }
-            if (delta?.type == ExceptionType.CANCEL) null
-            else Occurrence(date, delta?.newStartTime ?: startTime, delta?.newEndTime ?: endTime, delta?.newClassroomId ?: classroomId, delta)
-        }
 }
-
-/** 세부내역의 실제 사용 1회 ([RoomOccupancyDTO.effectiveOccurrences]). [delta] 는 그 날짜에 적용된 MODIFY 예외, 없으면 null. */
-data class Occurrence(
-    val date: LocalDate,
-    val startTime: LocalTime,
-    val endTime: LocalTime,
-    val classroomId: ClassroomId,
-    val delta: RoomOccupancyDeltaDTO?,
-)
 
 /**
  * 장소점유 세부내역의 예외적 변경 (room_occupancy_delta).
