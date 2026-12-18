@@ -248,12 +248,16 @@ class LocalOccupyApi(
     //  사용 등록·신청 수정·확정·취소
     // =====================================================================
 
-    /** 양식이 번호로 가리킨 학기와 수정하는 신청을 저장소에서 다시 읽어 붙인다. 원래 일정의 번호가 그 신청의 것인지도 확인한다. */
+    /**
+     * 양식이 번호로 가리킨 학기와 수정하는 신청을 저장소에서 다시 읽어 붙인다. 원래 일정의 번호가 그 신청의 것인지도 확인한다.
+     * 수정하는 신청이 양식을 열 때 읽은 것([BookingRequest.editingSeen])과 다르면 거절한다. 낡은 양식의 값으로 덮어쓰이지 않게 한다.
+     */
     private fun OccupyService.formOf(request: BookingRequest): BookingForm {
         val editing = request.editingId?.let { findUsage(it) ?: notFound(TargetKind.USAGE) }
+        if (editing != null && !editing.unchangedSince(request.editingSeen)) invalid(USAGE_CHANGED)
         val known = editing?.roomOccupancies.orEmpty().map { it.id }.toSet()
         val referenced = request.rules.mapNotNull { it.originalId } + request.dates.values.flatten().mapNotNull { it.originalId }
-        if (referenced.any { it !in known }) invalid("신청이 변경되었습니다. 다시 열어 주세요.")
+        if (referenced.any { it !in known }) invalid(USAGE_CHANGED)
         return BookingForm(request, semesters().find { it.id == request.semesterId }, editing)
     }
 
@@ -450,8 +454,19 @@ class LocalOccupyApi(
     }
 }
 
+/** 양식을 연 뒤 다른 곳에서 그 신청을 고쳤다. */
+private const val USAGE_CHANGED = "신청이 변경되었습니다. 다시 열어 주세요."
+
 /** 수정 창을 연 뒤 다른 곳에서 그 일정을 고쳤다. */
 private const val SCHEDULE_CHANGED = "일정이 변경되었습니다. 다시 열어 주세요."
+
+/**
+ * 양식을 열 때 읽은 신청([seen])과 지금 저장소의 신청이 같은지. 기본 정보·일정·날짜별 변경을 모두 견준다.
+ * 필요한 프로그램은 번호만 견준다(프로그램 이름만 바뀐 것은 이 신청의 변경이 아니다).
+ */
+private fun RoomUsageDTO.unchangedSince(seen: RoomUsageDTO?): Boolean =
+    seen != null && copy(usingPrograms = emptyList()) == seen.copy(usingPrograms = emptyList()) &&
+        usingPrograms.map { it.id }.toSet() == seen.usingPrograms.map { it.id }.toSet()
 
 private const val PROGRAM_IN_USE = "이 프로그램을 설치한 강의실이나 필요로 하는 사용이 있으므로 삭제할 수 없습니다. 강의실 관리에서 설치를 해제하고, 사용의 필요한 프로그램에서 제외하세요."
 

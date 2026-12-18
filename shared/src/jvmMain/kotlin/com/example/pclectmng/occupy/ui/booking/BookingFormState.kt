@@ -140,7 +140,7 @@ internal class BookingFormState(
     }
 
     fun request() = BookingRequest(
-        editingId = editing?.id, type = type, pending = pending, semesterId = termId, name = name, headcount = headcount, user = user,
+        editingId = editing?.id, editingSeen = editing, type = type, pending = pending, semesterId = termId, name = name, headcount = headcount, user = user,
         applicant = applicant, department = dept, contact = contact, memo = memo,
         weekly = mode == 0, from = from, to = to, rules = rules, dates = perDate, requiredPrograms = required,
     )

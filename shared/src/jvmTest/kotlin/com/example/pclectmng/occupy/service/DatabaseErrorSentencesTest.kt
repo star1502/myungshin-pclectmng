@@ -78,7 +78,7 @@ class DatabaseErrorSentencesTest {
     }
 
     private fun editForm(u: RoomUsageDTO) = BookingRequest(
-        editingId = u.id, type = u.usageType, pending = u.isPending, semesterId = u.semesterId, name = u.usageName,
+        editingId = u.id, editingSeen = u, type = u.usageType, pending = u.isPending, semesterId = u.semesterId, name = u.usageName,
         headcount = u.headcount.toString(), user = u.userName, weekly = true, from = u.startDate.toString(), to = u.endDate.toString(),
         rules = u.roomOccupancies.map {
             BookingRule(it.days, it.startTime.hm(), it.endTime.hm(), listOf(it.classroomId), it.id, it.startDate.toString(), it.endDate.toString())

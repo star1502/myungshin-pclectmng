@@ -244,7 +244,7 @@ fun validationScenarios(r: MutableList<Sc>) {
         }
     }
 
-    r.scenario("V12", "기존 일정이 다른 창에서 사라짐", "차단. 신청을 다시 열어 변경분을 대조한다. 모든 동시 편집을 자동 감지하는 기능으로 간주하지 않는다.") {
+    r.scenario("V12", "수정하던 신청이 다른 창에서 바뀜", "차단. 양식을 연 뒤 다른 창에서 그 신청을 고쳤으면(일정 삭제·시간 변경 등) 저장하지 않는다. 신청을 다시 열어 변경분을 대조한다.") {
         Env.common("V12").use { env ->
             val u = common(env)
             val f0 = env.editForm(u); f0.addRoom(0, env.room("B").id); formSave("준비: A·B 두 줄", f0)
@@ -263,10 +263,12 @@ fun validationScenarios(r: MutableList<Sc>) {
             val f = env.editForm(u); f.name = "창1 이름"
             f.conflicts()
             Env.second(env).use { env2 -> env2.db.transaction { saveScheduleEdit(env2.rule(u), EditScope.All, hm("13:00"), hm("14:30"), env2.room("A").id) } }
-            step("(감지 안 되는 경우) 창2에서 같은 줄의 시간을 13:00–14:30 으로 전체 수정")
+            step("창2에서 같은 줄의 시간을 13:00–14:30 으로 전체 수정")
+            val before = env.snapshot()
             val out = formSave("창1(옛 시간 09:00–10:30 이 남은 양식) 수정 확인", f)
             obs("결과 ${out.kind()}: ${env.describe(u)}")
-            yes("줄이 남아 있으면 감지하지 못하고 창1 값으로 덮어씀(자동 감지 아님)", out is FormOutcome.Saved && env.rule(u).startTime == hm("09:00"), "${out.kind()}, 시간 ${env.rule(u).startTime.hm()}")
+            yes("줄이 남아 있어도 차단(창2의 변경을 창1의 옛 값으로 덮어쓰지 않음)", (out is FormOutcome.Blocked || out is FormOutcome.Error) && env.rule(u).startTime == hm("13:00"), "${out.kind()}, 시간 ${env.rule(u).startTime.hm()}")
+            eq("DB 그대로", true, env.snapshot() == before)
         }
     }
 
