@@ -187,6 +187,9 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
     //  세부내역·예외
     // =====================================================================
 
+    internal fun usageOfOccupancy(id: RoomOccupancyId): RoomUsageDTO? =
+        db.findOccupancy(id)?.let { findUsage(it.usageId) }
+
     /** 모든 세부내역(각각의 예외 포함). */
     fun allOccupancies(): List<RoomOccupancyDTO> {
         val deltas = db.allExceptions().groupBy({ it.occupancyId }, { it.toDTO() })
@@ -243,6 +246,9 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
     /** 모든 강의실의 [from]~[to] 실제 사용분. */
     fun effectiveOccupanciesBetween(from: LocalDate, to: LocalDate): List<EffectiveOccupancyDTO> =
         db.effectiveOccupanciesBetween(from, to).map { it.toDTO() }
+
+    internal fun effectiveOccupanciesFrom(from: LocalDate): List<EffectiveOccupancyDTO> =
+        db.effectiveOccupanciesFrom(from).map { it.toDTO() }
 
     /** 무시 처리되지 않은 중복. 인자를 주면 그 강의실/기간으로 좁힌다. */
     fun conflicts(classroomId: ClassroomId? = null, from: LocalDate? = null, to: LocalDate? = null): List<ConflictDTO> =

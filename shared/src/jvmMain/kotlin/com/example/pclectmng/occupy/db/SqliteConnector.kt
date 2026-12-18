@@ -820,6 +820,8 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     fun effectiveOccupanciesBetween(from: LocalDate, to: LocalDate): List<EffectiveOccupancyView> =
         schedules.effective(from, to)
 
+    internal fun effectiveOccupanciesFrom(from: LocalDate): List<EffectiveOccupancyView> = schedules.effective(from = from)
+
     fun unignoreOverlap(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId) {
         found(
             sql.execute(

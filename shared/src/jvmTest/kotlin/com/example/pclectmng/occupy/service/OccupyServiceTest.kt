@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.service
 
+import com.example.pclectmng.occupy.api.RoomSearchQuery
 import com.example.pclectmng.occupy.api.SaveResult
 
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
@@ -89,6 +90,21 @@ class OccupyServiceTest {
         // 목록 조회는 한꺼번에 읽어 붙이지만 결과는 한 건씩 읽은 것과 같아야 한다.
         assertEquals(found, service.usagesOf(semester.id).single())
         assertEquals(found, service.allUsages().single())
+    }
+
+    @Test
+    fun roomSearchKeepsOnlyRequestedDatesInOrderAndUpcomingSkipsFinishedSessions() {
+        val id = create(usage("자료구조", DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY))
+        val first = d("2026-03-02")
+        val next = d("2026-03-09")
+        val later = d("2026-04-01")
+        val api = LocalOccupyApi(service, { first }, { t("10:30") })
+        val query = RoomSearchQuery(listOf(later, first, next, first), t("09:00"), t("10:00"))
+        val busy = api.findRooms(query).single().busy
+        assertEquals(listOf(first, next, later), busy.map { it.date })
+        assertEquals(emptyList(), api.findRooms(query.copy(dates = emptyList())).single().busy)
+        assertEquals(d("2026-03-04"), api.upcomingOccupancies().first().date)
+        assertEquals(service.findUsage(id), service.usageOfOccupancy(busy.first().occupancyId))
     }
 
     @Test
