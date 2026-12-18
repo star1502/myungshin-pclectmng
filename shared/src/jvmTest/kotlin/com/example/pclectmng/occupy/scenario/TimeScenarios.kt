@@ -66,24 +66,15 @@ fun timeScenarios(r: MutableList<Sc>) {
         }
     }
 
-    r.scenario("T04", "한 번만 장소와 시간을 모두 변경", "차단. 두 번 나누어 같은 날짜를 수정해도 변경 두 종류가 누적되지 않는다. 대체 일정은 T05로 처리한다.") {
+    r.scenario("T04", "한 번만 장소와 시간을 모두 변경", "다른 날짜는 유지하고 한 건의 변경으로 저장한다.") {
         Env.common("T04").use { env ->
             val u = common(env)
-            val d = env.edit(u, md("9/8")).set(room = env.room("B").id, start = "14:00", end = "15:30")
-            val o1 = editSave("9/8 하루만 B 14:00–15:30", d)
-            eq("대화상자에서 차단(issue)", "하루만 변경할 때는 강의실과 시간 중 하나만 변경할 수 있습니다.", d.issue, CODE)
-            eq("변경 확인 꺼짐", "Disabled", o1.kind().substringBefore("("))
-            val direct = runCatching { env.db.transaction { saveScheduleEdit(d.occ, EditScope.Only(md("9/8")), hm("14:00"), hm("15:30"), env.room("B").id) } }
-            step("(서비스 직접) saveScheduleEdit(Only 9/8, 14:00–15:30, room=B) → ${direct.exceptionOrNull()?.message ?: direct.getOrNull()}")
-            yes("서비스도 거부(IllegalArgumentException)", direct.exceptionOrNull() is IllegalArgumentException, direct.exceptionOrNull()?.message)
-            editSave("나누어 수정 1: 9/8 하루만 B", env.edit(u, md("9/8")).set(room = env.room("B").id))
-            val d2 = env.edit(u, md("9/8"), "B")
-            obs("B 블록 다시 열기: 초기 강의실 ${env.roomName(d2.roomId)} 시간 ${d2.start}–${d2.end}")
-            val o2 = editSave("나누어 수정 2: (B 그대로) 시간 14:00–15:30", d2.set(start = "14:00", end = "15:30"))
-            eq("두 번째도 차단(방·시간 두 종류)", "Disabled", o2.kind().substringBefore("("))
-            obs(env.describe(u))
-            eq("누적되지 않음: 9/8 은 B 09:00–10:30 하나의 변경", listOf("B 09:00–10:30"), env.on(u, "9/8"))
-            eq("날짜별 변경 1개(강의실만)", listOf("B/null/null"), env.rule(u).deltas.map { "${env.roomName(it.newClassroomId)}/${it.newStartTime}/${it.newEndTime}" })
+            editSave("9/8 하루만 B 14:00–15:30", env.edit(u, md("9/8")).set(room = env.room("B").id, start = "14:00", end = "15:30"))
+            eq("장소와 시간 함께 변경", listOf("B 14:00–15:30"), env.on(u, "9/8"))
+            editSave("옮긴 뒤 시간만 다시 변경", env.edit(u, md("9/8"), "B").set(end = "16:00"))
+            eq("옮긴 강의실 유지", listOf("B 14:00–16:00"), env.on(u, "9/8"))
+            eq("날짜별 변경 1개", 1, env.rule(u).deltas.size)
+            eq("다음 일정 유지", listOf("A 09:00–10:30"), env.on(u, "9/10"))
         }
     }
 

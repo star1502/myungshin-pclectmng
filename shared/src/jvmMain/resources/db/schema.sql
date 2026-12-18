@@ -372,13 +372,6 @@ SELECT e.occupancy_id,
  WHERE e.occurrence_date <= e.last_date
    AND (x.id IS NULL OR x.exception_type = 'MODIFY');
 
-CREATE TRIGGER trg_delta_change_kind_insert
-BEFORE INSERT ON room_occupancy_delta
-WHEN NEW.new_classroom_id IS NOT NULL AND (NEW.new_start_time IS NOT NULL OR NEW.new_end_time IS NOT NULL)
-BEGIN
-    SELECT RAISE(ABORT, 'change room or time, not both');
-END;
-
 -- 같은 강의실·같은 날짜에 시간이 겹치는 발생분 쌍(경고를 무시한 쌍도 저장 검사에 포함).
 --   occupancy_id_1 < occupancy_id_2로 한 쌍당 한 행만 나온다.
 CREATE VIEW v_overlap AS

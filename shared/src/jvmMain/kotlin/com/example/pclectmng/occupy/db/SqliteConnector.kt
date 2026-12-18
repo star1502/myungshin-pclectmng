@@ -543,9 +543,6 @@ class SqliteConnector private constructor(private val connection: Connection, fi
             }
             is RuleEdit.OneDay -> {
                 rule(change.days == null) { "하루치 변경으로는 요일을 옮길 수 없습니다. 그 날짜를 취소하고 새 세부내역을 추가하세요." }
-                rule(change.classroomId == null || (change.startTime == null && change.endTime == null)) {
-                    "하루만 변경할 때는 시간과 강의실 중 하나만 변경할 수 있습니다."
-                }
                 clearExceptionOn(old, edit.date)
                 insertException(
                     RoomOccupancyDeltaEntity.modify(
