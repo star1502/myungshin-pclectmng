@@ -120,9 +120,6 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit) {
         val wide = maxWidth >= 1280.dp
         val compact = maxWidth < 960.dp
         val pinned = wide && !appState.sidebarCollapsed
-        val leftDetail = appState.view == View.Week && conflicts.any {
-            it.date == appState.peekWhat?.date && (it.occupancyId1 == appState.peekWhat?.occupancyId || it.occupancyId2 == appState.peekWhat?.occupancyId)
-        }
         SideEffect { appState.compact = compact }
         Row(Modifier.fillMaxSize()) {
             if (pinned) Sidebar(appState, rooms, conflicts, onOpen) { appState.toggleSidebar(true) }
@@ -130,14 +127,13 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 TopBar(appState, rooms, showMenu = false, onMenu = { appState.toggleSidebar(wide) })
                 Row(Modifier.weight(1f)) {
-                    if (wide && leftDetail) Peek(appState, rooms, Modifier.width(PeekWidth).fillMaxHeight())
                     Box(Modifier.weight(1f).fillMaxHeight()) { Body(appState, rooms, conflicts, compact) }
-                    if (wide && !leftDetail && appState.peekWhat != null) Peek(appState, rooms, Modifier.width(PeekWidth).fillMaxHeight())
+                    if (wide && appState.peekWhat != null) Peek(appState, rooms, Modifier.width(PeekWidth).fillMaxHeight())
                 }
             }
         }
         if (!wide && appState.peekWhat != null) {
-            Box(Modifier.fillMaxSize().padding(top = TopbarHeight), contentAlignment = if (leftDetail) Alignment.TopStart else Alignment.TopEnd) {
+            Box(Modifier.fillMaxSize().padding(top = TopbarHeight), contentAlignment = Alignment.TopEnd) {
                 Peek(appState, rooms, if (compact) Modifier.fillMaxSize() else Modifier.width(PeekWidth).fillMaxHeight())
             }
         }
