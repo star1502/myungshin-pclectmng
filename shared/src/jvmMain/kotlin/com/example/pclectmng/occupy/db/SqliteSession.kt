@@ -39,6 +39,14 @@ internal class SqliteSession(
             }
             else -> error("지원되지 않는 데이터베이스 스키마 버전입니다.")
         }
+        // 구버전에서 설치한 단일 변경 제한만 제거한다. 기존 테이블과 날짜·시각 검사는 유지한다.
+        if (version != 0 && query("SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_delta_change_kind_insert' AND tbl_name='room_occupancy_delta'") { true }.isNotEmpty()) {
+            try {
+                execute("DROP TRIGGER IF EXISTS trg_delta_change_kind_insert")
+            } catch (_: StorageFailure.ReadOnly) {
+                // 읽기 전용 파일은 그대로 열고 다음에 쓰기 권한으로 열 때 반영한다.
+            }
+        }
     }
 
     /**

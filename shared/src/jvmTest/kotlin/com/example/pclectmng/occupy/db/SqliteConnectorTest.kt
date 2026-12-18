@@ -736,6 +736,19 @@ class SqliteConnectorTest {
     }
 
     @Test
+    fun reopeningRemovesTheOldSingleChangeRestriction() = withTempDb("combined.db") { file, url ->
+        SqliteConnector.open(file).close()
+        DriverManager.getConnection(url).use { c ->
+            c.createStatement().use { it.executeUpdate("""
+                CREATE TRIGGER trg_delta_change_kind_insert BEFORE INSERT ON room_occupancy_delta
+                BEGIN SELECT RAISE(ABORT, 'change room or time, not both'); END;
+            """.trimIndent()) }
+        }
+        SqliteConnector.open(file).close()
+        assertTrue(rows(url, "SELECT name FROM sqlite_master WHERE name = 'trg_delta_change_kind_insert'").isEmpty())
+    }
+
+    @Test
     fun movingOneDateDoesNotSilentlyRestoreAnOccupiedRoom() {
         val id = assertIs<SaveResult.Saved<RoomUsageId>>(db.createUsage(usage("A"), listOf(rule(DayOfWeek.MONDAY,room301,"09:00","11:00")))).value
         val r = db.occupanciesOf(id).single()
@@ -747,9 +760,9 @@ class SqliteConnectorTest {
         assertIs<SaveResult.Conflicted>(db.restoreOccurrence(r.id,date))
         assertEquals("공사", db.exceptionsOf(r.id).single().reason)
         assertEquals(r.id, db.effectiveOccupancies(room302.id,date,date).single().occupancyId)
-        assertFailsWith<IllegalArgumentException> {
-            db.editOccupancy(r.id, EditScope.Only(date), ScheduleChange(classroomId=room302.id,endTime=t("10:30")))
-        }
+        assertIs<SaveResult.Saved<Unit>>(db.editOccupancy(r.id, EditScope.Only(date),
+            ScheduleChange(classroomId = room302.id, endTime = t("10:30"))))
+        assertEquals(t("10:30"), db.effectiveOccupancies(room302.id, date, date).single().endTime)
         assertEquals(emptyList(),db.conflicts())
     }
 

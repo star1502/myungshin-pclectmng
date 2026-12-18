@@ -135,10 +135,13 @@ class MessageScenariosSeedTest {
     }
 
     @Test
-    fun h04_changingOnlyTheTimeOnAMovedDayIsRefused() {
-        // 대화상자는 그날의 강의실(103호)이 채워진 채로 열린다. 시간만 고쳐도 둘 다 바꾼 것이 된다.
-        val review = api.reviewScheduleEdit(edit(MessageScenarios.H04, "2026-11-02", EditRange.ONLY, "13:00-16:00", MessageScenarios.R103))
-        assertEquals("하루만 변경할 때는 강의실과 시간 중 하나만 변경할 수 있습니다.", review.issue)
+    fun h04_editingTimeKeepsTheMovedRoom() {
+        val request = edit(MessageScenarios.H04, "2026-11-02", EditRange.ONLY, "13:00-16:00", MessageScenarios.R103)
+        assertNull(api.reviewScheduleEdit(request).issue)
+        assertIs<SaveResult.Saved<Unit>>(api.saveScheduleEdit(request))
+        val moved = occ(MessageScenarios.H04).deltas.single()
+        assertEquals(room(MessageScenarios.R103).id, moved.newClassroomId)
+        assertEquals("16:00", moved.newEndTime.toString())
     }
 
     @Test
