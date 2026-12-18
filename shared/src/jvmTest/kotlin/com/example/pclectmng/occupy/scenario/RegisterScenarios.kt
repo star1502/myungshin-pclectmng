@@ -357,7 +357,7 @@ fun registerScenarios(r: MutableList<Sc>) {
             val c = base().apply { defaults = BookingDate("10:00", "12:00", null); pick(md("9/22")) }
             val oc = c.submit()
             step("(강의실 미선택) 9/22 10:00–12:00, 강의실 없음 → ${oc.kind()}")
-            yes("날짜 없음 차단", oa is FormOutcome.Blocked && "사용 날짜를 선택하세요." in (oa as FormOutcome.Blocked).problems, oa.kind())
+            yes("날짜 없음 차단", oa is FormOutcome.Blocked && "사용 날짜를 선택하세요." in oa.problems, oa.kind())
             yes("시간 없음 차단", ob is FormOutcome.Blocked, ob.kind())
             yes("강의실 없음 차단", oc is FormOutcome.Blocked, oc.kind())
             eq("아무것도 저장되지 않음", 0, env.usageIds().size)
