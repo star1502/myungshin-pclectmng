@@ -112,7 +112,11 @@ private fun BookingForm.infoProblems(): List<String> = buildList {
     if (user.isBlank()) add("사용자를 입력하세요.")
 }
 
-/** 저장은 되는 확인 사항: 정원 초과, 강의실에 없는 필요한 프로그램, 학기 기간을 벗어난 정규수업 */
+/**
+ * 저장은 되는 확인 사항: 정원 초과, 강의실에 없는 필요한 프로그램, 학기 기간을 벗어난 사용.
+ * 정규수업은 정규학기나 계절학기 안에, 그 밖의 사용은 학기 전체(개강일~방학 종료일) 안에 있는지 본다.
+ * 여러 학기에 걸친 대여불가처럼 일부러 벗어나는 사용이 있으므로 막지 않고 알리기만 한다(종료일의 연도 오타가 여기서 드러난다).
+ */
 private fun BookingForm.notes(usedRooms: List<ClassroomDTO>, programs: List<ProgramDTO>, start: LocalDate?, end: LocalDate?): List<String> = buildList {
     usedRooms.filter { people > it.capacity }.forEach { add("사용 인원이 ${it.name} 정원 (${it.capacity})명을 초과합니다.") }
     usedRooms.forEach { r ->
@@ -124,6 +128,9 @@ private fun BookingForm.notes(usedRooms: List<ClassroomDTO>, programs: List<Prog
     if (type == UsageType.REGULAR_CLASS && semester != null && start != null && end != null &&
         (start < semester.regularStartDate || end > semester.regularEndDate) && (start < semester.seasonalStartDate || end > semester.seasonalEndDate)
     ) add("정규수업이 지정한 학기 기간을 벗어납니다.")
+    if (type != UsageType.REGULAR_CLASS && semester != null && start != null && end != null &&
+        (start < semester.regularStartDate || end > semester.vacationEndDate)
+    ) add("사용 기간이 지정한 학기 기간(${period(semester.regularStartDate, semester.vacationEndDate)})을 벗어납니다.")
 }
 
 /** 입력값으로 만드는 세부내역과 그 이름표, 일정의 입력 오류 */
