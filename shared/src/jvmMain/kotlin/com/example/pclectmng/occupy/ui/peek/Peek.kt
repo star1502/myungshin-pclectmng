@@ -162,7 +162,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                                         "복원 후  $original" +
                                         if (delta.reason != null) "\n변경 사유도 함께 삭제됩니다." else "",
                                 ) {
-                                    val conflicts = appState.save("${date.label()} 일정이 원래대로 복원됨") { restoreOccurrence(rule.id, date) }
+                                    val conflicts = appState.save("${date.label()} 일정이 원래대로 복원됨") { restoreOccurrence(rule.id, date, rule) }
                                     // 보고 있던 블록을 되돌렸으면 시간표를 원래 강의실로 바꾼다.
                                     if (conflicts != null && conflicts.isEmpty() && t.occupancyId == rule.id && t.date == date) appState.roomId = rule.classroomId
                                     if (!conflicts.isNullOrEmpty()) appState.error = appState.read {
