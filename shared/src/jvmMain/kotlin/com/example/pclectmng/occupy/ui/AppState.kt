@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.ui
 
+import com.example.pclectmng.occupy.format.withJosa
+
 import com.example.pclectmng.occupy.ui.common.mondayOfWeek
 
 import androidx.compose.runtime.getValue
@@ -261,7 +263,9 @@ fun friendly(e: ApiException): String {
         ApiError.DUPLICATE -> "같은 이름이 이미 있어 변경 내용 저장 안 됨. 다른 이름 입력 필요."
         ApiError.OUTSIDE_USAGE -> "세부 장소사용은 사용 기간 안에 있어야 합니다."
         ApiError.EXCEPTION_OVERLAP -> "이 날짜에 이미 날짜별 변경 있음. 기존 변경을 먼저 지워야 함."
-        ApiError.INVALID, ApiError.NOT_FOUND -> m
+        ApiError.INVALID -> m
+        // 무엇이 없는지는 값으로 오고, 문장은 여기서 만든다.
+        ApiError.NOT_FOUND -> "${e.target?.let { withJosa(it.label, "이", "가") } ?: "대상이"} 없습니다. 다른 곳에서 먼저 지웠을 수 있습니다."
         ApiError.FAILED -> "변경 내용 저장 안 됨. ($m)"
     }
 }

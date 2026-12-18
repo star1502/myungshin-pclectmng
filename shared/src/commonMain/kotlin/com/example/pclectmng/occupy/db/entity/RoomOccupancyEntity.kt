@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.db.entity
 
+import com.example.pclectmng.occupy.model.rule
+
 import com.example.pclectmng.occupy.model.*
 
 import kotlinx.datetime.DayOfWeek
@@ -61,7 +63,7 @@ data class RoomOccupancyDeltaEntity(
 ) {
     init {
         requirePeriod(startDate, endDate, "예외")
-        require(reason == null || reason.isNotBlank()) { "변경 사유를 입력하세요." }
+        rule(reason == null || reason.isNotBlank()) { "변경 사유를 입력하세요." }
         requireMinutePrecision(newStartTime, "newStartTime")
         requireMinutePrecision(newEndTime, "newEndTime")
         val hasChange = newStartTime != null || newEndTime != null || newClassroomId != null
@@ -70,7 +72,7 @@ data class RoomOccupancyDeltaEntity(
             ExceptionType.MODIFY -> require(hasChange) { "변경 예외에는 변경값이 하나 이상 필요합니다." }
         }
         if (newStartTime != null && newEndTime != null) {
-            require(newStartTime < newEndTime) { "변경 시작시각($newStartTime)이 종료시각($newEndTime)보다 빨라야 합니다." }
+            rule(newStartTime < newEndTime) { "변경 시작시각($newStartTime)이 종료시각($newEndTime)보다 빨라야 합니다." }
         }
     }
 
