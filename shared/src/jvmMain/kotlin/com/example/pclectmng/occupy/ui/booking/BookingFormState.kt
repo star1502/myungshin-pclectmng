@@ -18,6 +18,8 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 
+internal enum class BookingDialog { Programs, Move, Conflicts }
+
 /** 등록과 신청 수정에 쓰는 입력값. 저장 전 검사와 저장에 동일한 요청을 보낸다. */
 internal class BookingFormState(
     val semesters: List<SemesterDTO>,
@@ -54,6 +56,29 @@ internal class BookingFormState(
     var required by mutableStateOf(editing?.usingPrograms.orEmpty().map { it.id }.toSet())
     val semester get() = semesters.find { it.id == termId }
     val periodButtonsShown get() = mode == 0 && type == UsageType.REGULAR_CLASS && semester != null
+
+    var dialog by mutableStateOf<BookingDialog?>(null)
+        private set
+
+    fun dismiss() { dialog = null }
+    fun choosePrograms() { dialog = BookingDialog.Programs }
+    fun showConflicts() { dialog = BookingDialog.Conflicts }
+
+    /** 단축키와 두 확인 버튼에서 같은 순서로 확인한다. 대화상자가 열려 있으면 중복 제출하지 않는다. */
+    fun submit(canSave: Boolean, movingClass: Boolean, hasConflicts: Boolean, register: () -> Unit) {
+        if (!canSave || dialog != null) return
+        when {
+            movingClass -> dialog = BookingDialog.Move
+            hasConflicts -> showConflicts()
+            else -> register()
+        }
+    }
+
+    fun confirmMove(canSave: Boolean, hasConflicts: Boolean, register: () -> Unit) {
+        if (dialog != BookingDialog.Move) return
+        dismiss()
+        submit(canSave, movingClass = false, hasConflicts, register)
+    }
 
     fun typeHeadcount(raw: String) {
         headcount = raw.filter(Char::isDigit)
