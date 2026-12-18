@@ -134,7 +134,9 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
         withParts(db.usagesOf(semesterId, includeCanceled))
 
     /** 모든 학기의 장소사용(취소된 것 포함). */
-    fun allUsages(): List<RoomUsageDTO> = withParts(db.semesters().flatMap { db.usagesOf(it.id, includeCanceled = true) })
+    fun allUsages(): List<RoomUsageDTO> = withParts(db.usages(null))
+
+    internal fun usagesDuring(period: ClosedRange<LocalDate>): List<RoomUsageDTO> = withParts(db.usages(period))
 
     /**
      * 장소사용 1건을 [RoomUsageDTO.roomOccupancies] 세부내역, [RoomUsageDTO.usingPrograms] 필요한 프로그램과 함께 저장한다.
@@ -262,13 +264,12 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
     /** 여러 장소사용의 세부내역(예외 포함)·필요한 프로그램을 한꺼번에 읽어 붙인다. 순서는 [findUsage]와 같다. */
     private fun withParts(usages: List<RoomUsageEntity>): List<RoomUsageDTO> {
         if (usages.isEmpty()) return emptyList()
-        val ids = usages.map { it.id }.toSet()
-        val deltas = db.allExceptions().groupBy({ it.occupancyId }, { it.toDTO() })
-        val occupanciesByUsage = db.allOccupancies()
-            .filter { it.usageId in ids }
+        val parts = db.usageParts(usages.map { it.id })
+        val deltas = parts.deltas.groupBy({ it.occupancyId }, { it.toDTO() })
+        val occupanciesByUsage = parts.rules
             .sortedWith(compareBy({ it.startDate }, { it.days.min() }, { it.startTime }, { it.id }))
             .groupBy({ it.usageId }, { it.toDTO(deltas[it.id].orEmpty()) })
-        val needed = db.usagePrograms().filter { it.usageId in ids }.groupBy({ it.usageId }, { it.programId })
+        val needed = parts.programs.groupBy({ it.usageId }, { it.programId })
         val programs = db.programs()
         return usages.map { u ->
             val programIds = needed[u.id].orEmpty().toSet()

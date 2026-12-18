@@ -55,7 +55,10 @@ import com.example.pclectmng.occupy.model.RoomOccupancyId
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.SemesterId
 import com.example.pclectmng.occupy.model.UsageType
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.toKotlinLocalTime
 import com.example.pclectmng.occupy.domain.moveOptions as decideMoveOptions
@@ -192,8 +195,16 @@ class LocalOccupyApi(
     override fun overlapIgnores(): List<SuppressDuplicateOccupancyDTO> = call { overlapIgnores() }
 
     override fun usageList(query: UsageListQuery): UsageListDTO = call {
-        val usages = if (query.month != null) allUsages() else query.semesterId?.let { usagesOf(it, includeCanceled = true) }.orEmpty()
-        buildUsageList(usages, conflicts(), classrooms().associate { it.id to it.name }, query, today())
+        val period = query.month?.let {
+            val first = LocalDate(it.year, it.month, 1)
+            first..first.plus(1, DateTimeUnit.MONTH).minus(1, DateTimeUnit.DAY)
+        }
+        val usages = if (period != null) usagesDuring(period) else query.semesterId?.let { usagesOf(it, includeCanceled = true) }.orEmpty()
+        if (usages.isEmpty()) return@call UsageListDTO(emptyList(), emptyList())
+        // 다른 학기와도 겹칠 수 있으므로 중복은 학기 대신 신청의 실제 기간으로 좁힌다.
+        val from = period?.start ?: usages.minOf { it.startDate }
+        val to = period?.endInclusive ?: usages.maxOf { it.endDate }
+        buildUsageList(usages, conflicts(from = from, to = to), classrooms().associate { it.id to it.name }, query, today())
     }
 
     override fun findRooms(query: RoomSearchQuery): List<RoomFitDTO> = call {
