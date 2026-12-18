@@ -80,7 +80,9 @@ fun StartScreen(onOpen: (Path) -> Unit, error: String?) {
 @Composable
 private fun RecentRow(path: Path, primary: Boolean, onOpen: () -> Unit, onForget: () -> Unit) {
     val c = LocalPalette.current
-    val exists = Files.exists(path)
+    // 확인한 직후 공유 폴더의 연결이 끊길 수 있다. 수정 시각을 읽지 못한 파일은 원래 위치에 없는 것으로 보여 준다.
+    val modified = runCatching { Files.getLastModifiedTime(path).toInstant().atZone(ZoneId.systemDefault()) }.getOrNull()
+    val exists = modified != null
     Row(
         Modifier.fillMaxWidth().padding(horizontal = MSSpace.xl, vertical = MSSpace.lg),
         verticalAlignment = Alignment.CenterVertically,
@@ -88,8 +90,7 @@ private fun RecentRow(path: Path, primary: Boolean, onOpen: () -> Unit, onForget
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
             Txt(path.fileName.toString(), MSType.bodyStrong, if (exists) c.text else c.textSecondary, maxLines = 1)
-            if (exists) {
-                val modified = Files.getLastModifiedTime(path).toInstant().atZone(ZoneId.systemDefault())
+            if (modified != null) {
                 Txt("경로: ${path.parent}", MSType.caption, c.textSecondary, maxLines = 1)
                 Txt("마지막 저장: ${modified.format(DateTimeFormatter.ofPattern("M월 d일 HH:mm"))}", MSType.caption, c.textSecondary, maxLines = 1)
             } else {
