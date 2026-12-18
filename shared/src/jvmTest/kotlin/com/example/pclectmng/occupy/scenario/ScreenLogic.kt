@@ -76,8 +76,6 @@ class MoveSide(val rule: RoomOccupancyDTO, val usage: RoomUsageDTO, val start: L
     val actionsShown get() = options.blocked != MoveBlock.BLOCK_USAGE
     /** 빈 방이 있어야 이동 입력이 나온다. */
     val moveShown get() = actionsShown && free.isNotEmpty()
-    /** 이미 시간이 바뀐 날이면 이동 대신 안내 */
-    val changedTime get() = options.blocked == MoveBlock.TIME_CHANGED
 }
 
 /** 중복 쌍 하나의 [index] 번째 날짜에서 두 쪽(ConflictsScreen.kt의 OpenDetail) */
@@ -94,7 +92,7 @@ fun Env.openConflict(pair: Pair<RoomOccupancyId, RoomOccupancyId>, index: Int = 
 
 /** 중복 상세의 ‘적용’. 적용 버튼이 꺼져 있으면 null */
 fun Env.applyConflictMove(side: MoveSide, date: LocalDate, target: ClassroomDTO?, note: String): List<ConflictDTO>? {
-    if (target == null || note.isBlank() || target !in side.candidates || side.changedTime || !side.moveShown) return null
+    if (target == null || note.isBlank() || target !in side.candidates || !side.moveShown) return null
     state.error = null
     return state.save("${date} · ${side.usage.usageName} → ${target.name}") { moveOccurrence(side.rule.id, date, target.id, note) }
 }

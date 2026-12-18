@@ -14,7 +14,6 @@ import com.example.pclectmng.occupy.DTO.ClassroomProgramDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
 import com.example.pclectmng.occupy.DTO.HolidayDTO
-import com.example.pclectmng.occupy.DTO.MoveBlock
 import com.example.pclectmng.occupy.DTO.MoveOptionsDTO
 import com.example.pclectmng.occupy.DTO.ProgramDTO
 import com.example.pclectmng.occupy.DTO.RoomFitDTO
@@ -37,7 +36,6 @@ import com.example.pclectmng.occupy.api.ScheduleEditReview
 import com.example.pclectmng.occupy.api.ScheduleEditTarget
 import com.example.pclectmng.occupy.api.UsageListQuery
 import com.example.pclectmng.occupy.db.ConstraintViolation
-import com.example.pclectmng.occupy.db.ScheduleChange
 import com.example.pclectmng.occupy.db.StorageFailure
 import com.example.pclectmng.occupy.domain.BookingForm
 import com.example.pclectmng.occupy.domain.check
@@ -366,13 +364,13 @@ class LocalOccupyApi(
         val (usage, rule) = load(occupancyId)
         if (reason.isBlank()) invalid("이 날짜만 이동하는 사유를 입력하세요.")
         if (usage.isCanceled) invalid("취소된 신청의 일정은 옮길 수 없습니다.")
-        if (!rule.occursOn(date)) invalid("선택한 날짜에 일정이 없습니다.")
-        when (decideMoveOptions(usage, rule, date, classrooms(), effectiveOccupanciesBetween(date, date)).blocked) {
-            MoveBlock.BLOCK_USAGE -> invalid("대여불가는 다른 강의실로 옮길 수 없습니다.")
-            MoveBlock.TIME_CHANGED -> invalid("이미 시간이 변경된 일정입니다. 시간 변경을 복원한 뒤 이동하세요.")
-            MoveBlock.NO_FREE_ROOM, null -> Unit // 빈 강의실이 아닌 곳을 고르면 아래 저장에서 중복으로 처리된다.
-        }
-        editOccupancy(occupancyId, EditScope.Only(date), ScheduleChange(classroomId = classroomId, reason = reason.trim()))
+        val delta = rule.deltas.firstOrNull { date in it.startDate..it.endDate }
+        if (!rule.occursOn(date) || delta?.type == ExceptionType.CANCEL) invalid("선택한 날짜에 일정이 없습니다.")
+        if (usage.usageType == UsageType.BLOCK) invalid("대여불가는 다른 강의실로 옮길 수 없습니다.")
+        saveScheduleEdit(
+            rule, EditScope.Only(date), delta?.newStartTime ?: rule.startTime, delta?.newEndTime ?: rule.endTime,
+            classroomId, moveReason = reason.trim(),
+        )
     }
 
     override fun restoreOccurrence(occupancyId: RoomOccupancyId, date: LocalDate): SaveResult<Unit> = call {
