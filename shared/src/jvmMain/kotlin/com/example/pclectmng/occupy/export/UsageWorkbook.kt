@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.export
 
+import com.example.pclectmng.occupy.DTO.effectiveOccupancies
+
 import com.example.pclectmng.occupy.format.hm
 
 import com.example.pclectmng.occupy.domain.isWeekendOrHoliday
@@ -143,7 +145,7 @@ private fun writeFormSheet(
     // 5행부터 신청 1건에 1행
     usages.forEachIndexed { i, u ->
         val rules = u.roomOccupancies.sortedWith(compareBy({ it.firstOccurrence }, { it.startTime }))
-        val days = rules.flatMap { rule -> rule.effectiveOccurrences().map { it.date } }
+        val days = rules.flatMap { rule -> u.effectiveOccupancies(rule).map { it.date } }
         val restDay = usesRestDay(u.usageType, days)
         val progress = progressOf(u, days.maxOrNull() ?: u.endDate, asOf)
         val values: List<Any?> = listOf(
@@ -204,13 +206,14 @@ private fun writeScheduleSheet(
             u.isPending -> "예약"
             else -> "확정"
         }
-        u.roomOccupancies.flatMap { it.effectiveOccurrences(month).toList() }
+        val changes = u.roomOccupancies.flatMap { it.deltas }.associateBy { it.id }
+        u.effectiveOccupancies(month).toList()
             .sortedWith(compareBy({ it.date }, { it.startTime }))
             .forEach { o ->
                 val row = sheet.createRow(sheet.lastRowNum + 1)
                 listOf<Any?>(
                     i + 1, u.usageName, o.date, dayName(o.date.dayOfWeek), o.startTime.hm(), o.endTime.hm(), roomName(o.classroomId),
-                    if (u.isCanceled || o.delta == null) status else "일시적으로 변경됨", o.delta?.reason,
+                    if (u.isCanceled || !o.isModified) status else "일시적으로 변경됨", changes[o.exceptionId]?.reason,
                 ).forEachIndexed { j, value ->
                     val look = Look(date = value is LocalDate, align = if (j == 1 || j == 8) HorizontalAlignment.LEFT else HorizontalAlignment.CENTER)
                     val cell = row.createCell(j).apply { cellStyle = styles[look] }

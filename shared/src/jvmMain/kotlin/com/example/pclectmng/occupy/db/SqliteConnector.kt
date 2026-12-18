@@ -1,5 +1,9 @@
 package com.example.pclectmng.occupy.db
 
+import com.example.pclectmng.occupy.model.ruleDates
+
+import com.example.pclectmng.occupy.model.effectiveDates
+
 import com.example.pclectmng.occupy.model.TargetKind
 
 import com.example.pclectmng.occupy.model.violation
@@ -725,14 +729,47 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     //  사용현황 / 중복
     // =====================================================================
 
+    /**
+     * 취소되지 않은 모든 신청의 실제 사용 (날짜 → 시작 시각 → 세부내역 순). [from]~[to] 를 주면 그 기간만 펼친다.
+     * 규칙을 날짜로 펼치고 예외를 적용하는 일은 화면용 계산과 같은 [effectiveDates] 가 한다.
+     * (스키마의 뷰 v_effective_occupancy·v_overlap·v_conflict 는 같은 내용을 SQL 로 볼 수 있게 남겨 둔 것이고, 앱은 읽지 않는다.)
+     */
+    private fun effective(from: LocalDate? = null, to: LocalDate? = null): List<EffectiveOccupancyView> {
+        val usages = query("SELECT * FROM room_usage WHERE is_canceled = 0") { it.toRoomUsage() }.associateBy { it.id }
+        val exceptions = allExceptions().groupBy { it.occupancyId }
+        return allOccupancies().flatMap { o ->
+            val u = usages[o.usageId] ?: return@flatMap emptyList()
+            effectiveDates(
+                ruleDates(o.days, o.startDate, o.endDate, from, to),
+                exceptions[o.id].orEmpty(), { it.startDate..it.endDate }, { it.type == ExceptionType.CANCEL },
+            ).map { (date, x) ->
+                EffectiveOccupancyView(
+                    occupancyId = o.id, usageId = u.id, date = date,
+                    classroomId = x?.newClassroomId ?: o.classroomId, startTime = x?.newStartTime ?: o.startTime, endTime = x?.newEndTime ?: o.endTime,
+                    exceptionId = x?.id, usageType = u.usageType, usageName = u.usageName, userName = u.userName,
+                    department = u.department, headcount = u.headcount, isPending = u.isPending,
+                )
+            }.toList()
+        }.sortedWith(compareBy({ it.date }, { it.startTime }, { it.occupancyId }))
+    }
+
+    /**
+     * 같은 강의실·같은 날짜에 시간이 조금이라도 겹치는 실제 사용의 쌍 (무시한 쌍 포함).
+     * 날짜 → 강의실 → 세부내역 순이고, 쌍은 항상 occupancyId1 < occupancyId2 다. 끝 시각이 다음의 시작 시각과 같으면 겹치지 않는다.
+     */
+    private fun overlaps(from: LocalDate? = null, to: LocalDate? = null): List<ConflictView> =
+        effective(from, to).groupBy { it.classroomId to it.date }.values.flatMap { sameRoomAndDay ->
+            val uses = sameRoomAndDay.sortedBy { it.occupancyId }
+            uses.flatMapIndexed { i, a ->
+                uses.drop(i + 1).filter { b -> b.occupancyId > a.occupancyId && b.startTime < a.endTime && a.startTime < b.endTime }.map { b ->
+                    ConflictView(a.classroomId, a.date, a.occupancyId, a.usageId, a.startTime, a.endTime, b.occupancyId, b.usageId, b.startTime, b.endTime)
+                }
+            }
+        }.sortedWith(compareBy({ it.date }, { it.classroomId.value }, { it.occupancyId1 }, { it.occupancyId2 }))
+
     /** [classroomId] 강의실의 [from]~[to] 실제 사용분 (예외 적용, 취소 제외). 사용현황표의 원본 데이터. */
     fun effectiveOccupancies(classroomId: ClassroomId, from: LocalDate, to: LocalDate): List<EffectiveOccupancyView> =
-        query(
-            """SELECT * FROM v_effective_occupancy
-                WHERE classroom_id = ? AND occurrence_date BETWEEN ? AND ?
-                ORDER BY occurrence_date, start_time, occupancy_id""",
-            classroomId, from, to,
-        ) { it.toEffectiveOccupancy() }
+        effective(from, to).filter { it.classroomId == classroomId }
 
     /** [anyDayInWeek] 가 속한 주(월~일)의 사용분 — 주간 사용현황표. */
     fun weekEffectiveOccupancies(classroomId: ClassroomId, anyDayInWeek: LocalDate): List<EffectiveOccupancyView> {
@@ -741,15 +778,10 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     /** 무시 처리되지 않은 중복. 인자를 주면 그 강의실/기간으로 좁힌다. */
-    fun conflicts(classroomId: ClassroomId? = null, from: LocalDate? = null, to: LocalDate? = null): List<ConflictView> =
-        query(
-            """SELECT * FROM v_conflict
-                WHERE (?1 IS NULL OR classroom_id = ?1)
-                  AND (?2 IS NULL OR occurrence_date >= ?2)
-                  AND (?3 IS NULL OR occurrence_date <= ?3)
-                ORDER BY occurrence_date, classroom_id, occupancy_id_1, occupancy_id_2""",
-            classroomId, from, to,
-        ) { it.toConflict() }
+    fun conflicts(classroomId: ClassroomId? = null, from: LocalDate? = null, to: LocalDate? = null): List<ConflictView> {
+        val ignored = overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet()
+        return overlaps(from, to).filter { (classroomId == null || it.classroomId == classroomId) && (it.occupancyId1 to it.occupancyId2) !in ignored }
+    }
 
     /** 두 세부내역의 중복 경고를 사유와 함께 무시한다. */
     fun ignoreOverlap(ignore: SuppressDuplicateOccupancyEntity) {
@@ -766,7 +798,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         }
 
     // 무시된 두 규칙도 다른 날짜 또는 시간에 새로 겹치면 다시 검토한다.
-    fun allOverlaps() = query("SELECT * FROM v_overlap") { it.toConflict() }
+    fun allOverlaps(): List<ConflictView> = overlaps()
 
     /**
      * [block] 을 트랜잭션으로 실행하고, 실행 전에 없던 중복이 생겼는지 본다.
@@ -860,10 +892,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
 
     /** 모든 강의실의 [from]~[to] 실제 사용분. */
     fun effectiveOccupanciesBetween(from: LocalDate, to: LocalDate): List<EffectiveOccupancyView> =
-        query(
-            "SELECT * FROM v_effective_occupancy WHERE occurrence_date BETWEEN ? AND ? ORDER BY occurrence_date, start_time",
-            from, to,
-        ) { it.toEffectiveOccupancy() }
+        effective(from, to)
 
     fun unignoreOverlap(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId) {
         found(
@@ -1029,31 +1058,3 @@ private fun ResultSet.toOccupancyException() = RoomOccupancyDeltaEntity(
     reason = getString("reason"),
 )
 
-private fun ResultSet.toEffectiveOccupancy() = EffectiveOccupancyView(
-    occupancyId = RoomOccupancyId(getLong("occupancy_id")),
-    usageId = RoomUsageId(getLong("usage_id")),
-    date = date("occurrence_date"),
-    classroomId = ClassroomId(getLong("classroom_id")),
-    startTime = time("start_time"),
-    endTime = time("end_time"),
-    exceptionId = longOrNull("exception_id")?.let(::RoomOccupancyDeltaId),
-    usageType = enum("usage_type"),
-    usageName = getString("usage_name"),
-    userName = getString("user_name"),
-    department = getString("department"),
-    headcount = getInt("headcount"),
-    isPending = bool("is_pending"),
-)
-
-private fun ResultSet.toConflict() = ConflictView(
-    classroomId = ClassroomId(getLong("classroom_id")),
-    date = date("occurrence_date"),
-    occupancyId1 = RoomOccupancyId(getLong("occupancy_id_1")),
-    usageId1 = RoomUsageId(getLong("usage_id_1")),
-    startTime1 = time("start_time_1"),
-    endTime1 = time("end_time_1"),
-    occupancyId2 = RoomOccupancyId(getLong("occupancy_id_2")),
-    usageId2 = RoomUsageId(getLong("usage_id_2")),
-    startTime2 = time("start_time_2"),
-    endTime2 = time("end_time_2"),
-)

@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.domain
 
+import com.example.pclectmng.occupy.DTO.effectiveOccupancies
+
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.api.EditRange
@@ -32,6 +34,6 @@ fun reviewScheduleEdit(usage: RoomUsageDTO, occ: RoomOccupancyDTO, edit: Schedul
         issue = issue,
         changed = newTime || newRoom || current != null || edit.range == EditRange.ALL && edit.alignModified,
         needsMoveConfirm = usage.usageType == UsageType.REGULAR_CLASS && edit.classroomId != (current?.newClassroomId ?: occ.classroomId),
-        affectedCount = from?.let { f -> occ.effectiveOccurrences().count { it.date >= f } },
+        affectedCount = from?.let { f -> usage.effectiveOccupancies(occ).count { it.date >= f } },
     )
 }
