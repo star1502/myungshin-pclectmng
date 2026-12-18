@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui
 
+import com.example.pclectmng.occupy.ui.common.screenData
 import com.example.pclectmng.occupy.ui.common.interactive
 
 import com.example.pclectmng.occupy.format.hm
@@ -112,8 +113,7 @@ fun App(state: AppState?, onOpen: (Path) -> Unit, openError: String? = null) {
 @Composable
 fun MainWindow(appState: AppState, onOpen: (Path) -> Unit) {
     val c = LocalPalette.current
-    val rooms = remember(appState.revision) { appState.api.classrooms() }
-    val conflicts = remember(appState.revision) { appState.api.conflicts() }
+    val (rooms, conflicts) = appState.screenData { classrooms() to conflicts() } ?: return
 
     BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
         val wide = maxWidth >= 1280.dp
@@ -321,7 +321,7 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
 @Composable
 private fun SemesterButton(appState: AppState, modifier: Modifier) {
     val c = LocalPalette.current
-    val semesters = remember(appState.revision) { appState.api.semesters() }
+    val semesters = appState.screenData { semesters() } ?: return
     val current = semesters.firstOrNull { it.id == appState.semesterId }
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
@@ -421,7 +421,7 @@ private fun FileButton(appState: AppState, onOpen: (Path) -> Unit) {
 /** 시간표·전체 현황 툴바의 날짜 이동 묶음 + 달력 버튼 팝업 */
 @Composable
 fun TimetableNav(appState: AppState) {
-    val semesters = remember(appState.revision) { appState.api.semesters() }
+    val semesters = appState.screenData { semesters() } ?: return
     DateNav(
         unit = appState.navUnit,
         onStep = { forward, big -> appState.step(forward, big) },

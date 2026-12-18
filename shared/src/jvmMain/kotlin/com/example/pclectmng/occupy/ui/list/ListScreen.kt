@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.list
 
+import com.example.pclectmng.occupy.ui.common.screenData
 import com.example.pclectmng.occupy.ui.common.tnum
 
 import com.example.pclectmng.occupy.ui.common.ruleLabel
@@ -102,7 +103,7 @@ internal fun AppState.exportUsageWorkbook(file: Path, ids: List<RoomUsageId>, mo
 @Composable
 fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>) {
     val c = LocalPalette.current
-    val semesters = remember(appState.revision) { appState.api.semesters() }
+    val semesters = appState.screenData { semesters() } ?: return
     // 학기는 사이드바의 학기 선택과 같은 값을 쓴다(학기를 바꾸면 모든 화면이 그 학기 기준).
     val semesterId = appState.semesterId
     val classes = appState.view == View.Classes
@@ -115,9 +116,9 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     var checked by remember(classes, semesterId, month, appState.revision) { mutableStateOf(setOf<RoomUsageId>()) }
 
     // 횟수·상태·중복 수는 목록 범위나 데이터가 바뀔 때만 읽고, 입력 중에는 같은 행을 다시 거른다.
-    val all = remember(appState.api, appState.revision, semesterId, classes, month) {
-        appState.api.usageList(UsageListQuery(semesterId, classes, month)).all
-    }
+    val all = appState.screenData(semesterId, classes, month) {
+        usageList(UsageListQuery(semesterId, classes, month)).all
+    } ?: return
     val roomName = remember(rooms) { rooms.associate { it.id to it.name } }
     val filters = UsageListQuery(semesterId, classes, month, query, kinds, onlyConflicts, onlyMoved, withCanceled)
     val rows = remember(all, roomName, filters) { filters.filterRows(all, roomName) }

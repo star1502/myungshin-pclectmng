@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.ui.peek
 
+import com.example.pclectmng.occupy.ui.common.rememberApiRead
+import com.example.pclectmng.occupy.ui.common.ReadError
 import com.example.pclectmng.occupy.ui.common.tnum
 
 import com.example.pclectmng.occupy.ui.common.ruleLabel
@@ -67,7 +69,15 @@ import com.example.pclectmng.occupy.ui.common.MSSpace
 fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
     val c = LocalPalette.current
     val t = appState.peekWhat ?: return
-    val peekTarget = remember(appState.revision, t, rooms) { loadPeek(appState, t, rooms) }
+    val read = appState.rememberApiRead(t, rooms) { loadPeek(appState, t, rooms) }
+    if (read.result.isFailure) {
+        Column(modifier.background(c.surface).padding(MSSpace.lg)) {
+            ReadError(read)
+            MSButton("닫기", { appState.peekWhat = null })
+        }
+        return
+    }
+    val peekTarget = read.result.getOrNull()
     if (peekTarget == null) {
         appState.peekWhat = null
         return

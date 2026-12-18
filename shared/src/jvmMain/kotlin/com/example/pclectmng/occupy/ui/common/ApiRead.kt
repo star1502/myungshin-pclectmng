@@ -51,12 +51,15 @@ internal fun <T : Any> AppState.dialogValue(title: String, read: ApiRead<T>): T?
 @Composable
 internal fun <T : Any> AppState.screenData(vararg keys: Any?, load: OccupyApi.() -> T): T? {
     val read = rememberApiRead(*keys, load = load)
-    val error = read.result.exceptionOrNull()
-    if (error != null) {
-        Column(verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
-            MSBannerText(Tone.Danger, error.message.orEmpty())
-            MSButton("다시 확인", read.retry)
-        }
-    }
+    if (read.result.isFailure) ReadError(read)
     return read.result.getOrNull()
+}
+
+@Composable
+internal fun ReadError(read: ApiRead<*>) {
+    val error = read.result.exceptionOrNull() ?: return
+    Column(verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
+        MSBannerText(Tone.Danger, error.message.orEmpty())
+        MSButton("다시 확인", read.retry)
+    }
 }
