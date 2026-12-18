@@ -9,23 +9,23 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * 화면과 그 뒤를 [OccupyApi] 에서 그대로 떼어 웹 서버와 클라이언트로 나눌 수 있게 지키는 경계.
- * 소스의 import 와 [OccupyApi] 의 모양을 보고, 경계를 넘는 코드가 들어오면 실패한다.
+ * 화면과 그 뒤를 [OccupyApi]에서 그대로 떼어 웹 서버와 클라이언트로 나눌 수 있게 지키는 경계.
+ * 소스의 import와 [OccupyApi]의 모양을 보고, 경계를 넘는 코드가 들어오면 실패한다.
  *
- *  - 화면(ui)은 공유 계약(model·DTO·api)과 글자 다듬기(format)만 쓴다. 저장소·서비스·업무 규칙·문서 생성은 모른다.
- *  - 공유 계약은 어느 쪽 구현에도 기대지 않는다.
- *  - 업무 규칙(domain)은 화면도 저장소도 모른다.
- *  - [OccupyApi] 로는 값만 오간다: 함수, 파일 경로, 저장소의 타입은 오가지 않는다.
+ *  - 화면(ui)에서는 공유 계약(model·DTO·api)과 글자 다듬기(format)만 쓰고, 저장소·서비스·업무 규칙·문서 생성은 쓰지 않는다.
+ *  - 공유 계약은 어느 쪽 구현에도 의존하지 않는다.
+ *  - 업무 규칙(domain)은 화면에도 저장소에도 의존하지 않는다.
+ *  - [OccupyApi]로는 값만 오간다: 함수, 파일 경로, 저장소의 타입은 오가지 않는다.
  */
 class LayerBoundaryTest {
     private val root = "com.example.pclectmng.occupy"
 
-    /** shared/src 를 찾는다 (시험의 작업 폴더는 shared 다) */
+    /** shared/src를 찾는다(시험의 작업 폴더는 shared다). */
     private val src: Path = generateSequence(Path.of(System.getProperty("user.dir")).toAbsolutePath()) { it.parent }
         .flatMap { sequenceOf(it.resolve("src"), it.resolve("shared/src")) }
         .first { Files.isDirectory(it.resolve("jvmMain/kotlin")) && Files.isDirectory(it.resolve("commonMain/kotlin")) }
 
-    /** [sourceSet] 의 occupy/[pkg] 아래 파일들이 import 한 occupy 하위 패키지 (파일 → 패키지 이름들) */
+    /** [sourceSet]의 occupy/[pkg] 아래 파일들이 import 한 occupy 하위 패키지(파일 → 패키지 이름들) */
     private fun importsOf(sourceSet: String, pkg: String): Map<String, Set<String>> {
         val dir = src.resolve("$sourceSet/kotlin/${root.replace('.', '/')}/$pkg")
         if (!Files.isDirectory(dir)) return emptyMap()

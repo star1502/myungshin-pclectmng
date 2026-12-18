@@ -32,7 +32,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** 사용 등록 양식의 입력 → 일정·입력 오류·확인 사항 (화면 없이) */
+/** 사용 등록 양식의 입력 → 일정·입력 오류·확인 사항(화면 없이) */
 class BookingFormTest {
     private fun d(s: String) = LocalDate.parse(s)
     private fun t(s: String) = LocalTime.parse(s)
@@ -66,7 +66,7 @@ class BookingFormTest {
             semester,
         )
 
-    /** 정규수업 1건: 월 09:00–10:30, 301호, id 7 */
+    /** 정규수업 1건: 월 09:00~10:30, 301호, id 7 */
     private val original = RoomOccupancyDTO(
         RoomOccupancyId(7), RoomUsageId(3), setOf(MONDAY), d("2026-03-02"), d("2026-06-19"), room301.id, t("09:00"), t("10:30"), emptyList(),
     )
@@ -135,7 +135,7 @@ class BookingFormTest {
 
     @Test
     fun missingWeekdayIsAnErrorWhenRegisteringButOnlyWhenAllAreMissingWhenEditing() {
-        // 3/2(월)~3/3(화): 수요일이 없다
+        // 3/2(월)~3/3(화): 수요일이 없다.
         val monWed = BookingRule(setOf(MONDAY, WEDNESDAY), rooms = listOf(room301.id))
         val missing = "${period(d("2026-03-02"), d("2026-03-03"))}에 수요일 없음. 기간을 늘리거나 요일 변경 필요."
         val created = weekly(monWed, from = "2026-03-02", to = "2026-03-03").check(rooms, programs)
@@ -159,9 +159,9 @@ class BookingFormTest {
             weekly(editRule(*rooms, original = original), editing = editing).check(this.rooms, programs).occupancies.map { it.classroomId.value to it.id.value }
 
         assertEquals(listOf(1L to 7L), ids(room301))
-        // 원래 강의실이 남아 있으면 그 강의실이 잇는다
+        // 원래 강의실이 남아 있으면 그 강의실에 이어진다.
         assertEquals(listOf(2L to 0L, 1L to 7L), ids(room302, room301))
-        // 원래 강의실을 뺐으면 첫 강의실이 잇는다
+        // 원래 강의실을 뺐으면 첫 강의실에 이어진다.
         assertEquals(listOf(2L to 7L, 3L to 0L), ids(room302, room303))
         // 새로 추가한 일정
         assertEquals(listOf(2L to 0L), ids(room302, original = null))
@@ -172,9 +172,9 @@ class BookingFormTest {
         assertFalse(weekly(editRule(room301), editing = editing).check(rooms, programs).movingClass)
         assertFalse(weekly(editRule(room302, room301), editing = editing).check(rooms, programs).movingClass)
         assertTrue(weekly(editRule(room302), editing = editing).check(rooms, programs).movingClass)
-        // 원래 일정을 뺐다
+        // 원래 일정을 뺐다.
         assertTrue(weekly(editRule(room302, original = null), editing = editing).check(rooms, programs).movingClass)
-        // 정규수업이 아니면 묻지 않는다
+        // 정규수업이 아니면 묻지 않는다.
         val rental = editing.copy(usageType = UsageType.EXTERNAL_RENTAL)
         assertFalse(weekly(editRule(room302), editing = rental).check(rooms, programs).movingClass)
     }
@@ -226,14 +226,14 @@ class BookingFormTest {
             ),
             form.check(rooms, programs).notes,
         )
-        // 확인 사항은 저장을 막지 않는다
+        // 확인 사항은 저장을 막지 않는다.
         assertEquals(emptyList(), form.check(rooms, programs).problems)
 
         val in301 = BookingRule(setOf(MONDAY), rooms = listOf(room301.id))
-        // 정규학기 안, 계절학기 안이면 학기 기간 경고가 없다
+        // 정규학기 안, 계절학기 안이면 학기 기간 경고가 없다.
         assertEquals(emptyList(), weekly(in301).check(rooms, programs).notes)
         assertEquals(emptyList(), weekly(in301, from = "2026-06-25", to = "2026-07-15").check(rooms, programs).notes)
-        // 정규수업이 아니면 학기 기간을 보지 않는다
+        // 정규수업이 아니면 학기 기간을 보지 않는다.
         assertEquals(emptyList(), weekly(in301, to = "2026-07-20").let { it.copy(request = it.request.copy(type = UsageType.EXTERNAL_RENTAL)) }.check(rooms, programs).notes)
     }
 }

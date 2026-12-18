@@ -30,7 +30,7 @@ import java.nio.file.StandardCopyOption
  * 시나리오 실행 도구.
  *  - 결과 기록(Sc·Check)과 results.json 쓰기
  *  - 시나리오마다 새 DB(임시 파일)를 여는 Env
- *  - 예시 DB(data/2026-2-예시.db)는 Files.copy 로 임시 폴더에 복사한 뒤 복사본만 연다.
+ *  - 예시 DB(data/2026-2-예시.db)는 Files.copy로 임시 폴더에 복사한 뒤 복사본만 연다.
  */
 
 // =====================================================================
@@ -42,7 +42,7 @@ const val RENDER = "화면 렌더"
 const val CODE = "코드 확인"
 const val NOT_RUN = "미수행"
 
-/** 예상 결과를 쪼갠 단언 하나. [pass] 가 null 이면 판정할 수 없었다. */
+/** 예상 결과를 쪼갠 단언 하나. [pass]가 null이면 판정할 수 없었다. */
 data class Check(val claim: String, val pass: Boolean?, val actual: String, val level: String)
 
 class Sc(val id: String, val title: String, val expected: String) {
@@ -100,7 +100,7 @@ class Sc(val id: String, val title: String, val expected: String) {
         }
 }
 
-/** 지금 실행 중인 시나리오 (Env 를 닫을 때 최종 상태를 남기려고) */
+/** 지금 실행 중인 시나리오(Env를 닫을 때 최종 상태를 남기려고) */
 object Current { var sc: Sc? = null }
 
 /** 시나리오 하나를 실행한다. 예외가 나도 기록하고 다음으로 넘어간다. */
@@ -119,7 +119,7 @@ fun MutableList<Sc>.scenario(id: String, title: String, expected: String, body: 
 }
 
 // =====================================================================
-//  JSON (의존성 없이 직접 쓴다)
+//  JSON(의존성 없이 직접 쓴다)
 // =====================================================================
 
 object Json {
@@ -162,7 +162,7 @@ object Json {
 }
 
 // =====================================================================
-//  날짜·시간 도우미 — 'M/D' 는 8~12월이면 2026년, 1~2월이면 2027년 (문서 규칙)
+//  날짜·시간 도우미: 'M/D'는 8~12월이면 2026년, 1~2월이면 2027년(문서 규칙)
 // =====================================================================
 
 fun md(text: String): LocalDate {
@@ -187,11 +187,11 @@ val FAR_FROM: LocalDate = LocalDate(2026, 1, 1)
 val FAR_TO: LocalDate = LocalDate(2027, 12, 31)
 
 // =====================================================================
-//  예시 DB 와 학기
+//  예시 DB와 학기
 // =====================================================================
 
 object Example {
-    /** data/2026-2-예시.db 의 위치. 테스트의 작업 폴더(shared/)에서 위로 찾는다. */
+    /** data/2026-2-예시.db의 위치. 테스트의 작업 폴더(shared/)에서 위로 찾는다. */
     val path: Path by lazy {
         var dir: Path? = Path.of(System.getProperty("user.dir")).toAbsolutePath()
         while (dir != null) {
@@ -204,14 +204,14 @@ object Example {
 
     lateinit var tempDir: Path
 
-    /** 예시 DB 를 임시 폴더로 복사한다. 원본은 열지 않는다. */
+    /** 예시 DB를 임시 폴더로 복사한다. 원본은 열지 않는다. */
     fun copy(tag: String): Path {
         val target = Files.createTempFile(tempDir, "example-$tag-", ".db")
         Files.copy(path, target, StandardCopyOption.REPLACE_EXISTING)
         return target
     }
 
-    /** 예시 DB 복사본에서 읽은 기준 정보 (학기·강의실·프로그램·설치) */
+    /** 예시 DB 복사본에서 읽은 기준 정보(학기·강의실·프로그램·설치) */
     class Base(
         val semester: SemesterDTO,
         val rooms: List<ClassroomDTO>,
@@ -235,11 +235,11 @@ object Example {
 // =====================================================================
 
 class Env(val file: Path, val db: OccupyService, val tag: String = "", private val autoDump: Boolean = false) : AutoCloseable {
-    /** 화면이 쓰는 창구. 화면 동작을 옮긴 운전자들은 저장소([db])가 아니라 이것만 부른다. */
+    /** 화면에서 쓰는 창구. 화면 동작을 옮긴 드라이버에서는 저장소([db])가 아니라 이것만 호출한다. */
     val api = LocalOccupyApi(db)
-    val state = AppState(api, file) // 최근 파일 목록(사용자 설정)을 바꾸지 않도록 openLocalApp 은 쓰지 않는다
+    val state = AppState(api, file) // 최근 파일 목록(사용자 설정)을 바꾸지 않도록 openLocalApp은 쓰지 않는다.
 
-    /** 닫기 전에 이 DB 의 최종 상태(모든 신청의 일정·예외·실제 배치, 중복·무시)를 지금 시나리오의 observed 에 남긴다 */
+    /** 닫기 전에 이 DB의 최종 상태(모든 신청의 일정·예외·실제 배치, 중복·무시)를 지금 시나리오의 observed에 남긴다. */
     override fun close() {
         val sc = Current.sc
         if (autoDump && sc != null) runCatching {
@@ -258,11 +258,11 @@ class Env(val file: Path, val db: OccupyService, val tag: String = "", private v
     fun rules(id: RoomUsageId): List<RoomOccupancyDTO> = usage(id).roomOccupancies
     fun rule(id: RoomUsageId): RoomOccupancyDTO = rules(id).single()
 
-    /** 신청 [id] 의 실제 사용 (취소된 신청은 비어 있다) */
+    /** 신청 [id]의 실제 사용(취소된 신청은 비어 있다) */
     fun eff(id: RoomUsageId, from: LocalDate = FAR_FROM, to: LocalDate = FAR_TO): List<EffectiveOccupancyDTO> =
         db.effectiveOccupanciesBetween(from, to).filter { it.usageId == id }.sortedWith(compareBy({ it.date }, { it.startTime }))
 
-    /** 신청 [id] 가 강의실 [roomName] 에서 쓰는 날짜 */
+    /** 신청 [id]가 강의실 [roomName]에서 쓰는 날짜 */
     fun datesAt(id: RoomUsageId, roomName: String): List<LocalDate> {
         val r = room(roomName).id
         return eff(id).filter { it.classroomId == r }.map { it.date }
@@ -275,7 +275,7 @@ class Env(val file: Path, val db: OccupyService, val tag: String = "", private v
         "$r ${list.size}회: " + list.joinToString(", ") { "${it.date.y()} ${it.startTime.hm()}–${it.endTime.hm()}" + if (it.isModified) "*" else "" }
     }.ifEmpty { "(실제 사용 없음)" }
 
-    /** 그 날짜·강의실의 실제 사용 (모든 신청) */
+    /** 그 날짜·강의실의 실제 사용(모든 신청) */
     fun at(roomName: String, date: LocalDate): List<EffectiveOccupancyDTO> = db.effectiveOccupancies(room(roomName).id, date, date)
 
     fun atText(roomName: String, date: LocalDate): String =
@@ -306,7 +306,7 @@ class Env(val file: Path, val db: OccupyService, val tag: String = "", private v
 
     fun usageIds(): List<RoomUsageId> = db.allUsages().map { it.id }
 
-    /** 모든 테이블 내용 (다른 연결 없이 서비스로 읽은 것): 신청·일정·예외·프로그램·무시 */
+    /** 모든 테이블 내용(다른 연결 없이 서비스로 읽은 것): 신청·일정·예외·프로그램·무시 */
     fun snapshot(): String = buildString {
         db.allUsages().forEach { u ->
             appendLine("${u.copy(roomOccupancies = emptyList(), usingPrograms = emptyList())} programs=${u.usingPrograms.map { it.name }}")
@@ -322,7 +322,7 @@ class Env(val file: Path, val db: OccupyService, val tag: String = "", private v
             return Env(file, OccupyService.open(file), tag, autoDump = true)
         }
 
-        /** 공통 예제: 다른 일정이 없는 A·B·C (정원 40)와 2026-2학기 (예시 DB의 학기 값) */
+        /** 공통 예제: 다른 일정이 없는 A·B·C(정원 40)와 2026-2학기(예시 DB의 학기 값) */
         fun common(tag: String = "common", capacity: Int = 40): Env = fresh(tag).also { env ->
             val sem = Example.base.semester
             env.db.insertSemester(sem.copy(id = com.example.pclectmng.occupy.model.SemesterId(0)))
@@ -330,7 +330,7 @@ class Env(val file: Path, val db: OccupyService, val tag: String = "", private v
             env.state.roomId = env.room("A").id
         }
 
-        /** 빈 테스트 DB: 예시 DB의 학기·강의실·프로그램·설치 정보만 옮기고 사용은 없다 (#번호 재현용) */
+        /** 빈 테스트 DB: 예시 DB의 학기·강의실·프로그램·설치 정보만 옮기고 사용은 없다(#번호 재현용). */
         fun exampleBase(tag: String = "base"): Env = fresh(tag).also { env ->
             val b = Example.base
             env.db.insertSemester(b.semester.copy(id = com.example.pclectmng.occupy.model.SemesterId(0)))

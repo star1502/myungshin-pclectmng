@@ -27,27 +27,27 @@ import kotlinx.datetime.LocalTime
 /*
  * 2026-2학기 예시 데이터.
  *
- * 출처 (MyungPC/testdata):
- *  - 2026-2학기.pdf                         정규수업 시간표 (2026-12-15 출력). 강좌·요일·시간·담당 교수
- *  - 2026_2 강의시간표.xlsx                 실습실 관리 시간표 (기준일 2026-09-07). 대여·시험·대여불가, 강의실 정원·설치 프로그램
- *  - 2026_2학기_실습실_사용신청서_….xlsx      사용신청서 목록 #1~#79 (작성자·연락처·담당 교수는 가명)
+ * 출처(MyungPC/testdata):
+ *  - 2026-2학기.pdf                         정규수업 시간표(2026-12-15 출력). 강좌·요일·시간·담당 교수
+ *  - 2026_2 강의시간표.xlsx                 실습실 관리 시간표(기준일 2026-09-07). 대여·시험·대여불가, 강의실 정원·설치 프로그램
+ *  - 2026_2학기_실습실_사용신청서_….xlsx      사용신청서 목록 #1~#79(작성자·연락처·담당 교수는 가명)
  *  - 2026_겨울계절학기 강의시간표.xlsx       학사 일정(보강·기말 12/8~12/21, 겨울방학 12/22~, 계절학기 12/22~1/13)
  *
- * 옮긴 규칙 (사용자와 정한 것):
+ * 옮긴 규칙(사용자와 정한 것):
  *  - 사용 유형은 실습실 시간표의 칸 색(범례)으로 나눈다.
- *      회색=정규수업, 노랑=대여 → 정규 외, 분홍=예약불가 → 사용 블락, 초록=시험 → 시험 대여.
+ *      회색=정규수업, 노랑=대여 → 정규 외, 분홍=예약불가 → 사용 블록, 초록=시험 → 시험 대여.
  *      범례에 없는 연한 금색 칸은 정규 외, 신청서에 '외부대관'(관재팀/쉐어잇)으로 적힌 건은 외부 대여.
  *  - 신청서와 실습실 시간표가 다르면 시간표를 따른다. 변경·취소는 앱 기능(날짜별 변경·하루 취소·사용 취소)으로 넣는다.
  *  - 인원을 모르면 1명으로 넣고 메모에 '인원 미기재'. '30 내외'·'10~15'·'6+1' 같은 값은 큰 쪽 숫자.
  *  - 강의실 정원은 실습실 시간표(xlsx)의 인원, 정규수업 담당 교수는 가명.
- *  - 사용자 이름이 없는 시간표 전용 일정과 블락은 사용자를 '미기재'로 둔다.
+ *  - 사용자 이름이 없는 시간표 전용 일정과 블록은 사용자를 '미기재'로 둔다.
  *  - 신청서의 작성자는 '신청서 작성자', 담당 교수는 '사용자'로 넣는다. 연락처는 신청서에 적힌 작성자 연락처다.
- *  - 날짜가 불분명하거나 시간 정보가 없는 건은 넣지 않는다 ([EXCLUDED]).
- *  - 자료에 함께 적혀 실제로 겹치는 일정(입학시험 블락과 수업·대여, 504 논사소×청년취업, 105 첨단공학인의 밤×기초통계)은
+ *  - 날짜가 불분명하거나 시간 정보가 없는 건은 넣지 않는다([EXCLUDED]).
+ *  - 자료에 함께 적혀 실제로 겹치는 일정(입학시험 블록과 수업·대여, 504 논사소×청년취업, 105 첨단공학인의 밤×기초통계)은
  *    무시하지 않고 '중복' 화면에 남긴다. 백주년 504 토요일 수업 2개씩 겹침만 시간표 메모를 사유로 무시한다.
  */
 
-/** 세부내역 1개 — 화면의 '매주 반복' 한 줄(고른 요일들·강의실 하나) 또는 '날짜 지정' 하루. */
+/** 세부내역 1개: 화면의 '매주 반복' 한 줄(고른 요일들·강의실 하나) 또는 '날짜 지정' 하루. */
 data class Slot(
     val room: String,
     val days: Set<DayOfWeek>,
@@ -57,13 +57,13 @@ data class Slot(
     val end: LocalTime,
 )
 
-/** 장소사용 1건. [no] 는 사용신청서 번호(시간표에만 있는 일정이나 정규수업은 null). */
+/** 장소사용 1건. [no]는 사용신청서 번호(시간표에만 있는 일정이나 정규수업은 null). */
 data class UsageSeed(
     val no: Int?,
     val type: UsageType,
     val name: String,
     val user: String,
-    /** 신청서 작성자 (사용자와 따로 적을 때) */
+    /** 신청서 작성자(사용자와 따로 적을 때) */
     val applicant: String? = null,
     val dept: String?,
     val headcount: Int?,
@@ -72,16 +72,16 @@ data class UsageSeed(
     val slots: List<Slot>,
     val programs: List<String> = emptyList(),
     val memo: String? = null,
-    /** 새 중복이 생길 것을 알고 넣는 경우의 무시 사유. null 인데 중복이 생기면 넣지 않고 보고한다. */
+    /** 새 중복이 생길 것을 알고 넣는 경우의 무시 사유. null인데 중복이 생기면 넣지 않고 보고한다. */
     val overlapReason: String? = null,
-    /** true 면 사유로 저장한 뒤 무시를 풀어, 생긴 중복을 '중복' 화면에 남긴다. */
+    /** true면 사유로 저장한 뒤 무시를 풀어, 생긴 중복을 '중복' 화면에 남긴다. */
     val keepConflicts: Boolean = false,
     val canceled: Boolean = false,
 )
 
 /**
- * 넣은 결과. [unexpected] 는 사유 없이 중복이 생겨 넣지 못한 사용과 그 중복,
- * [ignored] 는 사유로 무시 처리한 중복, [kept] 는 '중복' 화면에 남긴 중복이다.
+ * 넣은 결과. [unexpected]는 사유 없이 중복이 생겨 넣지 못한 사용과 그 중복,
+ * [ignored]는 사유로 무시 처리한 중복, [kept]는 '중복' 화면에 남긴 중복이다.
  */
 data class SeedReport(
     val created: Map<String, RoomUsageId>,
@@ -122,7 +122,7 @@ object Semester2026_2 {
     const val C113A = "창학 B113-A"
     const val C113B = "창학 B113-B"
 
-    /** (캠퍼스, 이름, 정원) — 정원은 실습실 시간표(xlsx) 기준. 캠퍼스는 겨울 시간표의 '1캠/2캠' 표시. */
+    /** (캠퍼스, 이름, 정원). 정원은 실습실 시간표(xlsx) 기준. 캠퍼스는 겨울 시간표의 '1캠/2캠' 표시. */
     val ROOMS = listOf(
         Triple(Campus.CAMPUS_1, M103, 53),
         Triple(Campus.CAMPUS_1, M104, 61),
@@ -156,12 +156,12 @@ object Semester2026_2 {
     private const val PY = "파이썬"
     private const val CAD = "캐드"
     private const val RHINO = "라이노 6"
-    /** 신청서 #54 가 설치를 요청한 프로그램. 어느 실습실에도 없다. */
+    /** 신청서 #54에서 설치를 요청한 프로그램. 어느 실습실에도 없다. */
     const val AMOS = "AMOS"
 
     private val ADOBE = listOf(PS, AI, ID, PR24, AE)
 
-    /** 실습실 시간표(xlsx) 머리의 설치 프로그램. 모두 '기본 제공'. (B203 의 '프띠'는 알 수 없어 뺐다) */
+    /** 실습실 시간표(xlsx) 머리의 설치 프로그램. 모두 '기본 제공'. (B203의 '프띠'는 알 수 없어 뺐다) */
     val PROGRAMS_BY_ROOM: Map<String, List<String>> = mapOf(
         M103 to listOf(WIN, HWP24, OFFICE, ZIP, ACROBAT, SPSS, CHROME, ZOOM) + ADOBE,
         M104 to listOf(WIN, HWP24, OFFICE, ZIP, ACROBAT, R, CHROME, PY) + ADOBE,
@@ -179,7 +179,7 @@ object Semester2026_2 {
     val ALL_PROGRAMS: List<String> = (PROGRAMS_BY_ROOM.values.flatten() + AMOS).distinct()
 
     // ---------------------------------------------------------------------
-    //  정규수업 (PDF) — 9/1 ~ 12/21 매주
+    //  정규수업(PDF): 9/1~12/21 매주
     // ---------------------------------------------------------------------
 
     private const val REGULAR_APPLIED = "2026-09-01"
@@ -216,7 +216,7 @@ object Semester2026_2 {
         regular("환대산업빅데이터분석및디지털마케팅", "001", "섭달팽이", "21100678", term(M105, "목", "12:00-14:50")),
         regular("논리및논술(상업)", "001", "성오리너구리", "21103518", term(M105, "목", "17:00-19:50")),
         regular("상업교재연구및지도법", "001", "성오리너구리", "21103515", term(M105, "금", "17:00-19:50")),
-        // 백주년 504 — 토요일
+        // 백주년 504: 토요일
         regular("사례연구", "001", "경수달", "21105347", term(B504, "토", "09:00-13:50")),
         regular("HR DATA ANALYSIS I(인사데이터분석I)", "001", "소고라니", "21105350", term(B504, "토", "09:00-13:50"), reason = SATURDAY_DOUBLE),
         regular("성과와보상관리론", "001", "사모래시계", "21105355", term(B504, "토", "14:00-18:50")),
@@ -263,14 +263,14 @@ object Semester2026_2 {
     )
 
     // ---------------------------------------------------------------------
-    //  사용신청서 (#번호) 와 실습실 시간표에만 있는 일정
+    //  사용신청서(#번호)와 실습실 시간표에만 있는 일정
     // ---------------------------------------------------------------------
 
     private const val UNKNOWN_USER = "미기재"
     private const val TIMETABLE_APPLIED = "2026-09-07"
     private const val TIMETABLE_ONLY = "신청서 없음 — 실습실 시간표에만 있음"
 
-    /** 사용신청서 1건. [writer] 는 작성자, [prof] 는 담당 교수(사용자). */
+    /** 사용신청서 1건. [writer]는 작성자, [prof]는 담당 교수(사용자). */
     private fun app(
         no: Int, type: UsageType, name: String, writer: String, dept: String?, headcount: Int?, contact: String,
         applied: String, prof: String, slots: List<Slot>, programs: List<String> = emptyList(), note: String? = null,
@@ -282,7 +282,7 @@ object Semester2026_2 {
         overlapReason = if (keep) SAME_TIMETABLE else null, keepConflicts = keep, canceled = canceled,
     )
 
-    /** 실제로 겹치지만 자료에 함께 적혀 있어 그대로 넣는 경우의 저장 사유 (저장한 뒤 무시를 푼다). */
+    /** 실제로 겹치지만 자료에 함께 적혀 있어 그대로 넣는 경우의 저장 사유(저장한 뒤 무시를 푼다). */
     private const val SAME_TIMETABLE = "실습실 시간표에 함께 적혀 있음"
 
     private fun timetableOnly(type: UsageType, name: String, dept: String?, slots: List<Slot>, note: String? = null) = UsageSeed(
@@ -403,7 +403,7 @@ object Semester2026_2 {
             on(C113B, "11/26", "09:00-13:00") + on(C113B, "11/26", "14:00-18:00"), note = "신청서 09:00~18:00 → 실습실 시간표 09~13, 14~18시"),
         app(47, NON_REGULAR_CLASS, "약학실습4", "서세탁기", "약학부", 18, "7103580", "2026-10-08", "유토끼",
             on(C113B, "12/3", "09:00-13:00") + on(C113B, "12/3", "14:00-18:00"), note = "신청서 09:00~18:00 → 실습실 시간표 09~13, 14~18시"),
-        // #48 은 원래 시간(10:30-12:00)으로 넣고 [applyChanges] 에서 연장한다.
+        // #48은 원래 시간(10:30-12:00)으로 넣고 [applyChanges]에서 연장한다.
         app(48, EXAM_RENTAL, "행정행태론 중간고사", "은너구리", "행정학과", 20, "7103631", "2026-10-08", "하너구리",
             on(J201, "10/20", "10:30-12:00"), note = "원래 10:30-12:00, 10/13 연장 요청 → 09:30-14:00"),
         app(49, NON_REGULAR_CLASS, "인력개발연구방법론", "공호박", "행정학과", 20, "7103682", "2026-10-12", "서갈매기",
@@ -455,7 +455,7 @@ object Semester2026_2 {
         app(72, NON_REGULAR_CLASS, "자격취득단기특강_SQLD", "원미어캣", "대학일자리플러스센터", 45, "7104855", "2026-11-23", "강냄비",
             weekly(M103, "월화수목금", "1/4", "1/15", "13:00-17:00"),
             note = "2학기 실습실 시간표에는 없음 — 겨울 시간표 기준(겨울 시간표에는 '인재개발팀'으로 적힘)"),
-        // #73 (모바일로배우는영상제작 11/25~12/14 11:00~14:00) 은 정규수업의 날짜별 변경으로 [applyChanges] 에서 넣는다.
+        // #73(모바일로배우는영상제작 11/25~12/14 11:00~14:00)은 정규수업의 날짜별 변경으로 [applyChanges]에서 넣는다.
         app(74, NON_REGULAR_CLASS, "교육학개론 온라인 기말고사", "옥칫솔", "교육학부", 15, "7104957", "2026-11-30", "명옥수수",
             on(J201, "12/14", "10:00-11:00")),
         app(75, NON_REGULAR_CLASS, "법학부 27-1학기 과목 개설 강의실 배정", "반자전거", "법학부", 17, "7105008", "2026-11-30", "탁솔방울",
@@ -483,7 +483,7 @@ object Semester2026_2 {
     )
 
     // ---------------------------------------------------------------------
-    //  사용 블락 (실습실 시간표의 분홍 칸) — 다른 일정 다음에 넣는다
+    //  사용 블록(실습실 시간표의 분홍 칸): 다른 일정 다음에 넣는다.
     // ---------------------------------------------------------------------
 
     private const val ALL_DAY = "08:00-22:00"
@@ -509,7 +509,7 @@ object Semester2026_2 {
             note = "르네상스프라자 B203, B204 · '전체시간'은 08:00-22:00 으로 넣음"),
     )
 
-    /** 자료에 있지만 넣지 않은 것과 그 까닭 (보고용). */
+    /** 자료에 있지만 넣지 않은 것과 그 까닭(보고용). */
     val EXCLUDED: List<String> = listOf(
         "#31 약학실습 4 (창학 B112) — 사용 날짜 '9/?' 불분명",
         "#38 논리적사고와소프트웨어 (명신관 104) — 중간고사 취소, 기말고사 시간이 실습실 시간표에 없음",
@@ -525,8 +525,8 @@ object Semester2026_2 {
     // ---------------------------------------------------------------------
 
     /**
-     * 빈 DB 에 2026-2학기 예시 데이터를 넣는다. 하나의 트랜잭션이다.
-     * [pending] 은 아직 결정하지 않은 일정처럼 추가로 넣을 사용 (블락 앞에 넣는다).
+     * 빈 DB에 2026-2학기 예시 데이터를 넣는다. 하나의 트랜잭션이다.
+     * [pending]은 아직 결정하지 않은 일정처럼 추가로 넣을 사용(블록 앞에 넣는다).
      */
     fun load(db: OccupyService, pending: List<UsageSeed> = emptyList()): SeedReport = db.transaction {
         val semester = insertSemester(SEMESTER)
@@ -588,14 +588,14 @@ object Semester2026_2 {
     const val MOBILE = "모바일로배우는영상제작 (001분반)"
     const val FINANCE = "재무빅데이터분석 (001분반)"
 
-    /** 정규수업에 생긴 변경 — 대여보다 먼저 넣어야 대여와 겹치지 않는다. */
+    /** 정규수업에 생긴 변경. 대여보다 먼저 넣어야 대여와 겹치지 않는다. */
     private fun applyRegularChanges(db: OccupyService, created: Map<String, RoomUsageId>) = with(db) {
         // 재무빅데이터분석: '12/10에 종강함' → 그 뒤 화·목(12/15, 12/17) 취소
         val finance = findUsage(created.getValue(FINANCE))!!.roomOccupancies.single()
         cancelOccurrence(finance.id, date("2026-12-15"))
         cancelOccurrence(finance.id, date("2026-12-17"))
 
-        // 신청서 #73: 월/수 12:00~13:15 를 11/25(수)~12/14(월) 동안 11:00~14:00 로 — 날짜별 변경
+        // 신청서 #73: 월/수 12:00~13:15를 11/25(수)~12/14(월) 동안 11:00~14:00로(날짜별 변경)
         val mobile = findUsage(created.getValue(MOBILE))!!
         val change = ScheduleChange(startTime = time("11:00"), endTime = time("14:00"))
         val monWed = mobile.roomOccupancies.single()
@@ -608,14 +608,14 @@ object Semester2026_2 {
 
     /** 신청 뒤에 생긴 변경. */
     private fun applyChanges(db: OccupyService, created: Map<String, RoomUsageId>) = with(db) {
-        // #48 행정행태론 중간고사: 10:30-12:00 → 09:30-14:00 연장 (모든 건 변경)
+        // #48 행정행태론 중간고사: 10:30-12:00 → 09:30-14:00 연장(모든 건 변경)
         val exam = findUsage(created.getValue("#48 행정행태론 중간고사"))!!
         val r = editOccupancy(exam.roomOccupancies.single().id, EditScope.All, ScheduleChange(startTime = time("09:30"), endTime = time("14:00")))
         check(r is SaveResult.Saved) { "#48 연장이 중복으로 막혔습니다: $r" }
     }
 
     // ---------------------------------------------------------------------
-    //  날짜·시간 도우미 — 'M/D' 는 8~12월이면 2026년, 1~2월이면 2027년
+    //  날짜·시간 도우미: 'M/D'는 8~12월이면 2026년, 1~2월이면 2027년
     // ---------------------------------------------------------------------
 
     fun date(iso: String): LocalDate = LocalDate.parse(iso)
@@ -629,7 +629,7 @@ object Semester2026_2 {
 
     private fun span(range: String): Pair<LocalTime, LocalTime> = range.split("-").let { (a, b) -> time(a) to time(b) }
 
-    /** '매주 반복': [from]~[to] 기간의 [days] 요일마다 [room] 을 [range] 동안. 요일들은 한 세부내역에 모은다. */
+    /** '매주 반복': [from]~[to] 기간의 [days] 요일마다 [room]을 [range] 동안. 요일들은 한 세부내역에 모은다. */
     fun weekly(room: String, days: String, from: String, to: String, range: String): List<Slot> {
         val (st, et) = span(range)
         return listOf(Slot(room, days.map { DAYS.getValue(it) }.toSet(), md(from), md(to), st, et))

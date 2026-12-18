@@ -15,7 +15,7 @@ fun Sc.dates(claim: String, expected: List<LocalDate>, actual: List<LocalDate>, 
 
 fun Sc.yes(claim: String, cond: Boolean, actual: Any?, level: String = RUN) = check(claim, cond, actual, level)
 
-/** 공통 예제: 정규 외 ‘실습’ 20명, 사용자 ‘담당자’, A, 9/1～9/17 화·목 09:00–10:30 한 줄 */
+/** 공통 예제: 정규 외 ‘실습’ 20명, 사용자 ‘담당자’, A, 9/1~9/17 화·목 09:00~10:30 한 줄 */
 fun Sc.common(
     env: Env, type: UsageType = UsageType.NON_REGULAR_CLASS, name: String = "실습", room: String = "A",
     pending: Boolean = false, dept: String? = null, contact: String? = null, memo: String? = null,
@@ -75,7 +75,7 @@ fun BookingRule.text(env: Env): String =
 
 fun Env.idsOf(vararg names: String): List<ClassroomId> = names.map { room(it).id }
 
-/** 예시 DB 복사본에서 신청서 #N 의 사용 (메모가 ‘신청서 #N’ 으로 시작) */
+/** 예시 DB 복사본에서 신청서 #N의 사용(메모가 ‘신청서 #N’으로 시작) */
 fun Env.applicationUsages(): Map<Int, List<RoomUsageDTO>> {
     val re = Regex("^신청서 #(\\d+)(?!\\d)")
     return db.allUsages().mapNotNull { u -> u.memo?.let { re.find(it) }?.let { it.groupValues[1].toInt() to u } }.groupBy({ it.first }, { it.second })

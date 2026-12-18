@@ -27,12 +27,12 @@ import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.db.SaveResult as DbSaveResult
 
 /**
- * 저장소를 DTO 로 읽고 쓰는 창구. [SqliteConnector] 를 감싸고 엔티티 대신 DTO 로 주고받는다.
- * 화면은 이 클래스를 직접 쓰지 않고 [LocalOccupyApi] 가 구현하는 [com.example.pclectmng.occupy.api.OccupyApi] 만 쓴다.
+ * 저장소를 DTO로 읽고 쓰는 창구. [SqliteConnector]를 감싸고 엔티티 대신 DTO로 주고받는다.
+ * 화면에서는 이 클래스를 직접 쓰지 않고 [LocalOccupyApi]가 구현하는 [com.example.pclectmng.occupy.api.OccupyApi]만 쓴다.
  *
  * - 강의실은 설치된 프로그램([ClassroomDTO.programs])을, 장소사용은 세부내역(과 그 예외)·필요한 프로그램을 함께 읽어 온다.
- * - 쓰기 메서드는 DTO 에 함께 담긴 값 중 각 메서드 설명에 적은 것만 저장한다.
- * - [SqliteConnector] 와 같이 스레드 안전하지 않다.
+ * - 쓰기 메서드는 DTO에 함께 담긴 값 중 각 메서드 설명에 적은 것만 저장한다.
+ * - [SqliteConnector]와 같이 스레드 안전하지 않다.
  */
 class OccupyService(private val db: SqliteConnector) : AutoCloseable {
 
@@ -46,7 +46,7 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
 
     override fun close() = db.close()
 
-    /** [block] 을 하나의 트랜잭션으로 실행한다. 예외가 나면 전부 되돌린다. */
+    /** [block]을 하나의 트랜잭션으로 실행한다. 예외가 나면 전부 되돌린다. */
     fun <T> transaction(block: OccupyService.() -> T): T = db.transaction { this@OccupyService.block() }
 
     // =====================================================================
@@ -63,7 +63,7 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
     fun deleteSemester(id: SemesterId) = db.deleteSemester(id)
 
     // =====================================================================
-    //  강의실 · 프로그램
+    //  강의실·프로그램
     // =====================================================================
 
     /** 강의실 목록. 각 강의실에 설치된 프로그램(이름순)을 함께 담는다. */
@@ -76,13 +76,13 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
         }
     }
 
-    /** 강의실을 추가한다. 프로그램은 추가한 뒤 [installProgram] 으로 설치하므로 [ClassroomDTO.programs] 는 비어 있어야 한다. */
+    /** 강의실을 추가한다. 프로그램은 추가한 뒤 [installProgram]으로 설치하므로 [ClassroomDTO.programs]는 비어 있어야 한다. */
     fun insertClassroom(c: ClassroomDTO): ClassroomDTO {
         require(c.programs.isEmpty()) { "강의실을 추가한 뒤 installProgram 으로 프로그램을 설치하세요." }
         return db.insertClassroom(c.toEntity()).toDTO(emptyList())
     }
 
-    /** 캠퍼스·이름·정원을 바꾼다. [ClassroomDTO.programs] 는 저장하지 않는다. */
+    /** 캠퍼스·이름·정원을 바꾼다. [ClassroomDTO.programs]는 저장하지 않는다. */
     fun updateClassroom(c: ClassroomDTO) = db.updateClassroom(c.toEntity())
 
     /** 일정이 남아 있으면 실패한다. */
@@ -96,7 +96,7 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
 
     fun deleteProgram(id: ProgramId) = db.deleteProgram(id)
 
-    /** 모든 강의실의 프로그램 설치 정보 (설치 구분·설치일·설치자). */
+    /** 모든 강의실의 프로그램 설치 정보(설치 구분·설치일·설치자). */
     fun classroomPrograms(): List<ClassroomProgramDTO> = db.classroomPrograms().map { it.toDTO() }
 
     /** 강의실에 프로그램을 설치한다. 이미 있으면 설치 정보를 덮어쓴다. */
@@ -120,13 +120,13 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
     fun usagesOf(semesterId: SemesterId, includeCanceled: Boolean = false): List<RoomUsageDTO> =
         withParts(db.usagesOf(semesterId, includeCanceled))
 
-    /** 모든 학기의 장소사용 (취소된 것 포함). */
+    /** 모든 학기의 장소사용(취소된 것 포함). */
     fun allUsages(): List<RoomUsageDTO> = withParts(db.semesters().flatMap { db.usagesOf(it.id, includeCanceled = true) })
 
     /**
      * 장소사용 1건을 [RoomUsageDTO.roomOccupancies] 세부내역, [RoomUsageDTO.usingPrograms] 필요한 프로그램과 함께 저장한다.
-     * 예외는 저장한 뒤에 걸 수 있으므로 각 세부내역의 [RoomOccupancyDTO.deltas] 는 비어 있어야 한다.
-     * 새 중복이 생기면 [overlapReason] 이 없을 때 저장하지 않고 [SaveResult.Conflicted] 를 돌려준다.
+     * 예외는 저장한 뒤에 걸 수 있으므로 각 세부내역의 [RoomOccupancyDTO.deltas]는 비어 있어야 한다.
+     * 새 중복이 생기면 [overlapReason]이 없을 때 저장하지 않고 [SaveResult.Conflicted]를 돌려준다.
      */
     fun createUsage(usage: RoomUsageDTO, overlapReason: String? = null): SaveResult<RoomUsageId> {
         require(usage.roomOccupancies.all { it.deltas.isEmpty() }) { "새 장소사용에는 예외를 넣을 수 없습니다. 저장한 뒤 추가하세요." }
@@ -138,7 +138,7 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
         ).toDTO()
     }
 
-    /** [usage] 를 등록하면 생길 중복을 미리 본다. 아무것도 저장하지 않는다. */
+    /** [usage]를 등록하면 생길 중복을 미리 본다. 아무것도 저장하지 않는다. */
     fun previewUsageConflicts(usage: RoomUsageDTO): List<ConflictDTO> =
         db.previewUsageConflicts(usage.toEntity(), usage.roomOccupancies.map { it.toEntity() }).map { it.toDTO() }
 
@@ -161,7 +161,7 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
 
     fun deleteOccupancy(id: RoomOccupancyId, scope: EditScope) = db.deleteOccupancy(id, scope)
 
-    /** [deleteOccupancy] 가 마지막 일정을 지워 신청까지 없애는지 */
+    /** [deleteOccupancy]가 마지막 일정을 지워 신청까지 없애는지 */
     fun deleteOccupancyRemovesUsage(id: RoomOccupancyId, scope: EditScope): Boolean = db.deleteOccupancyRemovesUsage(id, scope)
 
     fun cancelUsage(usageId: RoomUsageId) = db.cancelUsage(usageId)
@@ -169,16 +169,16 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
     fun confirmUsage(usageId: RoomUsageId) = db.confirmUsage(usageId)
 
     // =====================================================================
-    //  세부내역 · 예외
+    //  세부내역·예외
     // =====================================================================
 
-    /** 모든 세부내역 (각각의 예외 포함). */
+    /** 모든 세부내역(각각의 예외 포함). */
     fun allOccupancies(): List<RoomOccupancyDTO> {
         val deltas = db.allExceptions().groupBy({ it.occupancyId }, { it.toDTO() })
         return db.allOccupancies().map { it.toDTO(deltas[it.id].orEmpty()) }
     }
 
-    /** 세부내역 [occupancyId] 를 [scope] 범위에서 [change] 대로 바꾼다. */
+    /** 세부내역 [occupancyId]를 [scope] 범위에서 [change]대로 바꾼다. */
     fun editOccupancy(
         occupancyId: RoomOccupancyId,
         scope: EditScope,
@@ -189,9 +189,9 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
     ): SaveResult<Unit> = db.editOccupancy(occupancyId, scope, change, overlapReason, alignModified, resetFirst).toDTO()
 
     /**
-     * 일정 수정 대화상자의 저장: [occ] 를 [scope] 범위에서 적힌 값(시간·강의실)으로 맞춘다.
+     * 일정 수정 대화상자의 저장: [occ]를 [scope] 범위에서 적힌 값(시간·강의실)으로 맞춘다.
      * 하루만 고치는데 값이 규칙과 같으면 그 날짜를 규칙대로 되돌린다. 그 밖에는 기존 예외의 해제까지 포함해
-     * 변경 전후를 한 번만 비교한다 ([editOccupancy] 의 resetFirst).
+     * 변경 전후를 한 번만 비교한다([editOccupancy]의 resetFirst).
      */
     fun saveScheduleEdit(
         occ: RoomOccupancyDTO, scope: EditScope, startTime: LocalTime, endTime: LocalTime, classroomId: ClassroomId,
@@ -209,19 +209,19 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
         return editOccupancy(occ.id, scope, change, overlapReason, alignModified, resetFirst = true)
     }
 
-    /** 세부내역 [occupancyId] 의 [date] 하루 사용분을 취소한다. 그 날짜에 이미 변경이 있으면 취소가 대신한다. */
+    /** 세부내역 [occupancyId]의 [date] 하루 사용분을 취소한다. 그 날짜에 이미 변경이 있으면 취소가 대신한다. */
     fun cancelOccurrence(occupancyId: RoomOccupancyId, date: LocalDate) = db.cancelOccurrence(occupancyId, date)
 
-    /** 세부내역 [occupancyId] 의 [date] 하루를 규칙대로 되돌린다 — 그 날짜에 걸린 변경·취소를 걷는다. */
+    /** 세부내역 [occupancyId]의 [date] 하루를 규칙대로 되돌린다. 그 날짜에 걸린 변경·취소를 걷는다. */
     fun restoreOccurrence(occupancyId: RoomOccupancyId, date: LocalDate, overlapReason: String? = null) = db.restoreOccurrence(occupancyId, date, overlapReason).toDTO()
 
     fun deleteException(exceptionId: RoomOccupancyDeltaId) = db.deleteException(exceptionId).toDTO()
 
     // =====================================================================
-    //  사용현황 · 중복
+    //  사용현황·중복
     // =====================================================================
 
-    /** [classroomId] 강의실의 [from]~[to] 실제 사용분 (예외 적용, 취소 제외). */
+    /** [classroomId] 강의실의 [from]~[to] 실제 사용분(예외 적용, 취소 제외). */
     fun effectiveOccupancies(classroomId: ClassroomId, from: LocalDate, to: LocalDate): List<EffectiveOccupancyDTO> =
         db.effectiveOccupancies(classroomId, from, to).map { it.toDTO() }
 
@@ -246,7 +246,7 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
     //  변환 도우미
     // =====================================================================
 
-    /** 여러 장소사용의 세부내역(예외 포함)·필요한 프로그램을 한꺼번에 읽어 붙인다. 순서는 [findUsage] 와 같다. */
+    /** 여러 장소사용의 세부내역(예외 포함)·필요한 프로그램을 한꺼번에 읽어 붙인다. 순서는 [findUsage]와 같다. */
     private fun withParts(usages: List<RoomUsageEntity>): List<RoomUsageDTO> {
         if (usages.isEmpty()) return emptyList()
         val ids = usages.map { it.id }.toSet()

@@ -15,7 +15,7 @@ class HolidaysTest {
     fun weekendsAreRestDaysInAnyYear() {
         assertTrue(d("2026-10-17").isWeekendOrHoliday()) // 토
         assertTrue(d("2026-10-18").isWeekendOrHoliday()) // 일
-        assertTrue(d("2030-01-05").isWeekendOrHoliday()) // 목록 밖의 해도 주말은 안다
+        assertTrue(d("2030-01-05").isWeekendOrHoliday()) // 목록 밖의 해도 주말은 구별된다.
         assertFalse(d("2026-10-16").isWeekendOrHoliday()) // 금
     }
 

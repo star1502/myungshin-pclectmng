@@ -84,12 +84,12 @@ import com.example.pclectmng.occupy.ui.common.MSSpace
 import com.example.pclectmng.occupy.ui.common.TableRowHeight
 import com.example.pclectmng.occupy.ui.common.TableHeadHeight
 
-/** 사용 목록 — 검색·유형 필터·일괄 선택 */
+/** 사용 목록: 검색·유형 필터·일괄 선택 */
 @Composable
 fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>) {
     val c = LocalPalette.current
     val semesters = remember(appState.revision) { appState.api.semesters() }
-    // 학기는 사이드바의 학기 선택과 같은 값을 쓴다 (학기를 바꾸면 모든 화면이 그 학기 기준)
+    // 학기는 사이드바의 학기 선택과 같은 값을 쓴다(학기를 바꾸면 모든 화면이 그 학기 기준).
     val semesterId = appState.semesterId
     val classes = appState.view == View.Classes
     val month = if (appState.monthlyList) appState.day.let { LocalDate(it.year, it.month, 1) } else null
@@ -100,7 +100,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     var withCanceled by remember(classes, semesterId) { mutableStateOf(false) }
     var checked by remember(classes, semesterId, month, appState.revision) { mutableStateOf(setOf<RoomUsageId>()) }
 
-    // 행마다의 횟수·상태·중복 수와 필터는 받는 쪽이 계산한다.
+    // 행마다의 횟수·상태·중복 수 계산과 필터 적용은 받는 쪽에서 한다.
     val list = remember(appState.revision, semesterId, classes, month, query, kinds, onlyConflicts, onlyMoved, withCanceled) {
         appState.api.usageList(UsageListQuery(semesterId, classes, month, query, kinds, onlyConflicts, onlyMoved, withCanceled))
     }

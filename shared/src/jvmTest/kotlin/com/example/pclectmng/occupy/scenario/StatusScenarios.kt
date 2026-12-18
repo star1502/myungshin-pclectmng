@@ -21,7 +21,7 @@ import kotlinx.datetime.DayOfWeek.TUESDAY
 import kotlinx.datetime.DayOfWeek.WEDNESDAY
 import kotlinx.datetime.LocalDate
 
-/** 상세(Peek) 아래 버튼 (Peek.kt:183-211) */
+/** 상세(Peek) 아래 버튼(Peek.kt:183-211) */
 fun peekButtons(env: Env, id: RoomUsageId, fromTimetable: Boolean): List<String> {
     val u = env.usage(id)
     val canEditSchedule = fromTimetable && !u.isCanceled
@@ -35,10 +35,10 @@ fun peekButtons(env: Env, id: RoomUsageId, fromTimetable: Boolean): List<String>
     }
 }
 
-/** OccupyService 의 공개 메서드 이름 (취소·삭제를 되돌리는 기능이 있는지 보려고) */
+/** OccupyService의 공개 메서드 이름(취소·삭제를 되돌리는 기능이 있는지 보려고) */
 private val serviceMethods = OccupyService::class.java.methods.map { it.name }.toSet()
 
-/** 6. 예약 확정·휴강·취소·폐강 S01–S15 */
+/** 6. 예약 확정·휴강·취소·폐강 S01~S15 */
 fun statusScenarios(r: MutableList<Sc>) {
 
     r.scenario("S01", "예약 1건 확정", "대여 예약 표시가 원래 유형으로 바뀐다. 날짜·방·횟수는 그대로다.") {

@@ -63,8 +63,8 @@ sealed interface Sheet {
 }
 
 /**
- * 열린 파일 하나에 대한 화면 상태. 화면들은 [revision] 이 바뀔 때마다 [api] 로 다시 읽는다.
- * 화면은 저장소를 모르고 [api] 만 쓴다. [onClose] 는 화면을 닫을 때 그 뒤의 자원(파일 등)을 놓는다.
+ * 열린 파일 하나에 대한 화면 상태. [revision]이 바뀔 때마다 화면들의 내용을 [api]로 다시 읽어 온다.
+ * 화면에서는 저장소에 직접 접근하지 않고 [api]만 쓴다. [onClose]는 화면을 닫을 때 그 뒤의 자원(파일 등)을 해제한다.
  */
 class AppState(val api: OccupyApi, val file: Path, private val onClose: () -> Unit = {}) {
     var revision by mutableIntStateOf(0)
@@ -72,13 +72,13 @@ class AppState(val api: OccupyApi, val file: Path, private val onClose: () -> Un
     var view by mutableStateOf(View.Week)
     var roomId by mutableStateOf<ClassroomId?>(null)
 
-    /** 강의실 시간표를 월 단위로 보는지 (월 보기는 정규수업을 빼고 대여 일정만) */
+    /** 강의실 시간표를 월 단위로 보는지(월 보기는 정규수업을 빼고 대여 일정만) */
     var monthView by mutableStateOf(false)
 
-    /** 창 폭 720–959 에서 강의실 시간표가 하루 보기인지. 창 크기에 따라 MainWindow 가 맞춘다. */
+    /** 창 폭 720~959에서 강의실 시간표가 하루 보기인지. 창 크기에 따라 MainWindow가 맞춘다. */
     var compact by mutableStateOf(false)
 
-    /** 툴바 달력 버튼으로 여는 미니 달력 팝업 (Ctrl+G) */
+    /** 툴바 달력 버튼으로 여는 미니 달력 팝업(Ctrl+G) */
     var datePicker by mutableStateOf(false)
 
     /** 사이드바에서 고른 학기. 날짜를 옮겨 다른 학기 기간에 들어가면 그 학기로 따라 바뀐다. */
@@ -129,7 +129,7 @@ class AppState(val api: OccupyApi, val file: Path, private val onClose: () -> Un
             else -> NavUnit.Week
         }
 
-    /** ‹ › 는 화면 단위 하나, « » ([big]) 는 한 단계 큰 단위만큼 옮긴다. */
+    /** ‹ ›는 화면 단위 하나, « »([big])는 한 단계 큰 단위만큼 옮긴다. */
     fun step(forward: Boolean, big: Boolean = false) {
         val n = if (forward) 1 else -1
         day = when (navUnit) {
@@ -139,7 +139,7 @@ class AppState(val api: OccupyApi, val file: Path, private val onClose: () -> Un
         }
     }
 
-    /** 미니 달력에 파란 띠로 보여 줄 ‘지금 보고 있는 범위’: 주 보기는 월–일, 하루 보기·전체 현황은 그 날, 월 보기는 없음 */
+    /** 미니 달력에 파란 띠로 보여 줄 ‘지금 보고 있는 범위’: 주 보기는 월~일, 하루 보기·전체 현황은 그 날, 월 보기는 없음 */
     val viewRange: ClosedRange<LocalDate>?
         get() = when {
             (view == View.List || view == View.Classes) && monthlyList -> LocalDate(day.year, day.month, 1).let {
@@ -170,9 +170,9 @@ class AppState(val api: OccupyApi, val file: Path, private val onClose: () -> Un
     }
 
     /**
-     * 사용자 동작 1개 = [api] 호출 1개. [call] 안에서는 호출을 하나만 한다 — 호출마다 따로 저장되므로 둘을 묶어 되돌릴 수 없다.
-     * 성공하면 화면을 다시 읽고 [done] 을 토스트로 보여 준다.
-     * 실패하면 [api] 가 준 문장을 오류 창에 그대로 보여 준다. 화면은 오류 문장을 만들지 않는다.
+     * 사용자 동작 1개 = [api] 호출 1개. [call] 안에서는 호출을 하나만 한다. 호출마다 따로 저장되므로 둘을 묶어 되돌릴 수 없다.
+     * 성공하면 화면을 다시 읽고 [done]을 토스트로 보여 준다.
+     * 실패하면 [api]에서 받은 문장을 오류 창에 그대로 보여 준다. 화면에서는 오류 문장을 만들지 않는다.
      */
     fun <T> write(done: String? = null, call: OccupyApi.() -> T): T? = try {
         api.call().also {
@@ -186,8 +186,8 @@ class AppState(val api: OccupyApi, val file: Path, private val onClose: () -> Un
     }
 
     /**
-     * 중복 경고가 있을 수 있는 저장. 새 중복이 생기면 아무것도 저장되지 않고 그 중복 목록을 돌려준다(사유를 받아 다시 부르면 된다).
-     * 저장되면 빈 목록, 오류면 null. 오류 문장은 [write] 와 같이 [api] 가 준 것을 보여 준다.
+     * 중복 경고가 있을 수 있는 저장. 새 중복이 생기면 아무것도 저장하지 않고 그 중복 목록을 돌려준다(사유를 받아 다시 부르면 된다).
+     * 저장되면 빈 목록, 오류면 null. 오류 문장은 [write]와 같이 [api]에서 받은 것을 보여 준다.
      */
     fun save(done: String, call: OccupyApi.() -> SaveResult<*>): List<ConflictDTO>? = try {
         when (val result = api.call()) {
@@ -236,10 +236,10 @@ class AppState(val api: OccupyApi, val file: Path, private val onClose: () -> Un
     fun close() = onClose()
 }
 
-/** [OccupyApi] 가 준 문장. 그 밖에서 난 예외(화면 쪽 실수)만 여기서 알린다. */
+/** [OccupyApi]에서 받은 문장. 그 밖에서 난 예외(화면 쪽 실수)만 여기서 알린다. */
 private fun sentenceOf(e: Exception): String = (e as? ApiException)?.message ?: "변경 내용 저장 안 됨. (${e.message})"
 
-/** 최근에 연 파일 (시작 화면) */
+/** 최근에 연 파일(시작 화면) */
 object Recent {
     private val prefs = Preferences.userRoot().node("pclectmng")
 

@@ -6,8 +6,8 @@ import java.nio.file.Path
 import kotlin.test.Test
 
 /**
- * docs/usage-scenarios.md 의 시나리오 147개와 신청서별 찾아보기 79행을 화면과 같은 코드 경로로 실행해
- * SCENARIO_RUN_DIR 폴더에 results.json 을 쓴다. 환경 변수가 없으면 아무것도 하지 않는다.
+ * docs/usage-scenarios.md의 시나리오 147개와 신청서별 찾아보기 79행을 화면과 같은 코드 경로로 실행해
+ * SCENARIO_RUN_DIR 폴더에 results.json을 쓴다. 환경 변수가 없으면 아무것도 하지 않는다.
  *
  *   SCENARIO_RUN_DIR=$PWD/build/scenario-run ./gradlew :shared:jvmTest --tests '*scenario*' --rerun --console=plain
  */
@@ -77,7 +77,7 @@ class ScenarioRunTest {
         Files.writeString(out.resolve("summary.txt"), summary)
     }
 
-    /** 예시 DB 복사본의 모습 (검증자가 대조할 때 쓰는 참고 자료) */
+    /** 예시 DB 복사본의 모습(검증자가 대조할 때 쓰는 참고 자료) */
     private fun profile(): String = Env.exampleCopy("profile").use { env ->
         buildString {
             val b = Example.base

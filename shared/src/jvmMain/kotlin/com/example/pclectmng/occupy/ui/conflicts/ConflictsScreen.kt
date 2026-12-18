@@ -88,13 +88,13 @@ import com.example.pclectmng.occupy.ui.common.MSStroke
 import com.example.pclectmng.occupy.ui.common.MSSpace
 import com.example.pclectmng.occupy.ui.common.MSShape
 
-/** 일정 쌍 하나의 중복 (여러 날짜에 걸칠 수 있다) */
+/** 일정 쌍 하나의 중복(여러 날짜에 걸칠 수 있다) */
 private class Pair2(val ids: Pair<RoomOccupancyId, RoomOccupancyId>, val dates: List<ConflictDTO>)
 
-/** 겹친 두 일정 중 한쪽. [start]·[end] 는 겹친 날짜의 실제 시간 — 그 날짜에 변경이 걸려 있으면 규칙의 시간과 다르다. */
+/** 겹친 두 일정 중 한쪽. [start]·[end]는 겹친 날짜의 실제 시간이다. 그 날짜에 변경이 걸려 있으면 규칙의 시간과 다르다. */
 private class Side(val rule: RoomOccupancyDTO, val usage: RoomUsageDTO, val start: LocalTime, val end: LocalTime)
 
-/** 중복 — 처리할 것 · 무시한 것 */
+/** 중복: 처리할 것·무시한 것 */
 @Composable
 fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>) {
     val c = LocalPalette.current

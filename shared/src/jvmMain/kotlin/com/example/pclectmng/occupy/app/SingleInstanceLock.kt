@@ -9,12 +9,12 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * 한 사용자 계정에서 프로그램이 하나만 실행되게 붙잡는 잠금.
+ * 한 사용자 계정에서 프로그램이 하나만 실행되게 하는 잠금.
  *
  * 잠금 파일에 운영체제의 파일 잠금을 건다. 프로세스가 어떻게 끝나든(정상 종료, 예외, 작업 관리자의 강제 종료)
  * 운영체제가 잠금을 풀므로, 비정상 종료 뒤에 남은 파일 때문에 다시 실행하지 못하는 일은 없다. 파일은 지우지 않고 둔다.
  *
- * 잠금은 [close] 하거나 프로세스가 끝날 때까지 유지된다. 이 객체를 놓치면 GC 가 파일을 닫으면서 잠금도 풀리므로,
+ * 잠금은 [close]하거나 프로세스가 끝날 때까지 유지된다. 이 객체를 놓치면 GC가 파일을 닫으면서 잠금도 풀리므로,
  * 실행하는 동안 참조를 붙잡고 있어야 한다.
  */
 class SingleInstanceLock private constructor(private val file: Path, private val channel: FileChannel) : AutoCloseable {
@@ -24,7 +24,7 @@ class SingleInstanceLock private constructor(private val file: Path, private val
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         try {
-            channel.close() // 채널을 닫으면 잠금도 풀린다
+            channel.close() // 채널을 닫으면 잠금도 풀린다.
         } finally {
             heldHere.remove(file)
         }
@@ -33,13 +33,13 @@ class SingleInstanceLock private constructor(private val file: Path, private val
     companion object {
         /**
          * 이 프로세스가 잡고 있는 잠금 파일.
-         * 같은 프로세스에서 같은 파일을 한 번 더 열면 안 된다: Linux·macOS 에서는 그 채널을 닫을 때 앞서 잡은 잠금까지 풀린다.
+         * 같은 프로세스에서 같은 파일을 한 번 더 열면 안 된다: Linux·macOS에서는 그 채널을 닫을 때 앞서 잡은 잠금까지 풀린다.
          */
         private val heldHere = ConcurrentHashMap.newKeySet<Path>()
 
         /**
-         * 사용자마다 따로 쓰는 임시 폴더(Windows 는 `%TEMP%`)의 잠금 파일.
-         * Linux 처럼 임시 폴더를 여러 사용자가 함께 쓰는 곳에서도 서로 막지 않도록 사용자 이름을 붙인다.
+         * 사용자마다 따로 쓰는 임시 폴더(Windows는 `%TEMP%`)의 잠금 파일.
+         * Linux처럼 임시 폴더를 여러 사용자가 함께 쓰는 곳에서도 서로 막지 않도록 사용자 이름을 붙인다.
          */
         fun defaultFile(): Path =
             Path.of(System.getProperty("java.io.tmpdir"), "pclectmng-${System.getProperty("user.name")}.lock")

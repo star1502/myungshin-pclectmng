@@ -7,7 +7,7 @@ import com.example.pclectmng.occupy.model.*
 import kotlinx.datetime.LocalDate
 
 
-/** 프로그램 (program). name 은 대소문자 무시 UNIQUE. */
+/** 프로그램(program). name은 대소문자 무시 UNIQUE. */
 data class ProgramEntity(
     val id: ProgramId = ProgramId(0),
     val name: String,
@@ -17,7 +17,7 @@ data class ProgramEntity(
     }
 }
 
-/** 강의실-프로그램 매핑 (classroom_program). PK = (classroomId, programId) */
+/** 강의실-프로그램 매핑(classroom_program). PK = (classroomId, programId) */
 data class ClassroomProgramEntity(
     val classroomId: ClassroomId,
     val programId: ProgramId,

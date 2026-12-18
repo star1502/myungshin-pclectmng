@@ -92,19 +92,19 @@ import com.example.pclectmng.occupy.ui.common.MSSpace
 import com.example.pclectmng.occupy.ui.common.MSShape
 
 // ---------------------------------------------------------------------------
-//  월 보기 — 한 강의실의 한 달 대여 일정 (정규수업은 빼고)
+//  월 보기: 한 강의실의 한 달 대여 일정(정규수업은 빼고)
 // ---------------------------------------------------------------------------
 
-/** 한 달 그리기에 쓰는 자료. [items] 는 대여 일정만 (정규수업·사용 블락 제외). */
+/** 한 달 그리기에 쓰는 자료. [items]는 대여 일정만(정규수업·사용 블록 제외). */
 class MonthData(
     val first: LocalDate,
     val rows: List<List<LocalDate>>,
     val items: List<EffectiveOccupancyDTO>,
-    /** 중복인 (일정, 날짜). 정규수업과 겹친 대여도 여기 든다 */
+    /** 중복인 (일정, 날짜). 정규수업과 겹친 대여도 여기 든다. */
     val conflicts: Set<Pair<RoomOccupancyId, LocalDate>>,
     val semesters: List<SemesterDTO>,
 ) {
-    /** 그 달 안의 대여 횟수 (툴바 ‘대여 n회’) */
+    /** 그 달 안의 대여 횟수(툴바 ‘대여 n회’) */
     val countInMonth: Int get() = items.count { it.date.year == first.year && it.date.month == first.month }
 }
 
@@ -119,7 +119,7 @@ fun loadMonth(s: AppState, room: ClassroomDTO, day: LocalDate): MonthData {
     return MonthData(first, rows, items, conflicts, s.api.semesters())
 }
 
-/** 여러 날 이어지는 대여 하나 — 같은 사용·같은 시간이 하루도 빠지지 않고 이어진 날짜들 */
+/** 여러 날 이어지는 대여 하나: 같은 사용·같은 시간이 하루도 빠지지 않고 이어진 날짜들 */
 private class Span(val items: List<EffectiveOccupancyDTO>) {
     val first get() = items.first()
     val from: LocalDate get() = items.first().date
@@ -130,7 +130,7 @@ private class Span(val items: List<EffectiveOccupancyDTO>) {
 /** 한 주 줄 안에 그리는 여러 날 띠 조각 */
 private class Segment(val span: Span, val startCol: Int, val len: Int, val lane: Int)
 
-/** 대여를 여러 날 띠와 하루짜리로 나눈다 */
+/** 대여를 여러 날 띠와 하루짜리로 나눈다. */
 private fun splitSpans(items: List<EffectiveOccupancyDTO>): Pair<List<Span>, List<EffectiveOccupancyDTO>> {
     val spans = mutableListOf<Span>()
     val singles = mutableListOf<EffectiveOccupancyDTO>()
@@ -174,7 +174,7 @@ fun MonthGrid(appState: AppState, data: MonthData, modifier: Modifier = Modifier
         data.rows.forEach { week ->
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val cellW = maxWidth / 7
-                // 칸 안에 들어가는 20dp 줄 수 (날짜 숫자 줄 아래)
+                // 칸 안에 들어가는 20dp 줄 수(날짜 숫자 줄 아래)
                 val slots = ((maxHeight - 4.dp - NumberRow - 2.dp) / Lane).toInt().coerceAtLeast(0)
                 val segments = remember(spans, week) { segmentsFor(spans, week) }
                 val lanesShown = minOf(slots, (segments.maxOfOrNull { it.lane } ?: -1) + 1)
@@ -219,7 +219,7 @@ private fun segmentsFor(spans: List<Span>, week: List<LocalDate>): List<Segment>
     }
 }
 
-/** 학기 경계 표시: 개강 · 정규학기 끝 · 계절학기 시작 · 계절학기 끝 */
+/** 학기 경계 표시: 개강·정규학기 끝·계절학기 시작·계절학기 끝 */
 private fun semesterNotes(semesters: List<SemesterDTO>): Map<LocalDate, String> = buildMap {
     semesters.forEach {
         put(it.regularStartDate, "개강")
@@ -284,7 +284,7 @@ private fun DayNumber(d: LocalDate, out: Boolean, modifier: Modifier, onClick: (
         d.dayOfWeek == DayOfWeek.SUNDAY -> c.danger
         else -> c.text
     }
-    // 오늘은 숫자에만 빨간 동그라미 (Apple 캘린더처럼) — ‘일’과 ‘12월’은 동그라미 밖에 둔다
+    // 오늘은 숫자에만 빨간 동그라미(Apple 캘린더처럼). ‘일’과 ‘12월’은 동그라미 밖에 둔다.
     Row(
         modifier.height(24.dp).interactive(onClick, MSShape.xl).padding(horizontal = MSSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
@@ -302,7 +302,7 @@ private fun DayNumber(d: LocalDate, out: Boolean, modifier: Modifier, onClick: (
     }
 }
 
-/** 하루짜리 대여 띠 (cr-month__ev): 유형 표기 · 이름 + 시작 시간. 중복이면 시간 앞에 경고 표. */
+/** 하루짜리 대여 띠(cr-month__ev): 유형 표기 · 이름 + 시작 시간. 중복이면 시간 앞에 경고 표. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MonthEvent(appState: AppState, o: EffectiveOccupancyDTO, conflict: Boolean, withRange: Boolean = false, onOpen: () -> Unit = {}) {
@@ -333,7 +333,7 @@ private fun MonthEvent(appState: AppState, o: EffectiveOccupancyDTO, conflict: B
     }
 }
 
-/** 여러 날 이어지는 대여 띠 (cr-month__span). 주가 바뀌면 다음 줄에서 이어 그린다. */
+/** 여러 날 이어지는 대여 띠(cr-month__span). 주가 바뀌면 다음 줄에서 이어 그린다. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SpanBar(appState: AppState, span: Span, conflicts: Set<Pair<RoomOccupancyId, LocalDate>>, modifier: Modifier) {
@@ -367,7 +367,7 @@ private fun SpanBar(appState: AppState, span: Span, conflicts: Set<Pair<RoomOccu
     }
 }
 
-/** 중복 경고 표: 주황 바탕 16dp 상자 + 경고 아이콘 (주간 블록의 ‘중복’ 깃발과 같은 색) */
+/** 중복 경고 표: 주황 바탕 16dp 상자 + 경고 아이콘(주간 블록의 ‘중복’ 깃발과 같은 색) */
 @Composable
 private fun WarnMark() {
     val c = LocalPalette.current
@@ -377,7 +377,7 @@ private fun WarnMark() {
     ) { Ic(Lucide.triangleAlert, c.onWarning, size = 12.dp) }
 }
 
-/** ‘+n개 더’ — 누르면 그날의 대여 목록이 팝오버로 열린다 */
+/** ‘+n개 더’: 누르면 그날의 대여 목록이 팝오버로 열린다. */
 @Composable
 private fun MoreButton(
     appState: AppState,

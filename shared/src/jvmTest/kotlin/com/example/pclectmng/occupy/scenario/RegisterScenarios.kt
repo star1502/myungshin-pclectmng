@@ -22,7 +22,7 @@ import kotlinx.datetime.plus
 
 private val WEEKDAYS = setOf(MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY)
 
-/** 2. 신규 등록 R01–R27 */
+/** 2. 신규 등록 R01~R27 */
 fun registerScenarios(r: MutableList<Sc>) {
 
     r.scenario("R01", "학기 전체 정규수업", "9/1～12/21에 일정 1개·32회. 수업 목록에 1건 표시한다.") {

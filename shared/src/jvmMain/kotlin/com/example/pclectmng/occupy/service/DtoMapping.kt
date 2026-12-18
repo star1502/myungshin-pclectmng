@@ -1,7 +1,7 @@
 /*
  * 엔티티 ↔ DTO 변환.
  *
- * 필드는 이름 그대로 옮긴다. DTO 가 따로 담는 묶음(강의실의 프로그램, 장소사용의 세부내역·필요한 프로그램, 세부내역의 예외)은
+ * 필드는 이름 그대로 옮긴다. DTO가 따로 담는 묶음(강의실의 프로그램, 장소사용의 세부내역·필요한 프로그램, 세부내역의 예외)은
  * 엔티티에 없으므로, 엔티티 → DTO 때 인자로 받고 DTO → 엔티티 때는 버린다.
  */
 package com.example.pclectmng.occupy.service
@@ -43,12 +43,12 @@ internal fun SemesterDTO.toEntity() = SemesterEntity(
     vacationStartDate = vacationStartDate, vacationEndDate = vacationEndDate,
 )
 
-// ---- 강의실 · 프로그램 ----
+// ---- 강의실·프로그램 ----
 
 internal fun ClassroomEntity.toDTO(programs: List<ProgramDTO>) =
     ClassroomDTO(id = id, campus = campus, name = name, capacity = capacity, programs = programs)
 
-/** [ClassroomDTO.programs] 는 버린다. 설치는 [OccupyService.installProgram] 으로 한다. */
+/** [ClassroomDTO.programs]는 버린다. 설치는 [OccupyService.installProgram]으로 한다. */
 internal fun ClassroomDTO.toEntity() = ClassroomEntity(id = id, campus = campus, name = name, capacity = capacity)
 
 internal fun ProgramEntity.toDTO() = ProgramDTO(id = id, name = name)
@@ -65,7 +65,7 @@ internal fun ClassroomProgramDTO.toEntity() = ClassroomProgramEntity(
     installedOn = installedOn, installerName = installerName,
 )
 
-// ---- 장소사용 · 세부내역 · 예외 ----
+// ---- 장소사용·세부내역·예외 ----
 
 internal fun RoomUsageEntity.toDTO(occupancies: List<RoomOccupancyDTO>, programs: List<ProgramDTO>) = RoomUsageDTO(
     id = id, usageType = usageType, isPending = isPending, semesterId = semesterId, appliedOn = appliedOn,
@@ -86,7 +86,7 @@ internal fun RoomOccupancyEntity.toDTO(deltas: List<RoomOccupancyDeltaDTO>) = Ro
     classroomId = classroomId, startTime = startTime, endTime = endTime, deltas = deltas,
 )
 
-/** [RoomOccupancyDTO.deltas] 는 버린다. */
+/** [RoomOccupancyDTO.deltas]는 버린다. */
 internal fun RoomOccupancyDTO.toEntity() = RoomOccupancyEntity(
     id = id, usageId = usageId, days = days, startDate = startDate, endDate = endDate,
     classroomId = classroomId, startTime = startTime, endTime = endTime,
@@ -105,7 +105,7 @@ internal fun SuppressDuplicateOccupancyEntity.toDTO() =
 internal fun SuppressDuplicateOccupancyDTO.toEntity() =
     SuppressDuplicateOccupancyEntity(occupancyId1 = occupancyId1, occupancyId2 = occupancyId2, reason = reason)
 
-// ---- 뷰 결과 (읽기 전용) ----
+// ---- 뷰 결과(읽기 전용) ----
 
 internal fun EffectiveOccupancyView.toDTO() = EffectiveOccupancyDTO(
     occupancyId = occupancyId, usageId = usageId, date = date, classroomId = classroomId,

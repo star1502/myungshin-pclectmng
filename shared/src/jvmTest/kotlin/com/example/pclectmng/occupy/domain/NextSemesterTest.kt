@@ -4,7 +4,7 @@ import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** ‘학기 추가’ 의 기본값 (윤년·최근 학기 다음 날 시작은 TermWeekTest 에서 본다) */
+/** ‘학기 추가’의 기본값(윤년·최근 학기 다음 날 시작은 TermWeekTest에서 본다) */
 class NextSemesterTest {
     private fun d(s: String) = LocalDate.parse(s)
 

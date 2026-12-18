@@ -8,10 +8,10 @@ import com.example.pclectmng.occupy.model.ProgramId
 import kotlinx.datetime.LocalTime
 
 /**
- * 빈 강의실 찾기·강의실 추천의 공통 판단. [rooms] 를 순서대로 조건과 맞춰 본다.
- *  - 정원이 [minCapacity] 보다 작으면 [RoomFitDTO.tooSmall].
+ * 빈 강의실 찾기·강의실 추천의 공통 판단. [rooms]를 순서대로 조건과 맞춰 본다.
+ *  - 정원이 [minCapacity]보다 작으면 [RoomFitDTO.tooSmall].
  *  - [programs] 중 그 강의실에 설치되지 않은 것이 [RoomFitDTO.missingPrograms].
- *  - [time] (끝 시각은 포함하지 않음)과 겹치는 [occupancies] 중 그 강의실의 것이 [RoomFitDTO.busy]. [time] 이 없으면 사용은 보지 않는다.
+ *  - [time] (끝 시각은 포함하지 않음)과 겹치는 [occupancies] 중 그 강의실의 것이 [RoomFitDTO.busy]. [time]이 없으면 사용은 보지 않는다.
  */
 fun fitRooms(
     rooms: List<ClassroomDTO>,

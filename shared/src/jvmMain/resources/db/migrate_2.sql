@@ -1,9 +1,9 @@
 -- =====================================================================
---  스키마 1 → 2 : 뷰 v_occurrence 의 이름을 v_effective_occupancy 로 바꾼다.
+--  스키마 1 → 2: 뷰 v_occurrence의 이름을 v_effective_occupancy로 바꾼다.
 -- =====================================================================
---  SQLite 는 뷰 이름을 ALTER 로 바꿀 수 없으므로 지우고 다시 만든다.
---  v_conflict 는 v_occurrence 를 참조하므로 함께 다시 만든다.
---  아래 뷰 정의는 스키마 2 시점의 schema.sql 과 같다. 테이블과 데이터는 건드리지 않는다.
+--  SQLite에서는 뷰 이름을 ALTER로 바꿀 수 없으므로 지우고 다시 만든다.
+--  v_conflict는 v_occurrence를 참조하므로 함께 다시 만든다.
+--  아래 뷰 정의는 스키마 2 시점의 schema.sql과 같다. 테이블과 데이터는 건드리지 않는다.
 -- =====================================================================
 
 DROP VIEW IF EXISTS v_conflict;
@@ -50,8 +50,8 @@ SELECT e.occupancy_id,
  WHERE e.occurrence_date <= e.last_date
    AND (x.id IS NULL OR x.exception_type = 'MODIFY');
 
--- 같은 강의실·같은 날짜에 시간이 겹치는 발생분 쌍 (무시 처리된 쌍은 제외).
---   occupancy_id_1 < occupancy_id_2 로 한 쌍당 한 행만 나온다.
+-- 같은 강의실·같은 날짜에 시간이 겹치는 발생분 쌍(무시 처리된 쌍은 제외).
+--   occupancy_id_1 < occupancy_id_2로 한 쌍당 한 행만 나온다.
 CREATE VIEW v_conflict AS
 SELECT a.classroom_id,
        a.occurrence_date,

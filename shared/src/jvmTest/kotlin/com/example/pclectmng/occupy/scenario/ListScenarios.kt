@@ -17,7 +17,7 @@ import kotlinx.datetime.LocalDate
 import org.apache.poi.xssf.usermodel.XSSFWorkbook
 import java.nio.file.Files
 
-/** 8. 저장 후 목록·시간표에서 확인 L01–L10 */
+/** 8. 저장 후 목록·시간표에서 확인 L01~L10 */
 fun listScenarios(r: MutableList<Sc>) {
 
     r.scenario("L01", "저장 직후 보이지 않는 신청", "현재 유형에 맞는 한 행을 찾는다. 메모 속 신청서 번호·연락처·프로그램은 목록 검색 대상이 아니다.") {

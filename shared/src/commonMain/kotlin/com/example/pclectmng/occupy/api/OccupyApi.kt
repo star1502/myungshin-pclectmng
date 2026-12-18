@@ -23,27 +23,27 @@ import com.example.pclectmng.occupy.model.SemesterId
 import kotlinx.datetime.LocalDate
 
 /**
- * 화면이 쓰는 유일한 창구. 이 인터페이스 뒤를 그대로 웹 서버로 옮길 수 있게 다음을 지킨다.
+ * 화면에서 쓰는 유일한 창구. 이 인터페이스 뒤를 그대로 웹 서버로 옮길 수 있게 다음을 지킨다.
  *
  *  - 주고받는 것은 값뿐이다: `model`·`DTO`·`api` 패키지의 자료, 날짜·시간, 기본형. 함수나 저장소의 타입은 오가지 않는다.
  *  - 호출 하나가 사용자 동작 하나이고, 그 호출은 전부 저장되거나 전혀 저장되지 않는다. 여러 호출을 묶는 트랜잭션은 없다.
- *  - 업무 규칙은 받는 쪽이 판단한다. 화면이 보낸 값은 저장할 때 다시 검사하고, 오늘 날짜도 받는 쪽의 시계를 쓴다.
- *  - 실패는 모두 [ApiException] 이다. 중복 때문에 저장하지 않은 것은 실패가 아니라 [SaveResult.Conflicted] 다.
+ *  - 업무 규칙은 받는 쪽에서 판단한다. 화면에서 보낸 값은 저장할 때 다시 검사하고, 오늘 날짜도 받는 쪽의 시계로 정한다.
+ *  - 실패는 모두 [ApiException]이다. 중복 때문에 저장하지 않은 것은 실패가 아니라 [SaveResult.Conflicted]다.
  */
 interface OccupyApi {
 
     // =====================================================================
-    //  기준 정보: 학기 · 강의실 · 프로그램
+    //  기준 정보: 학기·강의실·프로그램
     // =====================================================================
 
     fun about(): AboutDTO
 
     fun semesters(): List<SemesterDTO>
 
-    /** ‘학기 추가’ 의 기본값: 최근 학기 다음 반년 */
+    /** ‘학기 추가’의 기본값: 최근 학기 다음 반년 */
     fun suggestNextSemester(): SemesterDTO
 
-    /** 학기를 추가하거나(id 가 0) 고친다. 저장된 학기를 돌려준다. */
+    /** 학기를 추가하거나(id가 0) 고친다. 저장된 학기를 돌려준다. */
     fun saveSemester(semester: SemesterDTO): SemesterDTO
 
     /** 신청이 남아 있으면 [ApiError.IN_USE] */
@@ -52,19 +52,19 @@ interface OccupyApi {
     /** 강의실 목록. 각 강의실에 설치된 프로그램(이름순)을 함께 담는다. */
     fun classrooms(campus: Campus? = null): List<ClassroomDTO>
 
-    /** 모든 강의실의 프로그램 설치 정보 (설치 구분·설치일·설치자) */
+    /** 모든 강의실의 프로그램 설치 정보(설치 구분·설치일·설치자) */
     fun classroomPrograms(): List<ClassroomProgramDTO>
 
     /**
-     * 강의실을 추가하거나(id 가 0) 캠퍼스·이름·정원을 고치고, 설치된 프로그램을 [installs] 와 같게 맞춘다.
-     * [ClassroomDTO.programs] 는 보지 않는다. 저장된 강의실을 돌려준다.
+     * 강의실을 추가하거나(id가 0) 캠퍼스·이름·정원을 고치고, 설치된 프로그램을 [installs]와 같게 맞춘다.
+     * [ClassroomDTO.programs]는 보지 않는다. 저장된 강의실을 돌려준다.
      */
     fun saveClassroom(room: ClassroomDTO, installs: List<ClassroomProgramDTO>): ClassroomDTO
 
     /** 일정이 하나라도(지난 것 포함) 남아 있으면 [ApiError.IN_USE] */
     fun deleteClassroom(id: ClassroomId)
 
-    /** 지금 이후의 실제 사용 — 강의실 화면의 ‘완료되지 않은 사용’ */
+    /** 지금 이후의 실제 사용: 강의실 화면의 ‘완료되지 않은 사용’ */
     fun upcomingOccupancies(): List<EffectiveOccupancyDTO>
 
     fun programs(): List<ProgramDTO>
@@ -84,13 +84,13 @@ interface OccupyApi {
 
     fun usagesOf(semesterId: SemesterId, includeCanceled: Boolean = false): List<RoomUsageDTO>
 
-    /** 모든 학기의 신청 (취소된 것 포함) */
+    /** 모든 학기의 신청(취소된 것 포함) */
     fun allUsages(): List<RoomUsageDTO>
 
-    /** 모든 일정 (각각의 날짜별 변경 포함) */
+    /** 모든 일정(각각의 날짜별 변경 포함) */
     fun allOccupancies(): List<RoomOccupancyDTO>
 
-    /** [classroomId] 강의실의 [from]~[to] 실제 사용 (날짜별 변경 적용, 취소 제외) */
+    /** [classroomId] 강의실의 [from]~[to] 실제 사용(날짜별 변경 적용, 취소 제외) */
     fun effectiveOccupancies(classroomId: ClassroomId, from: LocalDate, to: LocalDate): List<EffectiveOccupancyDTO>
 
     /** 모든 강의실의 [from]~[to] 실제 사용 */
@@ -110,11 +110,11 @@ interface OccupyApi {
     /** 빈 강의실 찾기 */
     fun findRooms(query: RoomSearchQuery): List<RoomFitDTO>
 
-    /** 겹친 일정 [occupancyId] 의 [date] 하루를 옮길 수 있는 강의실 */
+    /** 겹친 일정 [occupancyId]의 [date] 하루를 옮길 수 있는 강의실 */
     fun moveOptions(occupancyId: RoomOccupancyId, date: LocalDate): MoveOptionsDTO
 
     // =====================================================================
-    //  사용 등록 · 신청 수정 · 확정 · 취소
+    //  사용 등록·신청 수정·확정·취소
     // =====================================================================
 
     /** 양식을 확인한다: 만들어질 일정, 입력 오류, 확인 사항, 새로 생길 중복. 저장하지 않는다. */
@@ -122,7 +122,7 @@ interface OccupyApi {
 
     /**
      * 양식대로 신청을 등록하거나 수정한다. 입력 오류가 있으면 [ApiError.INVALID].
-     * 새 중복이 생기면 [overlapReason] 이 없을 때 저장하지 않고 [SaveResult.Conflicted] 를, 있으면 그 사유로 무시하고 저장한다.
+     * 새 중복이 생기면 [overlapReason]이 없을 때 저장하지 않고 [SaveResult.Conflicted]를, 있으면 그 사유로 무시하고 저장한다.
      */
     fun saveBooking(request: BookingRequest, overlapReason: String? = null): SaveResult<RoomUsageId>
 
@@ -136,20 +136,20 @@ interface OccupyApi {
     fun deleteUsages(ids: List<RoomUsageId>)
 
     // =====================================================================
-    //  일정 수정 · 삭제
+    //  일정 수정·삭제
     // =====================================================================
 
     /** 일정 수정을 확인한다. 저장하지 않는다. */
     fun reviewScheduleEdit(edit: ScheduleEditRequest): ScheduleEditReview
 
     /**
-     * 일정 수정을 저장한다. [reviewScheduleEdit] 가 막는 요청이면 [ApiError.INVALID].
-     * 새 중복이 생기면 저장하지 않고 [SaveResult.Conflicted] 를 돌려준다.
+     * 일정 수정을 저장한다. [reviewScheduleEdit]에서 막히는 요청이면 [ApiError.INVALID].
+     * 새 중복이 생기면 저장하지 않고 [SaveResult.Conflicted]를 돌려준다.
      */
     fun saveScheduleEdit(edit: ScheduleEditRequest): SaveResult<Unit>
 
     /**
-     * 겹친 일정 [occupancyId] 의 [date] 하루만 [classroomId] 로 옮긴다. [reason] 은 필수다.
+     * 겹친 일정 [occupancyId]의 [date] 하루만 [classroomId]로 옮긴다. [reason]은 필수다.
      * 대여불가이거나 그 날짜의 시간이 이미 바뀌어 있으면 [ApiError.INVALID].
      */
     fun moveOccurrence(occupancyId: RoomOccupancyId, date: LocalDate, classroomId: ClassroomId, reason: String): SaveResult<Unit>
@@ -173,6 +173,6 @@ interface OccupyApi {
     //  내보내기
     // =====================================================================
 
-    /** 신청 [usageIds] 의 실습실 사용신청서 목록 Excel(xlsx) 내용. [month] 가 있으면 그 달의 날짜만 싣는다. */
+    /** 신청 [usageIds]의 실습실 사용신청서 목록 Excel(xlsx) 내용. [month]가 있으면 그 달의 날짜만 싣는다. */
     fun usageWorkbook(usageIds: List<RoomUsageId>, month: LocalDate?): ByteArray
 }

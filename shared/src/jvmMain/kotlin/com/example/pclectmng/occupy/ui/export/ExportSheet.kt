@@ -88,7 +88,7 @@ import java.nio.file.Path
 import com.example.pclectmng.occupy.ui.common.MSStroke
 import com.example.pclectmng.occupy.ui.common.MSSpace
 
-// A4 가로 (96dpi 기준 1123 × 794)
+// A4 가로(96dpi 기준 1123 × 794)
 private const val PageW = 1123
 private const val PageH = 794
 
@@ -190,7 +190,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                     Txt("미리보기 · ${if (pages.isEmpty()) 0 else page + 1} / ${pages.size}", MSType.caption, c.textSecondary, Modifier.weight(1f))
                     Txt(layout, MSType.caption, c.textSecondary)
                 }
-                // 저장할 그림과 같은 방법으로 그려서 보여 준다
+                // 저장할 그림과 같은 방법으로 그려서 보여 준다.
                 val room = pages.getOrNull(page)
                 val preview = remember(room, mono, portrait, bookings, ignored) { room?.let { r -> renderSheet(1f, portrait) { sheet(r) }.use { it.toComposeImageBitmap() } } }
                 Box(Modifier.size(if (portrait) 294.dp else 420.dp, if (portrait) 416.dp else 297.dp).background(Color.White).border(MSStroke.thin, c.line)) {
@@ -240,7 +240,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     }
 }
 
-/** 인쇄용 시간표 한 장 (A4, 여백 10mm). [palette] 가 PrintPalette 면 흑백. */
+/** 인쇄용 시간표 한 장(A4, 여백 10mm). [palette]가 PrintPalette면 흑백. */
 @Composable
 fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupancyDTO>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>, term: String, footnote: String, palette: MSPalette, last: LocalDate = monday.plus(6, DateTimeUnit.DAY), portrait: Boolean = false) {
     CompositionLocalProvider(LocalPalette provides palette) {
@@ -283,7 +283,7 @@ fun renderSheet(scale: Float, portrait: Boolean = false, content: @Composable ()
     }
 }
 
-/** 한 장을 PNG 로 (2배 해상도 ≈ 192dpi). */
+/** 한 장을 PNG로(2배 해상도 ≈ 192dpi). */
 fun renderPng(portrait: Boolean = false, content: @Composable () -> Unit): ByteArray =
     renderSheet(2f, portrait, content).use { image ->
         image.encodeToData(EncodedImageFormat.PNG)?.use { it.bytes } ?: error("PNG 변환 실패")

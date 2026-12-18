@@ -5,7 +5,7 @@ import com.example.pclectmng.occupy.seed.Semester2026_2
 import com.example.pclectmng.occupy.service.OccupyService
 import java.nio.file.Files
 
-/** 9. 신청서별 찾아보기 79행의 ‘회’ 값 — null 은 표의 ‘—’(별도 신청 없음) */
+/** 9. 신청서별 찾아보기 79행의 ‘회’ 값. null은 표의 ‘—’(별도 신청 없음) */
 val INDEX: List<Pair<Int, Int?>> = listOf(
     1 to 18, 2 to 11, 3 to 11, 4 to 4, 5 to 5, 6 to 17, 7 to 17, 8 to 10, 9 to 2, 10 to 2,
     11 to 1, 12 to 1, 13 to 2, 14 to 1, 15 to 3, 16 to 3, 17 to 10, 18 to 4, 19 to 2, 20 to 2,

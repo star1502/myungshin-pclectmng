@@ -86,7 +86,7 @@ class OccupyServiceTest {
         assertEquals(listOf(ExceptionType.CANCEL), found.roomOccupancies.first { it.id == mon.id }.deltas.map { it.type })
         assertEquals(emptyList(), found.roomOccupancies.first { it.id != mon.id }.deltas)
         assertEquals(listOf(python), found.usingPrograms)
-        // 목록 조회는 한꺼번에 읽어 붙이지만 결과는 한 건씩 읽은 것과 같아야 한다
+        // 목록 조회는 한꺼번에 읽어 붙이지만 결과는 한 건씩 읽은 것과 같아야 한다.
         assertEquals(found, service.usagesOf(semester.id).single())
         assertEquals(found, service.allUsages().single())
     }

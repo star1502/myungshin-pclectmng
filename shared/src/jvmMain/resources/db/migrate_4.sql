@@ -1,23 +1,23 @@
 -- =====================================================================
---  스키마 3 → 4 : room_occupancy 의 요일을 요일 하나(day_of_week 1~7)에서 요일 묶음(days)으로 바꾼다.
+--  스키마 3 → 4: room_occupancy의 요일을 요일 하나(day_of_week 1~7)에서 요일 묶음(days)으로 바꾼다.
 -- =====================================================================
---  * days 는 월요일부터 일요일까지 7글자이고 쓰는 요일은 '1' 이다 (예: 매주 화·목 = '0101000').
---    옛 행은 요일 하나짜리 묶음이 된다 (화 = '0100000').
---  * 같은 장소사용에서 기간·강의실·시간이 같은 세부내역은 한 행으로 모은다 (매주 화 + 매주 목 → 매주 화·목).
---    모은 행의 id 는 그중 가장 작은 id 이고, 날짜별 변경·취소(room_occupancy_delta)와
+--  * days는 월요일부터 일요일까지 7글자이고 쓰는 요일은 '1'이다(예: 매주 화·목 = '0101000').
+--    옛 행은 요일 하나짜리 묶음이 된다(화 = '0100000').
+--  * 같은 장소사용에서 기간·강의실·시간이 같은 세부내역은 한 행으로 모은다(매주 화 + 매주 목 → 매주 화·목).
+--    모은 행의 id는 그중 가장 작은 id이고, 날짜별 변경·취소(room_occupancy_delta)와
 --    중복 무시(overlap_ignore)는 그 행으로 옮긴다.
 --  * 모으면 사용 날짜나 중복 경고가 달라지는 묶음은 모으지 않고 요일 하나짜리 행으로 둔다.
---      - 같은 요일이 두 행 이상 있다 (같은 일정이 두 번 들어간 경우).
---      - 변경·취소의 기간에 같은 묶음의 다른 요일이 들어 있다 — 모으면 그 요일에도 걸린다.
---      - 같은 묶음의 두 행에 걸린 변경·취소의 기간이 서로 겹친다 — 한 세부내역의 예외 기간은 겹칠 수 없다.
---      - 다른 세부내역과의 중복이 일부만 무시되어 있다 — 모으면 무시가 나머지 요일의 중복에도 걸린다.
---  * room_occupancy 를 새로 만들어 옮기므로 외래 키를 끈 채로 실행해야 한다 (migrate_3.sql 참고).
---    room_occupancy 를 참조하는 트리거와 뷰는 지웠다가 다시 만든다. 아래 정의는 스키마 4 시점의 schema.sql 과 같다.
+--      - 같은 요일이 두 행 이상 있다(같은 일정이 두 번 들어간 경우).
+--      - 변경·취소의 기간에 같은 묶음의 다른 요일이 들어 있다. 모으면 그 요일에도 걸린다.
+--      - 같은 묶음의 두 행에 걸린 변경·취소의 기간이 서로 겹친다. 한 세부내역의 예외 기간은 겹칠 수 없다.
+--      - 다른 세부내역과의 중복이 일부만 무시되어 있다. 모으면 무시가 나머지 요일의 중복에도 걸린다.
+--  * room_occupancy를 새로 만들어 옮기므로 외래 키를 끈 채로 실행해야 한다(migrate_3.sql 참고).
+--    room_occupancy를 참조하는 트리거와 뷰는 지웠다가 다시 만든다. 아래 정의는 스키마 4 시점의 schema.sql과 같다.
 -- =====================================================================
 
 
 -- ---------------------------------------------------------------------
--- 1) 묶음과 모으지 않을 묶음 — 옛 뷰로 중복을 계산하므로 뷰를 지우기 전에 한다.
+-- 1) 묶음과 모으지 않을 묶음: 옛 뷰로 중복을 계산하므로 뷰를 지우기 전에 한다.
 -- ---------------------------------------------------------------------
 
 -- 행마다 묶음 번호(묶음에서 가장 작은 id)
@@ -33,7 +33,7 @@ CREATE TEMP TABLE mig_keep (grp INTEGER PRIMARY KEY);
 INSERT OR IGNORE INTO mig_keep
 SELECT grp FROM mig_occupancy GROUP BY grp HAVING count(DISTINCT day_of_week) < count(*);
 
--- 변경·취소의 기간에 같은 묶음의 다른 요일이 들어 있다
+-- 변경·취소의 기간에 같은 묶음의 다른 요일이 들어 있다.
 --   (기간 시작일부터 그 요일까지의 일수 <= 기간 일수)
 INSERT OR IGNORE INTO mig_keep
 SELECT a.grp
@@ -43,7 +43,7 @@ SELECT a.grp
  WHERE (b.day_of_week - ((CAST(strftime('%w', x.start_date) AS INTEGER) + 6) % 7 + 1) + 7) % 7
            <= julianday(x.end_date) - julianday(x.start_date);
 
--- 같은 묶음의 두 행에 걸린 변경·취소의 기간이 겹친다
+-- 같은 묶음의 두 행에 걸린 변경·취소의 기간이 겹친다.
 INSERT OR IGNORE INTO mig_keep
 SELECT a.grp
   FROM room_occupancy_delta x
@@ -87,7 +87,7 @@ SELECT o.id AS old_id,
 
 
 -- ---------------------------------------------------------------------
--- 2) room_occupancy 를 참조하는 뷰·트리거를 지우고 테이블을 새로 만든다.
+-- 2) room_occupancy를 참조하는 뷰·트리거를 지우고 테이블을 새로 만든다.
 -- ---------------------------------------------------------------------
 
 DROP VIEW IF EXISTS v_conflict;
@@ -113,7 +113,7 @@ CREATE TABLE room_occupancy_new (
     CHECK (start_date <= end_date),
     CHECK (start_time <  end_time),
     -- 기간 안에 고른 요일이 최소 한 번은 있어야 한다.
-    -- (days 를 두 번 이어 붙여 start_date 의 요일 자리부터 기간 일수만큼 잘라 낸 곳에 '1' 이 있는지 본다)
+    -- (days를 두 번 이어 붙여 start_date의 요일 자리부터 기간 일수만큼 잘라 낸 곳에 '1'이 있는지 본다)
     CHECK (
         instr(substr(days || days,
                      (CAST(strftime('%w', start_date) AS INTEGER) + 6) % 7 + 1,
@@ -141,8 +141,8 @@ CREATE INDEX idx_room_occupancy_classroom ON room_occupancy (classroom_id, start
 
 -- ---------------------------------------------------------------------
 -- 3) 변경·취소와 중복 무시를 모은 행으로 옮긴다.
---    한 행으로 모인 두 세부내역 사이의 무시 기록은 버린다 (같은 세부내역끼리는 겹치지 않는다).
---    여러 무시 기록이 한 쌍으로 모이면 사유를 ' / ' 로 잇는다.
+--    한 행으로 모인 두 세부내역 사이의 무시 기록은 버린다(같은 세부내역끼리는 겹치지 않는다).
+--    여러 무시 기록이 한 쌍으로 모이면 사유를 ' / '로 잇는다.
 -- ---------------------------------------------------------------------
 
 UPDATE room_occupancy_delta
@@ -227,7 +227,7 @@ BEGIN
     SELECT RAISE(ABORT, 'room_occupancy: time change makes a room_occupancy_delta start >= end');
 END;
 
--- 예외 기간/시각 검증 (INSERT)
+-- 예외 기간/시각 검증(INSERT)
 CREATE TRIGGER trg_delta_validate_insert
 BEFORE INSERT ON room_occupancy_delta
 FOR EACH ROW
@@ -250,7 +250,7 @@ BEGIN
                       AND COALESCE(NEW.new_start_time, o.start_time) >= COALESCE(NEW.new_end_time, o.end_time));
 END;
 
--- 예외 기간/시각 검증 (UPDATE)
+-- 예외 기간/시각 검증(UPDATE)
 CREATE TRIGGER trg_delta_validate_update
 BEFORE UPDATE ON room_occupancy_delta
 FOR EACH ROW
@@ -279,7 +279,7 @@ END;
 --   * 취소된 장소사용(is_canceled = 1)과 CANCEL 예외에 해당하는 날짜는 제외된다.
 --   * 승인 대기(is_pending = 1) 건은 포함하되 플래그로 구분한다.
 --   주간/전체 사용현황표는 이 뷰를 classroom_id + 날짜 범위로 조회해 만든다.
---   day_of_week 는 그 날짜의 요일이다 (1=월 … 7=일).
+--   day_of_week는 그 날짜의 요일이다(1=월 … 7=일).
 CREATE VIEW v_effective_occupancy AS
 WITH RECURSIVE
 week_day (n) AS (VALUES (1), (2), (3), (4), (5), (6), (7)),
@@ -321,8 +321,8 @@ SELECT e.occupancy_id,
  WHERE e.occurrence_date <= e.last_date
    AND (x.id IS NULL OR x.exception_type = 'MODIFY');
 
--- 같은 강의실·같은 날짜에 시간이 겹치는 발생분 쌍 (무시 처리된 쌍은 제외).
---   occupancy_id_1 < occupancy_id_2 로 한 쌍당 한 행만 나온다.
+-- 같은 강의실·같은 날짜에 시간이 겹치는 발생분 쌍(무시 처리된 쌍은 제외).
+--   occupancy_id_1 < occupancy_id_2로 한 쌍당 한 행만 나온다.
 CREATE VIEW v_conflict AS
 SELECT a.classroom_id,
        a.occurrence_date,

@@ -26,7 +26,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
- * [LocalOccupyApi] 가 실패를 계약의 갈래로 바르게 알리는지:
+ * [LocalOccupyApi]에서 실패가 계약의 갈래로 바르게 전달되는지:
  * 없는 대상은 무엇이 없는지와 함께 [ApiError.NOT_FOUND], 규칙 위반은 [ApiError.INVALID], 그 밖의 예외는 [ApiError.FAILED].
  */
 class LocalOccupyApiTest {
@@ -52,14 +52,14 @@ class LocalOccupyApiTest {
 
     private fun assertNotFound(kind: TargetKind, block: () -> Unit) {
         val e = assertFailsWith<ApiException> { block() }
-        // 갈래와 대상은 값으로, 안내는 문장으로 함께 온다
+        // 갈래와 대상은 값으로, 안내는 문장으로 함께 온다.
         assertEquals(ApiError.NOT_FOUND to kind, e.error to e.target)
         assertTrue(e.message.startsWith(kind.label) && e.message.endsWith("없습니다. 다른 곳에서 먼저 지웠을 수 있습니다."), e.message)
     }
 
     @Test
     fun deletingWhatIsAlreadyGoneIsRejected() {
-        // 다른 곳에서 먼저 지운 뒤에 온 요청과 같다
+        // 다른 곳에서 먼저 지운 뒤에 온 요청과 같다.
         val saved = api.saveSemester(semester)
         api.deleteSemester(saved.id)
         assertNotFound(TargetKind.SEMESTER) { api.deleteSemester(saved.id) }
@@ -83,18 +83,18 @@ class LocalOccupyApiTest {
         assertNotFound(TargetKind.USAGE) { api.deleteUsages(listOf(RoomUsageId(999))) }
         assertNotFound(TargetKind.USAGE) { api.confirmUsages(listOf(RoomUsageId(999))) }
         assertNotFound(TargetKind.OCCUPANCY) { api.deleteOccupancy(RoomOccupancyId(999), EditScope.All) }
-        // 거절된 요청은 아무것도 남기지 않는다
+        // 요청이 거절되면 아무것도 남지 않는다.
         assertEquals(emptyList(), api.semesters())
         assertEquals(emptyList(), api.classrooms())
     }
 
     @Test
     fun onlyDedicatedExceptionsBecomeRejections() {
-        // 그렇게 알리려고 만든 예외만 거절로 나간다
+        // 그렇게 알리려고 만든 예외만 거절로 나간다.
         val missing = MissingTargetException(TargetKind.PROGRAM).toApiException()
         assertEquals(Triple(ApiError.NOT_FOUND, TargetKind.PROGRAM, "프로그램이 없습니다. 다른 곳에서 먼저 지웠을 수 있습니다."), Triple(missing.error, missing.target, missing.message))
         assertEquals(ApiError.INVALID to "무시 사유를 입력하세요.", RuleViolation("무시 사유를 입력하세요.").toApiException().let { it.error to it.message })
-        // 일반 예외는 코드의 실수일 수 있으므로 거절이 아니라 예상하지 못한 실패다
+        // 일반 예외는 코드의 실수일 수 있으므로 거절이 아니라 예상하지 못한 실패다.
         listOf(
             NoSuchElementException("Collection contains no element matching the predicate."),
             IllegalArgumentException("이미 저장된 학기입니다"),
@@ -119,7 +119,7 @@ class LocalOccupyApiTest {
 
     @Test
     fun eachActionSaysWhyItWasRejected() {
-        // 같은 갈래라도 동작에 맞는 문장을 구현 쪽이 정해 준다
+        // 같은 갈래라도 동작에 맞는 문장을 구현 쪽에서 정한다.
         fun rejected(block: () -> Unit) = assertFailsWith<ApiException> { block() }.let { it.error to it.message }
         api.saveSemester(semester)
         assertEquals(ApiError.DUPLICATE to "이미 존재하는 학기입니다.", rejected { api.saveSemester(semester) })

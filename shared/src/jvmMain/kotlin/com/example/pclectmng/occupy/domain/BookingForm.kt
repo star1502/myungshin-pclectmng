@@ -36,8 +36,8 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
 /**
- * 화면이 보낸 양식([request])에 저장소에서 읽은 자료를 덧붙인 것. 양식의 값은 [request] 의 것을 그대로 쓴다.
- * [semester] 는 요청이 번호로 가리킨 학기, [editing] 은 수정하는 원래 신청(새로 등록하면 null)이다.
+ * 화면에서 보낸 양식([request])에 저장소에서 읽은 자료를 덧붙인 것. 양식의 값은 [request]의 것을 그대로 쓴다.
+ * [semester]는 요청이 번호로 가리킨 학기, [editing]은 수정하는 원래 신청(새로 등록하면 null)이다.
  * 일정 구성과 검사([check])는 여기서 한다.
  */
 data class BookingForm(
@@ -47,18 +47,18 @@ data class BookingForm(
 ) : BookingInput by request
 
 /**
- * [BookingForm] 을 확인한 결과.
- * [labels] 는 [occupancies] 와 같은 순서의 이름표('일정 2', '12월 28일 (월)'),
- * [problems] 는 저장을 막는 입력 오류(일정 → 기본 정보 순), [notes] 는 저장은 되는 확인 사항이다.
+ * [BookingForm]을 확인한 결과.
+ * [labels]는 [occupancies]와 같은 순서의 이름표('일정 2', '12월 28일 (월)'),
+ * [problems]는 저장을 막는 입력 오류(일정 → 기본 정보순), [notes]는 저장은 되는 확인 사항이다.
  */
 data class BookingCheck(
     val occupancies: List<RoomOccupancyDTO>,
     val labels: List<String>,
     val problems: List<String>,
     val notes: List<String>,
-    /** 일정에 쓴 강의실 (처음 나온 순서) */
+    /** 일정에 쓴 강의실(처음 나온 순서) */
     val usedRooms: List<ClassroomDTO>,
-    /** 정규수업을 수정하면서 원래 일정의 강의실을 바꾸거나 일정을 빼는지 — 저장 전에 한 번 더 묻는다. */
+    /** 정규수업을 수정하면서 원래 일정의 강의실을 바꾸거나 일정을 빼는지. 저장 전에 한 번 더 묻는다. */
     val movingClass: Boolean,
 ) {
     val start: LocalDate? = occupancies.minOfOrNull { it.startDate }
@@ -68,7 +68,7 @@ data class BookingCheck(
     val total: Int = occupancies.sumOf { it.occurrenceDates().count() }
 }
 
-/** 양식을 확인한다. [rooms] 는 모든 강의실, [programs] 는 모든 프로그램이다. 중복 확인은 하지 않는다(DB 가 한다). */
+/** 양식을 확인한다. [rooms]는 모든 강의실, [programs]는 모든 프로그램이다. 중복 확인은 하지 않는다(DB에서 한다). */
 fun BookingForm.check(rooms: List<ClassroomDTO>, programs: List<ProgramDTO>): BookingCheck {
     val schedule = Schedule()
     if (weekly) schedule.addWeekly(from, to, rules, editing?.roomOccupancies?.associateBy { it.id }) else schedule.addDated(dates)
@@ -122,7 +122,7 @@ private class Schedule {
     }
 
     /** 매주 반복. 새로 등록할 때는 양식의 기간([from]·[to])을, 수정할 때는 일정마다의 기간을 확인한다. */
-    /** [originals] 는 수정하는 신청의 원래 세부내역(id → 세부내역). 새로 등록하면 null */
+    /** [originals]는 수정하는 신청의 원래 세부내역(id → 세부내역). 새로 등록하면 null */
     fun addWeekly(from: String, to: String, rules: List<BookingRule>, originals: Map<RoomOccupancyId, RoomOccupancyDTO>?) {
         val editing = originals != null
         val first = parseDate(from)
@@ -148,7 +148,7 @@ private class Schedule {
                     val missing = r.days.sorted().filter { firstOnOrAfter(f, it) > t }
                     if (missing.size == r.days.size || !editing && missing.isNotEmpty()) problems += "${period(f, t)}에 ${missing.joinToString("·") { dayName(it) }}요일 없음. 기간을 늘리거나 요일 변경 필요."
                     else r.rooms.forEachIndexed { n, room ->
-                        // 원래 세부내역 id 는 원래 강의실에 이어 준다. 원래 강의실을 뺐으면 첫 강의실이 잇는다.
+                        // 원래 세부내역 id는 원래 강의실에 이어 준다. 원래 강의실을 뺐으면 첫 강의실에 이어진다.
                         val original = r.originalId?.let { originals?.get(it) }
                         val keep = original != null && (room == original.classroomId || (original.classroomId !in r.rooms && n == 0))
                         add(r.days, f, t, room, st, et, "일정 ${i + 1}", if (keep) original.id else RoomOccupancyId(0))

@@ -1,12 +1,12 @@
 -- =====================================================================
---  스키마 2 → 3 : room_usage.usage_type 에 'BLOCK'(사용 블락)을 더한다.
+--  스키마 2 → 3: room_usage.usage_type에 'BLOCK'(사용 블록)을 더한다.
 -- =====================================================================
---  SQLite 는 CHECK 제약을 ALTER 로 바꿀 수 없으므로 room_usage 를 새로 만들어 옮긴다
---  (https://www.sqlite.org/lang_altertable.html 의 '다른 스키마 변경' 절차).
---  * 외래 키를 끈 채로 실행해야 한다. 켜 둔 채 DROP TABLE 하면 ON DELETE CASCADE 로
---    세부내역·필요한 프로그램이 지워진다. SqliteConnector.migrate 가 끄고, 끝난 뒤 foreign_key_check 로 확인한다.
---  * room_usage 를 참조하는 트리거와 뷰는 지웠다가 같은 정의로 다시 만든다.
---    아래 정의는 스키마 3 시점의 schema.sql 과 같다.
+--  SQLite에서는 CHECK 제약을 ALTER로 바꿀 수 없으므로 room_usage를 새로 만들어 옮긴다
+--  (https://www.sqlite.org/lang_altertable.html의 '다른 스키마 변경' 절차).
+--  * 외래 키를 끈 채로 실행해야 한다. 켜 둔 채 DROP TABLE 하면 ON DELETE CASCADE로
+--    세부내역·필요한 프로그램이 지워진다. SqliteConnector.migrate에서 끄고, 끝난 뒤 foreign_key_check로 확인한다.
+--  * room_usage를 참조하는 트리거와 뷰는 지웠다가 같은 정의로 다시 만든다.
+--    아래 정의는 스키마 3 시점의 schema.sql과 같다.
 -- =====================================================================
 
 DROP VIEW IF EXISTS v_conflict;
@@ -22,13 +22,13 @@ CREATE TABLE room_usage_new (
                      'NON_REGULAR_CLASS',  -- 정규수업 이외
                      'EXAM_RENTAL',        -- 시험대여
                      'EXTERNAL_RENTAL',    -- 외부대여
-                     'BLOCK'               -- 사용 블락 (대여불가 기간 등)
+                     'BLOCK'               -- 사용 블록(대여불가 기간 등)
                  )),
     is_pending   INTEGER NOT NULL DEFAULT 0 CHECK (is_pending IN (0, 1)),
     semester_id  INTEGER NOT NULL REFERENCES semester (id) ON DELETE RESTRICT,
     applied_on   TEXT    NOT NULL CHECK (applied_on IS date(applied_on)),              -- 신청날짜
     headcount    INTEGER NOT NULL CHECK (headcount > 0),                               -- 사용인원
-    usage_name   TEXT    NOT NULL CHECK (length(trim(usage_name)) > 0),                -- 사용이름 (과목명/행사명)
+    usage_name   TEXT    NOT NULL CHECK (length(trim(usage_name)) > 0),                -- 사용이름(과목명/행사명)
     user_name    TEXT    NOT NULL CHECK (length(trim(user_name)) > 0),                 -- 사용자명
     department   TEXT             CHECK (department   IS NULL OR length(trim(department))   > 0),  -- 사용부서
     user_contact TEXT             CHECK (user_contact IS NULL OR length(trim(user_contact)) > 0),  -- 사용자연락처
@@ -118,7 +118,7 @@ SELECT e.occupancy_id,
  WHERE e.occurrence_date <= e.last_date
    AND (x.id IS NULL OR x.exception_type = 'MODIFY');
 
--- 같은 강의실·같은 날짜에 시간이 겹치는 발생분 쌍 (무시 처리된 쌍은 제외).
+-- 같은 강의실·같은 날짜에 시간이 겹치는 발생분 쌍(무시 처리된 쌍은 제외).
 CREATE VIEW v_conflict AS
 SELECT a.classroom_id,
        a.occurrence_date,

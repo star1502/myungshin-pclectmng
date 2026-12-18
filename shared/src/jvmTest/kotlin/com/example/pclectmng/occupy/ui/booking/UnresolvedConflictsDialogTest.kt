@@ -14,7 +14,7 @@ import kotlin.test.assertTrue
 
 /**
  * 처리하지 않은 중복 경고 창(디자인 ‘NewBookingWarn’)을 창 없이 그려 본다.
- * 사용 등록 시트 안의 상태로만 뜨는 창이라 따로 그린다. UI_SNAPSHOT_DIR 을 주면 PNG 를 남긴다.
+ * 사용 등록 시트 안의 상태로만 뜨는 창이라 따로 그린다. UI_SNAPSHOT_DIR을 주면 PNG를 남긴다.
  */
 class UnresolvedConflictsDialogTest {
     private val out = System.getenv("UI_SNAPSHOT_DIR")?.let { Path.of(it).also(Files::createDirectories) }

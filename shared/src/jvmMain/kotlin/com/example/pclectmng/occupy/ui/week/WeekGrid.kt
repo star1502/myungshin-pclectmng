@@ -67,7 +67,7 @@ import com.example.pclectmng.occupy.ui.common.MSStroke
 import com.example.pclectmng.occupy.ui.common.MSSpace
 import com.example.pclectmng.occupy.ui.common.MSShape
 
-/** 사용 유형 범례. [onToggle] 이 있으면 누를 때 그 유형을 숨기거나 다시 보여 준다(범례·필터). */
+/** 사용 유형 범례. [onToggle]이 있으면 누를 때 그 유형을 숨기거나 다시 보여 준다(범례·필터). */
 @Composable
 fun Legend(hidden: Set<Kind> = emptySet(), kinds: List<Kind> = LegendKinds, print: Boolean = false, onToggle: ((Kind) -> Unit)? = null) {
     Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -80,7 +80,7 @@ val LegendKinds = listOf(Kind.Regular, Kind.Exam, Kind.NonRegular, Kind.Reserved
 fun legendLabel(kind: Kind) = if (kind == Kind.NonRegular || kind == Kind.External) "대여 (정규 외 · 외부)" else kind.tag
 
 // ---------------------------------------------------------------------------
-//  주간 격자 — 열마다 시작·끝 시간을 y 로 바꿔 배치하고, 겹치는 블록은 칸을 나눈다
+//  주간 격자: 열마다 시작·끝 시간을 y로 바꿔 배치하고, 겹치는 블록은 칸을 나눈다.
 // ---------------------------------------------------------------------------
 
 /** 하루 열 안에서 자리 잡은 블록 */
@@ -146,7 +146,7 @@ fun WeekGrid(
     val byDay = occurrences.groupBy { it.date }
     val now = if (print) null else rememberNow()
     val todayDate = today()
-    // 오늘이 화면에 있고 지금이 격자 시간 안이면 빨간 선과 알약을 그린다
+    // 오늘이 화면에 있고 지금이 격자 시간 안이면 빨간 선과 알약을 그린다.
     val nowMinute = now?.let { it.hour * 60 + it.minute }?.takeIf { todayDate in days && it in hours.first * 60..hours.last * 60 }
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().background(c.surface)) {
@@ -174,7 +174,7 @@ fun WeekGrid(
             Row(Modifier.fillMaxWidth().padding(top = MSSpace.lg, bottom = MSSpace.lg).height(hourHeight * (hours.last - hours.first))) {
                 Box(Modifier.width(Gutter).fillMaxHeight()) {
                     for (h in hours.first until hours.last) {
-                        // 알약과 20분 안쪽에 있는 정시 글자는 겹치지 않게 숨긴다
+                        // 알약과 20분 안쪽에 있는 정시 글자는 겹치지 않게 숨긴다.
                         if (nowMinute != null && kotlin.math.abs(h * 60 - nowMinute) < 20) continue
                         Txt(
                             "%02d:00".format(h),
@@ -256,7 +256,7 @@ private fun Block(p: Placed, selected: Boolean, print: Boolean, onClick: (() -> 
     Box(
         modifier.drawWithContent {
             drawContent()
-            // 중복: 거의 검정 2dp 외곽선을 1dp 띄워서 (정규수업 주황 막대와 섞이지 않게)
+            // 중복: 거의 검정 2dp 외곽선을 1dp 띄워서(정규수업 주황 막대와 섞이지 않게)
             if (p.conflict) {
                 val d = 2.dp.toPx()
                 drawRoundRect(c.conflictLine, Offset(-d, -d), Size(size.width + 2 * d, size.height + 2 * d), CornerRadius(4.dp.toPx() + d), style = Stroke(2.dp.toPx()))
