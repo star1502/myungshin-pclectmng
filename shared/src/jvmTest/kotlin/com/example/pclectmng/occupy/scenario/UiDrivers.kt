@@ -39,7 +39,6 @@ import com.example.pclectmng.occupy.format.today
 import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.DTO.semesterOf
-import com.example.pclectmng.occupy.ui.onForeignKey
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
@@ -231,7 +230,7 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
         var created: RoomUsageId? = null
         val approval = reason.trim().takeIf { cs.isNotEmpty() && it.isNotEmpty() }
         state.error = null
-        val result = state.save("‘${name.trim()}’ ${r.total}회 저장 완료", onError = onForeignKey("다른 인스턴스에서 이 학기/강의실/프로그램을 삭제하여 사용 등록할 수 없습니다.")) {
+        val result = state.save("‘${name.trim()}’ ${r.total}회 저장 완료") {
             saveBooking(request(), approval).also { created = (it as? SaveResult.Saved<RoomUsageId>)?.value }
         }
         return when {

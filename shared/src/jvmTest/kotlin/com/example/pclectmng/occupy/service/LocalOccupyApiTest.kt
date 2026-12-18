@@ -23,6 +23,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 /**
  * [LocalOccupyApi] 가 실패를 계약의 갈래로 바르게 알리는지:
@@ -51,7 +52,9 @@ class LocalOccupyApiTest {
 
     private fun assertNotFound(kind: TargetKind, block: () -> Unit) {
         val e = assertFailsWith<ApiException> { block() }
+        // 갈래와 대상은 값으로, 안내는 문장으로 함께 온다
         assertEquals(ApiError.NOT_FOUND to kind, e.error to e.target)
+        assertTrue(e.message.startsWith(kind.label) && e.message.endsWith("없습니다. 다른 곳에서 먼저 지웠을 수 있습니다."), e.message)
     }
 
     @Test
@@ -88,7 +91,8 @@ class LocalOccupyApiTest {
     @Test
     fun onlyDedicatedExceptionsBecomeRejections() {
         // 그렇게 알리려고 만든 예외만 거절로 나간다
-        assertEquals(ApiError.NOT_FOUND to TargetKind.PROGRAM, MissingTargetException(TargetKind.PROGRAM).toApiException().let { it.error to it.target })
+        val missing = MissingTargetException(TargetKind.PROGRAM).toApiException()
+        assertEquals(Triple(ApiError.NOT_FOUND, TargetKind.PROGRAM, "프로그램이 없습니다. 다른 곳에서 먼저 지웠을 수 있습니다."), Triple(missing.error, missing.target, missing.message))
         assertEquals(ApiError.INVALID to "무시 사유를 입력하세요.", RuleViolation("무시 사유를 입력하세요.").toApiException().let { it.error to it.message })
         // 일반 예외는 코드의 실수일 수 있으므로 거절이 아니라 예상하지 못한 실패다
         listOf(
@@ -96,7 +100,11 @@ class LocalOccupyApiTest {
             IllegalArgumentException("이미 저장된 학기입니다"),
             IllegalStateException("x"),
             NullPointerException(),
-        ).forEach { assertEquals(ApiError.FAILED, it.toApiException().error, "$it") }
+        ).forEach {
+            val failure = it.toApiException()
+            assertEquals(ApiError.FAILED, failure.error, "$it")
+            assertTrue(failure.message.startsWith("변경 내용 저장 안 됨."), failure.message)
+        }
     }
 
     @Test
@@ -107,5 +115,20 @@ class LocalOccupyApiTest {
         }
         assertEquals(ApiError.INVALID to "계절학기는 정규학기 종료 후 시작해야 합니다.", e.error to e.message)
         assertEquals(emptyList(), api.semesters())
+    }
+
+    @Test
+    fun eachActionSaysWhyItWasRejected() {
+        // 같은 갈래라도 동작에 맞는 문장을 구현 쪽이 정해 준다
+        fun rejected(block: () -> Unit) = assertFailsWith<ApiException> { block() }.let { it.error to it.message }
+        api.saveSemester(semester)
+        assertEquals(ApiError.DUPLICATE to "이미 존재하는 학기입니다.", rejected { api.saveSemester(semester) })
+        val room = ClassroomDTO(campus = Campus.CAMPUS_1, name = "A", capacity = 40, programs = emptyList())
+        api.saveClassroom(room, emptyList())
+        assertEquals(ApiError.DUPLICATE to "같은 이름의 강의실이 이미 존재합니다.", rejected { api.saveClassroom(room, emptyList()) })
+        api.addProgram("SPSS")
+        val r = api.addProgram("R")
+        assertEquals(ApiError.DUPLICATE to "같은 이름의 프로그램이 이미 존재합니다.", rejected { api.addProgram("SPSS") })
+        assertEquals(ApiError.DUPLICATE to "같은 이름의 프로그램이 이미 존재합니다.", rejected { api.renameProgram(r.id, "SPSS") })
     }
 }

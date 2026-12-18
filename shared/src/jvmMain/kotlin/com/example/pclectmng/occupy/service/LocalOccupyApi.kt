@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.service
 
+import com.example.pclectmng.occupy.format.withJosa
+
 import com.example.pclectmng.occupy.model.RuleViolation
 
 import com.example.pclectmng.occupy.db.MissingTargetException
@@ -71,15 +73,20 @@ class LocalOccupyApi(
     private val now: () -> LocalTime = { java.time.LocalTime.now().toKotlinLocalTime() },
 ) : OccupyApi {
 
-    private fun <T> call(block: OccupyService.() -> T): T = try {
+    /**
+     * 호출 하나를 트랜잭션 하나로 실행하고, 실패를 갈래와 문장을 갖춘 [ApiException] 으로 내보낸다.
+     * [say] 는 이 동작에서 그 갈래의 실패를 더 알맞게 알리는 문장이다 (없으면 갈래의 기본 문장).
+     */
+    private fun <T> call(vararg say: Pair<ApiError, String>, block: OccupyService.() -> T): T = try {
         service.transaction(block)
     } catch (e: Exception) {
-        throw e.toApiException()
+        val failure = e.toApiException()
+        throw say.firstOrNull { it.first == failure.error }?.let { ApiException(failure.error, it.second, failure, failure.target) } ?: failure
     }
 
     private fun invalid(message: String): Nothing = throw ApiException(ApiError.INVALID, message)
 
-    private fun notFound(kind: TargetKind): Nothing = throw ApiException(ApiError.NOT_FOUND, "찾는 ${kind.label} 없음", target = kind)
+    private fun notFound(kind: TargetKind): Nothing = throw ApiException(ApiError.NOT_FOUND, missingSentence(kind), target = kind)
 
     // =====================================================================
     //  기준 정보
@@ -94,11 +101,11 @@ class LocalOccupyApi(
     override fun suggestNextSemester(): SemesterDTO = call { nextSemester(semesters(), today()) }
 
     // 0일 경우 기존에 미존재하던 학기DTO
-    override fun saveSemester(semester: SemesterDTO): SemesterDTO = call {
+    override fun saveSemester(semester: SemesterDTO): SemesterDTO = call(ApiError.DUPLICATE to "이미 존재하는 학기입니다.") {
         if (semester.id.value == 0L) insertSemester(semester) else semester.also { updateSemester(it) }
     }
 
-    override fun deleteSemester(id: SemesterId) = call { deleteSemester(id) }
+    override fun deleteSemester(id: SemesterId) = call(ApiError.IN_USE to "신청 내역이 있는 학기는 삭제할 수 없습니다.") { deleteSemester(id) }
 
     // 강의실 조회
     override fun classrooms(campus: Campus?): List<ClassroomDTO> = call { classrooms(campus) }
@@ -106,7 +113,7 @@ class LocalOccupyApi(
     //강의실에 설치된 프로그램
     override fun classroomPrograms(): List<ClassroomProgramDTO> = call { classroomPrograms() }
 
-    override fun saveClassroom(room: ClassroomDTO, installs: List<ClassroomProgramDTO>): ClassroomDTO = call {
+    override fun saveClassroom(room: ClassroomDTO, installs: List<ClassroomProgramDTO>): ClassroomDTO = call(ApiError.DUPLICATE to "같은 이름의 강의실이 이미 존재합니다.") {
         val saved = if (room.id.value == 0L) insertClassroom(room.copy(programs = emptyList())) else room.also { updateClassroom(it) }
         val wanted = installs.map { it.copy(classroomId = saved.id) }
         val current = classroomPrograms().filter { it.classroomId == saved.id }
@@ -115,7 +122,18 @@ class LocalOccupyApi(
         saved
     }
 
-    override fun deleteClassroom(id: ClassroomId) = call { deleteClassroom(id) }
+    override fun deleteClassroom(id: ClassroomId) = try {
+        call { deleteClassroom(id) }
+    } catch (e: ApiException) {
+        if (e.error != ApiError.IN_USE) throw e
+        // 지난 사용도 외래 키로 보호된다. 앞으로의 사용이 있으면 확인하는 사이에 다른 곳에서 등록한 것이다.
+        val upcoming = upcomingOccupancies().any { it.classroomId == id }
+        throw ApiException(
+            ApiError.IN_USE,
+            if (upcoming) "다른 인스턴스에서 이 강의실에 먼저 사용을 등록했습니다." else "참조하는 대여/수업 기록이 있어 강의실을 삭제할 수 없습니다.",
+            e,
+        )
+    }
 
     override fun upcomingOccupancies(): List<EffectiveOccupancyDTO> = call {
         val day = today()
@@ -130,9 +148,9 @@ class LocalOccupyApi(
     // =====================================================================
     override fun programs(): List<ProgramDTO> = call { programs() }
 
-    override fun addProgram(name: String): ProgramDTO = call { insertProgram(ProgramDTO(name = name.trim())) }
+    override fun addProgram(name: String): ProgramDTO = call(ApiError.DUPLICATE to "같은 이름의 프로그램이 이미 존재합니다.") { insertProgram(ProgramDTO(name = name.trim())) }
 
-    override fun renameProgram(id: ProgramId, name: String) = call { renameProgram(id, name.trim()) }
+    override fun renameProgram(id: ProgramId, name: String) = call(ApiError.DUPLICATE to "같은 이름의 프로그램이 이미 존재합니다.") { renameProgram(id, name.trim()) }
 
     override fun deleteProgram(id: ProgramId) = call { deleteProgram(id) }
 
@@ -241,12 +259,12 @@ class LocalOccupyApi(
         )
     }
 
-    override fun saveBooking(request: BookingRequest, overlapReason: String?): SaveResult<RoomUsageId> = call {
+    override fun saveBooking(request: BookingRequest, overlapReason: String?): SaveResult<RoomUsageId> = call(ApiError.IN_USE to GONE_WHILE_BOOKING) {
         val form = formOf(request)
         val programs = programs()
         // 양식을 여는 동안 다른 곳에서 지운 학기·프로그램을 가리키면, 빼고 저장하지 않고 거절한다.
         if (request.semesterId != null && form.semester == null || form.required.any { id -> programs.none { it.id == id } }) {
-            throw ApiException(ApiError.IN_USE, "양식이 가리키는 학기나 프로그램이 없습니다. 다른 곳에서 먼저 지웠을 수 있습니다.")
+            throw ApiException(ApiError.IN_USE, GONE_WHILE_BOOKING)
         }
         val check = form.check(classrooms(), programs)
         val semester = form.semester
@@ -338,19 +356,27 @@ class LocalOccupyApi(
     }
 }
 
+/** 양식을 여는 동안 다른 곳에서 학기·강의실·프로그램을 지웠다 */
+private const val GONE_WHILE_BOOKING = "다른 인스턴스에서 이 학기/강의실/프로그램을 삭제하여 사용 등록할 수 없습니다."
+
+/** 없는 대상을 알리는 문장 */
+private fun missingSentence(kind: TargetKind) = "${withJosa(kind.label, "이", "가")} 없습니다. 다른 곳에서 먼저 지웠을 수 있습니다."
+
 /**
- * 저장소와 규칙이 던진 예외를 계약의 실패로 바꾼다.
+ * 저장소와 규칙이 던진 예외를 계약의 실패로 바꾼다: 갈래([ApiError]), 없는 대상의 종류, 사용자에게 보여 줄 문장.
+ * 문장은 여기서 정한다 — 저장소는 무엇이 잘못됐는지만 알리고, 화면은 받은 문장을 그대로 보여 준다.
+ *
  * 거절로 나가는 것은 그렇게 알리려고 만든 전용 예외뿐이다: 대상 없음([MissingTargetException]), 규칙 위반([RuleViolation]),
  * 저장소 제약([ConstraintViolation]). 그 밖의 예외는 일반 `require`·컬렉션 함수가 던진 것까지 모두 예상하지 못한 실패
  * ([ApiError.FAILED])다 — 코드의 실수가 ‘요청이 거절됐다’로 보이지 않게 한다.
  */
 internal fun Exception.toApiException(): ApiException = when (this) {
     is ApiException -> this
-    is MissingTargetException -> ApiException(ApiError.NOT_FOUND, message, this, kind)
-    is RuleViolation -> ApiException(ApiError.INVALID, message, this)
-    is ConstraintViolation.ForeignKey -> ApiException(ApiError.IN_USE, message, this)
-    is ConstraintViolation.Unique -> ApiException(ApiError.DUPLICATE, message, this)
-    is ConstraintViolation.OccupancyOutsideUsage -> ApiException(ApiError.OUTSIDE_USAGE, message, this)
-    is ConstraintViolation.ExceptionOverlap -> ApiException(ApiError.EXCEPTION_OVERLAP, message, this)
-    else -> ApiException(ApiError.FAILED, message ?: this::class.simpleName, this)
+    is MissingTargetException -> ApiException(ApiError.NOT_FOUND, missingSentence(kind), this, kind)
+    is RuleViolation -> ApiException(ApiError.INVALID, message.orEmpty(), this)
+    is ConstraintViolation.ForeignKey -> ApiException(ApiError.IN_USE, "다른 기록이 이 항목을 쓰고 있어 변경 내용 저장 안 됨. 그 기록을 먼저 정리해야 함.", this)
+    is ConstraintViolation.Unique -> ApiException(ApiError.DUPLICATE, "같은 이름이 이미 있어 변경 내용 저장 안 됨. 다른 이름 입력 필요.", this)
+    is ConstraintViolation.OccupancyOutsideUsage -> ApiException(ApiError.OUTSIDE_USAGE, "세부 장소사용은 사용 기간 안에 있어야 합니다.", this)
+    is ConstraintViolation.ExceptionOverlap -> ApiException(ApiError.EXCEPTION_OVERLAP, "이 날짜에 이미 날짜별 변경 있음. 기존 변경을 먼저 지워야 함.", this)
+    else -> ApiException(ApiError.FAILED, "변경 내용 저장 안 됨. (${message ?: this::class.simpleName})", this)
 }

@@ -2,7 +2,6 @@ package com.example.pclectmng.occupy.ui.settings.rooms
 
 import com.example.pclectmng.occupy.ui.settings.leftLine
 
-import com.example.pclectmng.occupy.ui.isForeignKey
 
 import com.example.pclectmng.occupy.ui.common.input
 
@@ -61,7 +60,6 @@ import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.format.parseDate
 import com.example.pclectmng.occupy.ui.common.quoted
 import com.example.pclectmng.occupy.format.today
-import com.example.pclectmng.occupy.ui.onUnique
 import com.example.pclectmng.occupy.ui.settings.Cell
 import com.example.pclectmng.occupy.ui.settings.DetailFooter
 import com.example.pclectmng.occupy.ui.settings.HeadRow
@@ -198,7 +196,7 @@ private fun RoomDetail(
             dirty = dirty,
             onRevert = { installs = original; addProgram = null; name = room?.name ?: ""; campus = room?.campus ?: Campus.CAMPUS_1; capacity = room?.capacity?.toString() ?: "" },
             onSave = {
-                appState.write("강의실 저장 완료", onError = onUnique("같은 이름의 강의실이 이미 존재합니다.")) {
+                appState.write("강의실 저장 완료") {
                     saveClassroom(
                         room?.copy(name = name.trim(), campus = campus, capacity = cap!!)
                             ?: ClassroomDTO(campus = campus, name = name.trim(), capacity = cap!!, programs = emptyList()),
@@ -225,16 +223,7 @@ private fun RoomDetail(
                 MSButton("닫기", { confirmDelete = false })
                 if (usageCount == 0) MSButton("삭제 확인", {
                     confirmDelete = false
-                    // 지난 사용도 외래 키로 보호된다.
-                    val blocked = { e: com.example.pclectmng.occupy.api.ApiException ->
-                        when {
-                            !e.isForeignKey -> null
-                            appState.api.upcomingOccupancies().any { it.classroomId == room.id } ->
-                                "다른 인스턴스에서 이 강의실에 먼저 사용을 등록했습니다."
-                            else -> "참조하는 대여/수업 기록이 있어 강의실을 삭제할 수 없습니다."
-                        }
-                    }
-                    appState.write("강의실 ${quoted(room.name, "이", "가")} 삭제됨", onError = blocked) { deleteClassroom(room.id) }?.let {
+                    appState.write("강의실 ${quoted(room.name, "이", "가")} 삭제됨") { deleteClassroom(room.id) }?.let {
                         if (appState.roomId == room.id) appState.roomId = null
                         onSelect(null)
                     }

@@ -1,6 +1,5 @@
 package com.example.pclectmng.occupy.ui
 
-import com.example.pclectmng.occupy.format.withJosa
 
 import com.example.pclectmng.occupy.ui.common.mondayOfWeek
 
@@ -17,7 +16,6 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
-import com.example.pclectmng.occupy.api.ApiError
 import com.example.pclectmng.occupy.api.ApiException
 import com.example.pclectmng.occupy.api.OccupyApi
 import com.example.pclectmng.occupy.api.SaveResult
@@ -174,25 +172,24 @@ class AppState(val api: OccupyApi, val file: Path, private val onClose: () -> Un
     /**
      * 사용자 동작 1개 = [api] 호출 1개. [call] 안에서는 호출을 하나만 한다 — 호출마다 따로 저장되므로 둘을 묶어 되돌릴 수 없다.
      * 성공하면 화면을 다시 읽고 [done] 을 토스트로 보여 준다.
-     * 실패하면 [onError] 가 그 동작에 맞춰 돌려준 문장을, null 이면 [friendly] 문장을 오류 창에 보여 준다.
+     * 실패하면 [api] 가 준 문장을 오류 창에 그대로 보여 준다. 화면은 오류 문장을 만들지 않는다.
      */
-    fun <T> write(done: String? = null, onError: (ApiException) -> String? = { null }, call: OccupyApi.() -> T): T? = try {
+    fun <T> write(done: String? = null, call: OccupyApi.() -> T): T? = try {
         api.call().also {
             revision++
             savedAt = nowTime()
             if (done != null) toast = done
         }
     } catch (e: Exception) {
-        val failure = e.asApi()
-        error = onError(failure) ?: friendly(failure)
+        error = sentenceOf(e)
         null
     }
 
     /**
      * 중복 경고가 있을 수 있는 저장. 새 중복이 생기면 아무것도 저장되지 않고 그 중복 목록을 돌려준다(사유를 받아 다시 부르면 된다).
-     * 저장되면 빈 목록, 오류면 null. 오류 문장은 [write] 와 같이 [onError] 가 먼저 고른다.
+     * 저장되면 빈 목록, 오류면 null. 오류 문장은 [write] 와 같이 [api] 가 준 것을 보여 준다.
      */
-    fun save(done: String, onError: (ApiException) -> String? = { null }, call: OccupyApi.() -> SaveResult<*>): List<ConflictDTO>? = try {
+    fun save(done: String, call: OccupyApi.() -> SaveResult<*>): List<ConflictDTO>? = try {
         when (val result = api.call()) {
             is SaveResult.Conflicted -> result.conflicts
             is SaveResult.Saved -> {
@@ -203,8 +200,7 @@ class AppState(val api: OccupyApi, val file: Path, private val onClose: () -> Un
             }
         }
     } catch (e: Exception) {
-        val failure = e.asApi()
-        error = onError(failure) ?: friendly(failure)
+        error = sentenceOf(e)
         null
     }
 
@@ -240,35 +236,8 @@ class AppState(val api: OccupyApi, val file: Path, private val onClose: () -> Un
     fun close() = onClose()
 }
 
-/** [OccupyApi] 밖에서 난 예외(화면 쪽 실수 등)도 같은 길로 안내하도록 [ApiException] 으로 본다 */
-private fun Exception.asApi(): ApiException = this as? ApiException ?: ApiException(ApiError.FAILED, message, this)
-
-/** 다른 기록이 쓰고 있어 거절됐다 */
-val ApiException.isForeignKey: Boolean get() = error == ApiError.IN_USE
-
-/** 이름 등이 겹쳐 거절됐다 */
-val ApiException.isUnique: Boolean get() = error == ApiError.DUPLICATE
-
-/** [AppState.write]·[AppState.save] 의 onError: 쓰고 있는 항목이라 거절됐으면 [text] */
-fun onForeignKey(text: String): (ApiException) -> String? = { e -> text.takeIf { e.isForeignKey } }
-
-/** [AppState.write]·[AppState.save] 의 onError: 겹쳐서 거절됐으면 [text] */
-fun onUnique(text: String): (ApiException) -> String? = { e -> text.takeIf { e.isUnique } }
-
-/** 거절된 요청을 화면 문장으로. 동작별 문장([AppState.write] 의 onError)이 없을 때 쓰는 기본 문장이다. */
-fun friendly(e: ApiException): String {
-    val m = e.message.orEmpty()
-    return when (e.error) {
-        ApiError.IN_USE -> "다른 기록이 이 항목을 쓰고 있어 변경 내용 저장 안 됨. 그 기록을 먼저 정리해야 함."
-        ApiError.DUPLICATE -> "같은 이름이 이미 있어 변경 내용 저장 안 됨. 다른 이름 입력 필요."
-        ApiError.OUTSIDE_USAGE -> "세부 장소사용은 사용 기간 안에 있어야 합니다."
-        ApiError.EXCEPTION_OVERLAP -> "이 날짜에 이미 날짜별 변경 있음. 기존 변경을 먼저 지워야 함."
-        ApiError.INVALID -> m
-        // 무엇이 없는지는 값으로 오고, 문장은 여기서 만든다.
-        ApiError.NOT_FOUND -> "${e.target?.let { withJosa(it.label, "이", "가") } ?: "대상이"} 없습니다. 다른 곳에서 먼저 지웠을 수 있습니다."
-        ApiError.FAILED -> "변경 내용 저장 안 됨. ($m)"
-    }
-}
+/** [OccupyApi] 가 준 문장. 그 밖에서 난 예외(화면 쪽 실수)만 여기서 알린다. */
+private fun sentenceOf(e: Exception): String = (e as? ApiException)?.message ?: "변경 내용 저장 안 됨. (${e.message})"
 
 /** 최근에 연 파일 (시작 화면) */
 object Recent {
