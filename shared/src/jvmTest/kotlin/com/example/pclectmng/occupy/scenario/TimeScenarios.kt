@@ -7,7 +7,7 @@ import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.domain.RuleDraft
 import com.example.pclectmng.occupy.format.hm
-import com.example.pclectmng.occupy.service.SaveResult
+import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.ui.common.input
 import kotlinx.datetime.DayOfWeek.FRIDAY
 import kotlinx.datetime.DayOfWeek.MONDAY

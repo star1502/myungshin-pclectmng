@@ -23,16 +23,8 @@ import com.example.pclectmng.occupy.model.SemesterId
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import java.nio.file.Path
+import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.db.SaveResult as DbSaveResult
-
-/**
- * 저장 결과 ([com.example.pclectmng.occupy.db.SaveResult] 의 DTO 판).
- * 새 중복이 생겼는데 무시 사유가 없으면 아무것도 저장하지 않고 [Conflicted] 를 돌려준다.
- */
-sealed interface SaveResult<out T> {
-    data class Saved<T>(val value: T, val ignoredConflicts: List<ConflictDTO>) : SaveResult<T>
-    data class Conflicted(val conflicts: List<ConflictDTO>) : SaveResult<Nothing>
-}
 
 /**
  * 화면이 쓰는 DB 창구. [SqliteConnector] 를 감싸고 엔티티 대신 DTO 로 주고받는다.
