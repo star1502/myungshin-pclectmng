@@ -28,7 +28,11 @@ internal fun <T> AppState.rememberApiRead(vararg keys: Any?, load: OccupyApi.() 
 /** 필요한 데이터를 읽지 못한 대화상자에서는 닫기와 다시 확인만 허용한다. */
 @Composable
 internal fun <T : Any> AppState.dialogData(title: String, vararg keys: Any?, load: OccupyApi.() -> T): T? {
-    val read = rememberApiRead(*keys, load = load)
+    return dialogValue(title, rememberApiRead(*keys, load = load))
+}
+
+@Composable
+internal fun <T : Any> AppState.dialogValue(title: String, read: ApiRead<T>): T? {
     val error = read.result.exceptionOrNull()
     if (error != null) {
         MSDialog(title, footer = {

@@ -5,6 +5,7 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import com.example.pclectmng.occupy.api.ApiError
 import com.example.pclectmng.occupy.api.ApiException
+import com.example.pclectmng.occupy.api.BookingRequest
 import com.example.pclectmng.occupy.api.OccupyApi
 import com.example.pclectmng.occupy.api.ScheduleEditTarget
 import com.example.pclectmng.occupy.model.RoomOccupancyId
@@ -84,6 +85,31 @@ class DialogReadTest {
         } finally {
             scene.close()
         }
+    }
+
+    @Test
+    fun failedUsageAndFormReadsStopBeforeTheNextStep() {
+        val rooms = api.classrooms()
+        for (failAt in 1..3) {
+            var step = 0
+            fun reading() {
+                if (++step == failAt) throw busy
+            }
+            val locked = object : OccupyApi by api {
+                override fun selectedUsages(ids: List<RoomUsageId>) = run { reading(); api.selectedUsages(ids) }
+                override fun programs() = run { reading(); api.programs() }
+                override fun reviewBooking(request: BookingRequest) = run { reading(); api.reviewBooking(request) }
+            }
+            val state = AppState(locked, Path.of("test.db"))
+            val scene = ImageComposeScene(1200, 800, Density(1f)) { UsageInfoDialog(state, usage.id, rooms) }
+            try {
+                repeat(2) { scene.render().close() }
+                assertEquals(failAt, step)
+            } finally {
+                scene.close()
+            }
+        }
+        assertEquals(usage, api.findUsage(usage.id))
     }
 
     @Test

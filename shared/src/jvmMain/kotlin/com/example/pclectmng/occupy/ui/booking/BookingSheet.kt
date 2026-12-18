@@ -64,6 +64,9 @@ import com.example.pclectmng.occupy.ui.common.MSStroke
 import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.Tone
 import com.example.pclectmng.occupy.ui.common.Txt
+import com.example.pclectmng.occupy.ui.common.dialogData
+import com.example.pclectmng.occupy.ui.common.dialogValue
+import com.example.pclectmng.occupy.ui.common.rememberApiRead
 import com.example.pclectmng.occupy.ui.common.quoted
 import com.example.pclectmng.occupy.ui.common.timeRange
 import com.example.pclectmng.occupy.ui.common.tnum
@@ -71,8 +74,9 @@ import com.example.pclectmng.occupy.ui.common.tnum
 /** 사용 등록: 매주 반복(강의실 여러 곳) 또는 날짜 지정(부정기). 오른쪽에 등록 결과와 중복을 미리 보여 준다. */
 @Composable
 fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsageDTO? = null) {
-    val semesters = remember { appState.api.semesters() }
-    val programs = remember { appState.api.programs() }
+    val (semesters, programs) = appState.dialogData(if (editing == null) "사용 등록" else "사용 신청 수정", editing?.id) {
+        semesters() to programs()
+    } ?: return
     val form = remember(editing, semesters) { BookingFormState(semesters, appState.day, appState.roomId, editing) }
     BookingContent(appState, rooms, programs, form)
 }
@@ -83,7 +87,8 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
     val semester = form.semester
     val request = form.request()
     // 기본 정보의 글자만 바뀐 때에는 일정과 중복을 다시 묻지 않도록, 확인에 쓰이는 값만 열쇠로 삼는다.
-    val review = remember(request.reviewKey(), appState.revision) { appState.api.reviewBooking(request) }
+    val check = appState.rememberApiRead(request.reviewKey()) { reviewBooking(request) }
+    val review = appState.dialogValue("저장 전 확인", check) ?: return@with
     val occupancies = review.occupancies
     val start = review.start
     val end = review.end
@@ -93,14 +98,14 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
     val problems = review.problems
     var detected by remember(review.conflicts, occupancies) { mutableStateOf<List<ConflictDTO>?>(null) }
     val conflicts = detected ?: review.conflicts
-    val conflictOthers = remember(conflicts) {
-        val names = conflicts.flatMap { listOf(it.usageId1,it.usageId2) }.distinct().filter { it != editing?.id }
-            .associateWith { appState.api.findUsage(it) }
+    val conflictOthers = appState.dialogData("중복 확인", conflicts, editing?.id) {
+        val names = conflicts.flatMap { listOf(it.usageId1, it.usageId2) }.distinct().filter { it != editing?.id }
+            .associateWith { findUsage(it) }
         conflicts.groupBy { cf -> names[cf.usageId1] ?: names[cf.usageId2] }
-    }
+    } ?: return@with
     val usedRooms = review.usedRooms
     // 입력 오류가 있으면 등록 버튼이 꺼지고, 중복이 있으면 등록을 누를 때 '처리하지 않은 중복' 경고 창으로 사유를 받는다.
-    val canSave = problems.isEmpty()
+    val canSave = problems.isEmpty() && !review.conflictCheckFailed
     val movingClass = review.movingClass
 
     fun register() {
@@ -149,6 +154,10 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
         MSDivider()
         Row(Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.xl), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
             when {
+                review.conflictCheckFailed -> {
+                    HelpText("중복 확인 실패", c.danger, Lucide.circleAlert)
+                    MSButton("다시 확인", check.retry)
+                }
                 problems.isNotEmpty() -> HelpText("입력 오류 ${problems.distinct().size}건", c.danger, Lucide.circleAlert)
                 conflicts.isNotEmpty() -> HelpText("처리하지 않은 중복 ${conflictOthers.size}건", c.warningText, Lucide.triangleAlert)
             }
@@ -189,7 +198,7 @@ private fun BookingPreview(
     onResolve: () -> Unit,
 ) = with(review) {
     val c = LocalPalette.current
-    val canSave = problems.isEmpty()
+    val canSave = problems.isEmpty() && !review.conflictCheckFailed
     Column(
         Modifier.width(380.dp).fillMaxHeight().background(c.surfaceWindow)
             .drawBehind { drawLine(c.line, Offset(0f, 0f), Offset(0f, size.height), 1f) }
