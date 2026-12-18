@@ -84,8 +84,12 @@ internal class OccupancyQueries(private val sql: SqliteSession) {
         }.sortedWith(compareBy({ it.date }, { it.classroomId.value }, { it.occupancyId1 }, { it.occupancyId2 }))
 
     /** 무시 처리되지 않은 중복. 인자를 주면 그 강의실/기간으로 좁힌다. */
-    fun conflicts(classroomId: ClassroomId? = null, from: LocalDate? = null, to: LocalDate? = null): List<ConflictView> {
+    fun conflicts(classroomId: ClassroomId? = null, from: LocalDate? = null, to: LocalDate? = null): List<ConflictView> =
+        unignored(overlaps(from, to, classroomId))
+
+    fun unignored(overlaps: Collection<ConflictView>): List<ConflictView> {
+        if (overlaps.isEmpty()) return emptyList()
         val ignored = overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet()
-        return overlaps(from, to, classroomId).filter { (it.occupancyId1 to it.occupancyId2) !in ignored }
+        return overlaps.filter { (it.occupancyId1 to it.occupancyId2) !in ignored }
     }
 }
