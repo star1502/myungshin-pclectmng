@@ -8,7 +8,6 @@ import com.example.pclectmng.occupy.ui.common.ruleLabel
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -44,8 +43,6 @@ import com.example.pclectmng.occupy.ui.common.ConflictCard
 import com.example.pclectmng.occupy.ui.common.MSBadge
 import com.example.pclectmng.occupy.ui.common.MSButton
 import com.example.pclectmng.occupy.ui.common.MSDivider
-import com.example.pclectmng.occupy.ui.common.MSMenu
-import com.example.pclectmng.occupy.ui.common.MSMenuItem
 import com.example.pclectmng.occupy.ui.common.MSTag
 import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.DlRow
@@ -85,7 +82,6 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
     val u = peekTarget.usage
     val kind = kindOf(u.usageType, u.isPending)
     val room = rooms.firstOrNull { it.id == peekTarget.roomId }
-    var more by remember { mutableStateOf(false) }
 
     Column(
         modifier.shadow(16.dp).background(c.surface)
@@ -217,33 +213,36 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
         }
         MSDivider()
 
-        // 맨 밑 열
-        Row(Modifier.fillMaxWidth().padding(MSSpace.xl), horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-            // 시간표에서 고른 일정이면 ‘일정 수정’이 앞에 오고, 정보 수정은 더 보기 메뉴로 간다.
-            val canEditSchedule = t.occupancyId != null && t.date != null && !u.isCanceled
+        Column(Modifier.fillMaxWidth().padding(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
             if (u.isPending && !u.isCanceled) {
-                MSButton("확정", {
+                MSButton("예약 확정", {
                     appState.sheet = Sheet.Confirm("예약 확정", "‘${u.usageName}’ 예약을 확정하시겠습니까?") {
                         appState.write("예약 확정 완료") { confirmUsages(listOf(u.id)) }
                     }
-                }, Modifier.weight(1f), kind = Btn.Primary)
+                }, Modifier.fillMaxWidth(), kind = Btn.Primary)
             }
-            if (canEditSchedule) {
-                MSButton("수정", { appState.sheet = Sheet.Edit(t) }, Modifier.weight(1f))
-                MSButton("삭제", { appState.sheet = Sheet.Cancel(t) }, Modifier.weight(1f), kind = Btn.DangerWeak)
-                Box {
-                    MSButton(null, { more = true }, icon = Lucide.ellipsis, tooltip = "신청 전체 관리")
-                    MSMenu(more, { more = false }, Alignment.BottomEnd, offsetY = (-36).dp) {
-                        MSMenuItem("신청 전체 수정", { more = false; appState.sheet = Sheet.EditInfo(u.id) })
-                        MSMenuItem("신청 전체 처리", { more = false; appState.sheet = Sheet.Cancel(PeekTarget(u.id)) }, danger = true)
-                    }
+            val tile = t.occupancyId != null && t.date != null
+            if (tile && !u.isCanceled) {
+                val repeated = peekTarget.rules.find { it.id == t.occupancyId }?.occurrenceDates()?.take(2)?.count() == 2
+                val remove = if (repeated && u.usageType != UsageType.BLOCK) "이 날만 휴강" else "이 날만 삭제"
+                Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+                    MSButton("이 날만 수정", { appState.sheet = Sheet.Edit(t) }, Modifier.weight(1f))
+                    MSButton(remove, { appState.sheet = Sheet.Cancel(t) }, Modifier.weight(1f), kind = Btn.DangerWeak)
                 }
-            } else {
-                if (!u.isCanceled) MSButton("신청 수정", { appState.sheet = Sheet.EditInfo(u.id) }, Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+                if (!u.isCanceled) {
+                    val edit = when (u.usageType) {
+                        UsageType.REGULAR_CLASS -> "수업 전체 수정"
+                        UsageType.BLOCK -> "대여불가 전체 수정"
+                        else -> "대여 전체 수정"
+                    }
+                    MSButton(edit, { appState.sheet = Sheet.EditInfo(u.id) }, Modifier.weight(1f))
+                }
                 val label = when {
-                    u.onlyDeletable -> "영구 삭제"
-                    u.usageType == UsageType.REGULAR_CLASS -> "폐강·삭제"
-                    else -> "취소·삭제"
+                    u.onlyDeletable -> "전체 영구 삭제"
+                    u.usageType == UsageType.REGULAR_CLASS -> "전체 폐강·삭제"
+                    else -> "전체 취소·삭제"
                 }
                 MSButton(label, { appState.sheet = Sheet.Cancel(PeekTarget(u.id)) }, Modifier.weight(1f), kind = Btn.DangerWeak)
             }

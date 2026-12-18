@@ -197,9 +197,14 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
     val permanent = usage.onlyDeletable
     val status = usage.cancelLabel
     var option by remember(t, repeated, permanent) { mutableStateOf(if (tile && !repeated) 2 else if (!tile && permanent) 1 else 0) }
-    val action = if (tile || option == 1) "삭제" else status
+    val suspendDay = repeated && usage.usageType != com.example.pclectmng.occupy.model.UsageType.BLOCK
+    val action = when {
+        tile && option == 0 && suspendDay -> "휴강"
+        tile || option == 1 -> "삭제"
+        else -> status
+    }
     val prepared = remember(t, option, appState.revision, attempt) { appState.api.prepareCancel(t, option) }
-    MSDialog(if (tile) "일정 삭제" else "신청 처리", "‘${usage.usageName}’", width = 540.dp, footer = {
+    MSDialog(if (tile && suspendDay) "일정 휴강·삭제" else if (tile) "일정 삭제" else "신청 처리", "‘${usage.usageName}’", width = 540.dp, footer = {
         Spacer(Modifier.weight(1f))
         MSButton("닫기", { appState.sheet = null })
         if (prepared is CancelAction.Blocked) MSButton("다시 확인", { attempt++ })
@@ -215,7 +220,7 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
     }) {
         if (tile) {
             if (repeated) {
-                MSOption(option == 0, "이 날만 삭제", date.label(), { option = 0 })
+                MSOption(option == 0, if (suspendDay) "이 날만 휴강" else "이 날만 삭제", date.label(), { option = 0 })
                 MSOption(option == 1, "이 날부터 이후 일정 모두 삭제", "${date.short()}부터 같은 반복 일정의 모든 요일 삭제", { option = 1 })
             }
             MSOption(option == 2, if (repeated) "이 반복 일정 전체 삭제" else "이 일정 삭제",
