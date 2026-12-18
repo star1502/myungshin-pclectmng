@@ -42,6 +42,46 @@ fun dayBitsToSet(bits: String): Set<DayOfWeek> {
 /** 오류 메시지용 요일 이름: 화·목 */
 internal fun Set<DayOfWeek>.names(): String = sorted().joinToString("·") { "월화수목금토일"[it.isoDayNumber - 1].toString() }
 
+/** 세부내역의 반복 요일과 기간. 날짜별 변경을 적용하기 전의 규칙이다. */
+interface WeeklyRule {
+    val days: Set<DayOfWeek>
+    val startDate: LocalDate
+    val endDate: LocalDate
+
+    /** 규칙상 첫 번째 사용 날짜. */
+    val firstOccurrence: LocalDate get() = firstOnOrAfter(startDate, days)
+
+    /** 규칙상 모든 사용 날짜(예외 미적용). */
+    fun occurrenceDates(): Sequence<LocalDate> = ruleDates(days, startDate, endDate)
+
+    /** [date]가 이 규칙의 사용 날짜인지. */
+    fun occursOn(date: LocalDate): Boolean = date.dayOfWeek in days && date >= startDate && date <= endDate
+}
+
+/** 저장소와 화면에서 날짜별 변경을 같은 기준으로 검사한다. */
+internal fun requireDelta(
+    type: ExceptionType,
+    startDate: LocalDate,
+    endDate: LocalDate,
+    newStartTime: LocalTime?,
+    newEndTime: LocalTime?,
+    newClassroomId: ClassroomId?,
+    reason: String?,
+) {
+    requirePeriod(startDate, endDate, "예외")
+    rule(reason == null || reason.isNotBlank()) { "변경 사유를 입력하세요." }
+    requireMinutePrecision(newStartTime, "newStartTime")
+    requireMinutePrecision(newEndTime, "newEndTime")
+    val hasChange = newStartTime != null || newEndTime != null || newClassroomId != null
+    when (type) {
+        ExceptionType.CANCEL -> require(!hasChange) { "취소 예외에는 변경값을 지정할 수 없습니다." }
+        ExceptionType.MODIFY -> require(hasChange) { "변경 예외에는 변경값이 하나 이상 필요합니다." }
+    }
+    if (newStartTime != null && newEndTime != null) {
+        rule(newStartTime < newEndTime) { "변경 시작시각($newStartTime)이 종료시각($newEndTime)보다 빨라야 합니다." }
+    }
+}
+
 /** 세부내역(엔티티·DTO 공통)의 반복 규칙 검사. */
 internal fun requireRule(days: Set<DayOfWeek>, startDate: LocalDate, endDate: LocalDate, startTime: LocalTime, endTime: LocalTime) {
     rule(days.isNotEmpty()) { "반복 요일을 하나 이상 골라야 합니다." }

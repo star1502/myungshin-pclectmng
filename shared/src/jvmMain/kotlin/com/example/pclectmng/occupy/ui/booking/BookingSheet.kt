@@ -57,7 +57,7 @@ import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.model.UsageType
-import com.example.pclectmng.occupy.model.firstOnOrAfter
+import com.example.pclectmng.occupy.model.ruleDates
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.DateField
 import com.example.pclectmng.occupy.ui.common.Btn
@@ -476,8 +476,8 @@ internal fun UnresolvedConflictsDialog(
 private fun RuleRow(index: Int, r: BookingRule, rooms: List<ClassroomDTO>, from: LocalDate?, to: LocalDate?, onChange: (BookingRule) -> Unit, onRemove: (() -> Unit)?) {
     val c = LocalPalette.current
     var picking by remember { mutableStateOf(false) }
-    val count = if (from != null && to != null && from <= to) r.days.sumOf { d ->
-        generateSequence(firstOnOrAfter(from, d)) { it.plus(7, DateTimeUnit.DAY) }.takeWhile { it <= to }.count()
+    val count = if (from != null && to != null && from <= to && r.days.isNotEmpty()) {
+        ruleDates(r.days, from, to).count()
     } else 0
     val chosen = r.rooms.mapNotNull { id -> rooms.firstOrNull { it.id == id } }
     MSPanel(Modifier.fillMaxWidth()) {

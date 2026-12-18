@@ -1,17 +1,13 @@
 package com.example.pclectmng.occupy.DTO
 
-import com.example.pclectmng.occupy.model.rule
-
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.model.ExceptionType
 import com.example.pclectmng.occupy.model.RoomOccupancyDeltaId
 import com.example.pclectmng.occupy.model.RoomOccupancyId
 import com.example.pclectmng.occupy.model.RoomUsageId
-import com.example.pclectmng.occupy.model.firstOnOrAfter
-import com.example.pclectmng.occupy.model.requireMinutePrecision
-import com.example.pclectmng.occupy.model.requirePeriod
+import com.example.pclectmng.occupy.model.WeeklyRule
+import com.example.pclectmng.occupy.model.requireDelta
 import com.example.pclectmng.occupy.model.requireRule
-import com.example.pclectmng.occupy.model.ruleDates
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -27,28 +23,19 @@ data class RoomOccupancyDTO(
     val id: RoomOccupancyId = RoomOccupancyId(0),
     val usageId: RoomUsageId,
     /** 반복요일(하나 이상) */
-    val days: Set<DayOfWeek>,
-    val startDate: LocalDate,
-    val endDate: LocalDate,
+    override val days: Set<DayOfWeek>,
+    override val startDate: LocalDate,
+    override val endDate: LocalDate,
     /** 사용강의실 */
     val classroomId: ClassroomId,
     val startTime: LocalTime,
     val endTime: LocalTime,
 
     val deltas: List<RoomOccupancyDeltaDTO>
-) {
+) : WeeklyRule {
     init {
         requireRule(days, startDate, endDate, startTime, endTime)
     }
-
-    /** 규칙상 첫 번째 사용 날짜. */
-    val firstOccurrence: LocalDate get() = firstOnOrAfter(startDate, days)
-
-    /** 규칙상 모든 사용 날짜(예외 미적용). */
-    fun occurrenceDates(): Sequence<LocalDate> = ruleDates(days, startDate, endDate)
-
-    /** [date]가 이 규칙의 사용 날짜인지. */
-    fun occursOn(date: LocalDate): Boolean = date.dayOfWeek in days && date >= startDate && date <= endDate
 }
 
 /**
@@ -70,18 +57,7 @@ data class RoomOccupancyDeltaDTO(
     val reason: String? = null,
 ) {
     init {
-        requirePeriod(startDate, endDate, "예외")
-        rule(reason == null || reason.isNotBlank()) { "변경 사유를 입력하세요." }
-        requireMinutePrecision(newStartTime, "newStartTime")
-        requireMinutePrecision(newEndTime, "newEndTime")
-        val hasChange = newStartTime != null || newEndTime != null || newClassroomId != null
-        when (type) {
-            ExceptionType.CANCEL -> require(!hasChange) { "취소 예외에는 변경값을 지정할 수 없습니다." }
-            ExceptionType.MODIFY -> require(hasChange) { "변경 예외에는 변경값이 하나 이상 필요합니다." }
-        }
-        if (newStartTime != null && newEndTime != null) {
-            rule(newStartTime < newEndTime) { "변경 시작시각($newStartTime)이 종료시각($newEndTime)보다 빨라야 합니다." }
-        }
+        requireDelta(type, startDate, endDate, newStartTime, newEndTime, newClassroomId, reason)
     }
 
     companion object {
