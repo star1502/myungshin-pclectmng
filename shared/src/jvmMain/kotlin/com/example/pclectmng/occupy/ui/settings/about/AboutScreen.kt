@@ -53,6 +53,7 @@ private val OpenSource = listOf(
     Triple("sqlite-jdbc", "SQLite 연결", "Apache License 2.0"),
     Triple("kotlinx-datetime", "날짜 계산", "Apache License 2.0"),
     Triple("Lucide", "아이콘", "ISC License"),
+    Triple("Pretendard", "글꼴", "SIL Open Font License 1.1"),
 )
 
 /** 프로그램 정보: 만든 사람·버전·이 컴퓨터·오픈소스 */
