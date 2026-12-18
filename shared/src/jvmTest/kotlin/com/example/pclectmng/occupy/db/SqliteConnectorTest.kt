@@ -3,6 +3,8 @@ package com.example.pclectmng.occupy.db
 import com.example.pclectmng.occupy.model.RuleViolation
 
 import com.example.pclectmng.occupy.model.EditScope
+import com.example.pclectmng.occupy.model.RuleEdit
+import com.example.pclectmng.occupy.model.ruleEditOf
 
 import com.example.pclectmng.occupy.model.Campus
 import com.example.pclectmng.occupy.db.entity.ClassroomEntity
@@ -777,6 +779,42 @@ class SqliteConnectorTest {
             assertEquals(rules.size, db.occupanciesOf(usageId).size, "${u.usageName}: 해 본 삭제는 모두 되돌려져야 함")
         }
         assertTrue(checked > 30)
+    }
+
+    /**
+     * 일정 수정 뒤 바뀐 일정 값을 따르는 날짜별 변경이, 저장 전 검사에서 쓰는 [RuleEdit.followingParts]의 예측과 같다.
+     * 모든 범위와 적용 시작일, 일시 변경 통일·그날 변경 걷기의 모든 조합에서 비교한다.
+     */
+    @Test
+    fun scheduleEditMovesDateChangesAsPredicted() {
+        val usageId = assertIs<SaveResult.Saved<RoomUsageId>>(
+            db.createUsage(usage("월 수업"), listOf(rule(DayOfWeek.MONDAY, room301, "09:00", "12:00", "2026-03-02", "2026-04-27"))),
+        ).value
+        val r = db.occupanciesOf(usageId).single()
+        db.addException(RoomOccupancyDeltaEntity.modify(r.id, d("2026-03-09"), newEndTime = t("11:00")))
+        db.addException(RoomOccupancyDeltaEntity.modify(r.id, d("2026-03-23"), d("2026-04-06"), newEndTime = t("10:30")))
+        db.cancelOccurrence(r.id, d("2026-04-20"))
+        val deltas = db.exceptionsOf(r.id)
+        val froms = r.occurrenceDates().toList() + d("2026-03-03") + d("2026-03-24")
+        val scopes = listOf(EditScope.All, EditScope.Only(d("2026-03-16"))) + froms.map { EditScope.From(it) }
+        var checked = 0
+        for (scope in scopes) for (align in listOf(false, true)) for (reset in listOf(false, true)) {
+            val plan = ruleEditOf(scope, r.firstOccurrence, r::occursOn, align, reset)
+            val predicted = deltas.flatMap { x ->
+                plan.followingParts(x.startDate..x.endDate, x.type).map { Triple(x.type, it.start, it.endInclusive) }
+            }.toSet()
+            val actual = tryAndUndo {
+                val change = if (scope is EditScope.Only) ScheduleChange(classroomId = room302.id) else ScheduleChange(startTime = t("08:00"))
+                assertIs<SaveResult.Saved<Unit>>(db.editOccupancy(r.id, scope, change, alignModified = align, resetFirst = reset))
+                // 하루만 수정은 일정의 값이 그대로이므로 새 값을 따르는 규칙이 없다.
+                db.occupanciesOf(usageId).filter { it.startTime == t("08:00") }
+                    .flatMap { db.exceptionsOf(it.id) }.map { Triple(it.type, it.startDate, it.endDate) }.toSet()
+            }
+            assertEquals(predicted, actual, "$scope align=$align reset=$reset")
+            checked++
+        }
+        assertEquals(scopes.size * 4, checked)
+        assertEquals(deltas, db.exceptionsOf(r.id), "해 본 수정은 모두 되돌려져야 함")
     }
 
     /** 지울 사용일이 없는 범위는 경고와 삭제에서 같은 문장으로 거절된다. */

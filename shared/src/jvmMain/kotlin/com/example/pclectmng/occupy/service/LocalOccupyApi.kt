@@ -40,6 +40,8 @@ import com.example.pclectmng.occupy.db.ScheduleChange
 import com.example.pclectmng.occupy.db.StorageFailure
 import com.example.pclectmng.occupy.domain.BookingForm
 import com.example.pclectmng.occupy.domain.check
+import com.example.pclectmng.occupy.domain.dropsModified
+import com.example.pclectmng.occupy.domain.scope
 import com.example.pclectmng.occupy.domain.fitRooms
 import com.example.pclectmng.occupy.domain.nextSemester
 import com.example.pclectmng.occupy.export.usageWorkbookBytes
@@ -311,16 +313,10 @@ class LocalOccupyApi(
         val (usage, occ) = load(edit.occupancyId)
         decideScheduleEdit(usage, occ, edit).issue?.let { invalid(it) }
         if (usage.isCanceled) invalid("취소된 신청의 일정은 수정할 수 없습니다.")
-        val scope = when (edit.range) {
-            EditRange.ONLY -> EditScope.Only(edit.date)
-            EditRange.FROM -> EditScope.From(edit.effectiveFrom!!)
-            EditRange.ALL -> EditScope.All
-        }
-        // 한 번뿐인 일정은 날짜별 변경을 남기지 않고 일정 자체를 바꾼다.
-        val single = occ.occurrenceDates().take(2).count() == 1
+        // 범위와 일시 변경을 지우는지는 저장 전 검사(decideScheduleEdit)와 같은 함수로 정한다.
         saveScheduleEdit(
-            occ, scope, edit.startTime!!, edit.endTime!!, edit.classroomId,
-            alignModified = edit.alignModified || single, moveReason = edit.reason.takeIf { edit.range == EditRange.ONLY },
+            occ, checkNotNull(edit.scope()), edit.startTime!!, edit.endTime!!, edit.classroomId,
+            alignModified = edit.dropsModified(occ), moveReason = edit.reason.takeIf { edit.range == EditRange.ONLY },
         )
     }
 

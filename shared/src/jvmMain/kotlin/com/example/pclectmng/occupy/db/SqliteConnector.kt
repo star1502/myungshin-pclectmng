@@ -4,6 +4,9 @@ import com.example.pclectmng.occupy.model.ruleDates
 
 import com.example.pclectmng.occupy.model.effectiveDates
 import com.example.pclectmng.occupy.model.keptDeltaPeriod
+import com.example.pclectmng.occupy.model.RuleEdit
+import com.example.pclectmng.occupy.model.ruleEditOf
+import com.example.pclectmng.occupy.model.splitAt
 
 import com.example.pclectmng.occupy.model.TargetKind
 
@@ -482,7 +485,7 @@ class SqliteConnector private constructor(private val connection: Connection, pr
                 val date = deletion.date
                 if (date < old.occurrenceDates().last()) {
                     // 일정은 그대로이고 하루만 빠지므로, 뒤쪽 규칙에도 무시 기록을 이어 둔다.
-                    splitOccupancy(old, date.plus(1, DateTimeUnit.DAY), ScheduleChange(days = old.days))?.let { divideOverlapIgnores(id, it) }
+                    divideOverlapIgnores(id, splitOccupancy(old, date.plus(1, DateTimeUnit.DAY), ScheduleChange(days = old.days)))
                 }
                 if (date == old.firstOccurrence) removeRule(id)
                 else shorten(id, date.minus(1, DateTimeUnit.DAY))
@@ -595,6 +598,8 @@ class SqliteConnector private constructor(private val connection: Connection, pr
      * - [EditScope.Only]:  그 날짜의 사용분을 ‘규칙의 값 + [change]’로 만드는 MODIFY 예외를 둔다.
      *                      그 날짜에 이미 예외(변경·취소)가 있으면 새 예외가 대신한다. [change]는 규칙의 값을 기준으로 적는다.
      *                      요일은 바꿀 수 없다(취소 후 새 세부내역 추가).
+     *
+     * 범위마다 규칙에 할 일은 [ruleEditOf]에서 정한다. 일정 수정 대화상자의 저장 전 검사도 같은 결과를 쓴다.
      */
     fun editOccupancy(
         occupancyId: RoomOccupancyId,
@@ -605,25 +610,26 @@ class SqliteConnector private constructor(private val connection: Connection, pr
         resetFirst: Boolean = false,
     ): SaveResult<Unit> = saveCheckingOverlaps<Unit>(overlapReason) {
         val old = findOccupancy(occupancyId) ?: missing(TargetKind.OCCUPANCY)
-        when (scope) {
-            EditScope.All -> {
-                if (alignModified) execute("DELETE FROM room_occupancy_delta WHERE occupancy_id = ? AND exception_type = 'MODIFY'", old.id)
+        when (val edit = ruleEditOf(scope, old.firstOccurrence, old::occursOn, alignModified, resetFirst)) {
+            is RuleEdit.Whole -> {
+                if (edit.dropModified) execute("DELETE FROM room_occupancy_delta WHERE occupancy_id = ? AND exception_type = 'MODIFY'", old.id)
+                edit.clearDay?.let { clearExceptionOn(old, it) }
                 updateOccupancy(change.applyTo(old))
             }
-            is EditScope.From -> {
-                if (resetFirst && old.occursOn(scope.from)) clearExceptionOn(old, scope.from)
-                splitOccupancy(old, scope.from, change)
+            is RuleEdit.SplitFrom -> {
+                if (edit.clearFrom) clearExceptionOn(old, edit.from)
+                splitOccupancy(old, edit.from, change)
             }
-            is EditScope.Only -> {
+            is RuleEdit.OneDay -> {
                 rule(change.days == null) { "하루치 변경으로는 요일을 옮길 수 없습니다. 그 날짜를 취소하고 새 세부내역을 추가하세요." }
                 rule(change.classroomId == null || (change.startTime == null && change.endTime == null)) {
                     "하루만 변경할 때는 시간과 강의실 중 하나만 변경할 수 있습니다."
                 }
-                clearExceptionOn(old, scope.date)
+                clearExceptionOn(old, edit.date)
                 insertException(
                     RoomOccupancyDeltaEntity.modify(
                         occupancyId = occupancyId,
-                        startDate = scope.date,
+                        startDate = edit.date,
                         newStartTime = change.startTime,
                         newEndTime = change.endTime,
                         newClassroomId = change.classroomId,
@@ -682,41 +688,39 @@ class SqliteConnector private constructor(private val connection: Connection, pr
     private fun clearExceptionOn(occupancy: RoomOccupancyEntity, date: LocalDate) {
         require(occupancy.occursOn(date)) { "$date 은(는) 세부내역 ${occupancy.id} 의 사용 날짜가 아닙니다." }
         val x = exceptionsOf(occupancy.id).firstOrNull { date >= it.startDate && date <= it.endDate } ?: return
-        val dayBefore = date.minus(1, DateTimeUnit.DAY)
-        val dayAfter = date.plus(1, DateTimeUnit.DAY)
+        // 앞뒤로 남는 기간은 저장 전 검사와 같은 [splitAt]으로 정한다.
+        val (before, after) = (x.startDate..x.endDate).splitAt(date, clearFrom = true)
         when {
-            x.startDate == date && x.endDate == date -> execute("DELETE FROM room_occupancy_delta WHERE id = ?", x.id)
-            x.startDate == date -> execute("UPDATE room_occupancy_delta SET start_date = ? WHERE id = ?", dayAfter, x.id)
-            x.endDate == date -> execute("UPDATE room_occupancy_delta SET end_date = ? WHERE id = ?", dayBefore, x.id)
-            else -> {
-                execute("UPDATE room_occupancy_delta SET end_date = ? WHERE id = ?", dayBefore, x.id)
-                insertException(x.copy(id = RoomOccupancyDeltaId(0), startDate = dayAfter))
+            before != null && after != null -> {
+                execute("UPDATE room_occupancy_delta SET end_date = ? WHERE id = ?", before.endInclusive, x.id)
+                insertException(x.copy(id = RoomOccupancyDeltaId(0), startDate = after.start))
             }
+            before != null -> execute("UPDATE room_occupancy_delta SET end_date = ? WHERE id = ?", before.endInclusive, x.id)
+            after != null -> execute("UPDATE room_occupancy_delta SET start_date = ? WHERE id = ?", after.start, x.id)
+            else -> execute("DELETE FROM room_occupancy_delta WHERE id = ?", x.id)
         }
     }
 
     /**
      * [old]를 [from] 전날까지로 줄이고 [from]부터는 [change]를 적용한 새 규칙으로 나눈다. 반환값은 새 규칙의 ID다.
-     * [from]이 첫 사용일 이전이면 나누지 않고 [old]에 [change]를 적용하며, 이때는 null이 반환된다.
+     * [from]은 첫 사용일 뒤여야 한다. 첫 사용일이나 그 앞부터 바꾸는 수정은 나누지 않는다([ruleEditOf]).
      * 중복 무시 기록은 새 규칙으로 옮기지 않는다.
      */
-    private fun splitOccupancy(old: RoomOccupancyEntity, from: LocalDate, change: ScheduleChange): RoomOccupancyId? {
+    private fun splitOccupancy(old: RoomOccupancyEntity, from: LocalDate, change: ScheduleChange): RoomOccupancyId {
         require(from <= old.endDate) { "$from 은(는) 세부내역 종료일(${old.endDate}) 이후입니다." }
-        if (from <= old.firstOccurrence) {
-            updateOccupancy(change.applyTo(old))
-            return null
-        }
+        require(from > old.firstOccurrence) { "$from 은(는) 첫 사용일(${old.firstOccurrence}) 뒤가 아니어서 나눌 수 없습니다." }
         val dayBefore = from.minus(1, DateTimeUnit.DAY)
         // 1) from부터의 새 규칙(트리거가 예외 기간을 검사하므로 새 규칙을 먼저 만든다)
         val newId = insertOccupancy(change.applyTo(old, startDate = from))
-        // 2) 예외를 기간에 맞게 나누거나 옮긴다.
+        // 2) 예외를 기간에 맞게 나누거나 옮긴다. 나누는 기간은 저장 전 검사와 같은 [splitAt]으로 정한다.
         for (x in exceptionsOf(old.id)) {
+            val (before, after) = (x.startDate..x.endDate).splitAt(from)
             when {
-                x.endDate < from -> Unit
-                x.startDate >= from -> execute("UPDATE room_occupancy_delta SET occupancy_id = ? WHERE id = ?", newId, x.id)
+                after == null -> Unit
+                before == null -> execute("UPDATE room_occupancy_delta SET occupancy_id = ? WHERE id = ?", newId, x.id)
                 else -> {
-                    execute("UPDATE room_occupancy_delta SET end_date = ? WHERE id = ?", dayBefore, x.id)
-                    insertException(x.copy(id = RoomOccupancyDeltaId(0), occupancyId = newId, startDate = from))
+                    execute("UPDATE room_occupancy_delta SET end_date = ? WHERE id = ?", before.endInclusive, x.id)
+                    insertException(x.copy(id = RoomOccupancyDeltaId(0), occupancyId = newId, startDate = after.start))
                 }
             }
         }
