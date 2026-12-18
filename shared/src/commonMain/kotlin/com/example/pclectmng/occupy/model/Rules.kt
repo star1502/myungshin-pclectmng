@@ -96,3 +96,20 @@ fun <X : Any> effectiveDates(
     if (x != null && cancels(x)) null else date to x
 }
 
+/**
+ * 신청을 수정하면서 일정을 고칠 때, 날짜별 변경([delta])에서 남는 기간. 남지 않으면 null이다.
+ * 고친 일정의 기간([newPeriod]) 안의 부분만 남고, 그 부분에 고치기 전 요일([oldDays])과 고친 요일([newDays])에
+ * 모두 드는 날이 하루도 없으면 지워진다.
+ * 저장(신청 수정)과 저장 전 검사(양식의 입력 오류)에 같은 판단이 쓰이도록 이것 하나로 정한다.
+ */
+fun keptDeltaPeriod(
+    delta: ClosedRange<LocalDate>,
+    newPeriod: ClosedRange<LocalDate>,
+    oldDays: Set<DayOfWeek>,
+    newDays: Set<DayOfWeek>,
+): ClosedRange<LocalDate>? {
+    val from = maxOf(delta.start, newPeriod.start)
+    val to = minOf(delta.endInclusive, newPeriod.endInclusive)
+    return if (from <= to && newDays.intersect(oldDays).any { firstOnOrAfter(from, it) <= to }) from..to else null
+}
+

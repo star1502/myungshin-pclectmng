@@ -25,6 +25,7 @@ import com.example.pclectmng.occupy.model.RoomOccupancyId
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.model.firstOnOrAfter
+import com.example.pclectmng.occupy.model.keptDeltaPeriod
 import com.example.pclectmng.occupy.format.dayName
 import com.example.pclectmng.occupy.format.label
 import com.example.pclectmng.occupy.format.parseDate
@@ -89,7 +90,7 @@ fun BookingForm.check(rooms: List<ClassroomDTO>, programs: List<ProgramDTO>): Bo
 
 /**
  * 신청을 수정하면서 일정의 시간을 바꿨을 때, 하루만 시작이나 종료 한쪽을 바꿔 둔 날이 새 시간과 어긋나는지 본다.
- * 고친 기간과 요일에서 빠지는 날짜의 변경은 저장할 때 지워지므로 보지 않는다.
+ * 고친 기간과 요일에서 빠지는 날짜의 변경은 저장할 때 지워지므로 보지 않는다. 남는지는 저장할 때와 같은 [keptDeltaPeriod]로 정한다.
  */
 private fun BookingForm.changedDayProblems(occupancies: List<RoomOccupancyDTO>): List<String> {
     val originals = editing?.roomOccupancies.orEmpty().associateBy { it.id }
@@ -97,9 +98,7 @@ private fun BookingForm.changedDayProblems(occupancies: List<RoomOccupancyDTO>):
         val old = originals[o.id] ?: return@flatMap emptyList()
         if (o.startTime == old.startTime && o.endTime == old.endTime) return@flatMap emptyList()
         old.deltas.filter { x ->
-            val from = maxOf(x.startDate, o.startDate)
-            val to = minOf(x.endDate, o.endDate)
-            from <= to && o.days.intersect(old.days).any { firstOnOrAfter(from, it) <= to }
+            keptDeltaPeriod(x.startDate..x.endDate, o.startDate..o.endDate, old.days, o.days) != null
         }.invertedBy(o.startTime, o.endTime)
     }
     return if (inverted.isEmpty()) emptyList() else listOf(invertedDaysSentence(inverted))
