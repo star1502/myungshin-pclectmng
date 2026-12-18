@@ -30,18 +30,41 @@ internal class OccupancyQueries(private val sql: SqliteSession) {
      * 규칙을 날짜로 펼치고 예외를 적용하는 일은 화면용 계산과 같은 [effectiveDates]에서 한다.
      * (스키마의 뷰 v_effective_occupancy·v_overlap·v_conflict는 같은 내용을 SQL로 볼 수 있게 남겨 둔 것이고, 앱에서는 읽지 않는다.)
      */
-    fun effective(from: LocalDate? = null, to: LocalDate? = null): List<EffectiveOccupancyView> {
-        val usages = sql.query("SELECT * FROM room_usage WHERE is_canceled = 0") { it.toRoomUsage() }.associateBy { it.id }
-        val exceptions = allExceptions().groupBy { it.occupancyId }
-        return allOccupancies().flatMap { o ->
+    fun effective(from: LocalDate? = null, to: LocalDate? = null, classroomId: ClassroomId? = null): List<EffectiveOccupancyView> {
+        if (from != null && to != null && from > to) return emptyList()
+        // 날짜별 변경은 날짜를 옮기지 않으므로 세 테이블 모두 같은 기간 조건으로 좁힐 수 있다.
+        val period = buildString {
+            if (from != null) append(" AND end_date >= ?")
+            if (to != null) append(" AND start_date <= ?")
+        }
+        val dates = listOfNotNull(from, to).toTypedArray()
+        val usages = sql.query("SELECT * FROM room_usage WHERE is_canceled = 0$period", *dates) {
+            it.toRoomUsage()
+        }.associateBy { it.id }
+        if (usages.isEmpty()) return emptyList()
+        val exceptions = sql.query("SELECT * FROM room_occupancy_delta WHERE 1=1$period", *dates) {
+            it.toOccupancyException()
+        }.groupBy { it.occupancyId }
+
+        // 다른 강의실에서 옮겨 온 규칙을 포함하고, 옮겨 나간 날은 예외 적용 후에 제외한다.
+        val room = if (classroomId == null) "" else """
+            AND (classroom_id = ? OR id IN (
+                SELECT occupancy_id FROM room_occupancy_delta WHERE new_classroom_id = ?
+            ))
+        """
+        val rooms = if (classroomId == null) emptyArray() else arrayOf(classroomId, classroomId)
+        val rules = sql.query("SELECT * FROM room_occupancy WHERE 1=1$period$room", *dates, *rooms) { it.toRoomOccupancy() }
+        return rules.flatMap { o ->
             val u = usages[o.usageId] ?: return@flatMap emptyList()
             effectiveDates(
                 ruleDates(o.days, o.startDate, o.endDate, from, to),
                 exceptions[o.id].orEmpty(), { it.startDate..it.endDate }, { it.type == ExceptionType.CANCEL },
-            ).map { (date, x) ->
+            ).mapNotNull { (date, x) ->
+                val actualRoom = x?.newClassroomId ?: o.classroomId
+                if (classroomId != null && actualRoom != classroomId) return@mapNotNull null
                 EffectiveOccupancyView(
                     occupancyId = o.id, usageId = u.id, date = date,
-                    classroomId = x?.newClassroomId ?: o.classroomId, startTime = x?.newStartTime ?: o.startTime, endTime = x?.newEndTime ?: o.endTime,
+                    classroomId = actualRoom, startTime = x?.newStartTime ?: o.startTime, endTime = x?.newEndTime ?: o.endTime,
                     exceptionId = x?.id, usageType = u.usageType, usageName = u.usageName, userName = u.userName,
                     department = u.department, headcount = u.headcount, isPending = u.isPending,
                 )
@@ -53,9 +76,9 @@ internal class OccupancyQueries(private val sql: SqliteSession) {
      * 같은 강의실·같은 날짜에 시간이 조금이라도 겹치는 실제 사용의 쌍(무시한 쌍 포함).
      * 날짜 → 강의실 → 세부내역순이고, 쌍은 항상 occupancyId1 < occupancyId2다. 끝 시각이 다음의 시작 시각과 같으면 겹치지 않는다.
      */
-    fun overlaps(from: LocalDate? = null, to: LocalDate? = null): List<ConflictView> =
+    fun overlaps(from: LocalDate? = null, to: LocalDate? = null, classroomId: ClassroomId? = null): List<ConflictView> =
         buildList {
-            effective(from, to).forEachOverlap { a, b ->
+            effective(from, to, classroomId).forEachOverlap { a, b ->
                 add(ConflictView(a.classroomId, a.date, a.occupancyId, a.usageId, a.startTime, a.endTime, b.occupancyId, b.usageId, b.startTime, b.endTime))
             }
         }.sortedWith(compareBy({ it.date }, { it.classroomId.value }, { it.occupancyId1 }, { it.occupancyId2 }))
@@ -63,6 +86,6 @@ internal class OccupancyQueries(private val sql: SqliteSession) {
     /** 무시 처리되지 않은 중복. 인자를 주면 그 강의실/기간으로 좁힌다. */
     fun conflicts(classroomId: ClassroomId? = null, from: LocalDate? = null, to: LocalDate? = null): List<ConflictView> {
         val ignored = overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet()
-        return overlaps(from, to).filter { (classroomId == null || it.classroomId == classroomId) && (it.occupancyId1 to it.occupancyId2) !in ignored }
+        return overlaps(from, to, classroomId).filter { (it.occupancyId1 to it.occupancyId2) !in ignored }
     }
 }

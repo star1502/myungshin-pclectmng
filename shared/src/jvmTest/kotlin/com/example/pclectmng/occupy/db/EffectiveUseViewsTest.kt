@@ -2,6 +2,7 @@ package com.example.pclectmng.occupy.db
 
 import com.example.pclectmng.occupy.seed.Semester2026_2
 import com.example.pclectmng.occupy.service.OccupyService
+import kotlinx.datetime.LocalDate
 import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.DriverManager
@@ -61,6 +62,8 @@ class EffectiveUseViewsTest {
             val weekly = rule(usage("반복", "2027-03-08", "2027-03-29"), monday, "2027-03-08", "2027-03-29", "13:00", "14:00")
             st.executeUpdate("INSERT INTO room_occupancy_delta (occupancy_id, exception_type, start_date, end_date) VALUES ($weekly, 'CANCEL', '2027-03-15', '2027-03-15')")
             st.executeUpdate("INSERT INTO room_occupancy_delta (occupancy_id, exception_type, start_date, end_date, new_start_time, new_end_time) VALUES ($weekly, 'MODIFY', '2027-03-08', '2027-03-08', '11:30', '12:30')")
+            val other = id("SELECT id FROM classroom WHERE id <> $room ORDER BY id LIMIT 1")
+            st.executeUpdate("INSERT INTO room_occupancy_delta (occupancy_id, exception_type, start_date, end_date, new_classroom_id) VALUES ($weekly, 'MODIFY', '2027-03-22', '2027-03-22', $other)")
         }
     }
 
@@ -97,6 +100,26 @@ class EffectiveUseViewsTest {
         assertTrue(fromView.size > 1000, "예시 데이터가 충분히 들어 있어야 한다: ${fromView.size}")
         assertEquals(fromView.size, fromApp.size, "같은 사용이 두 번 나오면 안 된다")
         assertEquals(fromView, fromApp.toSet())
+    }
+
+    @Test
+    fun rangeAndRoomFiltersKeepBoundaryDaysAndTemporaryMoves() {
+        val start = LocalDate(2027, 3, 8)
+        val moved = LocalDate(2027, 3, 22)
+        val end = LocalDate(2027, 3, 29)
+        val all = db.effectiveOccupanciesBetween(start, end)
+        val home = all.single { it.date == end && it.usageName == "반복" }.classroomId
+        val away = all.single { it.date == moved && it.usageName == "반복" }.classroomId
+        assertTrue(home != away)
+        for (room in listOf(home, away)) {
+            assertEquals(all.filter { it.classroomId == room && it.date == moved }, db.effectiveOccupancies(room, moved, moved))
+            assertEquals(all.filter { it.classroomId == room }, db.effectiveOccupancies(room, start, end))
+        }
+        assertTrue(db.effectiveOccupanciesBetween(end, start).isEmpty())
+        val conflicts = db.conflicts()
+        assertEquals(conflicts.filter { it.date >= start }, db.conflicts(from = start))
+        assertEquals(conflicts.filter { it.date <= start }, db.conflicts(to = start))
+        assertEquals(conflicts.filter { it.date == start && it.classroomId == home }, db.conflicts(home, start, start))
     }
 
     @Test
