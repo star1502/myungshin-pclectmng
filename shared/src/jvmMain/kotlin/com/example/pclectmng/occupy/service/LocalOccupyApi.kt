@@ -168,7 +168,11 @@ class LocalOccupyApi(
 
     override fun renameProgram(id: ProgramId, name: String) = call(ApiError.DUPLICATE to "같은 이름의 프로그램이 이미 존재합니다.") { renameProgram(id, name.trim()) }
 
-    override fun deleteProgram(id: ProgramId) = call { deleteProgram(id) }
+    override fun deleteProgram(id: ProgramId) = call {
+        // 화면에서는 쓰이지 않는 프로그램만 지울 수 있다. 확인 창을 연 사이 다른 곳에서 설치했거나 신청에 넣었으면 지우지 않는다.
+        if (programInUse(id)) throw ApiException(ApiError.IN_USE, PROGRAM_IN_USE)
+        deleteProgram(id)
+    }
 
     // =====================================================================
     //  강의실 사용 조회
@@ -440,6 +444,8 @@ class LocalOccupyApi(
         usageWorkbookBytes(requireSelection(usageIds), classrooms(), semesters(), month, holidays().map { it.date }.toSet(), today())
     }
 }
+
+private const val PROGRAM_IN_USE = "이 프로그램을 설치한 강의실이나 필요로 하는 사용이 있으므로 삭제할 수 없습니다. 강의실 관리에서 설치를 해제하고, 사용의 필요한 프로그램에서 제외하세요."
 
 /**
  * 중복에서 저장하려는 신청([own]) 쪽 일정의 번호를 뺀 값. 화면에서 확인한 중복과 저장할 때 생기는 중복을 견주는 데 쓴다.

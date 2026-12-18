@@ -82,6 +82,7 @@ interface OccupyApi {
 
     fun renameProgram(id: ProgramId, name: String)
 
+    /** 설치한 강의실이나 필요로 하는 신청이 하나라도 있으면 [ApiError.IN_USE] */
     fun deleteProgram(id: ProgramId)
 
     // =====================================================================

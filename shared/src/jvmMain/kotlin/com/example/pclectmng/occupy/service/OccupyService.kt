@@ -111,6 +111,9 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
 
     fun deleteProgram(id: ProgramId) = db.deleteProgram(id)
 
+    /** 프로그램을 설치한 강의실이나 필요로 하는 신청이 있는지 */
+    fun programInUse(id: ProgramId): Boolean = db.programInUse(id)
+
     /** 모든 강의실의 프로그램 설치 정보(설치 구분·설치일·설치자). */
     fun classroomPrograms(): List<ClassroomProgramDTO> = db.classroomPrograms().map { it.toDTO() }
 

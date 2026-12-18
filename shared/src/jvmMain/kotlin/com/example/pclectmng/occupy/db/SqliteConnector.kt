@@ -806,9 +806,17 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         found(sql.execute("UPDATE program SET name = ? WHERE id = ?", ProgramEntity(id, name).name, id), TargetKind.PROGRAM)
     }
 
+    /** 설치 정보와 신청의 필요한 프로그램 기록도 함께 지워진다(ON DELETE CASCADE). 쓰이는지는 [programInUse]로 먼저 확인한다. */
     fun deleteProgram(id: ProgramId) {
         found(sql.execute("DELETE FROM program WHERE id = ?", id), TargetKind.PROGRAM)
     }
+
+    /** 프로그램 [id]를 설치한 강의실이나 필요로 하는 신청(취소된 것 포함)이 있는지 */
+    fun programInUse(id: ProgramId): Boolean = sql.query(
+        """SELECT EXISTS (SELECT 1 FROM classroom_program WHERE program_id = ?)
+               OR EXISTS (SELECT 1 FROM room_usage_program WHERE program_id = ?)""",
+        id, id,
+    ) { it.getBoolean(1) }.single()
 
     fun uninstallProgram(classroomId: ClassroomId, programId: ProgramId) {
         sql.execute("DELETE FROM classroom_program WHERE classroom_id = ? AND program_id = ?", classroomId, programId)
