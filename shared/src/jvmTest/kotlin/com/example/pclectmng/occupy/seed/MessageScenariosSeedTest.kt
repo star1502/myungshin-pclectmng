@@ -2,6 +2,8 @@ package com.example.pclectmng.occupy.seed
 
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
+import com.example.pclectmng.occupy.DTO.ClassroomProgramDTO
+import com.example.pclectmng.occupy.model.InstallType
 import com.example.pclectmng.occupy.api.ApiError
 import com.example.pclectmng.occupy.api.OverlapApproval
 import com.example.pclectmng.occupy.api.ApiException
@@ -253,7 +255,19 @@ class MessageScenariosSeedTest {
     fun h11_aRoomWithOnlyPastRecordsLooksDeletableButIsNot() {
         val annex = room(MessageScenarios.ANNEX_201)
         assertTrue(api.upcomingOccupancies().none { it.classroomId == annex.id })
-        assertEquals(ApiError.IN_USE to "참조하는 대여/수업 기록이 있어 강의실을 삭제할 수 없습니다.", rejected { api.deleteClassroom(annex.id) })
+        assertEquals(ApiError.IN_USE to "이 강의실을 대여하는 사용이 있거나, 이 강의실에 설치된 프로그램이 있으므로 삭제할 수 없습니다. 이 강의실을 대여하는 사용을 모두 삭제하고, 강의실 관리에서 설치된 프로그램을 모두 삭제하세요.", rejected { api.deleteClassroom(annex.id) })
+    }
+
+    @Test
+    fun h11_programsInstalledAfterConfirmationMustBeRemovedFirst() {
+        val room = room(MessageScenarios.ANNEX_203)
+        val program = api.programs().first()
+        secondWindow { it.saveClassroom(room, listOf(ClassroomProgramDTO(room.id, program.id, InstallType.DEFAULT))) }
+        assertEquals(ApiError.IN_USE, rejected { api.deleteClassroom(room.id) }.first)
+        assertTrue(api.classroomPrograms().any { it.classroomId == room.id })
+        api.saveClassroom(room, emptyList())
+        api.deleteClassroom(room.id)
+        assertTrue(api.classrooms().none { it.id == room.id })
     }
 
     @Test
