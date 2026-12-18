@@ -138,13 +138,13 @@ private class Schedule {
             .onSuccess { occupancies += it; labels += label }.onFailure { problems += it.message.orEmpty() }
     }
 
-    /** 매주 반복. 새로 등록할 때는 양식의 기간([from]·[to])을, 수정할 때는 일정마다의 기간을 확인한다. */
+    /** 매주 반복. 일정별로 지정한 기간이 없으면 양식의 기본 기간([from]·[to])을 따른다. */
     /** [originals]는 수정하는 신청의 원래 세부내역(id → 세부내역). 새로 등록하면 null */
     fun addWeekly(from: String, to: String, rules: List<BookingRule>, originals: Map<RoomOccupancyId, RoomOccupancyDTO>?) {
         val editing = originals != null
         val first = parseDate(from)
         val last = parseDate(to)
-        if (!editing) when {
+        if (!editing && rules.any { it.from == null || it.to == null }) when {
             first == null || last == null -> problems += "시작일과 종료일을 입력하세요."
             first > last -> problems += "기간의 끝은 시작(${first.short()}) 이후여야 합니다."
         }

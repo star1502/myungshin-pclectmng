@@ -103,6 +103,10 @@ internal class BookingFormState(
         if (editing != null) rules = rules.map { it.copy(from = from, to = to) }
     }
 
+    fun addPeriod() {
+        rules = rules + rules.last().copy(originalId = null, from = "", to = "")
+    }
+
     fun addRule(): Int {
         rules = rules + BookingRule(rooms = rules.last().rooms)
         return rules.lastIndex
