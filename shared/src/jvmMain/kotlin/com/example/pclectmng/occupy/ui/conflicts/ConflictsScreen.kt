@@ -14,9 +14,7 @@ import com.example.pclectmng.occupy.ui.common.kindTile
 
 import com.example.pclectmng.occupy.ui.common.interactive
 
-import com.example.pclectmng.occupy.DTO.MoveOptionsDTO
-
-import com.example.pclectmng.occupy.api.ApiException
+import com.example.pclectmng.occupy.ui.common.screenData
 
 import com.example.pclectmng.occupy.DTO.MoveBlock
 
@@ -58,7 +56,6 @@ import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.model.RoomOccupancyId
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
-import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.DTO.SuppressDuplicateOccupancyDTO
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.Badge
@@ -98,10 +95,15 @@ private class Side(val rule: RoomOccupancyDTO, val usage: RoomUsageDTO, val star
 @Composable
 fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>) {
     val c = LocalPalette.current
-    val ignores = remember(appState.revision) { appState.api.overlapIgnores() }
-    val rules = remember(appState.revision) { appState.api.allOccupancies().associateBy { it.id } }
-    val usages = remember(appState.revision) { mutableMapOf<RoomUsageId, RoomUsageDTO?>() }
-    fun usageOf(occupancyId: RoomOccupancyId) = rules[occupancyId]?.let { r -> usages.getOrPut(r.usageId) { appState.api.findUsage(r.usageId) } }
+    val (ignores, rules, usages) = appState.screenData(conflicts) {
+        val ignores = overlapIgnores()
+        val rules = allOccupancies().associateBy { it.id }
+        val ids = (conflicts.flatMap { listOf(it.usageId1, it.usageId2) } +
+            ignores.flatMap { listOf(it.occupancyId1, it.occupancyId2) }.mapNotNull { rules[it]?.usageId }).distinct()
+        val usages = if (ids.isEmpty()) emptyMap() else selectedUsages(ids).associateBy { it.id }
+        Triple(ignores, rules, usages)
+    } ?: return
+    fun usageOf(occupancyId: RoomOccupancyId) = rules[occupancyId]?.let { usages[it.usageId] }
     var tab by remember { mutableStateOf(0) }
 
     val open = conflicts.groupBy { it.occupancyId1 to it.occupancyId2 }.map { (k, v) -> Pair2(k, v.sortedBy { it.date }) }
@@ -167,9 +169,9 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                     val ig = ignores.firstOrNull { (it.occupancyId1 to it.occupancyId2) == selected } ?: ignores.firstOrNull()
                     if (ig != null) {
                         val ids = ig.occupancyId1 to ig.occupancyId2
-                        val dates = remember(ids, appState.revision) {
-                            appState.api.allOverlaps().filter { it.occupancyId1 == ids.first && it.occupancyId2 == ids.second }.sortedBy { it.date }
-                        }
+                        val dates = appState.screenData(ids) {
+                            allOverlaps().filter { it.occupancyId1 == ids.first && it.occupancyId2 == ids.second }.sortedBy { it.date }
+                        } ?: return@Box
                         val a = rules[ids.first]
                         val b = rules[ids.second]
                         val ua = usageOf(ids.first)
@@ -232,7 +234,7 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                 val rule = side.rule
                 val u = side.usage
                 MSPanel(Modifier.weight(1f)) {
-                    Column(Modifier.padding(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.ml)) {
+                    Column(Modifier.padding(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.ml)) details@{
                         MSTag(kindOf(u.usageType, u.isPending))
                         Txt(u.usageName, MSType.title3)
                         DlRow("일정") {
@@ -246,9 +248,9 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                         DlRow("연락처", phone(u.userContact))
                         DlRow("인원", "${u.headcount}명")
                         Txt("${date.label()} · ${timeRange(side.start, side.end)}", MSType.tableStrong)
-                        val options = remember(appState.revision, rule.id, date) {
-                            try { appState.api.moveOptions(rule.id, date) } catch (e: ApiException) { MoveOptionsDTO(emptyList(), emptySet(), MoveBlock.NO_FREE_ROOM) }
-                        }
+                        val options = appState.screenData(rule.id, date) {
+                            moveOptions(rule.id, date)
+                        } ?: return@details
                         if (options.blocked != MoveBlock.BLOCK_USAGE) key(rule.id, first) {
                             val free = options.free
                             val candidates = options.free
