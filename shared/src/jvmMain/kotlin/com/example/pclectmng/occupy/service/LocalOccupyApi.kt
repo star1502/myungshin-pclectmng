@@ -100,6 +100,7 @@ class LocalOccupyApi(
 
     override fun suggestNextSemester(): SemesterDTO = call { nextSemester(semesters(), today()) }
 
+    // 0일 경우 기존에 미존재하던 학기DTO
     override fun saveSemester(semester: SemesterDTO): SemesterDTO = call {
         if (semester.id.value == 0L) insertSemester(semester) else semester.also { updateSemester(it) }
     }
