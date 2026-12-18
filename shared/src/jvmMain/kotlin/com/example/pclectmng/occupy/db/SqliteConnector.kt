@@ -627,9 +627,15 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         }
     }
 
-    /** 세부내역 [occupancyId] 의 [date] 하루를 규칙대로 되돌린다 — 그 날짜에 걸린 예외(변경·취소)를 걷는다. 예외가 없으면 그대로 둔다. */
+    /**
+     * 세부내역 [occupancyId] 의 [date] 하루를 규칙대로 되돌린다 — 그 날짜에 걸린 예외(변경·취소)를 걷는다. 예외가 없으면 그대로 둔다.
+     *
+     * 되돌린 시간이 그 날짜에 이미 ‘처리할 중복’으로 올라 있는 상대와 여전히 겹쳐도 새 중복으로 보지 않는다.
+     * 그 중복은 되돌린 뒤에도 처리할 중복에 남으므로, 시간 변경을 걷은 다음 강의실을 옮기는 순서로 풀 수 있다.
+     * 그날 겹치지 않던 상대나 무시해 둔 상대와 겹치면 다른 저장과 같이 사유가 있어야 한다.
+     */
     fun restoreOccurrence(occupancyId: RoomOccupancyId, date: LocalDate, overlapReason: String? = null) =
-        saveCheckingOverlaps<Unit>(overlapReason) {
+        saveCheckingOverlaps<Unit>(overlapReason, keepUnresolved = true) {
             val occupancy = findOccupancy(occupancyId) ?: throw NoSuchElementException("세부내역이 없습니다: $occupancyId")
             clearExceptionOn(occupancy, date)
         }
@@ -755,14 +761,18 @@ class SqliteConnector private constructor(private val connection: Connection, fi
      * [block] 을 트랜잭션으로 실행하고, 실행 전에 없던 중복이 생겼는지 본다.
      * 새 중복이 있는데 [overlapReason] 이 없으면 되돌리고 [SaveResult.Conflicted],
      * 사유가 있으면 새 중복 쌍을 모두 그 사유로 무시 처리하고 [SaveResult.Saved].
+     *
+     * 같은 쌍이 같은 날짜에 겹치더라도 시간이 달라지면 새 중복으로 본다 (무시해 둔 쌍도 다시 검토하도록).
+     * [keepUnresolved] 를 켜면 실행 전에 무시되지 않은 중복이던 쌍·날짜는 시간이 달라져도 새 중복으로 보지 않는다.
      */
-    private fun <T> saveCheckingOverlaps(overlapReason: String?, block: () -> T): SaveResult<T> {
+    private fun <T> saveCheckingOverlaps(overlapReason: String?, keepUnresolved: Boolean = false, block: () -> T): SaveResult<T> {
         require(overlapReason == null || overlapReason.isNotBlank()) { "무시 사유가 비어 있습니다." }
         return try {
             transaction {
                 val before = allOverlaps().toSet()
+                val unresolved = if (keepUnresolved) conflicts().map { it.pairOnDate() }.toSet() else emptySet()
                 val value = block()
-                val introduced = allOverlaps().filterNot { it in before }
+                val introduced = allOverlaps().filterNot { it in before || it.pairOnDate() in unresolved }
                 if (introduced.isNotEmpty()) {
                     if (overlapReason == null) throw OverlapDetected(introduced)
                     introduced.map { it.occupancyId1 to it.occupancyId2 }.distinct().forEach { (a, b) ->
@@ -777,6 +787,9 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     private class OverlapDetected(val conflicts: List<ConflictView>) : RuntimeException(null, null, false, false)
+
+    /** 시간을 뺀 중복의 정체: 어느 강의실에서 어느 날짜에 어느 두 세부내역이 겹치는지 */
+    private fun ConflictView.pairOnDate() = listOf(classroomId, date, occupancyId1, occupancyId2)
 
     // =====================================================================
     //  화면용 목록·수정 (설정 화면, 사용 목록, 전체 현황)

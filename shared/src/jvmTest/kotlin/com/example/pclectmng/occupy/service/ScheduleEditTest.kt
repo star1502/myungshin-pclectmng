@@ -113,6 +113,68 @@ class ScheduleEditTest {
         assertEquals(emptyList(), rules().single().deltas)
     }
 
+    /** 301호 4/6 하루에 [start]–[end] 로 겹쳐 쓰는 다른 신청. 겹치면 사유와 함께 저장한 뒤 무시를 풀어 ‘처리할 중복’으로 둔다. */
+    private fun otherOn(room: ClassroomDTO, start: String, end: String, unresolved: Boolean = true): RoomOccupancyDTO {
+        val semesterId = service.findUsage(usageId)!!.semesterId
+        val created = service.createUsage(
+            RoomUsageDTO(
+                usageType = UsageType.NON_REGULAR_CLASS, semesterId = semesterId, appliedOn = d("2026-02-10"), headcount = 10,
+                usageName = "특강", userName = "박강사", startDate = d("2026-04-06"), endDate = d("2026-04-06"),
+                roomOccupancies = listOf(
+                    RoomOccupancyDTO(
+                        usageId = RoomUsageId(0), days = setOf(DayOfWeek.MONDAY), startDate = d("2026-04-06"), endDate = d("2026-04-06"),
+                        classroomId = room.id, startTime = t(start), endTime = t(end), deltas = emptyList(),
+                    ),
+                ),
+                usingPrograms = emptyList(),
+            ),
+            overlapReason = "임시",
+        )
+        val other = service.findUsage(assertIs<SaveResult.Saved<RoomUsageId>>(created).value)!!.roomOccupancies.single()
+        if (unresolved) service.overlapIgnores().forEach { service.unignoreOverlap(it.occupancyId1, it.occupancyId2) }
+        return other
+    }
+
+    private fun restore(date: String) = service.saveScheduleEdit(rules().single(), EditScope.Only(d(date)), t("09:00"), t("10:30"), room301.id)
+
+    @Test
+    fun timeChangeCanBeUndoneWhileTheSameUnresolvedOverlapRemains() {
+        // 4/6 만 10:00–11:30 으로 늦춘 날이 10:00–12:00 특강과 겹쳐 처리할 중복에 올라 있다. 규칙 시간(09:00–10:30)도 특강과 겹친다.
+        service.editOccupancy(rules().single().id, EditScope.Only(d("2026-04-06")), ScheduleChange(startTime = t("10:00"), endTime = t("11:30")))
+        otherOn(room301, "10:00", "12:00")
+        assertEquals(1, service.conflicts().size)
+
+        assertIs<SaveResult.Saved<Unit>>(restore("2026-04-06"))
+
+        assertEquals(emptyList(), rules().single().deltas)
+        // 중복은 그대로 처리할 중복에 남고, 무시 기록이 새로 생기지 않는다
+        assertEquals(listOf(t("09:00") to t("10:30")), service.conflicts().map { it.startTime1 to it.endTime1 })
+        assertEquals(emptyList(), service.overlapIgnores())
+        // 시간 변경을 걷었으므로 이제 그 날짜만 다른 강의실로 옮길 수 있다
+        assertIs<SaveResult.Saved<Unit>>(service.editOccupancy(rules().single().id, EditScope.Only(d("2026-04-06")), ScheduleChange(classroomId = room302.id, reason = "중복 해소")))
+        assertEquals(emptyList(), service.conflicts())
+    }
+
+    @Test
+    fun undoingAChangeIsStillBlockedByAnOverlapThatWasNotThereOrWasIgnored() {
+        // 302호로 옮겨 둔 4/6: 돌아갈 301호 자리에 그날 겹치지 않던 특강이 들어와 있으면 막는다
+        service.editOccupancy(rules().single().id, EditScope.Only(d("2026-04-06")), ScheduleChange(classroomId = room302.id))
+        otherOn(room301, "09:30", "10:00")
+        assertIs<SaveResult.Conflicted>(restore("2026-04-06"))
+        assertEquals(listOf(Triple("301", t("09:30"), t("10:00")), Triple("302", t("09:00"), t("10:30"))), on("2026-04-06").sortedBy { it.first })
+    }
+
+    @Test
+    fun undoingATimeChangeUnderAnIgnoredOverlapNeedsAReasonAgain() {
+        // 무시해 둔 쌍은 겹치는 시간이 달라지면 다시 검토한다 — 되돌릴 때도 같다
+        service.editOccupancy(rules().single().id, EditScope.Only(d("2026-04-06")), ScheduleChange(startTime = t("10:00"), endTime = t("11:30")))
+        otherOn(room301, "10:00", "12:00", unresolved = false)
+        assertEquals(emptyList(), service.conflicts())
+
+        assertIs<SaveResult.Conflicted>(restore("2026-04-06"))
+        assertEquals(listOf(ExceptionType.MODIFY), rules().single().deltas.map { it.type })
+    }
+
     @Test
     fun allDatesAlignsOrKeepsDateChanges() {
         val occ = rules().single()
