@@ -1,6 +1,6 @@
 package com.example.pclectmng.occupy.db
 
-import com.example.pclectmng.occupy.db.entity.Campus
+import com.example.pclectmng.occupy.model.Campus
 import com.example.pclectmng.occupy.db.entity.ClassroomEntity
 import java.nio.file.Files
 import java.nio.file.Path

@@ -22,7 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
-import com.example.pclectmng.occupy.db.entity.InstallType
+import com.example.pclectmng.occupy.model.InstallType
 import com.example.pclectmng.occupy.DTO.ProgramDTO
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.Btn

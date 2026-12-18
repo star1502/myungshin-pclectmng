@@ -1,6 +1,6 @@
 package com.example.pclectmng.occupy.scenario
 
-import com.example.pclectmng.occupy.db.entity.UsageType
+import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.domain.RuleDraft
 import com.example.pclectmng.occupy.domain.fitRooms
 import com.example.pclectmng.occupy.format.hm
@@ -424,7 +424,7 @@ fun moveScenarios(r: MutableList<Sc>) {
             val people = 30
             val spss = env.db.programs().single { it.name == "SPSS 30" }
             val rooms = env.rooms()
-            val shown = rooms.filter { it.campus == com.example.pclectmng.occupy.db.entity.Campus.CAMPUS_2 }
+            val shown = rooms.filter { it.campus == com.example.pclectmng.occupy.model.Campus.CAMPUS_2 }
             // OverviewScreen.kt:111-127
             val searched = days.sorted().flatMap { env.db.effectiveOccupanciesBetween(it, it) }
             val fits = fitRooms(shown, people, listOf(spss.id), searched, f..<t).associateBy { it.room.id }
@@ -488,7 +488,7 @@ fun moveScenarios(r: MutableList<Sc>) {
 /** 겨울 시간표 W01–W04 — 예시 DB 복사본에 실제로 적용한다 */
 fun winterScenarios(r: MutableList<Sc>) {
     val cut = md("12/21")
-    fun Env.split(id: com.example.pclectmng.occupy.db.entity.RoomUsageId) = eff(id).partition { it.date <= cut }.let { (a, b) -> a.size to b.size }
+    fun Env.split(id: com.example.pclectmng.occupy.model.RoomUsageId) = eff(id).partition { it.date <= cut }.let { (a, b) -> a.size to b.size }
 
     fun Sc.w01(env: Env) {
         val u = env.app(27)

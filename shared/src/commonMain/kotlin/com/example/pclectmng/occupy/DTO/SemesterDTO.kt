@@ -1,8 +1,8 @@
 package com.example.pclectmng.occupy.DTO
 
-import com.example.pclectmng.occupy.db.entity.SemesterId
-import com.example.pclectmng.occupy.db.entity.requireNotBlank
-import com.example.pclectmng.occupy.db.entity.requirePeriod
+import com.example.pclectmng.occupy.model.SemesterId
+import com.example.pclectmng.occupy.model.requireNotBlank
+import com.example.pclectmng.occupy.model.requirePeriod
 import kotlinx.datetime.LocalDate
 
 /** 학기 (semester). 정규학기·계절학기·방학 기간이 모두 있어야 한다. */

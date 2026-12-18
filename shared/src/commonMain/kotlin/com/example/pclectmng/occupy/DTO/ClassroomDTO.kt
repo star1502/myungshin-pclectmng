@@ -1,8 +1,8 @@
 package com.example.pclectmng.occupy.DTO
 
-import com.example.pclectmng.occupy.db.entity.Campus
-import com.example.pclectmng.occupy.db.entity.ClassroomId
-import com.example.pclectmng.occupy.db.entity.requireNotBlank
+import com.example.pclectmng.occupy.model.Campus
+import com.example.pclectmng.occupy.model.ClassroomId
+import com.example.pclectmng.occupy.model.requireNotBlank
 
 /**
  * 강의실 (classroom). (campus, name) 은 UNIQUE.

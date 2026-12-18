@@ -1,9 +1,9 @@
 package com.example.pclectmng.occupy.scenario
 
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
-import com.example.pclectmng.occupy.db.entity.ClassroomId
-import com.example.pclectmng.occupy.db.entity.RoomUsageId
-import com.example.pclectmng.occupy.db.entity.UsageType
+import com.example.pclectmng.occupy.model.ClassroomId
+import com.example.pclectmng.occupy.model.RoomUsageId
+import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.domain.RuleDraft
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate

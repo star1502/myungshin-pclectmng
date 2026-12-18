@@ -2,7 +2,7 @@ package com.example.pclectmng.occupy.domain
 
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
-import com.example.pclectmng.occupy.db.entity.ProgramId
+import com.example.pclectmng.occupy.model.ProgramId
 import kotlinx.datetime.LocalTime
 
 /**

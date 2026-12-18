@@ -1,11 +1,11 @@
 package com.example.pclectmng.occupy.DTO
 
-import com.example.pclectmng.occupy.db.entity.ProgramId
-import com.example.pclectmng.occupy.db.entity.RoomUsageId
-import com.example.pclectmng.occupy.db.entity.SemesterId
-import com.example.pclectmng.occupy.db.entity.UsageType
-import com.example.pclectmng.occupy.db.entity.requireNotBlank
-import com.example.pclectmng.occupy.db.entity.requirePeriod
+import com.example.pclectmng.occupy.model.ProgramId
+import com.example.pclectmng.occupy.model.RoomUsageId
+import com.example.pclectmng.occupy.model.SemesterId
+import com.example.pclectmng.occupy.model.UsageType
+import com.example.pclectmng.occupy.model.requireNotBlank
+import com.example.pclectmng.occupy.model.requirePeriod
 import kotlinx.datetime.LocalDate
 
 /**

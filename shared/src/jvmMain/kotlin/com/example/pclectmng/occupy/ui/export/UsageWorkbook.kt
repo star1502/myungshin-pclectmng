@@ -4,8 +4,8 @@ import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
-import com.example.pclectmng.occupy.db.entity.ClassroomId
-import com.example.pclectmng.occupy.db.entity.UsageType
+import com.example.pclectmng.occupy.model.ClassroomId
+import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.domain.isWeekend
 import com.example.pclectmng.occupy.domain.isWeekendOrHoliday
 import com.example.pclectmng.occupy.format.dayName

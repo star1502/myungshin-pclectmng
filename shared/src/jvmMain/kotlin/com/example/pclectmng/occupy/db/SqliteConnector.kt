@@ -1,15 +1,17 @@
 package com.example.pclectmng.occupy.db
 
-import com.example.pclectmng.occupy.db.entity.UsageType
-import com.example.pclectmng.occupy.db.entity.ExceptionType
-import com.example.pclectmng.occupy.db.entity.Campus
-import com.example.pclectmng.occupy.db.entity.ClassroomId
-import com.example.pclectmng.occupy.db.entity.EntityId
-import com.example.pclectmng.occupy.db.entity.ProgramId
-import com.example.pclectmng.occupy.db.entity.RoomOccupancyDeltaId
-import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
-import com.example.pclectmng.occupy.db.entity.RoomUsageId
-import com.example.pclectmng.occupy.db.entity.SemesterId
+import com.example.pclectmng.occupy.model.EditScope
+
+import com.example.pclectmng.occupy.model.UsageType
+import com.example.pclectmng.occupy.model.ExceptionType
+import com.example.pclectmng.occupy.model.Campus
+import com.example.pclectmng.occupy.model.ClassroomId
+import com.example.pclectmng.occupy.model.EntityId
+import com.example.pclectmng.occupy.model.ProgramId
+import com.example.pclectmng.occupy.model.RoomOccupancyDeltaId
+import com.example.pclectmng.occupy.model.RoomOccupancyId
+import com.example.pclectmng.occupy.model.RoomUsageId
+import com.example.pclectmng.occupy.model.SemesterId
 import com.example.pclectmng.occupy.db.entity.ClassroomEntity
 import com.example.pclectmng.occupy.db.entity.ClassroomProgramEntity
 import com.example.pclectmng.occupy.db.entity.ConflictView
@@ -21,8 +23,8 @@ import com.example.pclectmng.occupy.db.entity.RoomOccupancyEntity
 import com.example.pclectmng.occupy.db.entity.RoomUsageEntity
 import com.example.pclectmng.occupy.db.entity.RoomUsageProgramEntity
 import com.example.pclectmng.occupy.db.entity.SemesterEntity
-import com.example.pclectmng.occupy.db.entity.dayBitsToSet
-import com.example.pclectmng.occupy.db.entity.toDayBits
+import com.example.pclectmng.occupy.model.dayBitsToSet
+import com.example.pclectmng.occupy.model.toDayBits
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -37,18 +39,6 @@ import java.sql.DriverManager
 import java.sql.PreparedStatement
 import java.sql.ResultSet
 import java.sql.SQLException
-
-/** "강의실 사용 수정" 의 세 가지 범위. */
-sealed interface EditScope {
-    /** 모든 사용 건수를 바꾼다 — 세부내역(반복 규칙) 자체를 수정한다. */
-    data object All : EditScope
-
-    /** [from] 날짜부터의 사용분만 바꾼다 — 세부내역을 [from] 기준으로 둘로 나눈다. */
-    data class From(val from: LocalDate) : EditScope
-
-    /** [date] 하루의 사용분만 바꾼다 — MODIFY 예외를 추가한다. */
-    data class Only(val date: LocalDate) : EditScope
-}
 
 /** 세부내역에서 바꿀 값. null 인 값은 그대로 둔다. [days] 는 반복 요일 전체를 그 묶음으로 바꾼다. */
 data class ScheduleChange(
@@ -505,7 +495,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
                     val from = maxOf(x.startDate, rule.startDate)
                     val to = minOf(x.endDate, rule.endDate)
                     if (from > to || rule.days.intersect(before.days).none {
-                            com.example.pclectmng.occupy.db.entity.firstOnOrAfter(from, it) <= to
+                            com.example.pclectmng.occupy.model.firstOnOrAfter(from, it) <= to
                         }) {
                         execute("DELETE FROM room_occupancy_delta WHERE id = ?", x.id)
                     } else if (x.startDate != from || x.endDate != to) {

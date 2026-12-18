@@ -14,12 +14,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.pclectmng.occupy.db.EditScope
+import com.example.pclectmng.occupy.model.EditScope
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.cancelLabel
-import com.example.pclectmng.occupy.db.entity.ExceptionType
-import com.example.pclectmng.occupy.db.entity.RoomUsageId
+import com.example.pclectmng.occupy.model.ExceptionType
+import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.common.Btn
@@ -48,7 +48,7 @@ import com.example.pclectmng.occupy.format.short
 import com.example.pclectmng.occupy.ui.common.timeRange
 import com.example.pclectmng.occupy.ui.common.withRo
 
-import com.example.pclectmng.occupy.db.entity.UsageType
+import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.ui.common.DateField
 import com.example.pclectmng.occupy.ui.common.input
 import com.example.pclectmng.occupy.format.parseDate

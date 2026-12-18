@@ -1,6 +1,6 @@
 package com.example.pclectmng.occupy.DTO
 
-import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
+import com.example.pclectmng.occupy.model.RoomOccupancyId
 
 
 /**

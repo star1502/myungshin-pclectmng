@@ -2,7 +2,7 @@ package com.example.pclectmng.occupy.ui.common
 
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
-import com.example.pclectmng.occupy.db.entity.UsageType
+import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.format.dayName
 import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.format.label

@@ -1,15 +1,15 @@
 package com.example.pclectmng.occupy.DTO
 
-import com.example.pclectmng.occupy.db.entity.ClassroomId
-import com.example.pclectmng.occupy.db.entity.ExceptionType
-import com.example.pclectmng.occupy.db.entity.RoomOccupancyDeltaId
-import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
-import com.example.pclectmng.occupy.db.entity.RoomUsageId
-import com.example.pclectmng.occupy.db.entity.firstOnOrAfter
-import com.example.pclectmng.occupy.db.entity.requireMinutePrecision
-import com.example.pclectmng.occupy.db.entity.requirePeriod
-import com.example.pclectmng.occupy.db.entity.requireRule
-import com.example.pclectmng.occupy.db.entity.ruleDates
+import com.example.pclectmng.occupy.model.ClassroomId
+import com.example.pclectmng.occupy.model.ExceptionType
+import com.example.pclectmng.occupy.model.RoomOccupancyDeltaId
+import com.example.pclectmng.occupy.model.RoomOccupancyId
+import com.example.pclectmng.occupy.model.RoomUsageId
+import com.example.pclectmng.occupy.model.firstOnOrAfter
+import com.example.pclectmng.occupy.model.requireMinutePrecision
+import com.example.pclectmng.occupy.model.requirePeriod
+import com.example.pclectmng.occupy.model.requireRule
+import com.example.pclectmng.occupy.model.ruleDates
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime

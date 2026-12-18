@@ -23,11 +23,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.pclectmng.occupy.db.entity.Campus
+import com.example.pclectmng.occupy.model.Campus
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
-import com.example.pclectmng.occupy.db.entity.ClassroomId
+import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.DTO.ClassroomProgramDTO
-import com.example.pclectmng.occupy.db.entity.InstallType
+import com.example.pclectmng.occupy.model.InstallType
 import com.example.pclectmng.occupy.DTO.ProgramDTO
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.Badge

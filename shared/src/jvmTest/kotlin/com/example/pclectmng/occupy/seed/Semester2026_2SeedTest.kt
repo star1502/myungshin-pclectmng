@@ -5,7 +5,7 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
-import com.example.pclectmng.occupy.db.entity.UsageType
+import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.seed.Semester2026_2.APPLICATIONS
 import com.example.pclectmng.occupy.seed.Semester2026_2.BLOCKS
 import com.example.pclectmng.occupy.seed.Semester2026_2.B504
@@ -201,7 +201,7 @@ class Semester2026_2SeedTest {
         // #18 약학실습 4 는 명신관 104 로 신청했다가 창학 B112 로 옮겼다. 104 였다면 목요일 수업과 겹친다.
         val pharm = usage("#18 약학실습 4")
         val before = db.allUsages().size
-        val inM104 = pharm.copy(id = com.example.pclectmng.occupy.db.entity.RoomUsageId(0), roomOccupancies = pharm.roomOccupancies.map { it.copy(classroomId = room(M104).id, deltas = emptyList()) })
+        val inM104 = pharm.copy(id = com.example.pclectmng.occupy.model.RoomUsageId(0), roomOccupancies = pharm.roomOccupancies.map { it.copy(classroomId = room(M104).id, deltas = emptyList()) })
         val conflicts = db.previewUsageConflicts(inM104)
         val names = conflicts.flatMap { listOf(it.usageId1, it.usageId2) }.mapNotNull { db.findUsage(it)?.usageName }.toSet()
         assertEquals(setOf("시스템보안 (001분반)", "기초해킹실습 (001분반)"), names)

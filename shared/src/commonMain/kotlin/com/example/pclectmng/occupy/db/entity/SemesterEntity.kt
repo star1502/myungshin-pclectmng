@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.db.entity
 
+import com.example.pclectmng.occupy.model.*
+
 import kotlinx.datetime.LocalDate
 
 /** 학기 (semester). 정규학기·계절학기·방학 기간이 모두 있어야 한다. */
