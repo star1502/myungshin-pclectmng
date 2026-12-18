@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.scenario
 
+import com.example.pclectmng.occupy.api.BookingRule
+
 import com.example.pclectmng.occupy.ui.common.input
 
 import com.example.pclectmng.occupy.model.EditScope
@@ -7,7 +9,6 @@ import com.example.pclectmng.occupy.db.ScheduleChange
 import com.example.pclectmng.occupy.model.ExceptionType
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.UsageType
-import com.example.pclectmng.occupy.domain.RuleDraft
 import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.api.SaveResult
 import kotlinx.datetime.DayOfWeek.FRIDAY
@@ -89,7 +90,7 @@ fun timeScenarios(r: MutableList<Sc>) {
         fun Sc.makeup(env: Env, u: RoomUsageId): FormOutcome {
             val f = env.editForm(u)
             val i = f.addRule()
-            f.setRule(i) { RuleDraft(setOf(SATURDAY), "13:00", "14:30", listOf(env.room("B").id), null, md("9/12").input(), md("9/12").input()) }
+            f.setRule(i) { BookingRule(setOf(SATURDAY), "13:00", "14:30", listOf(env.room("B").id), null, md("9/12").input(), md("9/12").input()) }
             return formSave("신청 수정 → 하루짜리 줄 추가 9/12(토) 13:00–14:30 B", f)
         }
         Env.common("T05").use { env ->

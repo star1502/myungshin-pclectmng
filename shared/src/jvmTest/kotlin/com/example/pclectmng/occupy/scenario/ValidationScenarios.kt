@@ -1,5 +1,9 @@
 package com.example.pclectmng.occupy.scenario
 
+import com.example.pclectmng.occupy.api.BookingDate
+
+import com.example.pclectmng.occupy.api.BookingRule
+
 import com.example.pclectmng.occupy.ui.common.input
 
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
@@ -8,8 +12,6 @@ import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.model.EditScope
 import com.example.pclectmng.occupy.model.Campus
 import com.example.pclectmng.occupy.model.UsageType
-import com.example.pclectmng.occupy.domain.DateDraft
-import com.example.pclectmng.occupy.domain.RuleDraft
 import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.format.parseDate
 import com.example.pclectmng.occupy.format.parseTime
@@ -32,7 +34,7 @@ fun validationScenarios(r: MutableList<Sc>) {
         Env(file, OccupyService.open(file), "V01", autoDump = true).use { env ->
             obs("빈 DB 를 연 AppState: 첫 화면 ${env.state.view.title}, roomId ${env.state.roomId}")
             eq("강의실이 없으면 첫 화면이 강의실 설정(AppState.kt:106-107)", View.Rooms, env.state.view)
-            val f = FormDriver(env).apply { type = UsageType.NON_REGULAR_CLASS; name = "실습"; headcount = "20"; user = "담당자"; rules = listOf(RuleDraft(TUE_THU, "09:00", "10:30", emptyList())); from = md("9/1").input(); to = md("9/17").input() }
+            val f = FormDriver(env).apply { type = UsageType.NON_REGULAR_CLASS; name = "실습"; headcount = "20"; user = "담당자"; rules = listOf(BookingRule(TUE_THU, "09:00", "10:30", emptyList())); from = md("9/1").input(); to = md("9/17").input() }
             val out = formSave("빈 DB 에서 사용 등록 시도", f)
             yes("차단(학기·강의실 입력 오류)", out is FormOutcome.Blocked && "설정에서 학기를 먼저 추가하세요." in out.problems && out.problems.any { "강의실을 선택하세요" in it }, out.kind())
             env.db.insertSemester(Example.base.semester.copy(id = com.example.pclectmng.occupy.model.SemesterId(0)))
@@ -91,7 +93,7 @@ fun validationScenarios(r: MutableList<Sc>) {
             eq("2026/2/30 은 날짜 아님", null, parsed["2026/2/30"])
             fun probe(from: String, to: String, days: Set<kotlinx.datetime.DayOfWeek>) = FormDriver(env).apply {
                 type = UsageType.NON_REGULAR_CLASS; name = "실습"; headcount = "20"; user = "담당자"; this.from = from; this.to = to
-                rules = listOf(RuleDraft(days, "09:00", "10:30", listOf(env.room("A").id)))
+                rules = listOf(BookingRule(days, "09:00", "10:30", listOf(env.room("A").id)))
             }.review().problems
             val bad = probe("2026/2/30", "2026/3/2", setOf(MONDAY))
             val rev = probe("2026-09-17", "2026-09-01", TUE_THU)
@@ -107,11 +109,11 @@ fun validationScenarios(r: MutableList<Sc>) {
 
     r.scenario("V05", "요일·날짜·방 누락", "차단. 추가한 줄 중 하나라도 시간·방이 잘못되면 다른 정상 줄도 저장되지 않는다.") {
         Env.common("V05").use { env ->
-            fun weekly(vararg rules: RuleDraft) = FormDriver.weekly(env, UsageType.NON_REGULAR_CLASS, "실습", 20, "담당자", md("9/1"), md("9/17"), TUE_THU, "09:00", "10:30", listOf(env.room("A").id)).apply { this.rules = rules.toList() }
-            val a = weekly(RuleDraft(emptySet(), "09:00", "10:30", listOf(env.room("A").id))).submit()
-            val b = weekly(RuleDraft(TUE_THU, "09:00", "10:30", emptyList())).submit()
+            fun weekly(vararg rules: BookingRule) = FormDriver.weekly(env, UsageType.NON_REGULAR_CLASS, "실습", 20, "담당자", md("9/1"), md("9/17"), TUE_THU, "09:00", "10:30", listOf(env.room("A").id)).apply { this.rules = rules.toList() }
+            val a = weekly(BookingRule(emptySet(), "09:00", "10:30", listOf(env.room("A").id))).submit()
+            val b = weekly(BookingRule(TUE_THU, "09:00", "10:30", emptyList())).submit()
             val c = FormDriver(env).apply { type = UsageType.NON_REGULAR_CLASS; name = "실습"; headcount = "20"; user = "담당자"; mode = 1 }.submit()
-            val mixed = weekly(RuleDraft(TUE_THU, "09:00", "10:30", listOf(env.room("A").id)), RuleDraft(setOf(MONDAY), "13:00", "", listOf(env.room("B").id)))
+            val mixed = weekly(BookingRule(TUE_THU, "09:00", "10:30", listOf(env.room("A").id)), BookingRule(setOf(MONDAY), "13:00", "", listOf(env.room("B").id)))
             val validCount = mixed.review().occupancies.size
             val d = mixed.submit()
             step("요일 없음 → ${a.kind()} / 방 없음 → ${b.kind()} / 날짜 없음 → ${c.kind()} / 정상 줄 + 시간 빠진 줄 → ${d.kind()}")
@@ -321,4 +323,4 @@ fun validationScenarios(r: MutableList<Sc>) {
 }
 
 @Suppress("unused")
-private val keepV = listOf<Any>(DateDraft::class, AppState::class)
+private val keepV = listOf<Any>(BookingDate::class, AppState::class)

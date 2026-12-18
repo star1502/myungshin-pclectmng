@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.scenario
 
+import com.example.pclectmng.occupy.api.BookingDate
+
 import com.example.pclectmng.occupy.ui.common.input
 
 import com.example.pclectmng.occupy.format.hm
@@ -7,7 +9,6 @@ import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.DTO.ProgramDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.model.UsageType
-import com.example.pclectmng.occupy.domain.DateDraft
 import com.example.pclectmng.occupy.format.today
 import kotlinx.datetime.DayOfWeek.FRIDAY
 import kotlinx.datetime.DayOfWeek.MONDAY
@@ -254,7 +255,7 @@ fun editScenarios(r: MutableList<Sc>) {
             check("‘빼기’는 그 줄만 뺀다(BookingSheet.kt:325)", probe2.perDate.getValue(md("9/24")).map { it.start } == listOf("09:00"), probe2.perDate.getValue(md("9/24")).map { "${it.start}–${it.end}" }, CODE)
             val f = env.editForm(u)
             f.pick(md("9/22"))
-            f.defaults = DateDraft("09:00", "10:30", env.room("B").id)
+            f.defaults = BookingDate("09:00", "10:30", env.room("B").id)
             f.pick(md("9/23"))
             formSave("신청 수정: 달력에서 9/22 해제 → 9/23 선택, 09:00–10:30 B", f)
             obs(env.describe(u))
@@ -294,7 +295,7 @@ fun editScenarios(r: MutableList<Sc>) {
             f.mode = 1
             eq("날짜 지정으로 바꾸면 날짜 목록이 비어 있다(펼쳐지지 않음)", emptyList<LocalDate>(), f.perDate.keys.toList(), CODE)
             obs("전환 직후 입력 오류 ${f.problems()}")
-            f.defaults = DateDraft("09:00", "10:30", env.room("A").id)
+            f.defaults = BookingDate("09:00", "10:30", env.room("A").id)
             f.pick(md("9/1")); f.pick(md("9/3"))
             formSave("신청 수정: 날짜 지정 → 9/1·9/3 입력", f)
             obs(env.describe(u))
@@ -333,7 +334,7 @@ fun editScenarios(r: MutableList<Sc>) {
             formSave("신청 수정(반복) → 일정 추가 → 9/18~9/18 금 09:00–10:30 A", f)
             eq("총 7회", 7, env.count(u))
             val g = env.editForm(u)
-            g.mode = 1; g.defaults = DateDraft("13:00", "14:00", env.room("B").id); g.pick(md("9/25"))
+            g.mode = 1; g.defaults = BookingDate("13:00", "14:00", env.room("B").id); g.pick(md("9/25"))
             val datedCount = g.review().total
             g.mode = 0
             val weeklyCount = g.review().total

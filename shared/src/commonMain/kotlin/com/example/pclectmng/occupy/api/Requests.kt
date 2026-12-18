@@ -37,28 +37,54 @@ data class BookingRule(
 data class BookingDate(val start: String, val end: String, val room: ClassroomId?, val originalId: RoomOccupancyId? = null)
 
 /**
- * 사용 등록·신청 수정 양식에 적힌 값 전체. 글자는 입력란 그대로 보내고 해석과 검사는 받는 쪽이 한다.
- * [editingId] 가 있으면 그 신청을 수정한다. [weekly] 면 [from]·[to]·[rules], 아니면 [dates] 로 일정을 만든다.
+ * 사용 등록·신청 수정 양식에 적힌 값. 글자는 입력란 그대로다.
+ * [weekly] 면 [from]·[to]·[rules] (매주 반복), 아니면 [dates] (날짜 지정) 로 일정을 만든다.
+ *
+ * 화면이 보내는 [BookingRequest] 가 이 값을 갖고, 받는 쪽의 `domain.BookingForm` 은 그 요청을 그대로 품은 채
+ * 저장소에서 읽은 자료를 덧붙인다 — 같은 값을 두 번 적지 않는다.
+ */
+interface BookingInput {
+    val type: UsageType
+    val name: String
+    val headcount: String
+    val user: String
+    val weekly: Boolean
+    val from: String
+    val to: String
+    val rules: List<BookingRule>
+    val dates: Map<LocalDate, List<BookingDate>>
+
+    /** 필요한 프로그램 */
+    val requiredPrograms: Set<ProgramId>
+
+    /** 사용 인원. 숫자가 아니면 0 */
+    val people: Int get() = headcount.toIntOrNull() ?: 0
+}
+
+/**
+ * 화면이 보내는 양식 전체. 글자는 입력란 그대로 보내고 해석과 검사는 받는 쪽이 한다.
+ * [editingId] 가 있으면 그 신청을 수정한다. 학기·수정하는 신청·원래 일정은 번호로 가리키고,
+ * 일정을 만드는 데 쓰이지 않는 기본 정보(작성자·부서·연락처·메모·예약 여부)도 함께 싣는다.
  */
 data class BookingRequest(
     val editingId: RoomUsageId? = null,
-    val type: UsageType,
+    override val type: UsageType,
     val pending: Boolean = false,
     val semesterId: SemesterId?,
-    val name: String,
-    val headcount: String,
-    val user: String,
+    override val name: String,
+    override val headcount: String,
+    override val user: String,
     val applicant: String = "",
     val department: String = "",
     val contact: String = "",
     val memo: String = "",
-    val weekly: Boolean,
-    val from: String = "",
-    val to: String = "",
-    val rules: List<BookingRule> = emptyList(),
-    val dates: Map<LocalDate, List<BookingDate>> = emptyMap(),
-    val requiredPrograms: Set<ProgramId> = emptySet(),
-)
+    override val weekly: Boolean,
+    override val from: String = "",
+    override val to: String = "",
+    override val rules: List<BookingRule> = emptyList(),
+    override val dates: Map<LocalDate, List<BookingDate>> = emptyMap(),
+    override val requiredPrograms: Set<ProgramId> = emptySet(),
+) : BookingInput
 
 /**
  * [BookingRequest] 를 확인한 결과. 아무것도 저장하지 않는다.

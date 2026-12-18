@@ -37,8 +37,6 @@ import com.example.pclectmng.occupy.api.UsageListQuery
 import com.example.pclectmng.occupy.db.ConstraintViolation
 import com.example.pclectmng.occupy.db.ScheduleChange
 import com.example.pclectmng.occupy.domain.BookingForm
-import com.example.pclectmng.occupy.domain.DateDraft
-import com.example.pclectmng.occupy.domain.RuleDraft
 import com.example.pclectmng.occupy.domain.check
 import com.example.pclectmng.occupy.domain.fitRooms
 import com.example.pclectmng.occupy.domain.nextSemester
@@ -205,22 +203,13 @@ class LocalOccupyApi(
     //  사용 등록 · 신청 수정 · 확정 · 취소
     // =====================================================================
 
-    /** 양식의 글자를 저장소의 자료와 맞춘다: 학기, 수정하는 신청, 각 줄이 잇는 원래 일정. */
+    /** 양식이 번호로 가리킨 학기와 수정하는 신청을 저장소에서 다시 읽어 붙인다. 원래 일정의 번호가 그 신청의 것인지도 확인한다. */
     private fun OccupyService.formOf(request: BookingRequest): BookingForm {
         val editing = request.editingId?.let { findUsage(it) ?: notFound(TargetKind.USAGE) }
-        val originals = editing?.roomOccupancies.orEmpty().associateBy { it.id }
-        fun original(id: RoomOccupancyId?): RoomOccupancyDTO? =
-            id?.let { originals[it] ?: invalid("신청이 변경되었습니다. 다시 열어 주세요.") }
-        return BookingForm(
-            type = request.type, semester = semesters().find { it.id == request.semesterId },
-            name = request.name, headcount = request.headcount, user = request.user,
-            weekly = request.weekly, from = request.from, to = request.to,
-            rules = request.rules.map { RuleDraft(it.days, it.start, it.end, it.rooms, original(it.originalId), it.from, it.to) },
-            perDate = request.dates.mapValues { (_, lines) ->
-                lines.map { DateDraft(it.start, it.end, it.room, original(it.originalId)?.id ?: RoomOccupancyId(0)) }
-            },
-            required = request.requiredPrograms, editing = editing,
-        )
+        val known = editing?.roomOccupancies.orEmpty().map { it.id }.toSet()
+        val referenced = request.rules.mapNotNull { it.originalId } + request.dates.values.flatten().mapNotNull { it.originalId }
+        if (referenced.any { it !in known }) invalid("신청이 변경되었습니다. 다시 열어 주세요.")
+        return BookingForm(request, semesters().find { it.id == request.semesterId }, editing)
     }
 
     override fun reviewBooking(request: BookingRequest): BookingReview = call {
@@ -253,7 +242,7 @@ class LocalOccupyApi(
             occupancies = check.occupancies, labels = check.labels,
             problems = check.problems + listOfNotNull(preview.exceptionOrNull()?.let { "중복 확인 실패 · ${it.message}" }),
             notes = check.notes, usedRooms = check.usedRooms,
-            suitableRooms = fitRooms(rooms, form.people, form.required).filter { it.isSuitable }.map { it.room },
+            suitableRooms = fitRooms(rooms, form.people, form.requiredPrograms).filter { it.isSuitable }.map { it.room },
             movingClass = check.movingClass, people = form.people, start = start, end = end, total = check.total,
             conflicts = preview.getOrDefault(emptyList()), conflictCheckFailed = preview.isFailure,
         )
@@ -263,7 +252,7 @@ class LocalOccupyApi(
         val form = formOf(request)
         val programs = programs()
         // 양식을 여는 동안 다른 곳에서 지운 학기·프로그램을 가리키면, 빼고 저장하지 않고 거절한다.
-        if (request.semesterId != null && form.semester == null || form.required.any { id -> programs.none { it.id == id } }) {
+        if (request.semesterId != null && form.semester == null || form.requiredPrograms.any { id -> programs.none { it.id == id } }) {
             throw ApiException(ApiError.IN_USE, GONE_WHILE_BOOKING)
         }
         val check = form.check(classrooms(), programs)
@@ -281,7 +270,7 @@ class LocalOccupyApi(
             appliedOn = editing?.appliedOn ?: today(), headcount = form.people, usageName = form.name.trim(), userName = form.user.trim(),
             applicantName = request.applicant.trim().ifEmpty { null }, department = request.department.trim().ifEmpty { null },
             userContact = request.contact.trim().ifEmpty { null }, startDate = start, endDate = end,
-            roomOccupancies = check.occupancies, usingPrograms = programs.filter { it.id in form.required },
+            roomOccupancies = check.occupancies, usingPrograms = programs.filter { it.id in form.requiredPrograms },
         )
         val reason = overlapReason?.trim()?.ifEmpty { null }
         if (editing == null) createUsage(usage, reason) else replaceUsage(usage, reason)

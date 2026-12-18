@@ -1,8 +1,10 @@
 package com.example.pclectmng.occupy.scenario
 
+import com.example.pclectmng.occupy.api.BookingDate
+
+import com.example.pclectmng.occupy.api.BookingRule
+
 import com.example.pclectmng.occupy.model.UsageType
-import com.example.pclectmng.occupy.domain.DateDraft
-import com.example.pclectmng.occupy.domain.RuleDraft
 import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.model.Kind
 import com.example.pclectmng.occupy.model.kindOf
@@ -29,7 +31,7 @@ fun registerScenarios(r: MutableList<Sc>) {
             obs("사용 등록 기본 유형 ${f.type.label}, 매주 반복=${f.mode == 0}")
             f.name = "자료구조"; f.headcount = "30"; f.user = "김교수"
             f.applyRegular()
-            f.rules = listOf(RuleDraft(TUE_THU, "09:00", "10:30", listOf(env.room("A").id)))
+            f.rules = listOf(BookingRule(TUE_THU, "09:00", "10:30", listOf(env.room("A").id)))
             val u = formSave("정규수업 → 매주 반복 → 정규학기 적용(${f.from}~${f.to}) → 화·목 09:00–10:30, A → 32회 등록 확인", f).id()
             val usage = env.usage(u)
             obs(env.describe(u))
@@ -48,7 +50,7 @@ fun registerScenarios(r: MutableList<Sc>) {
             val f = FormDriver(env)
             f.name = "계절 실습"; f.headcount = "30"; f.user = "김교수"
             f.applySeasonal()
-            f.rules = listOf(RuleDraft(setOf(MONDAY, WEDNESDAY, FRIDAY), "09:00", "10:30", listOf(env.room("A").id)))
+            f.rules = listOf(BookingRule(setOf(MONDAY, WEDNESDAY, FRIDAY), "09:00", "10:30", listOf(env.room("A").id)))
             obs("확인 사항 ${f.review().notes}")
             val u = formSave("정규수업 → 계절학기 적용(${f.from}~${f.to}) → 월·수·금", f).id()
             val ds = env.eff(u).map { it.date }
@@ -75,7 +77,7 @@ fun registerScenarios(r: MutableList<Sc>) {
             f.name = "화학정보학 (001분반)"; f.headcount = "30"; f.user = "김혜윤"
             f.applyRegular()
             val b112 = env.room("창학 B112").id
-            f.rules = listOf(RuleDraft(setOf(MONDAY), "09:00", "10:50", listOf(b112)))
+            f.rules = listOf(BookingRule(setOf(MONDAY), "09:00", "10:50", listOf(b112)))
             val i = f.addRule()
             f.setRule(i) { it.copy(days = setOf(FRIDAY), start = "13:00", end = "14:50") }
             val u = formSave("정규수업 매주 반복: 월 09:00–10:50 + 일정 추가 → 금 13:00–14:50, 창학 B112", f).id()
@@ -197,9 +199,9 @@ fun registerScenarios(r: MutableList<Sc>) {
         Env.common("R14").use { env ->
             val f = FormDriver(env)
             f.type = UsageType.NON_REGULAR_CLASS; f.name = "템플릿 시험"; f.headcount = "20"; f.user = "담당자"; f.mode = 1
-            f.defaults = DateDraft("10:00", "12:00", env.room("A").id)
+            f.defaults = BookingDate("10:00", "12:00", env.room("A").id)
             f.pick(md("9/21")); f.pick(md("9/22"))
-            f.defaults = DateDraft("14:00", "16:00", env.room("B").id)
+            f.defaults = BookingDate("14:00", "16:00", env.room("B").id)
             f.pick(md("9/23")); f.addLine(md("9/21"))
             step("날짜 지정 → 템플릿 10:00–12:00 A → 9/21·9/22 선택 → 템플릿 14:00–16:00 B → 9/23 선택, 9/21 일정 추가")
             val lines = f.perDate.toSortedMap().entries.joinToString(" / ") { (d, l) -> "${d.s()} " + l.joinToString { "${it.start}–${it.end} ${env.roomName(it.room)}" } }
@@ -349,10 +351,10 @@ fun registerScenarios(r: MutableList<Sc>) {
             val a = base()
             val oa = a.submit()
             step("(날짜 미선택) 날짜 지정, 확정 전 예약 체크, 날짜 없음 → ${oa.kind()}")
-            val b = base().apply { pick(md("9/22")); setLine(md("9/22"), 0) { DateDraft("", "", env.room("A").id) } }
+            val b = base().apply { pick(md("9/22")); setLine(md("9/22"), 0) { BookingDate("", "", env.room("A").id) } }
             val ob = b.submit()
             step("(시간 미기재) 9/22 선택, 시간 비움 → ${ob.kind()}")
-            val c = base().apply { defaults = DateDraft("10:00", "12:00", null); pick(md("9/22")) }
+            val c = base().apply { defaults = BookingDate("10:00", "12:00", null); pick(md("9/22")) }
             val oc = c.submit()
             step("(강의실 미선택) 9/22 10:00–12:00, 강의실 없음 → ${oc.kind()}")
             yes("날짜 없음 차단", oa is FormOutcome.Blocked && "사용 날짜를 선택하세요." in (oa as FormOutcome.Blocked).problems, oa.kind())
@@ -395,7 +397,7 @@ fun registerScenarios(r: MutableList<Sc>) {
             eq("교대 4회 (A 9/1·15, B 9/8·22)", "A: 9/1(화), 9/15(화) | B: 9/8(화), 9/22(화)", listOf("A", "B").joinToString(" | ") { "$it: ${env.datesAt(a, it).s()}" })
             val b = addDated(env, "격주 운영", listOf(listOf("9/1", "11:00", "12:30", "A"), listOf("9/15", "11:00", "12:30", "A"))).id()
             eq("격주 2회", 2, env.count(b))
-            check("매주 반복 입력(RuleDraft)·세부내역(RoomOccupancyDTO)에 반복 간격 필드가 없다", true, "RuleDraft(days, start, end, rooms, original, from, to) — BookingForm.kt:30-38", CODE)
+            check("매주 반복 입력(BookingRule)·세부내역(RoomOccupancyDTO)에 반복 간격 필드가 없다", true, "BookingRule(days, start, end, rooms, originalId, from, to) — api/Requests.kt", CODE)
         }
     }
 }

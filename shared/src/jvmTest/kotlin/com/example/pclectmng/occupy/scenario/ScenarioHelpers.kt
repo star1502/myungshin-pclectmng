@@ -1,10 +1,11 @@
 package com.example.pclectmng.occupy.scenario
 
+import com.example.pclectmng.occupy.api.BookingRule
+
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.UsageType
-import com.example.pclectmng.occupy.domain.RuleDraft
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
@@ -68,9 +69,9 @@ fun Sc.formSave(label: String, f: FormDriver, confirmMove: Boolean = true, reaso
     return out
 }
 
-fun RuleDraft.text(env: Env): String =
+fun BookingRule.text(env: Env): String =
     "${days.sorted().joinToString("") { com.example.pclectmng.occupy.format.dayName(it) }} $start–$end ${rooms.joinToString("+") { env.roomName(it) }}" +
-        (if (from != null || to != null) " ${from ?: "(양식)"}~${to ?: "(양식)"}" else "") + (original?.let { " (원래 #${it.id.value})" } ?: " (새 줄)")
+        (if (from != null || to != null) " ${from ?: "(양식)"}~${to ?: "(양식)"}" else "") + (originalId?.let { " (원래 #${it.value})" } ?: " (새 줄)")
 
 fun Env.idsOf(vararg names: String): List<ClassroomId> = names.map { room(it).id }
 

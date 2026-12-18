@@ -1,5 +1,15 @@
 package com.example.pclectmng.occupy.domain
 
+import com.example.pclectmng.occupy.api.BookingDate
+
+import com.example.pclectmng.occupy.api.BookingRule
+
+import com.example.pclectmng.occupy.api.BookingRequest
+
+
+
+import com.example.pclectmng.occupy.api.BookingInput
+
 import com.example.pclectmng.occupy.format.short
 
 import com.example.pclectmng.occupy.format.hm
@@ -26,45 +36,15 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
 /**
- * 매주 반복 일정 한 줄의 입력값. 시간·날짜는 입력란 글자 그대로다.
- * 신청을 수정할 때는 [original] 이 원래 세부내역이고, [from]·[to] 가 이 일정만의 기간이다(null 이면 양식의 기간).
- */
-data class RuleDraft(
-    val days: Set<DayOfWeek> = emptySet(),
-    val start: String = "09:00",
-    val end: String = "10:15",
-    val rooms: List<ClassroomId> = emptyList(),
-    val original: RoomOccupancyDTO? = null,
-    val from: String? = null,
-    val to: String? = null,
-)
-
-/** 날짜 지정 일정 한 줄의 입력값. 신청을 수정할 때는 [id] 가 원래 세부내역이다. */
-data class DateDraft(val start: String, val end: String, val room: ClassroomId?, val id: RoomOccupancyId = RoomOccupancyId(0))
-
-/**
- * 사용 등록·신청 수정 양식에 적힌 값. 글자는 입력란 그대로다.
- * [weekly] 면 [from]·[to]·[rules] (매주 반복), 아니면 [perDate] (날짜 지정) 로 일정을 만든다.
+ * 화면이 보낸 양식([request])에 저장소에서 읽은 자료를 덧붙인 것. 양식의 값은 [request] 의 것을 그대로 쓴다.
+ * [semester] 는 요청이 번호로 가리킨 학기, [editing] 은 수정하는 원래 신청(새로 등록하면 null)이다.
+ * 일정 구성과 검사([check])는 여기서 한다.
  */
 data class BookingForm(
-    val type: UsageType,
+    val request: BookingRequest,
     val semester: SemesterDTO?,
-    val name: String,
-    val headcount: String,
-    val user: String,
-    val weekly: Boolean,
-    val from: String = "",
-    val to: String = "",
-    val rules: List<RuleDraft> = emptyList(),
-    val perDate: Map<LocalDate, List<DateDraft>> = emptyMap(),
-    /** 필요한 프로그램 */
-    val required: Set<ProgramId> = emptySet(),
-    /** 수정하는 원래 신청. 새로 등록하면 null */
     val editing: RoomUsageDTO? = null,
-) {
-    /** 사용 인원. 숫자가 아니면 0 */
-    val people: Int get() = headcount.toIntOrNull() ?: 0
-}
+) : BookingInput by request
 
 /**
  * [BookingForm] 을 확인한 결과.
@@ -91,7 +71,7 @@ data class BookingCheck(
 /** 양식을 확인한다. [rooms] 는 모든 강의실, [programs] 는 모든 프로그램이다. 중복 확인은 하지 않는다(DB 가 한다). */
 fun BookingForm.check(rooms: List<ClassroomDTO>, programs: List<ProgramDTO>): BookingCheck {
     val schedule = Schedule()
-    if (weekly) schedule.addWeekly(from, to, rules, editing != null) else schedule.addDated(perDate)
+    if (weekly) schedule.addWeekly(from, to, rules, editing?.roomOccupancies?.associateBy { it.id }) else schedule.addDated(dates)
     val occupancies = schedule.occupancies.toList()
     val usedRooms = occupancies.map { it.classroomId }.distinct().mapNotNull { id -> rooms.firstOrNull { it.id == id } }
     val originals = editing?.roomOccupancies.orEmpty()
@@ -119,7 +99,7 @@ private fun BookingForm.infoProblems(): List<String> = buildList {
 private fun BookingForm.notes(usedRooms: List<ClassroomDTO>, programs: List<ProgramDTO>, start: LocalDate?, end: LocalDate?): List<String> = buildList {
     usedRooms.filter { people > it.capacity }.forEach { add("사용 인원이 ${it.name} 정원 (${it.capacity})명을 초과합니다.") }
     usedRooms.forEach { r ->
-        required.filter { pid -> r.programs.none { it.id == pid } }.forEach { pid ->
+        requiredPrograms.filter { pid -> r.programs.none { it.id == pid } }.forEach { pid ->
             // 다른 곳에서 먼저 지운 프로그램은 이름이 없어 안내하지 않는다. 그런 양식은 저장할 때 거절된다.
             programs.firstOrNull { it.id == pid }?.let { add("${r.name}에는 ${withJosa(it.name, "이", "가")} 설치되지 않았습니다.") }
         }
@@ -142,7 +122,9 @@ private class Schedule {
     }
 
     /** 매주 반복. 새로 등록할 때는 양식의 기간([from]·[to])을, 수정할 때는 일정마다의 기간을 확인한다. */
-    fun addWeekly(from: String, to: String, rules: List<RuleDraft>, editing: Boolean) {
+    /** [originals] 는 수정하는 신청의 원래 세부내역(id → 세부내역). 새로 등록하면 null */
+    fun addWeekly(from: String, to: String, rules: List<BookingRule>, originals: Map<RoomOccupancyId, RoomOccupancyDTO>?) {
+        val editing = originals != null
         val first = parseDate(from)
         val last = parseDate(to)
         if (!editing) when {
@@ -167,7 +149,7 @@ private class Schedule {
                     if (missing.size == r.days.size || !editing && missing.isNotEmpty()) problems += "${period(f, t)}에 ${missing.joinToString("·") { dayName(it) }}요일 없음. 기간을 늘리거나 요일 변경 필요."
                     else r.rooms.forEachIndexed { n, room ->
                         // 원래 세부내역 id 는 원래 강의실에 이어 준다. 원래 강의실을 뺐으면 첫 강의실이 잇는다.
-                        val original = r.original
+                        val original = r.originalId?.let { originals?.get(it) }
                         val keep = original != null && (room == original.classroomId || (original.classroomId !in r.rooms && n == 0))
                         add(r.days, f, t, room, st, et, "일정 ${i + 1}", if (keep) original.id else RoomOccupancyId(0))
                     }
@@ -177,7 +159,7 @@ private class Schedule {
     }
 
     /** 날짜 지정. 날짜순, 같은 날은 적은 순서대로 넣는다. */
-    fun addDated(perDate: Map<LocalDate, List<DateDraft>>) {
+    fun addDated(perDate: Map<LocalDate, List<BookingDate>>) {
         if (perDate.isEmpty()) problems += "사용 날짜를 선택하세요."
         perDate.keys.sorted().forEach { d ->
             perDate.getValue(d).forEach { dd ->
@@ -187,7 +169,7 @@ private class Schedule {
                     st == null || et == null -> problems += "${d.label()}의 시작·종료 시간을 입력하세요. 예시 09, 0930"
                     st >= et -> problems += "${d.label()}의 종료 시간은 시작 시간(${st.hm()}) 이후여야 합니다."
                     dd.room == null -> problems += "${d.label()}의 강의실을 선택하세요."
-                    else -> add(setOf(d.dayOfWeek), d, d, dd.room, st, et, d.label(), dd.id)
+                    else -> add(setOf(d.dayOfWeek), d, d, dd.room, st, et, d.label(), dd.originalId ?: RoomOccupancyId(0))
                 }
             }
         }
