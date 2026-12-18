@@ -18,7 +18,7 @@ import com.example.pclectmng.occupy.api.BookingDate
 
 import com.example.pclectmng.occupy.api.BookingRule
 
-import com.example.pclectmng.occupy.api.BookingRequest
+import com.example.pclectmng.occupy.ui.booking.BookingFormState
 
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
@@ -26,24 +26,20 @@ import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.model.ExceptionType
-import com.example.pclectmng.occupy.model.ProgramId
 import com.example.pclectmng.occupy.model.RoomUsageId
-import com.example.pclectmng.occupy.model.SemesterId
 import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.domain.check
 import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.format.parseDate
 import com.example.pclectmng.occupy.format.parseTime
-import com.example.pclectmng.occupy.format.today
 import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.ui.PeekTarget
-import com.example.pclectmng.occupy.DTO.semesterOf
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
 /*
  * 화면 조작을 화면과 같은 코드 경로로 옮긴 드라이버.
- * 컴포저블 안의 상태·조건식은 아래에 그대로 옮겨 적었고, 파일:줄을 함께 적는다.
+ * 사용 등록과 신청 수정의 양식 입력과 요청 생성에는 화면의 BookingFormState를 쓴다.
  * 저장은 화면과 같이 AppState.save/AppState.write를 거쳐 OccupyService에서 처리된다.
  */
 
@@ -52,11 +48,11 @@ import kotlinx.datetime.LocalDate
 // =====================================================================
 
 sealed interface FormOutcome {
-    /** 입력 오류로 등록 버튼이 꺼져 있다(BookingSheet.kt:182, 394). */
+    /** 입력 오류로 등록 버튼이 꺼져 있다. */
     data class Blocked(val problems: List<String>) : FormOutcome
-    /** 정규수업 강의실 변경 확인 창에서 ‘돌아가기’(BookingSheet.kt:398-405) */
+    /** 정규수업 강의실 변경 확인 창에서 ‘돌아가기’ */
     data object MoveDeclined : FormOutcome
-    /** 처리하지 않은 중복 경고 창이 떴고 사유가 비어 저장하지 않았다(BookingSheet.kt:418-428, 461). */
+    /** 처리하지 않은 중복 경고 창이 떴고 사유가 비어 저장하지 않았다. */
     data class WarnShown(val conflicts: List<ConflictDTO>) : FormOutcome
     /** 저장됨. AppState.save의 결과가 빈 목록 */
     data class Saved(val usageId: RoomUsageId, val reasonUsed: String?) : FormOutcome
@@ -77,82 +73,55 @@ fun FormOutcome.kind(): String = when (this) {
 
 class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
     private val state = env.state
-    // BookingSheet.kt:110-145
     val semesters = env.db.semesters()
     val programs = env.db.programs()
-    private val current = semesters.find { it.id == editing?.semesterId } ?: semesterOf(semesters, state.day) ?: semesters.firstOrNull()
-    var termId: SemesterId? = current?.id
-    var type: UsageType = editing?.usageType ?: UsageType.REGULAR_CLASS
-    var pending: Boolean = editing?.isPending ?: false
-    var name: String = editing?.usageName.orEmpty()
-    var headcount: String = editing?.headcount?.toString().orEmpty()
-    var user: String = editing?.userName.orEmpty()
-    var applicant: String = editing?.applicantName.orEmpty()
-    var dept: String = editing?.department.orEmpty()
-    var contact: String = editing?.userContact.orEmpty()
-    var memo: String = editing?.memo.orEmpty()
-    val originals = editing?.roomOccupancies.orEmpty()
-    val byDate = originals.isNotEmpty() && originals.all { it.startDate == it.endDate }
-    var mode: Int = if (byDate) 1 else 0
-    var from: String = (editing?.startDate ?: current?.regularStartDate ?: today()).input()
-    var to: String = (editing?.endDate ?: current?.regularEndDate ?: today()).input()
-    var rules: List<BookingRule> = originals.map {
-        BookingRule(it.days, it.startTime.hm(), it.endTime.hm(), listOf(it.classroomId), it.id, it.startDate.input(), it.endDate.input())
-    }.ifEmpty { listOf(BookingRule(rooms = listOfNotNull(state.roomId))) }
-    var defaults: BookingDate = BookingDate("10:00", "12:00", state.roomId)
-    var perDate: Map<LocalDate, List<BookingDate>> =
-        if (!byDate) emptyMap() else originals.groupBy({ it.startDate }, { BookingDate(it.startTime.hm(), it.endTime.hm(), it.classroomId, it.id) })
-    var required: Set<ProgramId> = editing?.usingPrograms.orEmpty().map { it.id }.toSet()
+    private val form = BookingFormState(semesters, state.day, state.roomId, editing)
+    var termId by form::termId
+    var type by form::type
+    var pending by form::pending
+    var name by form::name
+    var headcount by form::headcount
+    var user by form::user
+    var applicant by form::applicant
+    var dept by form::dept
+    var contact by form::contact
+    var memo by form::memo
+    var mode by form::mode
+    var from by form::from
+    var to by form::to
+    var rules by form::rules
+    var defaults by form::defaults
+    var perDate by form::perDate
+    var required by form::required
     var reason: String = ""
 
     /** MainWindow의 rooms = db.classrooms() (App.kt:126) */
     val rooms: List<ClassroomDTO> get() = env.db.classrooms()
-    val semester get() = semesters.find { it.id == termId }
+    val semester get() = form.semester
 
-    // ---- 입력 조작 ----
-    /** 사용 인원 입력란은 숫자만 남긴다(BookingSheet.kt:255). */
-    fun typeHeadcount(raw: String) { headcount = raw.filter(Char::isDigit) }
-
-    /** 정규학기·계절학기 적용 버튼은 정규수업·매주 반복일 때만 보인다(BookingSheet.kt:273-283). */
-    val periodButtonsShown get() = mode == 0 && type == UsageType.REGULAR_CLASS && semester != null
+    fun typeHeadcount(raw: String) = form.typeHeadcount(raw)
+    val periodButtonsShown get() = form.periodButtonsShown
 
     fun applyPeriod(a: LocalDate, b: LocalDate) {
         check(periodButtonsShown) { "기간 적용 버튼이 보이지 않는 상태" }
-        from = a.input(); to = b.input()
-        if (editing != null) rules = rules.map { it.copy(from = from, to = to) }
+        form.applyPeriod(a, b)
     }
 
     fun applyRegular() = semester!!.let { applyPeriod(it.regularStartDate, it.regularEndDate) }
     fun applySeasonal() = semester!!.let { applyPeriod(it.seasonalStartDate, it.seasonalEndDate) }
 
-    /** 일정 추가(BookingSheet.kt:297) */
-    fun addRule(): Int { rules = rules + BookingRule(rooms = rules.last().rooms); return rules.lastIndex }
+    /** 일정 추가 */
+    fun addRule(): Int = form.addRule()
+    fun removeRule(i: Int) = form.removeRule(i)
+    fun setRule(i: Int, f: (BookingRule) -> BookingRule) = form.updateRule(i, f(rules[i]))
 
-    /** 이 일정 빼기: 두 줄 이상일 때만(BookingSheet.kt:295) */
-    fun removeRule(i: Int) { check(rules.size > 1) { "한 줄뿐이면 빼기 버튼이 없음" }; rules = rules.filterIndexed { j, _ -> j != i } }
-
-    fun setRule(i: Int, f: (BookingRule) -> BookingRule) { rules = rules.toMutableList().also { it[i] = f(it[i]) } }
-
-    /** 강의실 칩 빼기·더하기(BookingSheet.kt:509, 514) */
     fun removeRoom(i: Int, room: ClassroomId) = setRule(i) { it.copy(rooms = it.rooms - room) }
     fun addRoom(i: Int, room: ClassroomId) = setRule(i) { check(room !in it.rooms); it.copy(rooms = it.rooms + room) }
 
-    /** 달력에서 날짜 누르기(BookingSheet.kt:299-301) */
-    fun pick(d: LocalDate) { perDate = if (d in perDate.keys) perDate - d else perDate + (d to listOf(defaults)) }
-
-    /** ‘날짜 일정 추가’(BookingSheet.kt:318) */
-    fun addLine(d: LocalDate) { perDate = perDate + (d to (perDate.getValue(d) + defaults)) }
-
-    /** 줄 ‘빼기’(BookingSheet.kt:325) */
-    fun removeLine(d: LocalDate, i: Int) {
-        val items = perDate.getValue(d)
-        perDate = if (items.size == 1) perDate - d else perDate + (d to items.filterIndexed { n, _ -> n != i })
-    }
-
-    fun setLine(d: LocalDate, i: Int, f: (BookingDate) -> BookingDate) {
-        val items = perDate.getValue(d)
-        perDate = perDate + (d to items.toMutableList().also { it[i] = f(it[i]) })
-    }
+    fun pick(d: LocalDate) = form.pick(d)
+    fun addLine(d: LocalDate) = form.addLine(d)
+    fun removeLine(d: LocalDate, i: Int) = form.removeLine(d, i)
+    fun setLine(d: LocalDate, i: Int, f: (BookingDate) -> BookingDate) = form.updateLine(d, i, f(perDate.getValue(d)[i]))
 
     /** 날짜를 고르고 그 줄의 값을 바로 적는다. */
     fun dated(d: LocalDate, start: String, end: String, room: ClassroomId?) {
@@ -161,14 +130,7 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
     }
 
     // ---- 계산: 화면과 같이 적힌 글자를 그대로 보내고, 확인과 저장은 OccupyApi에서 한다(BookingSheet.kt) ----
-    fun request() = BookingRequest(
-        editingId = editing?.id, type = type, pending = pending, semesterId = termId, name = name, headcount = headcount, user = user,
-        applicant = applicant, department = dept, contact = contact, memo = memo,
-        weekly = mode == 0, from = from, to = to,
-        rules = rules,
-        dates = perDate,
-        requiredPrograms = required,
-    )
+    fun request() = form.request()
 
     private var reviewKey: Any? = null
     private var reviewValue: BookingReview? = null
