@@ -10,9 +10,9 @@ import com.example.pclectmng.occupy.api.ScheduleEditReview
 import com.example.pclectmng.occupy.model.UsageType
 
 /**
- * 시간표 블록의 일정 수정([edit])이 [occ] 에 할 수 있는 변경인지 본다. [usage] 는 그 일정의 신청이다.
+ * 시간표 블록의 일정 수정([edit])이 [occ]에 할 수 있는 변경인지 본다. [usage]는 그 일정의 신청이다.
  *  - 하루만 수정은 규칙과 견주어 강의실이나 시간 중 한 가지만 바꿀 수 있다.
- *  - 지정한 날부터 수정의 적용 시작일은 일정 시작일부터 마지막 사용일까지다.
+ *  - 지정한 날부터 수정의 적용 시작일은 일정 시작일부터 마지막 사용일 사이여야 한다.
  *  - 정규수업의 강의실을 그 날짜에 쓰던 곳과 다른 곳으로 바꾸면 한 번 더 묻는다.
  */
 fun reviewScheduleEdit(usage: RoomUsageDTO, occ: RoomOccupancyDTO, edit: ScheduleEditRequest): ScheduleEditReview {

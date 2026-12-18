@@ -13,8 +13,8 @@ import kotlin.test.assertTrue
 
 /**
  * 앱은 실제 사용일과 겹침을 Kotlin 한 곳([com.example.pclectmng.occupy.model.effectiveDates])에서 계산하고,
- * 스키마의 뷰 v_effective_occupancy·v_overlap·v_conflict 는 같은 내용을 SQL 로 들여다보는 용도로만 남아 있다.
- * 둘이 어긋나면 SQL 로 본 것과 앱이 보여 주는 것이 달라지므로, 2026-2 예시 데이터 전체에서 결과가 같은지 대조한다.
+ * 스키마의 뷰 v_effective_occupancy·v_overlap·v_conflict는 같은 내용을 SQL로 들여다보는 용도로만 남아 있다.
+ * 둘이 어긋나면 SQL로 본 것과 앱이 보여 주는 것이 달라지므로, 2026-2 예시 데이터 전체에서 결과가 같은지 대조한다.
  */
 class EffectiveUseViewsTest {
     private lateinit var file: Path
@@ -29,7 +29,7 @@ class EffectiveUseViewsTest {
     }
 
     /**
-     * 경계가 되는 자료를 앱의 저장 경로를 거치지 않고 SQL 로 직접 넣는다. 앱의 저장은 같은 계산으로 중복을 걸러 내므로,
+     * 경계가 되는 자료를 앱의 저장 경로를 거치지 않고 SQL로 직접 넣는다. 앱의 저장은 같은 계산으로 중복을 걸러 내므로,
      * 그 경로로만 만든 자료에서는 계산이 틀려도 두 결과가 같이 틀릴 수 있다.
      * 같은 강의실·같은 날(2027-03-08 월)에: 맞닿는 두 사용, 그 둘째와 겹치는 사용, 겹치지만 취소된 신청,
      * 매주 반복 중 하루는 휴강하고 하루는 시간을 옮겨 맞닿게 한 사용.
@@ -70,7 +70,7 @@ class EffectiveUseViewsTest {
         Files.deleteIfExists(file)
     }
 
-    /** 뷰의 모든 행을 [columns] 값의 줄로 읽는다 */
+    /** 뷰의 모든 행을 [columns] 값의 줄로 읽는다. */
     private fun view(name: String, vararg columns: String): Set<List<String?>> =
         DriverManager.getConnection("jdbc:sqlite:${file.toAbsolutePath()}").use { c ->
             c.createStatement().use { st ->

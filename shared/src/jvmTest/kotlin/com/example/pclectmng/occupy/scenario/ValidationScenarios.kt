@@ -26,7 +26,7 @@ import kotlinx.datetime.LocalDate
 import java.nio.file.Files
 import java.sql.DriverManager
 
-/** 7. 입력 오류·경고·저장 실패 V01–V13 */
+/** 7. 입력 오류·경고·저장 실패 V01~V13 */
 fun validationScenarios(r: MutableList<Sc>) {
 
     r.scenario("V01", "학기 또는 강의실이 없음", "차단. 설정에서 학기·강의실을 먼저 추가한다. 프로그램이 없어도 사용 등록은 가능하다.") {

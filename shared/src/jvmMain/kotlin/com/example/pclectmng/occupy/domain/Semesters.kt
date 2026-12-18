@@ -7,8 +7,8 @@ import kotlinx.datetime.number
 import kotlinx.datetime.plus
 
 /**
- * ‘학기 추가’ 의 기본값: 최근 학기 방학 다음 날부터 반년. 학기 정보가 없을 때는 [today] 가 속한 학년의 3월/9월 기준.
- * 정규학기 16주, 계절학기 3주, 나머지는 방학이다. 이름은 "2026-2" 꼴이고, 같은 이름이 있으면 "2026-2 (2)" 처럼 번호를 붙인다.
+ * ‘학기 추가’의 기본값: 최근 학기 방학 다음 날부터 반년. 학기 정보가 없을 때는 [today]가 속한 학년의 3월/9월 기준.
+ * 정규학기 16주, 계절학기 3주, 나머지는 방학이다. 이름은 "2026-2" 꼴이고, 같은 이름이 있으면 "2026-2 (2)"처럼 번호를 붙인다.
  */
 fun nextSemester(semesters: List<SemesterDTO>, today: LocalDate): SemesterDTO {
     val start = semesters.maxOfOrNull { it.vacationEndDate }?.plus(1, DateTimeUnit.DAY)

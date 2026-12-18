@@ -40,7 +40,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import com.example.pclectmng.occupy.ui.common.MSSpace
 
-/** 시작 — 파일 열기. 기록은 .sqlite 파일 하나에 저장된다. */
+/** 시작: 파일 열기. 기록은 .sqlite 파일 하나에 저장된다. */
 @Composable
 fun StartScreen(onOpen: (Path) -> Unit, error: String?) {
     val c = LocalPalette.current

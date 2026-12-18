@@ -17,16 +17,16 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
 /**
- * 장소점유 세부내역 (room_occupancy) — 하나의 주 단위 반복 규칙.
+ * 장소점유 세부내역(room_occupancy): 하나의 주 단위 반복 규칙.
  *
  * [startDate]~[endDate] 사이의 [days] 요일마다 [classroomId] 강의실을 [startTime]~[endTime] 동안 점유한다.
- * 시간·강의실이 같은 요일은 한 규칙에 모은다 (예: 매주 화·목 12:00–13:15).
- * 단발성 사용은 startDate == endDate 로 표현한다. 기간은 소속 [RoomUsageDTO] 기간 안에 있어야 한다(트리거).
+ * 시간·강의실이 같은 요일은 한 규칙에 모은다(예: 매주 화·목 12:00~13:15).
+ * 단발성 사용은 startDate == endDate로 표현한다. 기간은 소속 [RoomUsageDTO] 기간 안에 있어야 한다(트리거).
  */
 data class RoomOccupancyDTO(
     val id: RoomOccupancyId = RoomOccupancyId(0),
     val usageId: RoomUsageId,
-    /** 반복요일 (하나 이상) */
+    /** 반복요일(하나 이상) */
     val days: Set<DayOfWeek>,
     val startDate: LocalDate,
     val endDate: LocalDate,
@@ -44,19 +44,19 @@ data class RoomOccupancyDTO(
     /** 규칙상 첫 번째 사용 날짜. */
     val firstOccurrence: LocalDate get() = firstOnOrAfter(startDate, days)
 
-    /** 규칙상 모든 사용 날짜 (예외 미적용). */
+    /** 규칙상 모든 사용 날짜(예외 미적용). */
     fun occurrenceDates(): Sequence<LocalDate> = ruleDates(days, startDate, endDate)
 
-    /** [date] 가 이 규칙의 사용 날짜인지. */
+    /** [date]가 이 규칙의 사용 날짜인지. */
     fun occursOn(date: LocalDate): Boolean = date.dayOfWeek in days && date >= startDate && date <= endDate
 }
 
 /**
- * 장소점유 세부내역의 예외적 변경 (room_occupancy_delta).
+ * 장소점유 세부내역의 예외적 변경(room_occupancy_delta).
  *
- * [startDate]~[endDate] 에 해당하는 [occupancyId] 의 사용분을
+ * [startDate]~[endDate]에 해당하는 [occupancyId]의 사용분을
  *  - [ExceptionType.CANCEL]: 취소
- *  - [ExceptionType.MODIFY]: 지정한 값(new*)으로 변경. null 인 값은 원래 값을 유지한다.
+ *  - [ExceptionType.MODIFY]: 지정한 값(new*)으로 변경. null인 값은 원래 값을 유지한다.
  * 같은 세부내역의 예외 기간끼리는 겹칠 수 없다(트리거).
  */
 data class RoomOccupancyDeltaDTO(

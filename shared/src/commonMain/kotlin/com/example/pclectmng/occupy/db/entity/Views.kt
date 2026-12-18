@@ -7,7 +7,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
 /**
- * 실제 점유 발생분 1건 (뷰 v_effective_occupancy 의 1행, 읽기 전용).
+ * 실제 점유 발생분 1건(뷰 v_effective_occupancy의 1행, 읽기 전용).
  * 반복 규칙을 날짜별로 펼치고 예외(취소/변경)를 적용한 결과이며, 취소된 장소사용은 포함하지 않는다.
  * 주간/전체 사용현황표는 이 목록으로 그린다.
  */
@@ -32,8 +32,8 @@ data class EffectiveOccupancyView(
 }
 
 /**
- * 같은 강의실·같은 날짜에 시간이 겹치는 발생분 쌍 (뷰 v_conflict 의 1행, 읽기 전용).
- * [SuppressDuplicateOccupancyEntity] 로 무시 처리된 쌍은 나오지 않는다. 항상 occupancyId1 < occupancyId2.
+ * 같은 강의실·같은 날짜에 시간이 겹치는 발생분 쌍(뷰 v_conflict의 1행, 읽기 전용).
+ * [SuppressDuplicateOccupancyEntity]로 무시 처리된 쌍은 나오지 않는다. 항상 occupancyId1 < occupancyId2.
  */
 data class ConflictView(
     val classroomId: ClassroomId,

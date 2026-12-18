@@ -7,18 +7,18 @@ import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.number
 import kotlinx.datetime.toKotlinLocalDate
 
-// 화면과 입력 확인(등록 양식 등)이 함께 쓰는 날짜·시간 표기와 입력 해석 — 디자인 시스템 "숫자·날짜" 규칙.
-// Compose 에 기대지 않는다. 화면 전용 표기는 ui/common/Format.kt 에 있다.
+// 화면과 입력 확인(등록 양식 등)이 함께 쓰는 날짜·시간 표기와 입력 해석(디자인 시스템 "숫자·날짜" 규칙).
+// Compose에 의존하지 않는다. 화면 전용 표기는 ui/common/Format.kt에 있다.
 
 fun today(): LocalDate = java.time.LocalDate.now().toKotlinLocalDate()
 
 fun dayName(d: DayOfWeek): String = "월화수목금토일"[d.isoDayNumber - 1].toString()
 
-/** 12월 16일 (수) — 올해가 아니면 2027년 3월 2일 (화) */
+/** 12월 16일 (수). 올해가 아니면 2027년 3월 2일 (화) */
 fun LocalDate.label(): String =
     (if (year == today().year) "" else "${year}년 ") + "${month.number}월 ${day}일 (${dayName(dayOfWeek)})"
 
-/** 12월 16일 — 올해가 아니면 연도 포함 */
+/** 12월 16일. 올해가 아니면 연도 포함 */
 fun LocalDate.short(): String = (if (year == today().year) "" else "${year}년 ") + "${month.number}월 ${day}일"
 
 /** 9월 1일 – 12월 19일 */
@@ -33,7 +33,7 @@ fun parseDate(text: String): LocalDate? {
     return runCatching { LocalDate(n[0], n[1], n[2]) }.getOrNull()
 }
 
-/** 10:30, 1030, 9:00 을 받는다. */
+/** 10:30, 1030, 9:00을 받는다. */
 fun parseTime(text: String): LocalTime? {
     val raw = text.trim()
     val (h, m) = when {

@@ -98,7 +98,7 @@ class TransactionAtomicityTest {
     private fun createUsage(vararg days: DayOfWeek, programs: Set<ProgramId> = emptySet()): RoomUsageId =
         assertIs<SaveResult.Saved<RoomUsageId>>(db.createUsage(usage(), days.map { rule(it) }, programs)).value
 
-    /** [action] 이 실패하고, DB 는 그대로이고, 연결은 다음 쓰기를 바로 커밋하는지. */
+    /** [action]이 실패하고, DB는 그대로이고, 연결은 다음 쓰기를 바로 커밋하는지. */
     private fun assertRolledBack(action: () -> Unit) {
         val before = snapshot()
         assertFails { action() }
@@ -109,7 +109,7 @@ class TransactionAtomicityTest {
 
     @Test
     fun createUsageRollsBackWhenLaterOccupancyViolatesTrigger() = assertRolledBack {
-        // 장소사용·프로그램·첫 세부내역을 넣은 뒤, 두 번째 세부내역이 사용 기간 밖이라 트리거에 걸린다
+        // 장소사용·프로그램·첫 세부내역을 넣은 뒤, 두 번째 세부내역이 사용 기간 밖이라 트리거에 걸린다.
         db.createUsage(usage(), listOf(rule(DayOfWeek.MONDAY), rule(DayOfWeek.TUESDAY, start = d("2026-02-02"))), setOf(python.id))
     }
 
@@ -126,16 +126,16 @@ class TransactionAtomicityTest {
     @Test
     fun updateUsageInfoRestoresProgramsWhenReplacingFails() {
         val id = createUsage(DayOfWeek.MONDAY, programs = setOf(python.id))
-        // 필요한 프로그램을 지운 다음 다시 넣다가 외래 키에 걸린다
+        // 필요한 프로그램을 지운 다음 다시 넣다가 외래 키에 걸린다.
         assertRolledBack { db.updateUsageInfo(db.findUsage(id)!!.copy(headcount = 5), setOf(ProgramId(999))) }
     }
 
     @Test
     fun editFromRollsBackNewRuleWhenMovingExceptionFails() {
         val mon = db.occupanciesOf(createUsage(DayOfWeek.MONDAY)).single()
-        // 3/23 하루만 시작 10:00 (끝은 원래 10:30)
+        // 3/23 하루만 시작 10:00(끝은 원래 10:30)
         assertIs<SaveResult.Saved<Unit>>(db.editOccupancy(mon.id, EditScope.Only(d("2026-03-23")), ScheduleChange(startTime = t("10:00"))))
-        // 3/16 부터 끝을 09:30 으로: 새 규칙을 넣은 뒤, 3/23 예외를 옮기는 UPDATE 가 트리거에 걸린다 (10:00 >= 09:30)
+        // 3/16부터 끝을 09:30으로: 새 규칙을 넣은 뒤, 3/23 예외를 옮기는 UPDATE가 트리거에 걸린다(10:00 >= 09:30).
         assertRolledBack { db.editOccupancy(mon.id, EditScope.From(d("2026-03-16")), ScheduleChange(endTime = t("09:30"))) }
     }
 
@@ -165,7 +165,7 @@ class TransactionAtomicityTest {
         OccupyService.open(file).use { service ->
             val state = AppState(LocalOccupyApi(service), file)
             val before = snapshot()
-            // 일괄 취소 중 하나가 실패하면 앞의 취소도 되돌아간다
+            // 일괄 취소 중 하나가 실패하면 앞의 취소도 되돌아간다.
             assertNull(state.write("취소됐어요") { cancelUsages(listOf(ok, RoomUsageId(999))) })
             assertNotNull(state.error)
             assertEquals(before, snapshot())

@@ -4,10 +4,10 @@ import com.example.pclectmng.occupy.model.*
 
 import kotlinx.datetime.LocalDate
 
-/** 학기 (semester). 정규학기·계절학기·방학 기간이 모두 있어야 한다. */
+/** 학기(semester). 정규학기·계절학기·방학 기간이 모두 있어야 한다. */
 data class SemesterEntity(
     val id: SemesterId = SemesterId(0),
-    /** 예: "2026-1" (UNIQUE) */
+    /** 예: "2026-1"(UNIQUE) */
     val name: String,
     val regularStartDate: LocalDate,
     val regularEndDate: LocalDate,

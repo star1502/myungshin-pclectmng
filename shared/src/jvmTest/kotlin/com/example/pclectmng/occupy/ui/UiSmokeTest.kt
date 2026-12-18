@@ -53,7 +53,7 @@ import kotlin.test.assertEquals
 
 /**
  * 모든 화면을 창 없이 그려 보는 연기 시험. 그리다가 예외가 나면 실패한다.
- * UI_SNAPSHOT_DIR 환경 변수를 주면 화면마다 PNG 를 그 폴더에 남긴다.
+ * UI_SNAPSHOT_DIR 환경 변수를 주면 화면마다 PNG를 그 폴더에 남긴다.
  */
 class UiSmokeTest {
     private lateinit var file: Path
@@ -67,7 +67,7 @@ class UiSmokeTest {
         Files.delete(file)
         SqliteConnector.open(file).use { seed(it) }
         service = OccupyService.open(file)
-        state = AppState(LocalOccupyApi(service), file, onClose = service::close) // AppState.open 은 최근 파일 목록(사용자 설정)에 남기므로 쓰지 않는다
+        state = AppState(LocalOccupyApi(service), file, onClose = service::close) // AppState.open을 쓰면 최근 파일 목록(사용자 설정)에 기록이 남으므로 쓰지 않는다.
     }
 
     @AfterTest
@@ -146,7 +146,7 @@ class UiSmokeTest {
         try {
             writeUsageWorkbook(target, selected, state.api.classrooms(), state.api.semesters(), d("2026-12-01"), asOf = d("2026-12-18"))
             XSSFWorkbook(target.toFile()).use { book ->
-                // 신청서 목록: 2행 제목, 3~4행 머리글, 5행부터 신청 (A열 번호)
+                // 신청서 목록: 2행 제목, 3~4행 머리글, 5행부터 신청(A열 번호)
                 val form = book.getSheetAt(0)
                 assertEquals("2026학년도 2학기 신청서 목록", form.sheetName)
                 assertEquals("< 2026학년도 2학기 실습실 사용신청서 목록 > 2026년 12월", form.getRow(1).getCell(1).stringCellValue)
@@ -184,15 +184,15 @@ class UiSmokeTest {
         val wed = dataStructure.roomOccupancies.first { DayOfWeek.WEDNESDAY in it.days }
         state.peekWhat = PeekTarget(dataStructure.id, wed.id, d("2026-12-16"))
         render("01-week-peek")
-        // 월 보기 — 정규수업은 빼고 대여만
+        // 월 보기: 정규수업은 빼고 대여만
         state.monthView = true
         render("18-month")
         state.monthView = false
-        // 달력 버튼 팝업 (Ctrl+G)
+        // 달력 버튼 팝업(Ctrl+G)
         state.datePicker = true
         render("19-date-picker")
         state.datePicker = false
-        // 창이 낮으면 사이드바의 미니 달력을 숨긴다
+        // 창이 낮으면 사이드바의 미니 달력을 숨긴다.
         render("20-week-short", 1600, 640)
         render("02-week-narrow", 1024, 720)
         state.peekWhat = null
@@ -217,7 +217,7 @@ class UiSmokeTest {
             state.go(v)
             render("%02d-%s".format(i + 8, v.name.lowercase()))
         }
-        // 확정 전 예약을 목록에서 열면 ‘확정’·‘정보 수정’ 버튼이 보인다
+        // 확정 전 예약을 목록에서 열면 ‘확정’·‘정보 수정’ 버튼이 보인다.
         val pending = state.api.semesters().first().let { sem -> state.api.usagesOf(sem.id).first { it.isPending } }
         state.go(View.List)
         state.peekWhat = PeekTarget(pending.id)
@@ -226,7 +226,7 @@ class UiSmokeTest {
         render("17-usage-info")
     }
 
-    /** 팝업은 창 없는 장면에 그려지지 않아서 달력 팝업 내용만 따로 그려 본다 */
+    /** 팝업은 창 없는 장면에 그려지지 않아서 달력 팝업 내용만 따로 그려 본다. */
     @Test
     fun datePickerPopupRenders() {
         val semesters = state.api.semesters()
@@ -328,7 +328,7 @@ class UiSmokeTest {
         )
         add(usage("ITQ 자격시험 대비반", "한지수", "한국생산성본부", 30, UsageType.EXTERNAL_RENTAL, from = "2026-12-14", to = "2026-12-14"), once("프라임관 205", "2026-12-14", "15:30", "17:00"), reason = "시험 일정 확인 중")
 
-        // 날짜별 변경 1건, 무시한 중복 1건은 남기고, 중복 2건은 처리할 것으로 둔다
+        // 날짜별 변경 1건, 무시한 중복 1건은 남기고, 중복 2건은 처리할 것으로 둔다.
         db.editOccupancy(db.occupanciesOf(python).first { DayOfWeek.TUESDAY in it.days }.id, EditScope.Only(d("2026-12-15")), ScheduleChange(classroomId = r.getValue("명신관 302 PC실").id))
         db.overlapIgnores().filter { ig -> db.occupanciesOf(webExam).none { it.id == ig.occupancyId1 || it.id == ig.occupancyId2 } }
             .forEach { db.unignoreOverlap(it.occupancyId1, it.occupancyId2) }

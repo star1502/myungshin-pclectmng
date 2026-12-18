@@ -21,7 +21,7 @@ import kotlinx.datetime.LocalTime
 
 /**
  * 매주 반복 일정 한 줄. 시간·날짜는 입력란 글자 그대로 보낸다.
- * 신청을 수정할 때 [originalId] 는 이 줄이 잇는 원래 일정이고, [from]·[to] 는 이 줄만의 기간이다(null 이면 양식의 기간).
+ * 신청을 수정할 때 [originalId]는 이 줄이 잇는 원래 일정이고, [from]·[to]는 이 줄만의 기간이다(null이면 양식의 기간).
  */
 data class BookingRule(
     val days: Set<DayOfWeek> = emptySet(),
@@ -33,15 +33,15 @@ data class BookingRule(
     val to: String? = null,
 )
 
-/** 날짜 지정 일정 한 줄. 신청을 수정할 때 [originalId] 는 원래 일정이다. */
+/** 날짜 지정 일정 한 줄. 신청을 수정할 때 [originalId]는 원래 일정이다. */
 data class BookingDate(val start: String, val end: String, val room: ClassroomId?, val originalId: RoomOccupancyId? = null)
 
 /**
  * 사용 등록·신청 수정 양식에 적힌 값. 글자는 입력란 그대로다.
- * [weekly] 면 [from]·[to]·[rules] (매주 반복), 아니면 [dates] (날짜 지정) 로 일정을 만든다.
+ * [weekly]면 [from]·[to]·[rules] (매주 반복), 아니면 [dates] (날짜 지정)로 일정을 만든다.
  *
- * 화면이 보내는 [BookingRequest] 가 이 값을 갖고, 받는 쪽의 `domain.BookingForm` 은 그 요청을 그대로 품은 채
- * 저장소에서 읽은 자료를 덧붙인다 — 같은 값을 두 번 적지 않는다.
+ * 화면에서 보내는 [BookingRequest]에 이 값이 들어 있고, 받는 쪽의 `domain.BookingForm`에는 그 요청이 그대로 담긴 채
+ * 저장소에서 읽은 자료가 덧붙는다. 같은 값을 두 번 적지 않는다.
  */
 interface BookingInput {
     val type: UsageType
@@ -62,8 +62,8 @@ interface BookingInput {
 }
 
 /**
- * 화면이 보내는 양식 전체. 글자는 입력란 그대로 보내고 해석과 검사는 받는 쪽이 한다.
- * [editingId] 가 있으면 그 신청을 수정한다. 학기·수정하는 신청·원래 일정은 번호로 가리키고,
+ * 화면에서 보내는 양식 전체. 글자는 입력란 그대로 보내고 해석과 검사는 받는 쪽에서 한다.
+ * [editingId]가 있으면 그 신청을 수정한다. 학기·수정하는 신청·원래 일정은 번호로 가리키고,
  * 일정을 만드는 데 쓰이지 않는 기본 정보(작성자·부서·연락처·메모·예약 여부)도 함께 싣는다.
  */
 data class BookingRequest(
@@ -87,9 +87,9 @@ data class BookingRequest(
 ) : BookingInput
 
 /**
- * [BookingRequest] 를 확인한 결과. 아무것도 저장하지 않는다.
- * [labels] 는 [occupancies] 와 같은 순서의 이름표, [problems] 는 저장을 막는 입력 오류, [notes] 는 저장은 되는 확인 사항,
- * [conflicts] 는 저장하면 새로 생길 중복이다. [suitableRooms] 는 인원과 필요한 프로그램을 채우는 강의실이다.
+ * [BookingRequest]를 확인한 결과. 아무것도 저장하지 않는다.
+ * [labels]는 [occupancies]와 같은 순서의 이름표, [problems]는 저장을 막는 입력 오류, [notes]는 저장은 되는 확인 사항,
+ * [conflicts]는 저장하면 새로 생길 중복이다. [suitableRooms]는 인원과 필요한 프로그램을 채우는 강의실이다.
  */
 data class BookingReview(
     val occupancies: List<RoomOccupancyDTO>,
@@ -104,7 +104,7 @@ data class BookingReview(
     val end: LocalDate?,
     val total: Int,
     val conflicts: List<ConflictDTO>,
-    /** 중복을 확인하지 못했다 ([problems] 에 까닭이 들어 있다) */
+    /** 중복을 확인하지 못했다([problems]에 까닭이 들어 있다). */
     val conflictCheckFailed: Boolean,
 )
 
@@ -115,8 +115,8 @@ data class BookingReview(
 enum class EditRange { ONLY, FROM, ALL }
 
 /**
- * 시간표 블록의 일정 수정. [date] 는 고른 블록의 날짜, [range] 가 [EditRange.FROM] 이면 [effectiveFrom] 부터 바꾼다.
- * 시간과 적용 시작일은 해석하지 못한 입력이면 null 로 보낸다.
+ * 시간표 블록의 일정 수정. [date]는 고른 블록의 날짜, [range]가 [EditRange.FROM]이면 [effectiveFrom]부터 바꾼다.
+ * 시간과 적용 시작일은 해석하지 못한 입력이면 null로 보낸다.
  */
 data class ScheduleEditRequest(
     val occupancyId: RoomOccupancyId,
@@ -133,13 +133,13 @@ data class ScheduleEditRequest(
 )
 
 /**
- * [ScheduleEditRequest] 를 확인한 결과.
- * [issue] 가 있으면 저장할 수 없다. [changed] 가 false 면 바뀌는 것이 없어 저장할 것이 없다.
- * [needsMoveConfirm] 은 정규수업의 강의실을 옮기므로 한 번 더 물어야 한다는 뜻이고, [affectedCount] 는 지정한 날부터 바뀌는 횟수다.
+ * [ScheduleEditRequest]를 확인한 결과.
+ * [issue]가 있으면 저장할 수 없다. [changed]가 false면 바뀌는 것이 없어 저장할 것이 없다.
+ * [needsMoveConfirm]은 정규수업의 강의실을 옮기므로 한 번 더 물어야 한다는 뜻이고, [affectedCount]는 지정한 날부터 바뀌는 횟수다.
  */
 data class ScheduleEditReview(val issue: String?, val changed: Boolean, val needsMoveConfirm: Boolean, val affectedCount: Int?)
 
-/** 일정 삭제를 확인한 결과. [removesUsage] 면 마지막 일정이라 신청과 연결된 기록까지 영구 삭제된다. */
+/** 일정 삭제를 확인한 결과. [removesUsage]면 마지막 일정이라 신청과 연결된 기록까지 영구 삭제된다. */
 data class DeleteOccupancyReview(val removesUsage: Boolean)
 
 // =====================================================================
@@ -148,7 +148,7 @@ data class DeleteOccupancyReview(val removesUsage: Boolean)
 
 /**
  * 사용 목록([classes] = false)·수업 목록([classes] = true).
- * [month] 가 있으면 그 달에 사용이 있는 모든 학기의 신청을, 없으면 [semesterId] 학기의 신청을 본다.
+ * [month]가 있으면 그 달에 사용이 있는 모든 학기의 신청을, 없으면 [semesterId] 학기의 신청을 본다.
  */
 data class UsageListQuery(
     val semesterId: SemesterId?,
@@ -161,7 +161,7 @@ data class UsageListQuery(
     val withCanceled: Boolean = false,
 )
 
-/** 빈 강의실 찾기: [dates] 모든 날의 [start]~[end] 에 비어 있고 조건을 채우는지 강의실마다 알려 준다. */
+/** 빈 강의실 찾기: [dates] 모든 날의 [start]~[end]에 비어 있고 조건을 채우는지 강의실마다 알려 준다. */
 data class RoomSearchQuery(
     val dates: List<LocalDate>,
     val start: LocalTime,

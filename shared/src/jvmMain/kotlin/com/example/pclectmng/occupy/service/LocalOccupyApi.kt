@@ -58,12 +58,12 @@ import com.example.pclectmng.occupy.domain.reviewScheduleEdit as decideScheduleE
 import com.example.pclectmng.occupy.domain.usageList as buildUsageList
 
 /**
- * [OccupyApi] 를 이 프로세스 안의 저장소([OccupyService])로 구현한다. 웹 서버로 나누면 이 클래스가 서버 쪽 처리기가 된다.
+ * [OccupyApi]를 이 프로세스 안의 저장소([OccupyService])로 구현한다. 웹 서버로 나누면 이 클래스가 서버 쪽 처리기가 된다.
  *
- *  - 호출 하나를 트랜잭션 하나로 실행한다. 실패하면 그 호출이 한 일은 전부 되돌린다.
- *  - 저장소·규칙 위반 예외는 모두 [ApiException] 으로 바꿔 내보낸다.
- *  - 화면이 보낸 값은 저장 직전에 저장소에서 다시 읽은 자료와 견주어 검사한다.
- *  - 오늘 날짜와 지금 시각은 [today]·[now] 로 이쪽에서 정한다.
+ *  - 호출 하나를 트랜잭션 하나로 실행한다. 실패하면 그 호출에서 한 일은 전부 되돌린다.
+ *  - 저장소·규칙 위반 예외는 모두 [ApiException]으로 바꿔 내보낸다.
+ *  - 화면에서 보낸 값은 저장 직전에 저장소에서 다시 읽은 자료와 견주어 검사한다.
+ *  - 오늘 날짜와 지금 시각은 [today]·[now]로 이쪽에서 정한다.
  */
 class LocalOccupyApi(
     private val service: OccupyService,
@@ -72,8 +72,8 @@ class LocalOccupyApi(
 ) : OccupyApi {
 
     /**
-     * 호출 하나를 트랜잭션 하나로 실행하고, 실패를 갈래와 문장을 갖춘 [ApiException] 으로 내보낸다.
-     * [say] 는 이 동작에서 그 갈래의 실패를 더 알맞게 알리는 문장이다 (없으면 갈래의 기본 문장).
+     * 호출 하나를 트랜잭션 하나로 실행하고, 실패를 갈래와 문장을 갖춘 [ApiException]으로 내보낸다.
+     * [say]는 이 동작에서 그 갈래의 실패를 더 알맞게 알리는 문장이다(없으면 갈래의 기본 문장).
      */
     private fun <T> call(vararg say: Pair<ApiError, String>, block: OccupyService.() -> T): T = try {
         service.transaction(block)
@@ -98,7 +98,7 @@ class LocalOccupyApi(
 
     override fun suggestNextSemester(): SemesterDTO = call { nextSemester(semesters(), today()) }
 
-    // 0일 경우 기존에 미존재하던 학기DTO
+    // 0일 경우 기존에 존재하지 않던 학기 DTO
     override fun saveSemester(semester: SemesterDTO): SemesterDTO = call(ApiError.DUPLICATE to "이미 존재하는 학기입니다.") {
         if (semester.id.value == 0L) insertSemester(semester) else semester.also { updateSemester(it) }
     }
@@ -153,7 +153,7 @@ class LocalOccupyApi(
     override fun deleteProgram(id: ProgramId) = call { deleteProgram(id) }
 
     // =====================================================================
-    //  강의실사용 조회
+    //  강의실 사용 조회
     // =====================================================================
 
     override fun findUsage(id: RoomUsageId): RoomUsageDTO? = call { findUsage(id) }
@@ -192,7 +192,7 @@ class LocalOccupyApi(
         decideMoveOptions(usage, rule, date, classrooms(), effectiveOccupanciesBetween(date, date))
     }
 
-    /** 일정 [id] 와 그 신청을 저장소에서 다시 읽는다 (날짜별 변경 포함). */
+    /** 일정 [id]와 그 신청을 저장소에서 다시 읽는다(날짜별 변경 포함). */
     private fun OccupyService.load(id: RoomOccupancyId): Pair<RoomUsageDTO, RoomOccupancyDTO> {
         val usage = allOccupancies().firstOrNull { it.id == id }?.let { findUsage(it.usageId) }
             ?: notFound(TargetKind.OCCUPANCY)
@@ -200,7 +200,7 @@ class LocalOccupyApi(
     }
 
     // =====================================================================
-    //  사용 등록 · 신청 수정 · 확정 · 취소
+    //  사용 등록·신청 수정·확정·취소
     // =====================================================================
 
     /** 양식이 번호로 가리킨 학기와 수정하는 신청을 저장소에서 다시 읽어 붙인다. 원래 일정의 번호가 그 신청의 것인지도 확인한다. */
@@ -283,7 +283,7 @@ class LocalOccupyApi(
     override fun deleteUsages(ids: List<RoomUsageId>) = call { ids.forEach { deleteUsage(it) } }
 
     // =====================================================================
-    //  일정 수정 · 삭제
+    //  일정 수정·삭제
     // =====================================================================
 
     override fun reviewScheduleEdit(edit: ScheduleEditRequest): ScheduleEditReview = call {
@@ -315,7 +315,7 @@ class LocalOccupyApi(
         when (decideMoveOptions(usage, rule, date, classrooms(), effectiveOccupanciesBetween(date, date)).blocked) {
             MoveBlock.BLOCK_USAGE -> invalid("대여불가는 다른 강의실로 옮길 수 없습니다.")
             MoveBlock.TIME_CHANGED -> invalid("이미 시간이 변경된 일정입니다. 시간 변경을 복원한 뒤 이동하세요.")
-            MoveBlock.NO_FREE_ROOM, null -> Unit // 빈 강의실이 아닌 곳을 고르면 아래 저장이 중복으로 돌려준다
+            MoveBlock.NO_FREE_ROOM, null -> Unit // 빈 강의실이 아닌 곳을 고르면 아래 저장에서 중복으로 처리된다.
         }
         editOccupancy(occupancyId, EditScope.Only(date), ScheduleChange(classroomId = classroomId, reason = reason.trim()))
     }
@@ -345,19 +345,19 @@ class LocalOccupyApi(
     }
 }
 
-/** 양식을 여는 동안 다른 곳에서 학기·강의실·프로그램을 지웠다 */
+/** 양식을 여는 동안 다른 곳에서 학기·강의실·프로그램을 지웠다. */
 private const val GONE_WHILE_BOOKING = "다른 인스턴스에서 이 학기/강의실/프로그램을 삭제하여 사용 등록할 수 없습니다."
 
 /** 없는 대상을 알리는 문장 */
 private fun missingSentence(kind: TargetKind) = "${withJosa(kind.label, "이", "가")} 없습니다. 다른 곳에서 먼저 지웠을 수 있습니다."
 
 /**
- * 저장소와 규칙이 던진 예외를 계약의 실패로 바꾼다: 갈래([ApiError]), 없는 대상의 종류, 사용자에게 보여 줄 문장.
- * 문장은 여기서 정한다 — 저장소는 무엇이 잘못됐는지만 알리고, 화면은 받은 문장을 그대로 보여 준다.
+ * 저장소와 규칙 검사에서 난 예외를 계약의 실패로 바꾼다: 갈래([ApiError]), 없는 대상의 종류, 사용자에게 보여 줄 문장.
+ * 문장은 여기서 정한다. 저장소에서는 무엇이 잘못됐는지만 전달되고, 화면에는 받은 문장이 그대로 표시된다.
  *
  * 거절로 나가는 것은 그렇게 알리려고 만든 전용 예외뿐이다: 대상 없음([MissingTargetException]), 규칙 위반([RuleViolation]),
- * 저장소 제약([ConstraintViolation]). 그 밖의 예외는 일반 `require`·컬렉션 함수가 던진 것까지 모두 예상하지 못한 실패
- * ([ApiError.FAILED])다 — 코드의 실수가 ‘요청이 거절됐다’로 보이지 않게 한다.
+ * 저장소 제약([ConstraintViolation]). 그 밖의 예외는 일반 `require`·컬렉션 함수에서 난 것까지 모두 예상하지 못한 실패
+ * ([ApiError.FAILED])다. 코드의 실수가 ‘요청이 거절됐다’로 보이지 않게 한다.
  */
 internal fun Exception.toApiException(): ApiException = when (this) {
     is ApiException -> this

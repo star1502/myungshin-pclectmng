@@ -38,7 +38,7 @@ import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalTime
 
 // ---------------------------------------------------------------------------
-//  사용 유형 타일 — 시간표 블록·월 보기 띠·유형 태그가 같은 규칙으로 그린다
+//  사용 유형 타일: 시간표 블록·월 보기 띠·유형 태그를 같은 규칙으로 그린다.
 // ---------------------------------------------------------------------------
 
 /**
@@ -48,7 +48,7 @@ import kotlinx.datetime.LocalTime
  *   누를 수 있는 타일은 마우스를 올리면 글자색 1dp 안쪽 테두리가 생긴다.
  * - 흑백 인쇄([MSPalette.boxedTiles]): 예전 그대로 1dp 테두리 상자 + 회색 단계 바탕. 세로 막대와 선택 표시는 그리지 않는다.
  *
- * 안쪽 여백은 [tilePaddingStart] 를 쓰면 막대와 글자 사이가 맞는다.
+ * 안쪽 여백은 [tilePaddingStart]를 쓰면 막대와 글자 사이가 맞는다.
  */
 @Composable
 fun Modifier.kindTile(
@@ -90,12 +90,12 @@ fun tileText(k: KindColors, selected: Boolean = false): Color {
     return if (selected && !c.boxedTiles) c.textOnAccent else k.fg
 }
 
-/** 막대 3dp 뒤에 글자를 두는 왼쪽 여백 (인쇄 상자는 양쪽이 같다) */
+/** 막대 3dp 뒤에 글자를 두는 왼쪽 여백(인쇄 상자는 양쪽이 같다) */
 @Composable
 fun tilePaddingStart(apple: Dp = 9.dp, boxed: Dp = 6.dp): Dp = if (LocalPalette.current.boxedTiles) boxed else apple
 
 /**
- * 사용 유형 태그 (cr-tag) — 타일과 같은 모양. [off] 면 흐리게 + 취소선(범례 필터에서 숨긴 유형).
+ * 사용 유형 태그(cr-tag): 타일과 같은 모양. [off]면 흐리게 + 취소선(범례 필터에서 숨긴 유형).
  * 범례([legend])는 예전처럼 모든 유형을 같은 굵기로 쓴다(흑백 인쇄물이 예전과 같게).
  */
 @Composable
@@ -118,10 +118,10 @@ fun MSTag(kind: Kind, text: String = kind.tag, off: Boolean = false, legend: Boo
 }
 
 // ---------------------------------------------------------------------------
-//  현재 시각 — 빨간 선과 알약(24시간제 HH:MM). 1분마다 갱신, 인쇄·내보내기에는 넣지 않는다
+//  현재 시각: 빨간 선과 알약(24시간제 HH:MM). 1분마다 갱신, 인쇄·내보내기에는 넣지 않는다.
 // ---------------------------------------------------------------------------
 
-/** 지금 시각(분 단위). 다음 정각 분까지 기다렸다가 1분마다 바뀐다. */
+/** 지금 시각(분 단위). 다음 정각 분에 맞춘 뒤 1분마다 바뀐다. */
 @Composable
 fun rememberNow(): LocalTime {
     var now by remember { mutableStateOf(nowTime()) }
@@ -134,7 +134,7 @@ fun rememberNow(): LocalTime {
     return now
 }
 
-/** 현재 시각 알약 (cr-now-pill): 빨간 바탕, 흰 굵은 글자 14:20 */
+/** 현재 시각 알약(cr-now-pill): 빨간 바탕, 흰 굵은 글자 14:20 */
 @Composable
 fun NowPill(time: LocalTime, modifier: Modifier = Modifier) {
     val c = LocalPalette.current

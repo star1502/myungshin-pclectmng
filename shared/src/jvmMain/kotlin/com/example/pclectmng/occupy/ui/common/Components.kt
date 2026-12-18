@@ -100,7 +100,7 @@ fun Txt(
     )
 }
 
-/** hover·누름 바탕색이 바뀌는 클릭 영역 (움직임은 배경색 전환뿐). */
+/** hover·누름 바탕색이 바뀌는 클릭 영역(움직임은 배경색 전환뿐). */
 @Composable
 fun Modifier.interactive(
     onClick: (() -> Unit)?,
@@ -233,7 +233,7 @@ fun MSInput(
         focused -> c.accent
         else -> c.lineStrong
     }
-    // 값 기반 BasicTextField 는 이 Compose 버전에서 deprecated 지만, 바깥 상태와 바로 묶이는 가장 단순한 형태라 그대로 쓴다.
+    // 값 기반 BasicTextField는 이 Compose 버전에서 deprecated지만, 바깥 상태와 바로 묶이는 가장 단순한 형태라 그대로 쓴다.
     @Suppress("DEPRECATION")
     BasicTextField(
         value = value,
@@ -266,7 +266,7 @@ fun MSInput(
     )
 }
 
-/** 시간 입력 (76dp, 가운데 정렬, HH:MM) */
+/** 시간 입력(76dp, 가운데 정렬, HH:MM) */
 @Composable
 fun TimeInput(value: String, onValueChange: (String) -> Unit, invalid: Boolean = false) {
     var active by remember { mutableStateOf(false) }
@@ -309,7 +309,7 @@ fun HelpText(text: String, color: Color, icon: ImageVector? = null) {
     }
 }
 
-/** 체크박스. checked = null 이면 일부 선택(가로줄). */
+/** 체크박스. checked = null이면 일부 선택(가로줄). */
 @Composable
 fun MSCheckbox(checked: Boolean?, onClick: () -> Unit, label: String? = null, enabled: Boolean = true) {
     val c = LocalPalette.current
@@ -346,7 +346,7 @@ fun MSRadio(selected: Boolean) {
     ) { if (selected) Box(Modifier.size(8.dp).clip(CircleShape).background(c.surface)) }
 }
 
-/** 고르기 카드 (cr-option). */
+/** 고르기 카드(cr-option). */
 @Composable
 fun MSOption(
     selected: Boolean,
@@ -512,7 +512,7 @@ fun MSBannerText(tone: Tone, text: String, modifier: Modifier = Modifier) {
     MSBanner(tone, modifier) { Txt(text, MSType.table, modifier = Modifier.weight(1f)) }
 }
 
-/** 설명 목록 한 줄 (cr-dl) */
+/** 설명 목록 한 줄(cr-dl) */
 @Composable
 fun DlRow(label: String, value: String, valueColor: Color = Color.Unspecified) {
     DlRow(label) { Txt(value, MSType.table.tnum(), valueColor) }
@@ -580,7 +580,7 @@ fun ConflictCard(title: String, ignored: Boolean = false, content: @Composable (
 }
 
 // ---------------------------------------------------------------------------
-//  떠 있는 것: 메뉴, 대화상자, 시트, 토스트 — 그림자와 line 테두리를 함께 쓴다
+//  떠 있는 것: 메뉴, 대화상자, 시트, 토스트. 그림자와 line 테두리를 함께 쓴다.
 // ---------------------------------------------------------------------------
 
 @Composable
@@ -623,7 +623,7 @@ fun MSMenuItem(text: String, onClick: () -> Unit, danger: Boolean = false, trail
     }
 }
 
-/** 드롭다운 입력 (cr-input--select) */
+/** 드롭다운 입력(cr-input--select) */
 @Composable
 fun MSSelect(value: String, options: List<String>, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, invalid: Boolean = false) {
     val c = LocalPalette.current
@@ -648,7 +648,7 @@ fun MSSelect(value: String, options: List<String>, onSelect: (Int) -> Unit, modi
     }
 }
 
-/** 창 가운데 모달. 바깥(scrim)을 눌러도 닫히지 않고, 닫기 버튼이나 Esc 로 닫는다. */
+/** 창 가운데 모달. 바깥(scrim)을 눌러도 닫히지 않고, 닫기 버튼이나 Esc로 닫힌다. */
 @Composable
 fun MSModal(width: Dp, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalPalette.current
@@ -669,8 +669,8 @@ fun MSModal(width: Dp, modifier: Modifier = Modifier, content: @Composable Colum
 }
 
 /**
- * 확인·오류 대화상자 (cr-dialog).
- * [warning] 이면 경고 대화상자(alertdialog)로, 제목 왼쪽에 경고 아이콘을 둔다. 경고 대화상자의 문장은 명사형으로 쓴다.
+ * 확인·오류 대화상자(cr-dialog).
+ * [warning]이면 경고 대화상자(alertdialog)로, 제목 왼쪽에 경고 아이콘을 둔다. 경고 대화상자의 문장은 명사형으로 쓴다.
  */
 @Composable
 fun MSDialog(

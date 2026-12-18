@@ -88,7 +88,7 @@ import com.example.pclectmng.occupy.ui.common.TableHeadHeight
 /** 왼쪽 강의실 이름 열의 너비 */
 private val RoomColumn = 220.dp
 
-/** 전체 현황 — 강의실 × 시간. 빈 강의실 찾기. */
+/** 전체 현황: 강의실 × 시간. 빈 강의실 찾기. */
 @Composable
 fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
@@ -115,7 +115,7 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val shown = rooms.filter { campus == 0 || it.campus == Campus.entries[campus - 1] }
     val byRoom = occurrences.groupBy { it.classroomId }
 
-    // 조건에 맞는지는 받는 쪽이 강의실마다 판단하고, 어떤 까닭을 보여 줄지만 화면이 고른다.
+    // 조건에 맞는지는 받는 쪽에서 강의실마다 판단하고, 어떤 까닭을 보여 줄지만 화면에서 고른다.
     val fits = remember(appState.revision, days, campus, f, t, minPeople, program?.id) {
         if (f == null || t == null || !searching) emptyMap()
         else appState.api.findRooms(RoomSearchQuery(days.sorted(), f, t, minPeople, listOfNotNull(program?.id), Campus.entries.getOrNull(campus - 1)))
@@ -299,7 +299,7 @@ private fun RangeBand(from: LocalTime, to: LocalTime, firstHour: Int, span: Floa
     Box(Modifier.offset(x = x).width(w).fillMaxHeight().background(c.surfaceSelectedMuted))
 }
 
-/** 전체 현황의 현재 시각 세로 선 (cr-now--v). 행마다 같은 x 에 그려서 모든 강의실 행을 가로지른다. */
+/** 전체 현황의 현재 시각 세로 선(cr-now--v). 행마다 같은 x에 그려서 모든 강의실 행을 가로지른다. */
 @Composable
 private fun NowLine(at: Float, firstHour: Int, span: Float, width: androidx.compose.ui.unit.Dp) {
     val c = LocalPalette.current

@@ -12,10 +12,10 @@ import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.View
 import kotlinx.datetime.DayOfWeek.THURSDAY
 
-/** 5. 중복 탐지와 해소 C01–C18 */
+/** 5. 중복 탐지와 해소 C01~C18 */
 fun conflictScenarios(r: MutableList<Sc>) {
 
-    /** 공통 예제와 같은 시간에 겹치는 두 번째 신청을 사유로 저장한 뒤 무시를 풀어 ‘처리할 중복’에 남긴다 (예시 데이터 keepConflicts 와 같은 방법) */
+    /** 공통 예제와 같은 시간에 겹치는 두 번째 신청을 사유로 저장한 뒤 무시를 풀어 ‘처리할 중복’에 남긴다(예시 데이터 keepConflicts와 같은 방법). */
     fun Sc.openPair(env: Env, start: String = "10:00", end: String = "11:00", room: String = "A"): Pair<RoomUsageId, RoomUsageId> {
         val x = common(env)
         val y = addWeekly(env, "겹치는 실습", room, "9/1", "9/17", TUE_THU, start, end, reason = "준비").id()
@@ -190,7 +190,7 @@ fun conflictScenarios(r: MutableList<Sc>) {
             eq("D 는 추천 아님(정원 10 < 20명)", false, env.room("D") in ySide.suitable, CODE)
             val res = env.applyConflictMove(ySide, first.date, env.room("B"), "분반 이동")
             step("이 날짜만 이동하는 사유 ‘분반 이동’, 대상 B → 적용: editOccupancy(#${ySide.rule.id.value}, Only ${first.date.s()}, classroom=B, reason) → ${res?.let { if (it.isEmpty()) "Saved" else "Conflicted" }}")
-            // ConflictsScreen.kt:264-269 — 저장되면 목적지 주간 시간표와 상세를 연다
+            // ConflictsScreen.kt:264-269: 저장되면 목적지 주간 시간표와 상세를 연다.
             if (res != null && res.isEmpty()) { env.state.day = first.date; env.state.go(View.Week, env.room("B").id); env.state.monthView = false; env.state.peekWhat = PeekTarget(y, ySide.rule.id, first.date) }
             eq("이동 후 화면: 주간 시간표·B·9/8 상세", "Week/B/9/8(화)/${y.value}", "${env.state.view}/${env.roomName(env.state.roomId)}/${env.state.day.s()}/${env.state.peekWhat?.usageId?.value}", CODE)
             eq("9/8 ‘겹치는 실습’은 B", listOf("B"), env.eff(y, md("9/8"), md("9/8")).map { env.roomName(it.classroomId) })
@@ -266,7 +266,7 @@ fun conflictScenarios(r: MutableList<Sc>) {
                 val pair = env.pairOf(x, y)
                 env.state.error = null
                 val ok = env.state.write("무시") {
-                    // ConflictsScreen.kt:315-316 / Peek.kt:117-119 — 둘 다 같은 호출
+                    // ConflictsScreen.kt:315-316 / Peek.kt:117-119: 둘 다 같은 호출
                     ignoreOverlap(pair.first, pair.second, "합반 수업")
                 } != null
                 step("[$via] 9/8 날짜를 고른 상태에서 사유 ‘합반 수업’ → 무시 확인: ignoreOverlap(${pair.first.value}, ${pair.second.value}) → $ok")

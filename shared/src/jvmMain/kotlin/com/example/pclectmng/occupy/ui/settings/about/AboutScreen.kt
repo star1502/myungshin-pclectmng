@@ -42,7 +42,7 @@ import com.example.pclectmng.occupy.ui.common.MSSpace
 
 const val AppVersion = "1.0.0"
 
-/** 만든 사람 (디자인 ‘프로그램 정보’ 보드) */
+/** 만든 사람(디자인 ‘프로그램 정보’ 보드) */
 private const val MakerName = "신윤아"
 private const val MakerAffiliation = "교육대학원 컴퓨터교육전공 26 · 2026학년도 2학기 조교"
 private val MakerContacts = listOf("이메일" to "yunashin@sookmyung.ac.kr", "Github" to "https://www.github.com/star1502")
@@ -55,7 +55,7 @@ private val OpenSource = listOf(
     Triple("Lucide", "아이콘", "ISC License"),
 )
 
-/** 프로그램 정보 — 만든 사람 · 버전 · 이 컴퓨터 · 오픈소스 */
+/** 프로그램 정보: 만든 사람·버전·이 컴퓨터·오픈소스 */
 @Composable
 fun AboutScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current

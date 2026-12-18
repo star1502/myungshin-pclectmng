@@ -18,7 +18,7 @@ captures
 **/xcshareddata/WorkspaceSettings.xcsettings
 node_modules/
 
-# SQLite 데이터 파일 (스키마는 shared/src/jvmMain/resources/db/schema.sql)
+# SQLite 데이터 파일(스키마는 shared/src/jvmMain/resources/db/schema.sql)
 data/*.db
 *.db-journal
 *.db-wal

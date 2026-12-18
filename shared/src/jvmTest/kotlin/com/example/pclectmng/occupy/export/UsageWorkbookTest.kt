@@ -26,7 +26,7 @@ internal fun cellText(cell: Cell?): String = when {
     else -> ""
 }
 
-/** 신청서 목록의 ‘사용 기간’ 표기 — 참고 양식(2026_2학기_실습실_사용신청서)에 적힌 꼴과 맞춘다. */
+/** 신청서 목록의 ‘사용 기간’ 표기. 참고 양식(2026_2학기_실습실_사용신청서)에 적힌 꼴과 맞춘다. */
 class UsageWorkbookTest {
 
     private fun rule(days: Set<DayOfWeek>, from: String, to: String, time: String, room: Long = 1) = RoomOccupancyDTO(
@@ -39,7 +39,7 @@ class UsageWorkbookTest {
 
     @Test
     fun weeklyRuleShowsFirstAndLastDayThenTimeOnNextLine() {
-        // 9/1(화)부터 등록해도 첫 수요일인 9/2 부터 적는다
+        // 9/1(화)부터 등록해도 첫 수요일인 9/2부터 적는다.
         assertEquals("9/2~12/30(수)\n13:00~18:00", scheduleText(listOf(rule(setOf(WEDNESDAY), "2026-09-01", "2026-12-30", "13:00-18:00")), 2026))
     }
 

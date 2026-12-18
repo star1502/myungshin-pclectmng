@@ -10,10 +10,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * 디자인 시스템 "강의실 사용관리"의 tokens.css 를 옮긴 값.
+ * 디자인 시스템 "강의실 사용관리"의 tokens.css를 옮긴 값.
  * 화면용([ScreenPalette])과 흑백 인쇄용([PrintPalette]) 두 벌이 있고, 인쇄용은 내보내기에서만 쓴다.
  *
- * [boxedTiles] 가 false 면 사용 유형 타일(시간표 블록·태그)을 Apple 캘린더처럼 그린다: 테두리 없이 유형 바탕 + 왼쪽 3dp 세로 막대.
+ * [boxedTiles]가 false면 사용 유형 타일(시간표 블록·태그)을 Apple 캘린더처럼 그린다: 테두리 없이 유형 바탕 + 왼쪽 3dp 세로 막대.
  * 흑백 인쇄는 종이에서 막대보다 상자가 잘 구분돼서 예전처럼 1dp 테두리 상자로 그린다.
  */
 data class MSPalette(
@@ -51,27 +51,27 @@ data class MSPalette(
     val catRegularBg: Color,
     val catRegularFg: Color,
     val catRegularLine: Color,
-    /** 고른 블록을 꽉 채우는 진한 색 (흰 글자) */
+    /** 고른 블록을 꽉 채우는 진한 색(흰 글자) */
     val catRegularStrong: Color,
     val catExamBg: Color,
     val catExamFg: Color,
     val catExamLine: Color,
-    /** 고른 블록을 꽉 채우는 진한 색 (흰 글자) */
+    /** 고른 블록을 꽉 채우는 진한 색(흰 글자) */
     val catExamStrong: Color,
     val catRentalBg: Color,
     val catRentalFg: Color,
     val catRentalLine: Color,
-    /** 고른 블록을 꽉 채우는 진한 색 (흰 글자) */
+    /** 고른 블록을 꽉 채우는 진한 색(흰 글자) */
     val catRentalStrong: Color,
     val catReservedBg: Color,
     val catReservedFg: Color,
     val catReservedLine: Color,
-    /** 고른 블록을 꽉 채우는 진한 색 (흰 글자) */
+    /** 고른 블록을 꽉 채우는 진한 색(흰 글자) */
     val catReservedStrong: Color,
     val catBlockBg: Color,
     val catBlockFg: Color,
     val catBlockLine: Color,
-    /** 고른 블록을 꽉 채우는 진한 색 (흰 글자) */
+    /** 고른 블록을 꽉 채우는 진한 색(흰 글자) */
     val catBlockStrong: Color,
     val conflictLine: Color,
     val gridLineHour: Color,
@@ -181,8 +181,8 @@ val PrintPalette = ScreenPalette.copy(
 val LocalPalette = staticCompositionLocalOf { ScreenPalette }
 
 /**
- * 글자 스타일. 디자인 시스템은 Pretendard 를 쓰지만 글꼴 파일이 아직 앱에 없어서 시스템 글꼴(맑은 고딕 등)로 그린다.
- * Pretendard 정적 굵기 4개를 리소스에 넣으면 [MSFont] 만 바꾸면 된다.
+ * 글자 스타일. 디자인 시스템에서는 Pretendard를 쓰지만 글꼴 파일이 아직 앱에 없어서 시스템 글꼴(맑은 고딕 등)로 그린다.
+ * Pretendard 정적 굵기 4개를 리소스에 넣으면 [MSFont]만 바꾸면 된다.
  */
 val MSFont: FontFamily = FontFamily.Default
 
@@ -204,7 +204,7 @@ object MSType {
     val tableStrong = style(13, 20, FontWeight.SemiBold)
     val caption = style(12, 16, FontWeight.Medium)
 
-    /** 가장 작은 글자 — 주차·요일 머리, 개수 배지, 달력 타일의 시각 */
+    /** 가장 작은 글자: 주차·요일 머리, 개수 배지, 달력 타일의 시각 */
     val micro = style(11, 14, FontWeight.SemiBold)
     val blockTitle = style(12, 15, FontWeight.SemiBold)
     val blockMeta = style(12, 15, FontWeight.Normal)
@@ -227,7 +227,7 @@ val TableHeadHeight = 32.dp
 /** 표·목록의 한 줄 높이 */
 val TableRowHeight = 36.dp
 
-/** 입력란·선택 상자·메뉴 항목 높이 ([BtnSize.Md] 와 같다) */
+/** 입력란·선택 상자·메뉴 항목 높이([BtnSize.Md]와 같다) */
 val ControlHeight = 32.dp
 
 /** 목록 위 검색란 너비 */
@@ -238,53 +238,53 @@ val SearchFieldWidth = 220.dp
  * 1·3·5dp 같은 미세 보정과 한 곳에서만 쓰는 값은 그 자리에 숫자로 둔다.
  */
 object MSSpace {
-    /** 2dp — 글자와 붙은 아이콘, 타일 안쪽처럼 거의 붙는 간격 */
+    /** 2dp: 글자와 붙은 아이콘, 타일 안쪽처럼 거의 붙는 간격 */
     val xxs = 2.dp
 
-    /** 4dp — 한 덩어리 안의 촘촘한 간격 (제목과 설명, 태그 안쪽) */
+    /** 4dp: 한 덩어리 안의 촘촘한 간격(제목과 설명, 태그 안쪽) */
     val xs = 4.dp
 
-    /** 6dp — 아이콘과 글자, 작은 컨트롤 안쪽 */
+    /** 6dp: 아이콘과 글자, 작은 컨트롤 안쪽 */
     val sm = 6.dp
 
-    /** 8dp — 기본 간격. 나란한 컨트롤 사이, 메뉴·칸 안쪽 */
+    /** 8dp: 기본 간격. 나란한 컨트롤 사이, 메뉴·칸 안쪽 */
     val md = 8.dp
 
-    /** 10dp — 작은 버튼의 좌우 안쪽, 한 줄에 놓인 라벨과 입력 사이 */
+    /** 10dp: 작은 버튼의 좌우 안쪽, 한 줄에 놓인 라벨과 입력 사이 */
     val ml = 10.dp
 
-    /** 12dp — 입력란 사이, 카드 안쪽 */
+    /** 12dp: 입력란 사이, 카드 안쪽 */
     val lg = 12.dp
 
-    /** 16dp — 구역 안의 묶음 사이, 패널 안쪽 */
+    /** 16dp: 구역 안의 묶음 사이, 패널 안쪽 */
     val xl = 16.dp
 
-    /** 20dp — 시트 안의 구역 사이 */
+    /** 20dp: 시트 안의 구역 사이 */
     val xxl = 20.dp
 
-    /** 24dp — 화면·시트의 바깥 여백 */
+    /** 24dp: 화면·시트의 바깥 여백 */
     val xxxl = 24.dp
 }
 
-/** 모서리 곡률. 네 모서리가 같으면 [MSShape] 를 쓴다. */
+/** 모서리 곡률. 네 모서리가 같으면 [MSShape]를 쓴다. */
 object MSRadius {
-    /** 3dp — 16dp 짜리 작은 표시 */
+    /** 3dp: 16dp짜리 작은 표시 */
     val xs = 3.dp
 
-    /** 4dp — 타일·태그·체크 상자 */
+    /** 4dp: 타일·태그·체크 상자 */
     val sm = 4.dp
 
-    /** 6dp — 버튼·입력란 등 컨트롤 */
+    /** 6dp: 버튼·입력란 등 컨트롤 */
     val md = 6.dp
 
-    /** 8dp — 카드·패널·배너 */
+    /** 8dp: 카드·패널·배너 */
     val lg = 8.dp
 
-    /** 12dp — 대화상자·시트 */
+    /** 12dp: 대화상자·시트 */
     val xl = 12.dp
 }
 
-/** [MSRadius] 로 만든 모양 */
+/** [MSRadius]로 만든 모양 */
 object MSShape {
     val xs = RoundedCornerShape(MSRadius.xs)
     val sm = RoundedCornerShape(MSRadius.sm)

@@ -48,17 +48,17 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
-$appName = 'pclectmng'   # desktopApp/build.gradle.kts 의 packageName
+$appName = 'pclectmng'   # desktopApp/build.gradle.kts의 packageName
 $appDir = Join-Path $root "desktopApp\build\compose\binaries\main\app\$appName"
 $outDir = Join-Path $root 'desktopApp\build\portable'
 
-# 버전은 build.gradle.kts 의 packageVersion 을 그대로 쓴다
+# 버전은 build.gradle.kts의 packageVersion을 그대로 쓴다.
 $versionLine = Select-String -Path (Join-Path $root 'desktopApp\build.gradle.kts') -Pattern 'packageVersion\s*=\s*"([^"]+)"' |
     Select-Object -First 1
 if (-not $versionLine) { throw 'desktopApp\build.gradle.kts 에서 packageVersion 을 찾지 못했어요.' }
 $version = $versionLine.Matches[0].Groups[1].Value
 
-# 서명 준비는 빌드 전에 확인해서, 오래 걸리는 빌드 뒤에 실패하지 않게 한다
+# 서명 준비는 빌드 전에 확인해서, 오래 걸리는 빌드 뒤에 실패하지 않게 한다.
 if (-not $SkipSign) {
     $CertThumbprint = $CertThumbprint -replace '[^0-9A-Fa-f]', ''
     if ($CertThumbprint.Length -ne 40) {
@@ -116,7 +116,7 @@ if ($SkipSign) {
     Write-Host ''
     Write-Host '2/3 서명' -ForegroundColor Cyan
 
-    # 이미 서명된 파일(JDK 배포사가 서명한 런타임 DLL 등)은 그대로 두고, 서명이 없는 것만 서명한다
+    # 이미 서명된 파일(JDK 배포사가 서명한 런타임 DLL 등)은 그대로 두고, 서명이 없는 것만 서명한다.
     $targets = @(
         Get-ChildItem -Path $appDir -Recurse -Include *.exe, *.dll |
             Where-Object { (Get-AuthenticodeSignature -FilePath $_.FullName).Status -eq 'NotSigned' } |
@@ -143,7 +143,7 @@ if ($SkipSign) {
 Write-Host ''
 Write-Host '3/3 압축' -ForegroundColor Cyan
 
-# 어느 CPU 용인지는 exe 의 PE 헤더(Machine 필드)로 판단한다. (런타임 release 파일에는 CPU 정보가 없다)
+# 어느 CPU용인지는 exe의 PE 헤더(Machine 필드)로 판단한다. (런타임 release 파일에는 CPU 정보가 없다)
 $exeBytes = [System.IO.File]::ReadAllBytes($exe)
 $peOffset = [BitConverter]::ToInt32($exeBytes, 0x3C)
 $machine = [BitConverter]::ToUInt16($exeBytes, $peOffset + 4)
@@ -160,7 +160,7 @@ $zip = Join-Path $outDir "$appName-$version-win-$arch$suffix.zip"
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 if (Test-Path $zip) { Remove-Item $zip }
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-# 마지막 인자 true: zip 안에 pclectmng\ 폴더째 넣어서, 풀면 폴더 하나가 생기게 한다
+# 마지막 인자 true: zip 안에 pclectmng\ 폴더째 넣어서, 풀면 폴더 하나가 생기게 한다.
 [System.IO.Compression.ZipFile]::CreateFromDirectory($appDir, $zip, [System.IO.Compression.CompressionLevel]::Optimal, $true)
 
 Write-Host ''

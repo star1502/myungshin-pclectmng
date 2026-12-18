@@ -62,7 +62,7 @@ import com.example.pclectmng.occupy.ui.common.termKind
 import com.example.pclectmng.occupy.ui.common.timeRange
 import com.example.pclectmng.occupy.ui.common.MSSpace
 
-/** 블록·행을 고르면 오른쪽에 열리는 상세. Esc 로 닫는다. */
+/** 블록·행을 고르면 오른쪽에 열리는 상세. Esc로 닫는다. */
 @Composable
 fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
     val c = LocalPalette.current
@@ -81,7 +81,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
         modifier.shadow(16.dp).background(c.surface)
             .drawBehind { drawLine(c.line, Offset(0f, 0f), Offset(0f, size.height), 1f) },
     ) {
-        // 종류+횟수+닫기버튼
+        // 종류+횟수+닫기 버튼
         Row(Modifier.fillMaxWidth().padding(start = MSSpace.xl, end = MSSpace.lg, top = MSSpace.lg, bottom = MSSpace.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
             MSTag(kind)
             if (u.isCanceled) MSBadge(if (u.usageType == UsageType.REGULAR_CLASS) "폐강" else "취소됨", Badge.Danger)
@@ -95,14 +95,14 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = MSSpace.xl, end = MSSpace.xl, bottom = MSSpace.xl),
             verticalArrangement = Arrangement.spacedBy(MSSpace.xl),
         ) {
-            // 강의실명+점유시간+프로그램이름
+            // 강의실명+점유 시간+프로그램 이름
             Column(verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
                 Txt(u.usageName, MSType.title2)
                 peekTarget.when_?.let { Txt(it, MSType.bodyStrong.tnum()) }
                 room?.let { Txt(it.name, MSType.table, c.textSecondary) }
             }
 
-            // 충돌건수 카드
+            // 충돌 건수 카드
             peekTarget.conflicts.forEach { (conflict, other) ->
                 val subject = if (kind == Kind.Regular) "이 수업이" else "이 사용이"
                 val otherKind = kindOf(other.usageType, other.isPending)
@@ -159,7 +159,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                 u.memo?.let { DlRow("메모", it) }
             }
 
-            // 강의실사용에서 필요한 프로그램 있는경우
+            // 강의실 사용에서 필요한 프로그램 있는 경우
             if (peekTarget.required.isNotEmpty()) {
                 MSDivider()
                 Column(verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {

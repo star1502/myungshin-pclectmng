@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Lucide 아이콘(ISC 라이선스). 디자인 시스템 규칙대로 24 격자, 선 굵기 2.25, 둥근 끝.
- * 경로는 화면 설계에 들어 있는 SVG 를 그대로 옮겼다. 색은 그릴 때 tint 로 정한다.
+ * 경로는 화면 설계에 들어 있는 SVG를 그대로 옮겼다. 색은 그릴 때 tint로 정한다.
  */
 object Lucide {
     val chevronDown = icon("chevron-down", "m6 9 6 6 6-6")

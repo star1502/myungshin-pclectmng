@@ -57,7 +57,7 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
     val programs = remember(appState.revision) { appState.api.programs() }
     val installs = remember(appState.revision) { appState.api.classroomPrograms() }
-    /** 프로그램이 하나라도 필요한 사용 (취소된 것 포함) */
+    /** 프로그램이 하나라도 필요한 사용(취소된 것 포함) */
     val needing = remember(appState.revision) { appState.api.allUsages().filter { it.usingPrograms.isNotEmpty() } }
     var selected by remember { mutableStateOf(programs.firstOrNull()?.id) }
     var query by remember { mutableStateOf("") }

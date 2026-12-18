@@ -39,21 +39,21 @@ import java.nio.file.Path
 import kotlin.math.ceil
 
 /*
- * 사용 목록 Excel — 실습실 사용신청서 목록(testdata/2026_2학기_실습실_사용신청서_프로그램테스트.xlsx) 양식.
+ * 사용 목록 Excel: 실습실 사용신청서 목록(testdata/2026_2학기_실습실_사용신청서_프로그램테스트.xlsx) 양식.
  *
  *  1. 신청서 목록: 2행 제목, 3~4행 머리글(위아래 병합), 5행부터 신청 1건에 1행. A열은 머리글 없는 번호.
- *     신청서 받은 날짜 순으로 번호를 매기고, 주말·공휴일에 쓰는 신청은 사용 기간·배정 실습실 칸을 노랗게 칠한다.
+ *     신청서 받은 날짜순으로 번호를 매기고, 주말·공휴일에 쓰는 신청은 사용 기간·배정 실습실 칸을 노랗게 칠한다.
  *     주말·공휴일은 실제 사용일(하루 취소 뺀 날)로 본다. 정규수업은 공휴일에 수업하지 않으므로 토·일만 본다.
- *  2. 날짜별 일정: 실제로 쓰는 날마다 1행 (하루 취소는 빠지고 일시 변경은 바뀐 강의실·시각). 번호로 1번 시트와 맞춰 본다.
+ *  2. 날짜별 일정: 실제로 쓰는 날마다 1행(하루 취소는 빠지고 일시 변경은 바뀐 강의실·시각). 번호로 1번 시트와 맞춰 본다.
  *     월별 목록에서 내보내면 그 달 날짜만 나온다.
  */
 
 private const val FONT = "맑은 고딕"
 private const val LINE_HEIGHT = 16.5f
-private const val GRAY = "E8E8E8"      // 참고 양식의 제목·머리글 배경 (테마 ‘배경 2’)
+private const val GRAY = "E8E8E8"      // 참고 양식의 제목·머리글 배경(테마 ‘배경 2’)
 private const val WEEKEND = "FFFF00"   // 주말·공휴일 사용
 
-/** 진행상황 칸의 배경·글자색 — 엑셀 기본 스타일 ‘좋음’·‘보통’·‘나쁨’과 같다. 예약은 칠하지 않는다. */
+/** 진행상황 칸의 배경·글자색: 엑셀 기본 스타일 ‘좋음’·‘보통’·‘나쁨’과 같다. 예약은 칠하지 않는다. */
 private val PROGRESS_COLORS = mapOf(
     "완료" to ("C6EFCE" to "006100"),
     "진행중" to ("FFEB9C" to "9C5700"),
@@ -85,7 +85,7 @@ internal fun writeUsageWorkbook(
     Files.write(path, usageWorkbookBytes(usages, rooms, semesters, month, asOf))
 }
 
-/** 실습실 사용신청서 목록 Excel(xlsx)의 내용. 파일로 남기는 것은 받는 쪽이 한다. */
+/** 실습실 사용신청서 목록 Excel(xlsx)의 내용. 파일로 남기는 것은 받는 쪽에서 한다. */
 internal fun usageWorkbookBytes(
     usages: List<RoomUsageDTO>, rooms: List<ClassroomDTO>,
     semesters: List<SemesterDTO>, month: LocalDate?, asOf: LocalDate = today(),
@@ -130,7 +130,7 @@ private fun writeFormSheet(
     }
     sheet.addMergedRegion(CellRangeAddress(1, 1, FIRST_COL, LAST_COL))
 
-    // 3~4행 머리글: 열마다 두 행을 병합한다
+    // 3~4행 머리글: 열마다 두 행을 병합한다.
     val headTop = sheet.createRow(2).apply { heightInPoints = LINE_HEIGHT }
     val headBottom = sheet.createRow(3).apply { heightInPoints = 19.5f }
     FORM_COLUMNS.forEachIndexed { i, (label, _) ->
@@ -231,12 +231,12 @@ private fun writeScheduleSheet(
 
 /**
  * 참고 양식의 ‘사용 기간’. 같은 시각에 쓰는 세부내역을 묶어 날짜를 적고 시각을 붙인다.
- *   매주 반복 `9/2~12/30(수)↵13:00~18:00` · 같은 요일 여러 날 `10/17, 24, 31, 11/7(토)↵8:30~16:00` · 하루 `12/4(금) 15:00~18:00`
+ *   매주 반복 `9/2~12/30(수)↵13:00~18:00`, 같은 요일 여러 날 `10/17, 24, 31, 11/7(토)↵8:30~16:00`, 하루 `12/4(금) 15:00~18:00`
  * 시각이 여러 가지면 시각마다 `날짜 시각`을 한 줄씩 적는다. 첫 사용일이 학기가 시작한 해([termYear])가 아니면 앞에 ‘2027년 ’을 붙인다.
- * 하루 취소·일시 변경은 넣지 않는다 — 날짜별 일정 시트에 나온다.
+ * 하루 취소·일시 변경은 넣지 않는다. 날짜별 일정 시트에 나온다.
  */
 internal fun scheduleText(rules: List<RoomOccupancyDTO>, termYear: Int?): String {
-    /** 세부내역 하나: 등록한 기간 [from]~[to] 과 실제 첫·마지막 사용일, 실제로 쓰는 요일 */
+    /** 세부내역 하나: 등록한 기간 [from]~[to]와 실제 첫·마지막 사용일, 실제로 쓰는 요일 */
     class Span(val from: LocalDate, val to: LocalDate, val first: LocalDate, val last: LocalDate, val days: Set<DayOfWeek>)
 
     val byTime = rules.mapNotNull { r ->
@@ -248,7 +248,7 @@ internal fun scheduleText(rules: List<RoomOccupancyDTO>, termYear: Int?): String
     if (byTime.isEmpty()) return ""
 
     val groups = byTime.map { (time, spans) ->
-        // 같은 기간으로 등록한 매주 반복은 요일을 합친다 (요일마다 강의실이 다른 세부내역 등)
+        // 같은 기간으로 등록한 매주 반복은 요일을 합친다(요일마다 강의실이 다른 세부내역 등).
         val ranges = spans.filter { it.first != it.last }.groupBy { it.from to it.to }.values.map { same ->
             val first = same.minOf { it.first }
             first to "${md(first)}~${md(same.maxOf { it.last })}(${dayList(same.flatMap { it.days })})"
@@ -278,14 +278,14 @@ private fun singleDates(dates: List<LocalDate>): List<Pair<LocalDate, String>> {
 
 private fun md(d: LocalDate) = "${d.month.number}/${d.day}"
 
-/** 요일 목록. 나흘 이상 이어지면 `월~금`처럼 줄인다 (사흘까지는 `화, 수, 목`). */
+/** 요일 목록. 나흘 이상 이어지면 `월~금`처럼 줄인다(사흘까지는 `화, 수, 목`). */
 private fun dayList(days: Collection<DayOfWeek>): String {
     val sorted = days.distinct().sortedBy { it.isoDayNumber }
     val run = sorted.size >= 4 && sorted.zipWithNext().all { (a, b) -> b.isoDayNumber == a.isoDayNumber + 1 }
     return if (run) "${dayName(sorted.first())}~${dayName(sorted.last())}" else sorted.joinToString(", ") { dayName(it) }
 }
 
-/** 9:00, 13:30 — 참고 양식처럼 시는 앞에 0 을 붙이지 않는다 */
+/** 예: 9:00, 13:30. 참고 양식처럼 시는 앞에 0을 붙이지 않는다. */
 private fun clock(t: LocalTime) = "${t.hour}:" + "%02d".format(t.minute)
 
 /** 수업 구분: 참고 양식의 ‘정규수업’·‘정규수업 외’에 ‘시험’을 더한다. 외부 대여·대여불가는 앱의 이름 그대로. */
@@ -323,7 +323,7 @@ private fun roomNames(rooms: List<ClassroomDTO>): (ClassroomId) -> String {
 }
 
 /**
- * 칸 너비(글자 수)에 들어갈 줄 수를 어림한다 — 행 높이를 정하는 데 쓴다.
+ * 칸 너비(글자 수)에 들어갈 줄 수를 어림한다. 행 높이를 정하는 데 쓴다.
  * 맑은 고딕에서 한글은 숫자 약 1.8개 너비, 띄어쓰기·문장부호는 반 개로 본다. 넘쳐 잘리기보다 남는 편이 낫게 넉넉히 잡는다.
  */
 private fun lineCount(text: String, width: Double, bold: Boolean): Int {
@@ -354,7 +354,7 @@ private data class Look(
     val right: BorderStyle = BorderStyle.THIN,
 )
 
-/** 같은 모양의 셀 스타일·글꼴은 한 번만 만든다 (Excel 파일의 스타일 수에는 한도가 있다). */
+/** 같은 모양의 셀 스타일·글꼴은 한 번만 만든다(Excel 파일의 스타일 수에는 한도가 있다). */
 private class Styles(private val book: XSSFWorkbook) {
     private val fonts = HashMap<Triple<Short, Boolean, String?>, XSSFFont>()
     private val styles = HashMap<Look, XSSFCellStyle>()

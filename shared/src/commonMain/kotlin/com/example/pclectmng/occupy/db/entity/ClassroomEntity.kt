@@ -5,8 +5,8 @@ import com.example.pclectmng.occupy.model.*
 import kotlinx.datetime.LocalDate
 
 /**
- * 강의실 (classroom). (campus, name) 은 UNIQUE.
- * 설치된 프로그램(1:N)은 [ClassroomProgramEntity] 으로 표현한다.
+ * 강의실(classroom). (campus, name)은 UNIQUE.
+ * 설치된 프로그램(1:N)은 [ClassroomProgramEntity]로 표현한다.
  */
 data class ClassroomEntity(
     val id: ClassroomId = ClassroomId(0),

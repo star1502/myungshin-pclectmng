@@ -14,7 +14,7 @@ import kotlinx.datetime.DayOfWeek.TUESDAY
 import kotlinx.datetime.DayOfWeek.WEDNESDAY
 import kotlinx.datetime.LocalDate
 
-/** 1. 강의실 이동과 재배정 M01–M24 */
+/** 1. 강의실 이동과 재배정 M01~M24 */
 fun moveScenarios(r: MutableList<Sc>) {
     val rest5 = mds("9/1", "9/3", "9/10", "9/15", "9/17")
     val all6 = mds("9/1", "9/3", "9/8", "9/10", "9/15", "9/17")
@@ -487,7 +487,7 @@ fun moveScenarios(r: MutableList<Sc>) {
     }
 }
 
-/** 겨울 시간표 W01–W04 — 예시 DB 복사본에 실제로 적용한다 */
+/** 겨울 시간표 W01~W04. 예시 DB 복사본에 실제로 적용한다. */
 fun winterScenarios(r: MutableList<Sc>) {
     val cut = md("12/21")
     fun Env.split(id: com.example.pclectmng.occupy.model.RoomUsageId) = eff(id).partition { it.date <= cut }.let { (a, b) -> a.size to b.size }

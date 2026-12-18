@@ -17,7 +17,7 @@ import kotlinx.datetime.DayOfWeek.SATURDAY
 import kotlinx.datetime.DayOfWeek.WEDNESDAY
 import kotlinx.datetime.LocalDate
 
-/** 4. 시간·날짜 변경 T01–T16 */
+/** 4. 시간·날짜 변경 T01~T16 */
 fun timeScenarios(r: MutableList<Sc>) {
     fun Env.times(u: RoomUsageId): List<String> = eff(u).map { "${it.date.s()} ${roomName(it.classroomId)} ${it.startTime.hm()}–${it.endTime.hm()}" }
     fun Env.on(u: RoomUsageId, d: String) = eff(u, md(d), md(d)).map { "${roomName(it.classroomId)} ${it.startTime.hm()}–${it.endTime.hm()}" }

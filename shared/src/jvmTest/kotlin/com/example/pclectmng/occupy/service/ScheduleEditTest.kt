@@ -22,7 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 /**
- * 일정 수정 대화상자의 저장([OccupyService.saveScheduleEdit]) — 고친 날짜에 이미 날짜별 변경이 걸려 있을 때.
+ * 일정 수정 대화상자의 저장([OccupyService.saveScheduleEdit]): 고친 날짜에 이미 날짜별 변경이 걸려 있을 때.
  * 대화상자는 그 날짜의 실제 값(변경된 값)을 보여 주고, 저장하면 고른 범위가 적힌 값이 되어야 한다.
  */
 class ScheduleEditTest {
@@ -34,7 +34,7 @@ class ScheduleEditTest {
     private fun d(s: String) = LocalDate.parse(s)
     private fun t(s: String) = LocalTime.parse(s)
 
-    /** 월요일 09:00–10:30, 301호, 3/2 ~ 6/15 */
+    /** 월요일 09:00~10:30, 301호, 3/2~6/15 */
     @BeforeTest
     fun setUp() {
         service = OccupyService.openInMemory()
@@ -67,7 +67,7 @@ class ScheduleEditTest {
     @AfterTest
     fun tearDown() = service.close()
 
-    /** 대화상자가 여는 그대로: 예외를 함께 읽은 일정 */
+    /** 대화상자에서 여는 그대로: 예외를 함께 읽은 일정 */
     private fun rules() = service.findUsage(usageId)!!.roomOccupancies
 
     /** 그 날짜의 실제 사용: 강의실 이름과 시간 */
@@ -80,7 +80,7 @@ class ScheduleEditTest {
 
     @Test
     fun fromThisDateAlsoChangesTheDateThatWasAlreadyChanged() {
-        // 4/6 하루만 13:00–14:30 으로 바꿔 둔 상태에서, 4/6 을 열어 14:00–15:30 으로 고치고 ‘이 날짜부터 이후 모두’
+        // 4/6 하루만 13:00~14:30으로 바꿔 둔 상태에서, 4/6을 열어 14:00~15:30으로 고치고 ‘이 날짜부터 이후 모두’
         service.editOccupancy(rules().single().id, EditScope.Only(d("2026-04-06")), ScheduleChange(startTime = t("13:00"), endTime = t("14:30")))
         save(rules().single(), EditScope.From(d("2026-04-06")), "14:00", "15:30", room301)
 
@@ -98,13 +98,13 @@ class ScheduleEditTest {
         save(rules().single(), EditScope.From(d("2026-04-06")), "14:00", "15:30", room301)
 
         assertEquals(listOf(Triple("301", t("14:00"), t("15:30"))), on("2026-04-06"))
-        // 다른 날짜에 따로 바꿔 둔 강의실은 남고, 시간은 새 규칙을 따른다
+        // 다른 날짜에 따로 바꿔 둔 강의실은 남고, 시간은 새 규칙을 따른다.
         assertEquals(listOf(Triple("302", t("14:00"), t("15:30"))), on("2026-04-20"))
     }
 
     @Test
     fun onlyThisDateBackToTheRuleValuesRemovesTheChange() {
-        // 302호로 옮겨 둔 4/6 을 열어 다시 301호로 — 적힌 값이 규칙과 같다
+        // 302호로 옮겨 둔 4/6을 열어 다시 301호로. 적힌 값이 규칙과 같다.
         val occ = rules().single()
         service.editOccupancy(occ.id, EditScope.Only(d("2026-04-06")), ScheduleChange(classroomId = room302.id))
         assertEquals(listOf(Triple("302", t("09:00"), t("10:30"))), on("2026-04-06"))
@@ -115,7 +115,7 @@ class ScheduleEditTest {
         assertEquals(emptyList(), rules().single().deltas)
     }
 
-    /** 301호 4/6 하루에 [start]–[end] 로 겹쳐 쓰는 다른 신청. 겹치면 사유와 함께 저장한 뒤 무시를 풀어 ‘처리할 중복’으로 둔다. */
+    /** 301호 4/6 하루에 [start]~[end]로 겹쳐 쓰는 다른 신청. 겹치면 사유와 함께 저장한 뒤 무시를 풀어 ‘처리할 중복’으로 둔다. */
     private fun otherOn(room: ClassroomDTO, start: String, end: String, unresolved: Boolean = true): RoomOccupancyDTO {
         val semesterId = service.findUsage(usageId)!!.semesterId
         val created = service.createUsage(
@@ -141,7 +141,7 @@ class ScheduleEditTest {
 
     @Test
     fun timeChangeCanBeUndoneWhileTheSameUnresolvedOverlapRemains() {
-        // 4/6 만 10:00–11:30 으로 늦춘 날이 10:00–12:00 특강과 겹쳐 처리할 중복에 올라 있다. 규칙 시간(09:00–10:30)도 특강과 겹친다.
+        // 4/6만 10:00~11:30으로 늦춘 날이 10:00~12:00 특강과 겹쳐 처리할 중복에 올라 있다. 규칙 시간(09:00~10:30)도 특강과 겹친다.
         service.editOccupancy(rules().single().id, EditScope.Only(d("2026-04-06")), ScheduleChange(startTime = t("10:00"), endTime = t("11:30")))
         otherOn(room301, "10:00", "12:00")
         assertEquals(1, service.conflicts().size)
@@ -149,17 +149,17 @@ class ScheduleEditTest {
         assertIs<SaveResult.Saved<Unit>>(restore("2026-04-06"))
 
         assertEquals(emptyList(), rules().single().deltas)
-        // 중복은 그대로 처리할 중복에 남고, 무시 기록이 새로 생기지 않는다
+        // 중복은 그대로 처리할 중복에 남고, 무시 기록이 새로 생기지 않는다.
         assertEquals(listOf(t("09:00") to t("10:30")), service.conflicts().map { it.startTime1 to it.endTime1 })
         assertEquals(emptyList(), service.overlapIgnores())
-        // 시간 변경을 걷었으므로 이제 그 날짜만 다른 강의실로 옮길 수 있다
+        // 시간 변경을 걷었으므로 이제 그 날짜만 다른 강의실로 옮길 수 있다.
         assertIs<SaveResult.Saved<Unit>>(service.editOccupancy(rules().single().id, EditScope.Only(d("2026-04-06")), ScheduleChange(classroomId = room302.id, reason = "중복 해소")))
         assertEquals(emptyList(), service.conflicts())
     }
 
     @Test
     fun undoingAChangeIsStillBlockedByAnOverlapThatWasNotThereOrWasIgnored() {
-        // 302호로 옮겨 둔 4/6: 돌아갈 301호 자리에 그날 겹치지 않던 특강이 들어와 있으면 막는다
+        // 302호로 옮겨 둔 4/6: 돌아갈 301호 자리에 그날 겹치지 않던 특강이 들어와 있으면 막는다.
         service.editOccupancy(rules().single().id, EditScope.Only(d("2026-04-06")), ScheduleChange(classroomId = room302.id))
         otherOn(room301, "09:30", "10:00")
         assertIs<SaveResult.Conflicted>(restore("2026-04-06"))
@@ -168,7 +168,7 @@ class ScheduleEditTest {
 
     @Test
     fun undoingATimeChangeUnderAnIgnoredOverlapNeedsAReasonAgain() {
-        // 무시해 둔 쌍은 겹치는 시간이 달라지면 다시 검토한다 — 되돌릴 때도 같다
+        // 무시해 둔 쌍은 겹치는 시간이 달라지면 다시 검토한다. 되돌릴 때도 같다.
         service.editOccupancy(rules().single().id, EditScope.Only(d("2026-04-06")), ScheduleChange(startTime = t("10:00"), endTime = t("11:30")))
         otherOn(room301, "10:00", "12:00", unresolved = false)
         assertEquals(emptyList(), service.conflicts())

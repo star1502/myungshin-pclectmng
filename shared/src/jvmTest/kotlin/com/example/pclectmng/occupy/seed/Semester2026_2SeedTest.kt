@@ -51,9 +51,9 @@ import kotlin.test.assertTrue
  * 2026-2학기 예시 데이터([Semester2026_2])를 넣고 앱이 문제없이 동작하는지 본다.
  *
  * 환경 변수
- *  - SEED_DB_OUT     : 이 경로에 예시 데이터를 넣은 DB 파일을 만든다 (이미 있으면 덮어쓰지 않고 실패).
- *  - UI_SNAPSHOT_DIR : 화면마다 PNG 를 이 폴더에 남긴다.
- * 넣은 결과(남긴 중복·무시한 중복·뺀 자료)는 build/seed-2026-2-report.txt, 사용 목록 Excel 은 build/seed-2026-2-usages.xlsx 에 쓴다.
+ *  - SEED_DB_OUT: 이 경로에 예시 데이터를 넣은 DB 파일을 만든다(이미 있으면 덮어쓰지 않고 실패).
+ *  - UI_SNAPSHOT_DIR: 화면마다 PNG를 이 폴더에 남긴다.
+ * 넣은 결과(남긴 중복·무시한 중복·뺀 자료)는 build/seed-2026-2-report.txt, 사용 목록 Excel은 build/seed-2026-2-usages.xlsx에 쓴다.
  */
 class Semester2026_2SeedTest {
 
@@ -97,7 +97,7 @@ class Semester2026_2SeedTest {
         assertEquals(11, db.classrooms().size)
         assertEquals(Semester2026_2.ALL_PROGRAMS.toSet(), db.programs().map { it.name }.toSet())
         assertEquals(listOf("2026-2"), db.semesters().map { it.name })
-        // 사용 기간은 세부내역의 처음~끝이다 (화면의 사용 등록과 같다)
+        // 사용 기간은 세부내역의 처음~끝이다(화면의 사용 등록과 같다).
         all.forEach { u ->
             assertEquals(u.roomOccupancies.minOf { it.startDate } to u.roomOccupancies.maxOf { it.endDate }, u.startDate to u.endDate, u.usageName)
         }
@@ -114,7 +114,7 @@ class Semester2026_2SeedTest {
         val withBlock = conflicts.filter { c -> names(c).any { it.usageType == UsageType.BLOCK } }
         val others = conflicts - withBlock.toSet()
 
-        // 입학시험 블락 × 정규수업 56회, × 대여 12회
+        // 입학시험 블록 × 정규수업 56회, × 대여 12회
         assertEquals(68, withBlock.size)
         assertEquals(56, withBlock.count { c -> names(c).any { it.usageType == UsageType.REGULAR_CLASS } })
         assertEquals(
@@ -126,7 +126,7 @@ class Semester2026_2SeedTest {
             withBlock.mapNotNull { c -> names(c).firstOrNull { it.usageType != UsageType.BLOCK && it.usageType != UsageType.REGULAR_CLASS } }
                 .groupingBy { it.usageName }.eachCount(),
         )
-        // 블락이 아닌 실제 겹침: 504 논사소 × 청년취업 6일, 105 첨단공학인의 밤 × 기초통계 1일
+        // 블록이 아닌 실제 겹침: 504 논사소 × 청년취업 6일, 105 첨단공학인의 밤 × 기초통계 1일
         assertEquals(
             mapOf(
                 setOf("청년취업사관학교 대학특성화분야 과정", "논리적사고와소프트웨어 중간/기말고사") to 6,
@@ -158,7 +158,7 @@ class Semester2026_2SeedTest {
 
         // #63: 12/21(16주차) 정규수업 대신 논사소 기말 풀타임
         assertEquals(listOf("논리적사고와소프트웨어 기말고사"), on(M103, "2026-12-21").map { it.usageName })
-        // 12/14 명신관 103: 논사소 09~11 · 모바일 11~14 · 논사소 14~21 이 맞물린다
+        // 12/14 명신관 103: 논사소 09~11, 모바일 11~14, 논사소 14~21이 맞물린다.
         assertEquals(
             listOf("09:00-11:00", "11:00-14:00", "14:00-21:00"),
             on(M103, "2026-12-14").map { "${it.startTime}-${it.endTime}" },
@@ -170,12 +170,12 @@ class Semester2026_2SeedTest {
         assertEquals(1, finance("2026-12-10").size)
         assertTrue(finance("2026-12-15").isEmpty() && finance("2026-12-17").isEmpty())
 
-        // #48 행정행태론 중간고사: 09:30~14:00 으로 연장 (모든 건 변경)
+        // #48 행정행태론 중간고사: 09:30~14:00으로 연장(모든 건 변경)
         val exam = on(J201, "2026-10-20").single { it.usageName == "행정행태론 중간고사" }
         assertEquals(time("09:30") to time("14:00"), exam.startTime to exam.endTime)
         assertEquals(null, exam.exceptionId)
 
-        // #21 은 취소된 사용: 목록에는 '취소 포함'일 때만, 시간표에는 없다
+        // #21은 취소된 사용: 목록에는 '취소 포함'일 때만, 시간표에는 없다.
         val sem = db.semesters().single().id
         assertTrue(on(J201, "2026-10-24").isEmpty())
         assertTrue(db.usagesOf(sem).none { it.isCanceled })
@@ -191,16 +191,16 @@ class Semester2026_2SeedTest {
         assertEquals(time("08:00") to time("22:00"), block.startTime to block.endTime)
         assertEquals(Kind.Block, kindOf(block.usageType, block.isPending))
         assertEquals(Kind.External, kindOf(UsageType.EXTERNAL_RENTAL, false))
-        // 창학 실습실은 블락 대상이 아니다
+        // 창학 실습실은 블록 대상이 아니다.
         assertTrue(on(C112, "2026-11-19").none { it.usageType == UsageType.BLOCK })
-        // TOPCIT(분홍 칸)도 블락, 504 블락 날의 토요일 수업은 그대로 보인다
+        // TOPCIT(분홍 칸)도 블록, 504 블록 날의 토요일 수업은 그대로 보인다.
         assertEquals(3, db.effectiveOccupanciesBetween(date("2026-10-10"), date("2026-10-10")).count { it.usageName == "제26회 TOPCIT 정기평가" })
         assertEquals(5, on(B504, "2026-11-21").size)
     }
 
     @Test
     fun reassignedApplicationWouldHaveConflictedInItsRequestedRoom() {
-        // #18 약학실습 4 는 명신관 104 로 신청했다가 창학 B112 로 옮겼다. 104 였다면 목요일 수업과 겹친다.
+        // #18 약학실습 4는 명신관 104로 신청했다가 창학 B112로 옮겼다. 104였다면 목요일 수업과 겹친다.
         val pharm = usage("#18 약학실습 4")
         val before = db.allUsages().size
         val inM104 = pharm.copy(id = com.example.pclectmng.occupy.model.RoomUsageId(0), roomOccupancies = pharm.roomOccupancies.map { it.copy(classroomId = room(M104).id, deltas = emptyList()) })
@@ -217,7 +217,7 @@ class Semester2026_2SeedTest {
         // 정원보다 많은 인원: #11(진리관 201 41석에 50명), #45(창학 B112 41석·B113-B 42석에 50명, 절반씩)
         val over = active.filter { u -> u.roomOccupancies.any { u.headcount > rooms.getValue(it.classroomId).capacity } }.map { it.usageName }.toSet()
         assertEquals(setOf("교직이수자 교직 적성 및 인성 검사", "신흥안보와국제개발 중간고사"), over)
-        // 필요한 프로그램이 없는 실습실: #54 AMOS, #56 R (둘 다 진리관 201)
+        // 필요한 프로그램이 없는 실습실: #54 AMOS, #56 R(둘 다 진리관 201)
         val missing = active.flatMap { u ->
             u.roomOccupancies.map { rooms.getValue(it.classroomId) }.distinct().flatMap { r ->
                 u.usingPrograms.filter { p -> r.programs.none { it.id == p.id } }.map { "${u.usageName} · ${r.name} · ${it.name}" }
@@ -227,7 +227,7 @@ class Semester2026_2SeedTest {
     }
 
     // ---------------------------------------------------------------------
-    //  화면 — 창 없이 그려 본다
+    //  화면: 창 없이 그려 본다.
     // ---------------------------------------------------------------------
 
     @OptIn(ExperimentalComposeUiApi::class)
@@ -247,7 +247,7 @@ class Semester2026_2SeedTest {
             }
         }
 
-        // 입학시험 블락 주간 (명신관 103) + 블락 상세
+        // 입학시험 블록 주간(명신관 103) + 블록 상세
         state.day = date("2026-11-19")
         state.go(View.Week, room(M103).id)
         render("s01-week-m103-block")
@@ -255,7 +255,7 @@ class Semester2026_2SeedTest {
         state.peekWhat = PeekTarget(block.usageId, block.occupancyId, date("2026-11-19"))
         render("s02-week-m103-block-peek")
         state.peekWhat = null
-        // 기말고사 주간 (명신관 103): 날짜별 변경 + 논사소
+        // 기말고사 주간(명신관 103): 날짜별 변경 + 논사소
         state.day = date("2026-12-14")
         state.go(View.Week, room(M103).id)
         render("s03-week-m103-finals")
@@ -267,7 +267,7 @@ class Semester2026_2SeedTest {
         state.day = date("2026-12-09")
         state.go(View.Week, room(B504).id)
         render("s05-week-b504-conflicts")
-        // 일요일 대여가 있는 주 (진리관 201, 10/18)
+        // 일요일 대여가 있는 주(진리관 201, 10/18)
         state.day = date("2026-10-18")
         state.go(View.Week, room(J201).id)
         render("s06-week-j201-sunday")
@@ -282,7 +282,7 @@ class Semester2026_2SeedTest {
             state.go(v)
             render("s%02d-%s".format(i + 10, v.name.lowercase()))
         }
-        // 취소된 사용과 블락의 목록 상세 · 정보 수정
+        // 취소된 사용과 블록의 목록 상세·정보 수정
         state.go(View.List)
         state.peekWhat = PeekTarget(usage("#21 사회복지조사론").id)
         render("s20-list-canceled-peek")
@@ -295,7 +295,7 @@ class Semester2026_2SeedTest {
         render("s23-export")
         state.sheet = null
 
-        // 인쇄용 주간표 (흑백) — 블락 주간
+        // 인쇄용 주간표(흑백): 블록 주간
         val monday = date("2026-11-16")
         val week = db.effectiveOccupancies(room(M103).id, monday, date("2026-11-21"))
         val ignored = db.overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet()
@@ -307,7 +307,7 @@ class Semester2026_2SeedTest {
     }
 
     // ---------------------------------------------------------------------
-    //  사용 목록 Excel — 원본 사용신청서 목록과 같은 양식
+    //  사용 목록 Excel: 원본 사용신청서 목록과 같은 양식
     // ---------------------------------------------------------------------
 
     @Test
@@ -332,7 +332,7 @@ class Semester2026_2SeedTest {
             fun row(name: String) = rows.single { it.getCell(5).stringCellValue == name }
             fun values(name: String) = (1..13).map { cellText(row(name).getCell(it)) }
 
-            // 원본 신청서 목록 5행(#1)과 같은 값 — 작성자는 신청서 작성자, 담당 교수는 사용자
+            // 원본 신청서 목록 5행(#1)과 같은 값: 작성자는 신청서 작성자, 담당 교수는 사용자
             assertEquals(
                 listOf("2026-07-30", "정규수업 외", "9/2~12/30(수)\n13:00~18:00", "창학 B113-A", "AI활용 비즈니스 마스터 클래스(8,9,10,11기)",
                     "미래교육원 교학팀", "28", "배딸기", "7101234", "길병아리", "신청서 #1", "X", "진행중"),
@@ -346,15 +346,15 @@ class Semester2026_2SeedTest {
             )
             for (col in listOf(3, 4)) assertEquals("FFFFFF00", (row(english).getCell(col).cellStyle as XSSFCellStyle).fillForegroundXSSFColor?.argbHex)
             assertEquals(null, (row("AI활용 비즈니스 마스터 클래스(8,9,10,11기)").getCell(3).cellStyle as XSSFCellStyle).fillForegroundXSSFColor)
-            // 날짜 지정 (원본 신청서 목록과 같은 표기)
+            // 날짜 지정(원본 신청서 목록과 같은 표기)
             assertEquals("10/22(목), 10/23(금)\n17:00~20:30", values("교직 적성 및 인성 검사")[2])
             assertEquals(listOf("11/14(토), 12/29(화)\n10:00~18:00", "O", "진행중"), values("실무 AI TOOL 특강").let { listOf(it[2], it[11], it[12]) })
-            // 요일마다 강의실이 다른 같은 기간의 매주 반복은 한 줄로 합친다
+            // 요일마다 강의실이 다른 같은 기간의 매주 반복은 한 줄로 합친다.
             assertEquals(
                 listOf("11/3~2/25(화, 수, 목)\n9:00~18:00", "창학 B113-A\n창학 B112"),
                 values("청년취업사관학교 AI 융합과정").let { listOf(it[2], it[3]) },
             )
-            // 학기가 시작한 해가 아니면 연도를 붙인다
+            // 학기가 시작한 해가 아니면 연도를 붙인다.
             assertEquals("2027년 1/4~1/15(월~금)\n13:00~17:00", values("자격취득단기특강_SQLD")[2])
             // 정규수업: 신청서가 없으니 작성자는 비우고, 사용자(교수)를 담당 교수로
             val regular = values("AI와융합비즈니스 (001분반)")

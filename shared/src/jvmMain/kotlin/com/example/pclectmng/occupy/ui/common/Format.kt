@@ -25,7 +25,7 @@ import kotlinx.datetime.number
 import kotlinx.datetime.plus
 import kotlinx.datetime.toKotlinLocalTime
 
-// 날짜·시간 표기 — 디자인 시스템 "숫자·날짜" 규칙. 입력 확인에도 쓰는 기본 표기·해석은 occupy/format/Format.kt 에 있다.
+// 날짜·시간 표기(디자인 시스템 "숫자·날짜" 규칙). 입력 확인에도 쓰는 기본 표기·해석은 occupy/format/Format.kt에 있다.
 
 fun nowTime(): LocalTime = java.time.LocalTime.now().withSecond(0).withNano(0).toKotlinLocalTime()
 
@@ -97,7 +97,7 @@ fun weekLabel(semesters: List<SemesterDTO>, row: List<LocalDate>): String {
     return ""
 }
 
-/** 학기 이름 "2026-2" 를 화면 표기 "2026학년도 2학기" 로. 다른 꼴의 이름은 그대로. */
+/** 학기 이름 "2026-2"를 화면 표기 "2026학년도 2학기"로. 다른 꼴의 이름은 그대로. */
 fun semesterTitle(name: String): String = semesterParts(name)?.let { (y, t) -> "${y}학년도 $t" } ?: name
 
 /** "2026-2" → ("2026", "2학기"). 학년도와 학기로 나눌 수 없으면 null */
@@ -107,7 +107,7 @@ fun semesterParts(name: String): Pair<String, String>? {
     return null
 }
 
-/** 12월 22일–24일 / 12월 30일–1월 2일 (붙여 쓰는 짧은 기간) */
+/** 12월 22일–24일 / 12월 30일–1월 2일(붙여 쓰는 짧은 기간) */
 fun shortSpan(from: LocalDate, to: LocalDate): String = when {
     from == to -> from.short()
     from.year == to.year && from.month == to.month -> "${from.short()}–${to.day}일"
@@ -125,7 +125,7 @@ fun termKind(s: SemesterDTO?, date: LocalDate): String = when {
 fun dates(from: LocalDate, to: LocalDate): List<LocalDate> =
     generateSequence(from) { it.plus(1, DateTimeUnit.DAY) }.takeWhile { it <= to }.toList()
 
-// 사용 구분별 색 — 정규 외·외부 대여는 같은 색, 확정 전이면 예약 색(연한 파랑), 대여불가는 실습실 엑셀의 '예약불가' 분홍
+// 사용 구분별 색: 정규 외·외부 대여는 같은 색, 확정 전이면 예약 색(연한 파랑), 대여불가는 실습실 엑셀의 '예약불가' 분홍
 
 data class KindColors(
     val bg: androidx.compose.ui.graphics.Color,
@@ -142,9 +142,9 @@ fun MSPalette.of(kind: Kind): KindColors = when (kind) {
     Kind.Block -> KindColors(catBlockBg, catBlockFg, catBlockLine, catBlockStrong)
 }
 
-// 조사 — 받침에 따라 이/가, 을/를, 로/으로를 고른다 (withJosa 는 occupy/format/Format.kt)
+// 조사: 받침에 따라 이/가, 을/를, 로/으로를 고른다(withJosa는 occupy/format/Format.kt).
 
-/** ‘이름’과 — 따옴표로 묶고 조사를 붙인다. */
+/** 예: ‘이름’과. 따옴표로 묶고 조사를 붙인다. */
 fun quoted(word: String, withBatchim: String, without: String): String =
     "‘$word’" + withJosa(word, withBatchim, without).removePrefix(word)
 

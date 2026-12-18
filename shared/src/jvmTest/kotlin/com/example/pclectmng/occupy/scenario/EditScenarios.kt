@@ -17,7 +17,7 @@ import kotlinx.datetime.DayOfWeek.TUESDAY
 import kotlinx.datetime.DayOfWeek.WEDNESDAY
 import kotlinx.datetime.LocalDate
 
-/** 3. 신청 전체 수정 E01–E20 */
+/** 3. 신청 전체 수정 E01~E20 */
 fun editScenarios(r: MutableList<Sc>) {
     val all6 = mds("9/1", "9/3", "9/8", "9/10", "9/15", "9/17")
 

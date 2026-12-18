@@ -14,7 +14,7 @@ import kotlin.test.Test
 import com.example.pclectmng.occupy.domain.nextSemester
 import kotlin.test.assertEquals
 
-/** 주차는 개강일부터 7일씩 센다 (달력의 월~일 주가 아니다). */
+/** 주차는 개강일부터 7일씩 센다(달력의 월~일 주가 아니다). */
 class TermWeekTest {
     private fun d(s: String) = LocalDate.parse(s)
     private fun week(monday: String, days: Int = 6) = (0 until days).map { d(monday).plus(it, DateTimeUnit.DAY) }
@@ -37,12 +37,12 @@ class TermWeekTest {
 
     @Test
     fun weekStartsOnTheFirstDayOfTerm() {
-        // 수요일 개강: 1주차는 수요일 ~ 다음 주 화요일
+        // 수요일 개강: 1주차는 수요일~다음 주 화요일
         assertEquals(1, weekOfTerm(wednesday, d("2027-03-03")))
         assertEquals(1, weekOfTerm(wednesday, d("2027-03-09")))
         assertEquals(2, weekOfTerm(wednesday, d("2027-03-10")))
 
-        // 2026-2 (화요일 개강): 12/14(월)는 15주차, 12/15(화) ~ 12/21(월)이 16주차 — 신청서의 '12/21(월) 16주차'와 같다
+        // 2026-2(화요일 개강): 12/14(월)는 15주차, 12/15(화)~12/21(월)이 16주차. 신청서의 '12/21(월) 16주차'와 같다.
         assertEquals(1, weekOfTerm(fall, d("2026-09-01")))
         assertEquals(1, weekOfTerm(fall, d("2026-09-07")))
         assertEquals(2, weekOfTerm(fall, d("2026-09-08")))

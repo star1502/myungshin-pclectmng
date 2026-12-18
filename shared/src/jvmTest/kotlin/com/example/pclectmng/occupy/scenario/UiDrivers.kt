@@ -41,27 +41,27 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
 /*
- * 화면 조작을 화면과 같은 코드 경로로 옮긴 운전자들.
- * 컴포저블 안의 상태·조건식은 아래에 그대로 옮겨 적었고, 파일:줄 을 함께 적는다.
- * 저장은 화면과 같이 AppState.save / AppState.write 를 거쳐 OccupyService 를 부른다.
+ * 화면 조작을 화면과 같은 코드 경로로 옮긴 드라이버.
+ * 컴포저블 안의 상태·조건식은 아래에 그대로 옮겨 적었고, 파일:줄을 함께 적는다.
+ * 저장은 화면과 같이 AppState.save/AppState.write를 거쳐 OccupyService에서 처리된다.
  */
 
 // =====================================================================
-//  사용 등록·신청 수정 (ui/booking/BookingSheet.kt)
+//  사용 등록·신청 수정(ui/booking/BookingSheet.kt)
 // =====================================================================
 
 sealed interface FormOutcome {
-    /** 입력 오류로 등록 버튼이 꺼져 있다 (BookingSheet.kt:182, 394) */
+    /** 입력 오류로 등록 버튼이 꺼져 있다(BookingSheet.kt:182, 394). */
     data class Blocked(val problems: List<String>) : FormOutcome
-    /** 정규수업 강의실 변경 확인 창에서 ‘돌아가기’ (BookingSheet.kt:398-405) */
+    /** 정규수업 강의실 변경 확인 창에서 ‘돌아가기’(BookingSheet.kt:398-405) */
     data object MoveDeclined : FormOutcome
-    /** 처리하지 않은 중복 경고 창이 떴고 사유가 비어 저장하지 않았다 (BookingSheet.kt:418-428, 461) */
+    /** 처리하지 않은 중복 경고 창이 떴고 사유가 비어 저장하지 않았다(BookingSheet.kt:418-428, 461). */
     data class WarnShown(val conflicts: List<ConflictDTO>) : FormOutcome
-    /** 저장됨. AppState.save 가 빈 목록을 돌려줌 */
+    /** 저장됨. AppState.save의 결과가 빈 목록 */
     data class Saved(val usageId: RoomUsageId, val reasonUsed: String?) : FormOutcome
-    /** 저장 시 새 중복이 생겨 되돌려짐 (AppState.save 가 중복 목록을 돌려줌) */
+    /** 저장 시 새 중복이 생겨 되돌려짐(AppState.save의 결과가 중복 목록) */
     data class SaveConflicted(val conflicts: List<ConflictDTO>) : FormOutcome
-    /** 저장 중 오류 (AppState.save 가 null, 오류 창 문구) */
+    /** 저장 중 오류(AppState.save가 null, 오류 창 문구) */
     data class Error(val message: String?) : FormOutcome
 }
 
@@ -104,15 +104,15 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
     var required: Set<ProgramId> = editing?.usingPrograms.orEmpty().map { it.id }.toSet()
     var reason: String = ""
 
-    /** MainWindow 의 rooms = db.classrooms() (App.kt:126) */
+    /** MainWindow의 rooms = db.classrooms() (App.kt:126) */
     val rooms: List<ClassroomDTO> get() = env.db.classrooms()
     val semester get() = semesters.find { it.id == termId }
 
     // ---- 입력 조작 ----
-    /** 사용 인원 입력란은 숫자만 남긴다 (BookingSheet.kt:255) */
+    /** 사용 인원 입력란은 숫자만 남긴다(BookingSheet.kt:255). */
     fun typeHeadcount(raw: String) { headcount = raw.filter(Char::isDigit) }
 
-    /** 정규학기·계절학기 적용 버튼은 정규수업·매주 반복일 때만 보인다 (BookingSheet.kt:273-283) */
+    /** 정규학기·계절학기 적용 버튼은 정규수업·매주 반복일 때만 보인다(BookingSheet.kt:273-283). */
     val periodButtonsShown get() = mode == 0 && type == UsageType.REGULAR_CLASS && semester != null
 
     fun applyPeriod(a: LocalDate, b: LocalDate) {
@@ -124,25 +124,25 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
     fun applyRegular() = semester!!.let { applyPeriod(it.regularStartDate, it.regularEndDate) }
     fun applySeasonal() = semester!!.let { applyPeriod(it.seasonalStartDate, it.seasonalEndDate) }
 
-    /** 일정 추가 (BookingSheet.kt:297) */
+    /** 일정 추가(BookingSheet.kt:297) */
     fun addRule(): Int { rules = rules + BookingRule(rooms = rules.last().rooms); return rules.lastIndex }
 
-    /** 이 일정 빼기 — 두 줄 이상일 때만 (BookingSheet.kt:295) */
+    /** 이 일정 빼기: 두 줄 이상일 때만(BookingSheet.kt:295) */
     fun removeRule(i: Int) { check(rules.size > 1) { "한 줄뿐이면 빼기 버튼이 없음" }; rules = rules.filterIndexed { j, _ -> j != i } }
 
     fun setRule(i: Int, f: (BookingRule) -> BookingRule) { rules = rules.toMutableList().also { it[i] = f(it[i]) } }
 
-    /** 강의실 칩 빼기·더하기 (BookingSheet.kt:509, 514) */
+    /** 강의실 칩 빼기·더하기(BookingSheet.kt:509, 514) */
     fun removeRoom(i: Int, room: ClassroomId) = setRule(i) { it.copy(rooms = it.rooms - room) }
     fun addRoom(i: Int, room: ClassroomId) = setRule(i) { check(room !in it.rooms); it.copy(rooms = it.rooms + room) }
 
-    /** 달력에서 날짜 누르기 (BookingSheet.kt:299-301) */
+    /** 달력에서 날짜 누르기(BookingSheet.kt:299-301) */
     fun pick(d: LocalDate) { perDate = if (d in perDate.keys) perDate - d else perDate + (d to listOf(defaults)) }
 
-    /** ‘날짜 일정 추가’ (BookingSheet.kt:318) */
+    /** ‘날짜 일정 추가’(BookingSheet.kt:318) */
     fun addLine(d: LocalDate) { perDate = perDate + (d to (perDate.getValue(d) + defaults)) }
 
-    /** 줄 ‘빼기’ (BookingSheet.kt:325) */
+    /** 줄 ‘빼기’(BookingSheet.kt:325) */
     fun removeLine(d: LocalDate, i: Int) {
         val items = perDate.getValue(d)
         perDate = if (items.size == 1) perDate - d else perDate + (d to items.filterIndexed { n, _ -> n != i })
@@ -153,13 +153,13 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
         perDate = perDate + (d to items.toMutableList().also { it[i] = f(it[i]) })
     }
 
-    /** 날짜를 고르고 그 줄의 값을 바로 적는다 */
+    /** 날짜를 고르고 그 줄의 값을 바로 적는다. */
     fun dated(d: LocalDate, start: String, end: String, room: ClassroomId?) {
         if (d !in perDate.keys) { pick(d); setLine(d, 0) { BookingDate(start, end, room) } }
         else { addLine(d); setLine(d, perDate.getValue(d).lastIndex) { BookingDate(start, end, room) } }
     }
 
-    // ---- 계산: 화면과 같이 적힌 글자를 그대로 보내고, 확인과 저장은 OccupyApi 가 한다 (BookingSheet.kt) ----
+    // ---- 계산: 화면과 같이 적힌 글자를 그대로 보내고, 확인과 저장은 OccupyApi에서 한다(BookingSheet.kt) ----
     fun request() = BookingRequest(
         editingId = editing?.id, type = type, pending = pending, semesterId = termId, name = name, headcount = headcount, user = user,
         applicant = applicant, department = dept, contact = contact, memo = memo,
@@ -174,7 +174,7 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
     private var detected: List<ConflictDTO>? = null
     private var detectedKey: Any? = null
 
-    /** remember(확인에 쓰이는 값, appState.revision) 과 같이 열쇠가 바뀔 때만 다시 묻는다 */
+    /** remember(확인에 쓰이는 값, appState.revision)과 같이 열쇠가 바뀔 때만 다시 묻는다. */
     fun review(): BookingReview {
         val r = request()
         val key = listOf(r.copy(applicant = "", department = "", contact = "", memo = ""), state.revision)
@@ -187,7 +187,7 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
     fun problems(): List<String> = review().problems
     val canSave get() = problems().isEmpty()
 
-    /** detected ?: review.conflicts. detected 는 확인 결과의 중복·일정이 바뀌면 사라진다. */
+    /** detected ?: review.conflicts. detected는 확인 결과의 중복·일정이 바뀌면 사라진다. */
     fun conflicts(): List<ConflictDTO> {
         val r = review()
         val key = listOf(r.conflicts, r.occupancies)
@@ -207,7 +207,7 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
 
     /**
      * 등록 확인 / 수정 확인 → 필요하면 변경 확인 창 → 중복 경고 창 → register().
-     * [confirmMove] 는 정규수업 강의실 변경 확인 창에서 ‘변경 확인’을 누르는지, [warnReason] 은 중복 경고 창에 적는 사유.
+     * [confirmMove]는 정규수업 강의실 변경 확인 창에서 ‘변경 확인’을 누르는지, [warnReason]은 중복 경고 창에 적는 사유.
      */
     fun submit(confirmMove: Boolean = true, warnReason: String? = null): FormOutcome {
         if (!canSave) return FormOutcome.Blocked(problems().distinct())
@@ -254,7 +254,7 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
             rules = listOf(BookingRule(days, start, end, rooms))
         }
 
-        /** 새 사용 등록: 날짜 지정 (날짜마다 한 줄씩) */
+        /** 새 사용 등록: 날짜 지정(날짜마다 한 줄씩) */
         fun dated(env: Env, type: UsageType, name: String, people: Int, user: String, lines: List<Triple<LocalDate, Pair<String, String>, ClassroomId>>) =
             FormDriver(env).apply {
                 this.type = type; this.name = name; headcount = "$people"; this.user = user
@@ -264,14 +264,14 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
     }
 }
 
-/** 신청 수정 양식 열기 (목록 → 신청 수정 / 블록 ⋯ → 신청 전체 수정: UsageInfoDialog.kt → BookingSheet(editing)) */
+/** 신청 수정 양식 열기(목록 → 신청 수정 / 블록 ⋯ → 신청 전체 수정: UsageInfoDialog.kt → BookingSheet(editing)) */
 fun Env.editForm(id: RoomUsageId) = FormDriver(this, usage(id))
 
 /** 저장 결과에서 신청 id. 저장되지 않았으면 예외 */
 fun FormOutcome.id(): RoomUsageId = (this as? FormOutcome.Saved)?.usageId ?: error("저장되지 않음: ${kind()}")
 
 // =====================================================================
-//  일정 수정 대화상자 (ui/edit/EditDialogs.kt:57-156)
+//  일정 수정 대화상자(ui/edit/EditDialogs.kt:57-156)
 // =====================================================================
 
 sealed interface EditOutcome {
@@ -300,14 +300,14 @@ class EditDriver(val env: Env, val t: PeekTarget) {
     var start = (current?.newStartTime ?: occ.startTime).hm()
     var end = (current?.newEndTime ?: occ.endTime).hm()
     var roomId: ClassroomId = current?.newClassroomId ?: occ.classroomId
-    /** 0 하루만 · 1 지정한 날부터 · 2 반복 일정 전체 */
+    /** 0 하루만, 1 지정한 날부터, 2 반복 일정 전체 */
     var scope = if (single) 2 else 0
     var effective = date.input()
     var align = false
     var note = current?.reason.orEmpty()
 
     init {
-        // 시간표에 블록이 있는 날짜여야 연다 (Peek.kt:185 canEditSchedule, 취소된 날은 블록이 없다)
+        // 시간표에 블록이 있는 날짜여야 연다(Peek.kt:185 canEditSchedule, 취소된 날은 블록이 없다).
         check(!usage.isCanceled) { "취소된 신청은 수정 버튼이 없음" }
         check(env.eff(usage.id, date, date).any { it.occupancyId == occ.id }) { "${date} 에 ${occ.id} 블록이 없음" }
     }
@@ -318,13 +318,13 @@ class EditDriver(val env: Env, val t: PeekTarget) {
     val newRoom get() = roomId != occ.classroomId
     val newTime get() = st != occ.startTime || et != occ.endTime
 
-    /** 대화상자가 보내는 요청 (EditDialogs.kt) */
+    /** 대화상자에서 보내는 요청(EditDialogs.kt) */
     fun request() = ScheduleEditRequest(
         occ.id, date, EditRange.entries[scope], st, et, roomId, effectiveFrom = from.takeIf { scope == 1 },
         alignModified = align, reason = note.takeIf { scope == 0 },
     )
 
-    /** 바꿀 수 있는지, 한 번 더 물어야 하는지는 OccupyApi 가 판단한다 */
+    /** 바꿀 수 있는지, 한 번 더 물어야 하는지는 OccupyApi에서 판단한다. */
     private fun review() = env.api.reviewScheduleEdit(request())
 
     val issue: String? get() = review().issue
@@ -333,7 +333,7 @@ class EditDriver(val env: Env, val t: PeekTarget) {
     private var conflictsKey: Any? = null
     private fun key() = listOf(scope, st, et, roomId, effective, align)
 
-    /** remember(scope, st, et, roomId, effective, align) — 값이 바뀌면 지난 중복 표시가 사라진다 (EditDialogs.kt:84) */
+    /** remember(scope, st, et, roomId, effective, align): 값이 바뀌면 지난 중복 표시가 사라진다(EditDialogs.kt:84). */
     fun shownConflicts(): List<ConflictDTO> = if (conflictsKey == key()) conflicts else emptyList()
 
     /** EditDialogs.kt:116-117 */
@@ -342,7 +342,7 @@ class EditDriver(val env: Env, val t: PeekTarget) {
     /** EditDialogs.kt:87 */
     val movingClass get() = review().needsMoveConfirm
 
-    /** ‘일시 변경된 일정도 새 값으로 통일’ 체크 상자가 보이는지 (EditDialogs.kt:137) */
+    /** ‘일시 변경된 일정도 새 값으로 통일’ 체크 상자가 보이는지(EditDialogs.kt:137) */
     val alignShown get() = !single && scope == 2 && occ.deltas.any { it.type == ExceptionType.MODIFY }
 
     fun set(start: String? = null, end: String? = null, room: ClassroomId? = null, scope: Int? = null, effective: LocalDate? = null, align: Boolean? = null, note: String? = null): EditDriver {
@@ -354,7 +354,7 @@ class EditDriver(val env: Env, val t: PeekTarget) {
         return this
     }
 
-    /** 변경 확인 (EditDialogs.kt:110-118) → 정규수업이면 이동 확인 창 (151-155) → saveChanges (88-106) */
+    /** 변경 확인(EditDialogs.kt:110-118) → 정규수업이면 이동 확인 창(151-155) → saveChanges (88-106) */
     fun save(confirmMove: Boolean = true): EditOutcome {
         if (!enabled) return EditOutcome.Disabled(issue, "issue=$issue, 지난 중복 ${shownConflicts().size}, 바뀐 값 없음=${!review().changed}")
         if (movingClass && !confirmMove) return EditOutcome.MoveDeclined
@@ -374,7 +374,7 @@ class EditDriver(val env: Env, val t: PeekTarget) {
     }
 }
 
-/** 블록(시간표) 하나를 연다: 그 날짜에 [usage] 의 [roomName] 에 있는 블록 */
+/** 블록(시간표) 하나를 연다: 그 날짜에 [usage]의 [roomName]에 있는 블록 */
 fun Env.block(usage: RoomUsageId, date: LocalDate, roomName: String? = null, start: String? = null): PeekTarget {
     val o = eff(usage, date, date).filter { (roomName == null || it.classroomId == room(roomName).id) && (start == null || it.startTime == hm(start)) }
     val one = o.singleOrNull() ?: error("${date} 에 ${roomName ?: ""} 블록이 ${o.size}개")
@@ -384,7 +384,7 @@ fun Env.block(usage: RoomUsageId, date: LocalDate, roomName: String? = null, sta
 fun Env.edit(usage: RoomUsageId, date: LocalDate, roomName: String? = null, start: String? = null) = EditDriver(this, block(usage, date, roomName, start))
 
 // =====================================================================
-//  삭제·신청 처리 대화상자 (ui/edit/EditDialogs.kt:158-227)
+//  삭제·신청 처리 대화상자(ui/edit/EditDialogs.kt:158-227)
 // =====================================================================
 
 class CancelDriver(val env: Env, val t: PeekTarget) {
@@ -397,17 +397,17 @@ class CancelDriver(val env: Env, val t: PeekTarget) {
     val status = usage.cancelLabel
     var option = if (tile && !repeated) 2 else if (!tile && permanent) 1 else 0
 
-    /** 보이는 선택지 (EditDialogs.kt:184-199) */
+    /** 보이는 선택지(EditDialogs.kt:184-199) */
     val options: List<String>
         get() = if (tile) listOfNotNull(
             "이 날만 삭제".takeIf { repeated }, "이 날부터 이후 일정 모두 삭제".takeIf { repeated },
             if (repeated) "이 반복 일정 전체 삭제" else "이 일정 삭제",
         ) else listOfNotNull(status.takeIf { !permanent }, "신청 전체 영구 삭제")
 
-    /** ‘마지막 일정이므로 … 영구 삭제됩니다.’ 경고 (EditDialogs.kt:191-192) */
+    /** ‘마지막 일정이므로 … 영구 삭제됩니다.’ 경고(EditDialogs.kt:191-192) */
     private val warnings = mutableMapOf<Int, Boolean>()
 
-    /** 고른 선택지에서 대화상자가 보여 준 경고. 삭제한 뒤에도 그때 보였던 값을 답한다. */
+    /** 고른 선택지에서 대화상자에 표시된 경고. 삭제한 뒤에도 그때 보였던 값이 반환된다. */
     val lastWarning: Boolean get() = warnings.getOrPut(option) {
         tile && try {
             env.api.reviewDeleteOccupancy(rule!!.id, when (option) {
@@ -420,11 +420,11 @@ class CancelDriver(val env: Env, val t: PeekTarget) {
 
     val action get() = if (tile || option == 1) "삭제" else status
 
-    /** ‘… 확인’ (EditDialogs.kt:172-182). 성공하면 true */
+    /** ‘… 확인’(EditDialogs.kt:172-182). 성공하면 true */
     fun confirm(): Boolean {
         if (tile) check(option in (if (repeated) 0..2 else 2..2)) { "보이지 않는 선택지 $option" }
         else check(option == 1 || !permanent) { "영구 삭제만 가능" }
-        lastWarning // 확인을 누르기 전에 보인 경고를 남겨 둔다
+        lastWarning // 확인을 누르기 전에 보인 경고를 남겨 둔다.
         env.state.error = null
         return env.state.write("${usage.usageName} · $action 완료") {
             if (tile) {
@@ -454,7 +454,7 @@ fun Env.usageAction(usage: RoomUsageId, option: Int? = null): Pair<CancelDriver,
     return d to d.confirm()
 }
 
-/** 선택한 신청 처리 (EditDialogs.kt:203-227) */
+/** 선택한 신청 처리(EditDialogs.kt:203-227) */
 class BulkCancelDriver(val env: Env, ids: List<RoomUsageId>) {
     val usages = ids.mapNotNull { env.db.findUsage(it) }
     val onlyDelete = usages.any { it.onlyDeletable }

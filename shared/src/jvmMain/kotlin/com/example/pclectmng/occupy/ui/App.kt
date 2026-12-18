@@ -98,7 +98,7 @@ import com.example.pclectmng.occupy.ui.common.ControlHeight
 
 /**
  * 앱 화면의 뿌리. 파일이 열려 있지 않으면 시작 화면, 열려 있으면 사이드바 + 본문 + 사이드 피크.
- * [onOpen] 은 파일을 열어 달라는 요청이다 (main 에서 [AppState] 를 바꿔 끼운다).
+ * [onOpen]은 파일을 열어 달라는 요청이다(main에서 [AppState]를 바꿔 끼운다).
  */
 @Composable
 fun App(state: AppState?, onOpen: (Path) -> Unit, openError: String? = null) {
@@ -107,7 +107,7 @@ fun App(state: AppState?, onOpen: (Path) -> Unit, openError: String? = null) {
     }
 }
 
-/** 창 폭에 따른 구조 — 1280 이상: 사이드바 펼침·피크가 본문을 밀어냄 / 960–1279: 접힘·피크 겹침 / 720–959: 하루 보기 */
+/** 창 폭에 따른 구조. 1280 이상: 사이드바 펼침·피크가 본문을 밀어냄 / 960~1279: 접힘·피크 겹침 / 720~959: 하루 보기 */
 @Composable
 fun MainWindow(appState: AppState, onOpen: (Path) -> Unit) {
     val c = LocalPalette.current
@@ -146,7 +146,7 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit) {
             ) { Sidebar(appState, rooms, conflicts, onOpen) { appState.sidebarOverlay = false } }
         }
 
-        // 여기가 앱 메인 화면 나오는곳
+        // 여기가 앱 메인 화면 나오는 곳
         when (val sheet = appState.sheet) {
             is Sheet.Confirm -> MSDialog(sheet.title, sheet.detail, footer = {
                 MSButton("돌아가기", { appState.sheet = null })
@@ -164,7 +164,7 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit) {
             null -> Unit
         }
 
-        // 토스트 메시지 나올때 (앱 메인 화면 위에 오버레이)
+        // 토스트 메시지 나올 때(앱 메인 화면 위에 오버레이)
         appState.toast?.let { message ->
             LaunchedEffect(message) {
                 delay(6_000)
@@ -172,7 +172,7 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit) {
             }
             Box(Modifier.fillMaxSize().padding(bottom = MSSpace.xxxl), contentAlignment = Alignment.BottomCenter) { MSToast(message) }
         }
-        // 에러창
+        // 에러 창
         appState.error?.let { message ->
             MSDialog("변경 내용이 저장되지 않았어요", message, footer = {
                 MSButton("닫기", { appState.error = null })
@@ -245,8 +245,8 @@ private fun TopBar(appState: AppState, rooms: List<ClassroomDTO>, showMenu: Bool
 // ---------------------------------------------------------------------------
 
 /**
- * 사이드바 — 위에서 아래로: 학기 선택과 사이드바 접기 → 검색 → 보기 · 강의실 시간표 · 설정 → 미니 달력 → 열린 파일.
- * 가운데 목록만 스크롤되고, 미니 달력과 파일 칸은 아래에 고정된다. 창 높이가 680 보다 낮으면 미니 달력을 숨긴다.
+ * 사이드바. 위에서 아래로: 학기 선택과 사이드바 접기 → 검색 → 보기·강의실 시간표·설정 → 미니 달력 → 열린 파일.
+ * 가운데 목록만 스크롤되고, 미니 달력과 파일 칸은 아래에 고정된다. 창 높이가 680보다 낮으면 미니 달력을 숨긴다.
  */
 @Composable
 private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>, onOpen: (Path) -> Unit, onCollapse: () -> Unit) {
@@ -314,7 +314,7 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
     }
 }
 
-/** 학기 선택 (cr-sem). 누르면 학년도로 묶은 목록이 열리고, 지금 학기에는 ‘지금’ 배지. */
+/** 학기 선택(cr-sem). 누르면 학년도로 묶은 목록이 열리고, 지금 학기에는 ‘지금’ 배지. */
 @Composable
 private fun SemesterButton(appState: AppState, modifier: Modifier) {
     val c = LocalPalette.current
@@ -385,7 +385,7 @@ private fun SemesterItem(label: String, selected: Boolean, now: Boolean, upcomin
     }
 }
 
-/** 열린 파일 (cr-file): 파일 이름 + 저장 상태. 누르면 파일 메뉴가 위로 열린다. */
+/** 열린 파일(cr-file): 파일 이름 + 저장 상태. 누르면 파일 메뉴가 위로 열린다. */
 @Composable
 private fun FileButton(appState: AppState, onOpen: (Path) -> Unit) {
     val c = LocalPalette.current

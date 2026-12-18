@@ -1,6 +1,6 @@
 package com.example.pclectmng.occupy.model
 
-/** classroom.campus — label 은 화면 용어(디자인 시스템) */
+/** classroom.campus: label은 화면 용어(디자인 시스템) */
 enum class Campus(val label: String) {
     CAMPUS_1("1캠퍼스"),
     CAMPUS_2("2캠퍼스"),

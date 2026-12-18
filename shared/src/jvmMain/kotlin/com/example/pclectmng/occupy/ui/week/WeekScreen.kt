@@ -73,7 +73,7 @@ import com.example.pclectmng.occupy.ui.common.MSStroke
 import com.example.pclectmng.occupy.ui.common.MSSpace
 import com.example.pclectmng.occupy.ui.common.MSShape
 
-/** 강의실 주간 시간표 (창이 좁으면 하루 보기) */
+/** 강의실 주간 시간표(창이 좁으면 하루 보기) */
 @Composable
 fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) {
     val c = LocalPalette.current
@@ -99,7 +99,7 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
         // 머리: 제목 · 날짜 이동 · 보고 있는 범위 · 주|월 · 범례
-        // 창이 좁거나 사이드 피크가 열려 자리가 모자라면 주|월·범례가 다음 줄로 내려간다 (cr-toolbar 의 flex-wrap)
+        // 창이 좁거나 사이드 피크가 열려 자리가 모자라면 주|월·범례가 다음 줄로 내려간다(cr-toolbar의 flex-wrap).
         FlowRow(
             Modifier.fillMaxWidth().padding(start = MSSpace.xxxl, end = MSSpace.xxxl, top = MSSpace.xs, bottom = MSSpace.lg),
             horizontalArrangement = Arrangement.spacedBy(MSSpace.lg),
@@ -154,7 +154,7 @@ private class WeekData(
 )
 
 // ---------------------------------------------------------------------------
-//  하루 보기 (창 폭 720–959): 요일 탭 + 시간순 목록
+//  하루 보기(창 폭 720~959): 요일 탭 + 시간순 목록
 // ---------------------------------------------------------------------------
 
 @Composable

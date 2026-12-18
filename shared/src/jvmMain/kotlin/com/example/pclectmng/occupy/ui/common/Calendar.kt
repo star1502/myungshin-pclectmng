@@ -66,7 +66,7 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
 
-/** 날짜 이동 단위 — ‹ › 는 [small], « » 는 [big] 만큼 움직인다. 툴팁 글자에도 쓴다. */
+/** 날짜 이동 단위: ‹ ›는 [small], « »는 [big]만큼 움직인다. 툴팁 글자에도 쓴다. */
 enum class NavUnit(val small: String, val big: String) {
     Day("날", "주"),
     Week("주", "달"),
@@ -74,12 +74,12 @@ enum class NavUnit(val small: String, val big: String) {
 }
 
 // ---------------------------------------------------------------------------
-//  DateNav — | « | ‹ | 오늘 | › | » | 한 묶음 + 달력 버튼 (Ctrl+G)
+//  DateNav: | « | ‹ | 오늘 | › | » | 한 묶음 + 달력 버튼(Ctrl+G)
 // ---------------------------------------------------------------------------
 
 /**
- * 시간표 툴바의 날짜 이동 묶음. 다섯 칸은 늘 한 덩어리이고, 달력 버튼은 묶음 오른쪽 6dp 에 따로 둔다.
- * 달력 버튼은 [picker] 로 MiniCalendar 팝업을 연다(버튼 바로 아래 6dp).
+ * 시간표 툴바의 날짜 이동 묶음. 다섯 칸은 늘 한 덩어리이고, 달력 버튼은 묶음 오른쪽 6dp에 따로 둔다.
+ * 달력 버튼을 누르면 [picker]로 MiniCalendar 팝업이 열린다(버튼 바로 아래 6dp).
  */
 @Composable
 fun DateNav(
@@ -153,10 +153,10 @@ private fun WithTooltip(text: String, content: @Composable () -> Unit) {
 }
 
 // ---------------------------------------------------------------------------
-//  MiniCalendar — 사이드바 아래(칸 22dp)와 달력 버튼 팝업(칸 32dp, 학기 주차 열·안내·단축키)
+//  MiniCalendar: 사이드바 아래(칸 22dp)와 달력 버튼 팝업(칸 32dp, 학기 주차 열·안내·단축키)
 // ---------------------------------------------------------------------------
 
-/** 달력에 그리는 6주(일요일 시작). [first] 는 그 달 1일. */
+/** 달력에 그리는 6주(일요일 시작). [first]는 그 달 1일. */
 private fun gridDays(first: LocalDate): List<List<LocalDate>> {
     val start = first.minus(first.dayOfWeek.isoDayNumber % 7, DateTimeUnit.DAY)
     return (0 until 6).map { w -> (0 until 7).map { start.plus(w * 7 + it, DateTimeUnit.DAY) } }
@@ -169,7 +169,7 @@ fun monthTitle(d: LocalDate) = "${d.year}년 ${d.month.number}월"
 
 /**
  * 사이드바 아래 미니 달력. 날짜를 누르면 [onPick]. 지금 보고 있는 범위([range])는 파란 띠, 오늘은 빨간 동그라미.
- * 보여 주는 달은 [anchor] 가 바뀌면 그 달로 돌아가고, ‹ › 로 따로 넘길 수 있다.
+ * 보여 주는 달은 [anchor]가 바뀌면 그 달로 돌아가고, ‹ ›로 따로 넘길 수 있다.
  */
 @Composable
 fun MiniCalendar(anchor: LocalDate, range: ClosedRange<LocalDate>?, onPick: (LocalDate) -> Unit, modifier: Modifier = Modifier) {
@@ -186,7 +186,7 @@ fun MiniCalendar(anchor: LocalDate, range: ClosedRange<LocalDate>?, onPick: (Loc
 
 /**
  * 달력 버튼 팝업. 왼쪽에 학기 주차 열, 아래에 안내와 단축키.
- * [hoverRows] 면(주 보기) 마우스를 올린 줄 전체를 회색 띠로 짚어 ‘주 단위로 고른다’는 걸 보여 준다.
+ * [hoverRows]면(주 보기) 마우스를 올린 줄 전체를 회색 띠로 짚어 ‘주 단위로 고른다’는 걸 보여 준다.
  * 키보드: ←→↑↓ 날짜, PgUp/PgDn 달, Home/End 주의 처음·끝, Enter 이동, Esc 닫기.
  */
 @Composable
@@ -240,12 +240,12 @@ fun DatePickerPopup(
             .padding(start = MSSpace.lg, end = MSSpace.lg, top = MSSpace.lg),
         verticalArrangement = Arrangement.spacedBy(MSSpace.xs),
     ) {
-        // 열면 포커스는 지금 보고 있는 날짜에 (키보드로 바로 옮길 수 있게)
+        // 열면 포커스는 지금 보고 있는 날짜에(키보드로 바로 옮길 수 있게)
         LaunchedEffect(Unit) {
             try {
                 requester.requestFocus()
             } catch (_: IllegalStateException) {
-                // 아직 화면에 붙지 않았으면 키보드 대신 마우스로 고르면 된다
+                // 아직 화면에 붙지 않았으면 키보드 대신 마우스로 고르면 된다.
             }
         }
         Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
@@ -281,7 +281,7 @@ fun DatePickerPopup(
     }
 }
 
-/** 단축키 묶음: [←][→] 날짜 — 줄이 모자라면 묶음째 다음 줄로 */
+/** 단축키 묶음: [←][→] 날짜. 줄이 모자라면 묶음째 다음 줄로 */
 @Composable
 private fun KeyGroup(text: String, vararg keys: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
@@ -290,7 +290,7 @@ private fun KeyGroup(text: String, vararg keys: String) {
     }
 }
 
-/** 24dp 아이콘 버튼 (미니 달력 머리의 ‹ ›) */
+/** 24dp 아이콘 버튼(미니 달력 머리의 ‹ ›) */
 @Composable
 private fun SmallIconButton(icon: ImageVector, tooltip: String, onClick: () -> Unit) {
     val c = LocalPalette.current
@@ -302,8 +302,8 @@ private fun SmallIconButton(icon: ImageVector, tooltip: String, onClick: () -> U
 }
 
 /**
- * 6주 × 7일 격자. [weekLabels] 가 있으면 왼쪽에 학기 주차 열(36dp)을 둔다.
- * 날짜 칸에는 일정 점·숫자를 넣지 않는다 — 작은 달력은 이동용이다.
+ * 6주 × 7일 격자. [weekLabels]가 있으면 왼쪽에 학기 주차 열(36dp)을 둔다.
+ * 날짜 칸에는 일정 점·숫자를 넣지 않는다. 작은 달력은 이동용이다.
  */
 @Composable
 private fun CalendarGrid(

@@ -81,7 +81,7 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
     val st = parseTime(start)
     val et = parseTime(end)
     val from = parseDate(effective)
-    // 바꿀 수 있는지, 한 번 더 물어야 하는지는 받는 쪽이 판단한다.
+    // 바꿀 수 있는지, 한 번 더 물어야 하는지는 받는 쪽에서 판단한다.
     val request = ScheduleEditRequest(
         occ.id, date, EditRange.entries[scope], st, et, roomId, effectiveFrom = from.takeIf { scope == 1 },
         alignModified = align, reason = note.takeIf { scope == 0 },

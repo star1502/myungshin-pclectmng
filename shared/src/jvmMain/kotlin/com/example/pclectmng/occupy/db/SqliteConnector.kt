@@ -51,7 +51,7 @@ import java.sql.PreparedStatement
 import java.sql.ResultSet
 import java.sql.SQLException
 
-/** 세부내역에서 바꿀 값. null 인 값은 그대로 둔다. [days] 는 반복 요일 전체를 그 묶음으로 바꾼다. */
+/** 세부내역에서 바꿀 값. null인 값은 그대로 둔다. [days]를 주면 반복 요일 전체가 그 묶음으로 바뀐다. */
 data class ScheduleChange(
     val days: Set<DayOfWeek>? = null,
     val reason: String? = null,
@@ -76,7 +76,7 @@ data class ScheduleChange(
 /**
  * 저장 결과.
  * 저장으로 새 중복이 생기면 경고해야 하므로, 무시 사유(overlapReason) 없이 호출했다면
- * 아무것도 저장하지 않고 [Conflicted] 를 돌려준다. 사유를 넣어 다시 호출하면 저장하고 중복 쌍을 무시 처리한다.
+ * 아무것도 저장하지 않고 [Conflicted]를 돌려준다. 사유를 넣어 다시 호출하면 저장하고 중복 쌍을 무시 처리한다.
  */
 sealed interface SaveResult<out T> {
     data class Saved<T>(val value: T, val ignoredConflicts: List<ConflictView>) : SaveResult<T>
@@ -84,18 +84,18 @@ sealed interface SaveResult<out T> {
 }
 
 /**
- * pclectmng SQLite DB 예시 커넥터 (JDBC, org.xerial:sqlite-jdbc).
+ * pclectmng SQLite DB 예시 커넥터(JDBC, org.xerial:sqlite-jdbc).
  *
- * - 연결 하나를 열어 두고 사용한다 (SQLite 는 쓰기 연결이 하나일 때 가장 단순하고 안전하다).
- * - 파일 DB 는 프로그램이 끝날 때 반드시 연결을 닫는다. [close] 를 부르지 못하고 끝나도
+ * - 연결 하나를 열어 두고 사용한다(SQLite는 쓰기 연결이 하나일 때 가장 단순하고 안전하다).
+ * - 파일 DB는 프로그램이 끝날 때 반드시 연결을 닫는다. [close]를 부르지 못하고 끝나도
  *   (System.exit, 처리되지 않은 예외로 끝남, Ctrl+C·SIGTERM, 로그오프·시스템 종료) JVM 종료 훅이 닫는다.
- *   닫을 때 끝나지 않은 트랜잭션은 SQLite 가 되돌린다.
- *   강제 종료(SIGKILL, 작업 관리자의 프로세스 끝내기)나 전원 차단처럼 JVM 이 아무것도 실행하지 못하는 경우에는
- *   운영체제가 파일 핸들과 잠금을 풀고, 남은 저널은 다음에 파일을 열 때 SQLite 가 되돌린다.
- * - 연결마다 foreign_keys 를 켠다.
- * - DB 가 비어 있으면(PRAGMA user_version = 0 이고 테이블이 하나도 없음) 클래스패스의 /db/schema.sql 로 스키마를 만들고,
- *   이전 버전이면 /db/migrate_<버전>.sql 로 올린다. user_version = 0 인데 내용이 있는 파일(다른 프로그램의 DB)은 열지 않는다.
- * - 스레드 안전하지 않다. 한 스레드(또는 Dispatchers.IO 의 단일 코루틴)에서만 사용한다.
+ *   닫을 때 끝나지 않은 트랜잭션은 SQLite가 되돌린다.
+ *   강제 종료(SIGKILL, 작업 관리자의 프로세스 끝내기)나 전원 차단처럼 JVM이 아무것도 실행하지 못하는 경우에는
+ *   운영체제가 파일 핸들과 잠금을 풀고, 남은 저널은 다음에 파일을 열 때 SQLite가 되돌린다.
+ * - 연결마다 foreign_keys를 켠다.
+ * - DB가 비어 있으면(PRAGMA user_version = 0이고 테이블이 하나도 없음) 클래스패스의 /db/schema.sql로 스키마를 만들고,
+ *   이전 버전이면 /db/migrate_<버전>.sql로 올린다. user_version = 0인데 내용이 있는 파일(다른 프로그램의 DB)은 열지 않는다.
+ * - 스레드 안전하지 않다. 한 스레드(또는 Dispatchers.IO의 단일 코루틴)에서만 사용한다.
  *
  * ```
  * SqliteConnector.open(Path.of("data/pclectmng.db")).use { db ->
@@ -106,7 +106,7 @@ sealed interface SaveResult<out T> {
  */
 class SqliteConnector private constructor(private val connection: Connection, file: Path?) : AutoCloseable {
 
-    /** 프로그램이 [close] 없이 끝날 때 연결을 닫는다. 메모리 DB 는 파일이 없으므로 null. */
+    /** 프로그램이 [close] 없이 끝날 때 연결을 닫는다. 메모리 DB는 파일이 없으므로 null. */
     private val shutdownHook: Thread? = file?.let { Thread(::closeConnection, "pclectmng-db-close ${it.fileName}") }
     private var closed = false
 
@@ -118,7 +118,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         const val SCHEMA_VERSION = 6
         private const val SCHEMA_RESOURCE = "/db/schema.sql"
 
-        /** 파일 DB 를 연다. 파일이 없으면 만들고 스키마를 생성한다. */
+        /** 파일 DB를 연다. 파일이 없으면 만들고 스키마를 생성한다. */
         fun open(file: Path): SqliteConnector = connect("jdbc:sqlite:${file.toAbsolutePath()}", file)
 
         /** 테스트용 메모리 DB. 연결을 닫으면 사라진다. */
@@ -145,7 +145,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         }
     }
 
-    /** 연결을 닫는다. 여러 번 불러도 된다. 끝나지 않은 트랜잭션이 있으면 SQLite 가 되돌린다. */
+    /** 연결을 닫는다. 여러 번 불러도 된다. 끝나지 않은 트랜잭션이 있으면 SQLite가 되돌린다. */
     override fun close() {
         shutdownHook?.let {
             try {
@@ -157,7 +157,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         closeConnection()
     }
 
-    /** 종료 훅(다른 스레드)과 [close] 가 함께 불러도 한 번만 닫는다. */
+    /** 종료 훅(다른 스레드)과 [close]에서 함께 호출되어도 한 번만 닫는다. */
     @Synchronized
     private fun closeConnection() {
         if (closed) return
@@ -166,7 +166,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     // =====================================================================
-    //  스키마 / 트랜잭션
+    //  스키마/트랜잭션
     // =====================================================================
 
     private fun migrate() {
@@ -174,13 +174,13 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         when {
             version == SCHEMA_VERSION -> Unit
             version == 0 -> {
-                // user_version 은 다른 프로그램이 만든 SQLite 파일도 대개 0 이다.
-                // 아무것도 없는 파일일 때만 새 DB 로 보고, 그렇지 않으면 남의 파일에 테이블을 만들지 않도록 열기를 거부한다.
+                // user_version은 다른 프로그램이 만든 SQLite 파일에서도 대개 0이다.
+                // 아무것도 없는 파일일 때만 새 DB로 보고, 그렇지 않으면 남의 파일에 테이블을 만들지 않도록 열지 않는다.
                 val objects = query("SELECT count(*) FROM sqlite_master") { it.getInt(1) }.single()
                 check(objects == 0) { "이 데이터베이스는 다른 프로그램이 생성했습니다." }
                 transaction { runScript(SCHEMA_RESOURCE) }
             }
-            // 이전 버전 DB 는 /db/migrate_<다음 버전>.sql 을 차례로 실행해 올린다. 각 스크립트가 user_version 을 올린다.
+            // 이전 버전 DB는 /db/migrate_<다음 버전>.sql을 차례로 실행해 올린다. 각 스크립트가 user_version을 올린다.
             // 테이블을 새로 만들어 옮기는 스크립트가 있으므로 외래 키를 끈 채로 실행하고, 커밋 전에 참조가 맞는지 확인한다.
             version in 1 until SCHEMA_VERSION -> withoutForeignKeys {
                 transaction {
@@ -194,8 +194,8 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     /**
-     * 외래 키를 끈 채로 [block] 을 실행하고 다시 켠다.
-     * SQLite 는 트랜잭션 안에서 foreign_keys 를 바꿀 수 없으므로 트랜잭션 밖에서 불러야 한다.
+     * 외래 키를 끈 채로 [block]을 실행하고 다시 켠다.
+     * SQLite에서는 트랜잭션 안에서 foreign_keys를 바꿀 수 없으므로 트랜잭션 밖에서 불러야 한다.
      */
     private fun <T> withoutForeignKeys(block: () -> T): T {
         check(connection.autoCommit) { "트랜잭션 안에서는 외래 키를 끌 수 없습니다." }
@@ -210,13 +210,13 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     private fun runScript(resource: String) {
         val script = SqliteConnector::class.java.getResource(resource)?.readText()
             ?: error("$resource 리소스를 찾을 수 없습니다.")
-        // sqlite-jdbc 의 Statement.executeUpdate 는 sqlite3_exec 를 사용하므로 여러 문장(트리거 포함)을 한 번에 실행한다.
+        // sqlite-jdbc의 Statement.executeUpdate는 sqlite3_exec를 사용하므로 여러 문장(트리거 포함)을 한 번에 실행한다.
         connection.createStatement().use { it.executeUpdate(script) }
     }
 
     /**
-     * [block] 을 하나의 트랜잭션으로 실행한다. 예외가 나면 전부 되돌린다.
-     * 이미 트랜잭션 안이면 SAVEPOINT 로 중첩되어, 안쪽 실패는 안쪽 변경만 되돌린다.
+     * [block]을 하나의 트랜잭션으로 실행한다. 예외가 나면 전부 되돌린다.
+     * 이미 트랜잭션 안이면 SAVEPOINT로 중첩되어, 안쪽에서 실패하면 안쪽 변경만 되돌려진다.
      */
     fun <T> transaction(block: SqliteConnector.() -> T): T {
         if (connection.autoCommit) {
@@ -241,7 +241,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     // =====================================================================
-    //  기준 정보: 학기 / 강의실 / 프로그램
+    //  기준 정보: 학기/강의실/프로그램
     // =====================================================================
 
     // 과거 파일의 잘못된 기간도 읽어서 고칠 수 있도록 쓰기 시점에 검사한다.
@@ -305,7 +305,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
             classroomId,
         ) { ProgramEntity(ProgramId(it.getLong("id")), it.getString("name")) to it.toClassroomProgram() }
 
-    /** [programIds] 를 모두 설치했고 정원이 [minCapacity] 이상인 강의실. 수업 입력 시 강의실 후보로 쓴다. */
+    /** [programIds]가 모두 설치되어 있고 정원이 [minCapacity] 이상인 강의실. 수업 입력 시 강의실 후보로 쓴다. */
     fun classroomsHavingAll(programIds: Set<ProgramId>, minCapacity: Int = 0): List<ClassroomEntity> {
         if (programIds.isEmpty()) {
             return query("SELECT * FROM classroom WHERE capacity >= ? ORDER BY campus, name", minCapacity) { it.toClassroom() }
@@ -322,13 +322,13 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     // =====================================================================
-    //  수업 입력 (장소사용 + 세부내역)
+    //  수업 입력(장소사용 + 세부내역)
     // =====================================================================
 
     /**
-     * 장소사용 1건과 세부내역들을 한 번에 저장한다. 저장된 장소사용 id 를 돌려준다.
-     * 새 중복이 생기면 [overlapReason] 이 없을 때 저장하지 않고 [SaveResult.Conflicted] 를 돌려준다.
-     * ([RoomOccupancyEntity.usageId] 는 무시하고 새 장소사용 id 로 채운다.)
+     * 장소사용 1건과 세부내역들을 한 번에 저장한다. 저장된 장소사용 id를 돌려준다.
+     * 새 중복이 생기면 [overlapReason]이 없을 때 저장하지 않고 [SaveResult.Conflicted]를 돌려준다.
+     * ([RoomOccupancyEntity.usageId]는 무시하고 새 장소사용 id로 채운다.)
      */
     fun createUsage(
         usage: RoomUsageEntity,
@@ -381,10 +381,10 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     /**
-     * 장소사용의 기본 정보(유형·확정 여부·신청일·인원·사용 이름·사용자·신청서 작성자·부서·연락처·메모)를 [usage] 의 값으로 바꾼다.
-     * [programIds] 를 주면 필요한 프로그램도 그 목록으로 바꾼다.
+     * 장소사용의 기본 정보(유형·확정 여부·신청일·인원·사용 이름·사용자·신청서 작성자·부서·연락처·메모)를 [usage]의 값으로 바꾼다.
+     * [programIds]를 주면 필요한 프로그램도 그 목록으로 바꾼다.
      *
-     * 학기·기간·취소 여부는 바꾸지 않는다 — 기간은 세부내역이 정하고, 취소는 [cancelUsage] 로 한다.
+     * 학기·기간·취소 여부는 바꾸지 않는다. 기간은 세부내역에 따라 정해지고, 취소는 [cancelUsage]로 한다.
      * 기본 정보는 중복 계산에 쓰이지 않으므로 중복 검사 없이 저장한다.
      */
     fun updateUsageInfo(usage: RoomUsageEntity, programIds: Set<ProgramId>? = null) {
@@ -465,7 +465,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     /**
-     * [deleteOccupancy] 가 신청 자체를 없애는지: 규칙이 통째로 지워지고 그것이 신청의 마지막 규칙일 때다.
+     * [deleteOccupancy]가 신청 자체를 없애는지: 규칙이 통째로 지워지고 그것이 신청의 마지막 규칙일 때다.
      * 규칙이 통째로 지워지는 것은 전체 삭제, 첫 사용일부터의 삭제, 한 번뿐인 일정의 하루 삭제다.
      */
     fun deleteOccupancyRemovesUsage(id: RoomOccupancyId, scope: EditScope): Boolean {
@@ -546,7 +546,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         return found
     }
 
-    /** 장소사용 [usageId] 의 모든 세부내역에 걸린 예외. */
+    /** 장소사용 [usageId]의 모든 세부내역에 걸린 예외. */
     fun exceptionsOfUsage(usageId: RoomUsageId): List<RoomOccupancyDeltaEntity> =
         query(
             """SELECT x.* FROM room_occupancy_delta x JOIN room_occupancy o ON o.id = x.occupancy_id
@@ -557,7 +557,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     fun allExceptions(): List<RoomOccupancyDeltaEntity> =
         query("SELECT * FROM room_occupancy_delta ORDER BY start_date, id") { it.toOccupancyException() }
 
-    /** 장소사용 [usageId] 에 필요한 프로그램 (이름순). */
+    /** 장소사용 [usageId]에 필요한 프로그램(이름순). */
     fun requiredPrograms(usageId: RoomUsageId): List<ProgramEntity> =
         query(
             """SELECT p.* FROM room_usage_program up JOIN program p ON p.id = up.program_id
@@ -566,19 +566,19 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         ) { ProgramEntity(ProgramId(it.getLong("id")), it.getString("name")) }
 
     // =====================================================================
-    //  강의실 사용 수정 (모든 건 / 특정일 이후 / 특정 날짜만) + 취소
+    //  강의실 사용 수정(모든 건 / 특정일 이후 / 특정 날짜만) + 취소
     // =====================================================================
 
     /**
-     * 세부내역 [occupancyId] 를 [scope] 범위에서 [change] 대로 바꾼다.
+     * 세부내역 [occupancyId]를 [scope] 범위에서 [change]대로 바꾼다.
      *
-     * - [EditScope.All]  : 규칙 자체를 UPDATE. 기존 예외·중복 무시 기록은 유지된다.
-     * - [EditScope.From] : 규칙을 from 전날까지로 줄이고 from 부터의 새 규칙을 만든다.
+     * - [EditScope.All]:   규칙 자체를 UPDATE. 기존 예외·중복 무시 기록은 유지된다.
+     * - [EditScope.From]:  규칙을 from 전날까지로 줄이고 from부터의 새 규칙을 만든다.
      *                      from 이후의 예외는 새 규칙으로 옮긴다. 중복 무시 기록은 옮기지 않으므로 새 규칙의 중복은 다시 경고된다.
-     *                      from 이전에 사용 날짜가 없으면 [EditScope.All] 과 같다.
-     * - [EditScope.Only] : 그 날짜의 사용분을 ‘규칙의 값 + [change]’ 로 만드는 MODIFY 예외를 둔다.
-     *                      그 날짜에 이미 예외(변경·취소)가 있으면 새 예외가 대신한다 — [change] 는 규칙의 값을 기준으로 적는다.
-     *                      요일은 바꿀 수 없다 (취소 후 새 세부내역 추가).
+     *                      from 이전에 사용 날짜가 없으면 [EditScope.All]과 같다.
+     * - [EditScope.Only]:  그 날짜의 사용분을 ‘규칙의 값 + [change]’로 만드는 MODIFY 예외를 둔다.
+     *                      그 날짜에 이미 예외(변경·취소)가 있으면 새 예외가 대신한다. [change]는 규칙의 값을 기준으로 적는다.
+     *                      요일은 바꿀 수 없다(취소 후 새 세부내역 추가).
      */
     fun editOccupancy(
         occupancyId: RoomOccupancyId,
@@ -618,7 +618,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     /**
-     * 기간 단위 예외를 추가한다 (예: 시험 주간 전체 취소, 공사 기간 동안 다른 강의실 사용).
+     * 기간 단위 예외를 추가한다(예: 시험 주간 전체 취소, 공사 기간 동안 다른 강의실 사용).
      * 기간은 세부내역 기간 안이어야 하고, 같은 세부내역의 다른 예외와 겹칠 수 없다(트리거).
      */
     fun addException(x: RoomOccupancyDeltaEntity, overlapReason: String? = null): SaveResult<RoomOccupancyDeltaId> {
@@ -632,7 +632,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         }
     }
 
-    /** 세부내역 [occupancyId] 의 [date] 하루 사용분을 취소한다. 그 날짜에 이미 예외(변경)가 있으면 취소가 대신한다. */
+    /** 세부내역 [occupancyId]의 [date] 하루 사용분을 취소한다. 그 날짜에 이미 예외(변경)가 있으면 취소가 대신한다. */
     fun cancelOccurrence(occupancyId: RoomOccupancyId, date: LocalDate) {
         transaction {
             val occupancy = findOccupancy(occupancyId) ?: missing(TargetKind.OCCUPANCY)
@@ -643,7 +643,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     /**
-     * 세부내역 [occupancyId] 의 [date] 하루를 규칙대로 되돌린다 — 그 날짜에 걸린 예외(변경·취소)를 걷는다. 예외가 없으면 그대로 둔다.
+     * 세부내역 [occupancyId]의 [date] 하루를 규칙대로 되돌린다. 그 날짜에 걸린 예외(변경·취소)를 걷는다. 예외가 없으면 그대로 둔다.
      *
      * 되돌린 시간이 그 날짜에 이미 ‘처리할 중복’으로 올라 있는 상대와 여전히 겹쳐도 새 중복으로 보지 않는다.
      * 그 중복은 되돌린 뒤에도 처리할 중복에 남으므로, 시간 변경을 걷은 다음 강의실을 옮기는 순서로 풀 수 있다.
@@ -686,9 +686,9 @@ class SqliteConnector private constructor(private val connection: Connection, fi
             return
         }
         val dayBefore = from.minus(1, DateTimeUnit.DAY)
-        // 1) from 부터의 새 규칙 (트리거가 예외 기간을 검사하므로 새 규칙을 먼저 만든다)
+        // 1) from부터의 새 규칙(트리거가 예외 기간을 검사하므로 새 규칙을 먼저 만든다)
         val newId = insertOccupancy(change.applyTo(old, startDate = from))
-        // 2) 예외를 기간에 맞게 나누거나 옮긴다
+        // 2) 예외를 기간에 맞게 나누거나 옮긴다.
         for (x in exceptionsOf(old.id)) {
             when {
                 x.endDate < from -> Unit
@@ -699,7 +699,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
                 }
             }
         }
-        // 3) 기존 규칙을 from 전날까지로 줄인다
+        // 3) 기존 규칙을 from 전날까지로 줄인다.
         execute("UPDATE room_occupancy SET end_date = ? WHERE id = ?", dayBefore, old.id)
     }
 
@@ -726,13 +726,13 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     ) { RoomOccupancyDeltaId(it) }
 
     // =====================================================================
-    //  사용현황 / 중복
+    //  사용현황/중복
     // =====================================================================
 
     /**
-     * 취소되지 않은 모든 신청의 실제 사용 (날짜 → 시작 시각 → 세부내역 순). [from]~[to] 를 주면 그 기간만 펼친다.
-     * 규칙을 날짜로 펼치고 예외를 적용하는 일은 화면용 계산과 같은 [effectiveDates] 가 한다.
-     * (스키마의 뷰 v_effective_occupancy·v_overlap·v_conflict 는 같은 내용을 SQL 로 볼 수 있게 남겨 둔 것이고, 앱은 읽지 않는다.)
+     * 취소되지 않은 모든 신청의 실제 사용(날짜 → 시작 시각 → 세부내역순). [from]~[to]를 주면 그 기간만 펼친다.
+     * 규칙을 날짜로 펼치고 예외를 적용하는 일은 화면용 계산과 같은 [effectiveDates]에서 한다.
+     * (스키마의 뷰 v_effective_occupancy·v_overlap·v_conflict는 같은 내용을 SQL로 볼 수 있게 남겨 둔 것이고, 앱에서는 읽지 않는다.)
      */
     private fun effective(from: LocalDate? = null, to: LocalDate? = null): List<EffectiveOccupancyView> {
         val usages = query("SELECT * FROM room_usage WHERE is_canceled = 0") { it.toRoomUsage() }.associateBy { it.id }
@@ -754,8 +754,8 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     /**
-     * 같은 강의실·같은 날짜에 시간이 조금이라도 겹치는 실제 사용의 쌍 (무시한 쌍 포함).
-     * 날짜 → 강의실 → 세부내역 순이고, 쌍은 항상 occupancyId1 < occupancyId2 다. 끝 시각이 다음의 시작 시각과 같으면 겹치지 않는다.
+     * 같은 강의실·같은 날짜에 시간이 조금이라도 겹치는 실제 사용의 쌍(무시한 쌍 포함).
+     * 날짜 → 강의실 → 세부내역순이고, 쌍은 항상 occupancyId1 < occupancyId2다. 끝 시각이 다음의 시작 시각과 같으면 겹치지 않는다.
      */
     private fun overlaps(from: LocalDate? = null, to: LocalDate? = null): List<ConflictView> =
         effective(from, to).groupBy { it.classroomId to it.date }.values.flatMap { sameRoomAndDay ->
@@ -767,11 +767,11 @@ class SqliteConnector private constructor(private val connection: Connection, fi
             }
         }.sortedWith(compareBy({ it.date }, { it.classroomId.value }, { it.occupancyId1 }, { it.occupancyId2 }))
 
-    /** [classroomId] 강의실의 [from]~[to] 실제 사용분 (예외 적용, 취소 제외). 사용현황표의 원본 데이터. */
+    /** [classroomId] 강의실의 [from]~[to] 실제 사용분(예외 적용, 취소 제외). 사용현황표의 원본 데이터. */
     fun effectiveOccupancies(classroomId: ClassroomId, from: LocalDate, to: LocalDate): List<EffectiveOccupancyView> =
         effective(from, to).filter { it.classroomId == classroomId }
 
-    /** [anyDayInWeek] 가 속한 주(월~일)의 사용분 — 주간 사용현황표. */
+    /** [anyDayInWeek]가 속한 주(월~일)의 사용분(주간 사용현황표). */
     fun weekEffectiveOccupancies(classroomId: ClassroomId, anyDayInWeek: LocalDate): List<EffectiveOccupancyView> {
         val monday = anyDayInWeek.minus(anyDayInWeek.dayOfWeek.isoDayNumber - 1, DateTimeUnit.DAY)
         return effectiveOccupancies(classroomId, monday, monday.plus(6, DateTimeUnit.DAY))
@@ -801,12 +801,12 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     fun allOverlaps(): List<ConflictView> = overlaps()
 
     /**
-     * [block] 을 트랜잭션으로 실행하고, 실행 전에 없던 중복이 생겼는지 본다.
-     * 새 중복이 있는데 [overlapReason] 이 없으면 되돌리고 [SaveResult.Conflicted],
+     * [block]을 트랜잭션으로 실행하고, 실행 전에 없던 중복이 생겼는지 본다.
+     * 새 중복이 있는데 [overlapReason]이 없으면 되돌리고 [SaveResult.Conflicted],
      * 사유가 있으면 새 중복 쌍을 모두 그 사유로 무시 처리하고 [SaveResult.Saved].
      *
-     * 같은 쌍이 같은 날짜에 겹치더라도 시간이 달라지면 새 중복으로 본다 (무시해 둔 쌍도 다시 검토하도록).
-     * [keepUnresolved] 를 켜면 실행 전에 무시되지 않은 중복이던 쌍·날짜는 시간이 달라져도 새 중복으로 보지 않는다.
+     * 같은 쌍이 같은 날짜에 겹치더라도 시간이 달라지면 새 중복으로 본다(무시해 둔 쌍도 다시 검토하도록).
+     * [keepUnresolved]를 켜면 실행 전에 무시되지 않은 중복이던 쌍·날짜는 시간이 달라져도 새 중복으로 보지 않는다.
      */
     private fun <T> saveCheckingOverlaps(overlapReason: String?, keepUnresolved: Boolean = false, block: () -> T): SaveResult<T> {
         rule(overlapReason == null || overlapReason.isNotBlank()) { "무시 사유가 비어 있습니다." }
@@ -835,7 +835,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     private fun ConflictView.pairOnDate() = listOf(classroomId, date, occupancyId1, occupancyId2)
 
     // =====================================================================
-    //  화면용 목록·수정 (설정 화면, 사용 목록, 전체 현황)
+    //  화면용 목록·수정(설정 화면, 사용 목록, 전체 현황)
     // =====================================================================
 
     fun semesters(): List<SemesterEntity> =
@@ -930,7 +930,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         }
     }
 
-    /** 고치거나 지운 행이 없으면 대상이 없는 것이다 — 조용히 넘어가지 않고 [MissingTargetException] 으로 알린다. */
+    /** 고치거나 지운 행이 없으면 대상이 없는 것이다. 조용히 넘어가지 않고 [MissingTargetException]으로 알린다. */
     private fun found(changed: Int, kind: TargetKind) {
         if (changed == 0) missing(kind)
     }
@@ -945,7 +945,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         }
     }
 
-    /** 제약 위반을 [ConstraintViolation] 으로 바꿔 던진다. */
+    /** 제약 위반을 [ConstraintViolation]으로 바꿔 던진다. */
     private inline fun <T> typedErrors(block: () -> T): T =
         try {
             block()
@@ -953,11 +953,11 @@ class SqliteConnector private constructor(private val connection: Connection, fi
             throw e.typed()
         }
 
-    /** INSERT … RETURNING id 를 실행하고, 새 행 id 를 [id] 로 감싸 돌려준다. */
+    /** INSERT … RETURNING id를 실행하고, 새 행 id를 [id]로 감싸 돌려준다. */
     private fun <I : EntityId> insert(sql: String, vararg args: Any?, id: (Long) -> I): I =
         id(query("$sql RETURNING id", *args) { it.getLong(1) }.single())
 
-    /** Kotlin 값을 schema.sql 의 표기 규칙대로 바인딩한다. */
+    /** Kotlin 값을 schema.sql의 표기 규칙대로 바인딩한다. */
     private fun PreparedStatement.bind(args: Array<out Any?>) {
         args.forEachIndexed { i, arg ->
             val index = i + 1

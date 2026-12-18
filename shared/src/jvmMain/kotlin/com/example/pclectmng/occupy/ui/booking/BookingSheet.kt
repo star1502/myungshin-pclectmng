@@ -107,7 +107,7 @@ import com.example.pclectmng.occupy.ui.common.MSStroke
 import com.example.pclectmng.occupy.ui.common.MSSpace
 import com.example.pclectmng.occupy.ui.common.MSShape
 
-/** 사용 등록 — 매주 반복(강의실 여러 곳) 또는 날짜 지정(부정기). 오른쪽에 등록 결과와 중복을 미리 보여 준다. */
+/** 사용 등록: 매주 반복(강의실 여러 곳) 또는 날짜 지정(부정기). 오른쪽에 등록 결과와 중복을 미리 보여 준다. */
 @Composable
 fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsageDTO? = null) {
     val c = LocalPalette.current
@@ -147,7 +147,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
     }
     var required by remember { mutableStateOf(editing?.usingPrograms.orEmpty().map { it.id }.toSet()) }
     var choosingPrograms by remember { mutableStateOf(false) }
-    // ---- 입력 → 일정 목록 + 고칠 곳. 해석과 검사는 받는 쪽이 하고, 화면은 적힌 글자를 그대로 보낸다. ----
+    // ---- 입력 → 일정 목록 + 고칠 곳. 해석과 검사는 받는 쪽에서 하고, 화면에서는 적힌 글자를 그대로 보낸다. ----
     val semester = semesters.find { it.id == termId }
     val request = BookingRequest(
         editingId = editing?.id, type = type, pending = pending, semesterId = termId, name = name, headcount = headcount, user = user,
@@ -174,13 +174,13 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
     val people = review.people
     val usedRooms = review.usedRooms
     val notes = review.notes
-    // 입력 오류는 등록 버튼을 끄고, 중복은 등록을 누를 때 '처리하지 않은 중복' 경고 창으로 사유를 받는다.
+    // 입력 오류가 있으면 등록 버튼이 꺼지고, 중복이 있으면 등록을 누를 때 '처리하지 않은 중복' 경고 창으로 사유를 받는다.
     val canSave = problems.isEmpty()
     var warn by remember { mutableStateOf(false) }
     var confirmMove by remember { mutableStateOf(false) }
     val movingClass = review.movingClass
 
-    /** 미리 본 중복에서 새 일정 쪽의 이름표 ('일정 2', '12월 28일 (월)') */
+    /** 미리 본 중복에서 새 일정 쪽의 이름표('일정 2', '12월 28일 (월)') */
     fun newSide(cf: ConflictDTO, other: RoomUsageDTO?): List<String> = listOfNotNull(
         (cf.startTime1 to cf.endTime1).takeIf { other == null || cf.usageId1 != other.id },
         (cf.startTime2 to cf.endTime2).takeIf { other == null || cf.usageId2 != other.id },
@@ -402,7 +402,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
             }
         }
     }
-    // 처리하지 않은 중복 경고 — 시트 위에 뜨는 유일한 대화상자
+    // 처리하지 않은 중복 경고: 시트 위에 뜨는 유일한 대화상자
     if (warn && conflicts.isNotEmpty()) {
         val pairs = conflictOthers.entries.map { (other, list) ->
             val labels = list.flatMap { newSide(it, other) }.distinct().joinToString(", ").ifEmpty { "새 일정" }
@@ -417,8 +417,8 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
 }
 
 /**
- * 처리하지 않은 중복 경고 (디자인 ‘NewBookingWarn’). 중복이 남은 채 등록을 누르면 시트 위에 뜬다.
- * [pairs] 는 중복 쌍마다 (제목 줄, 강의실·날짜·시간 줄). 사유를 입력해야 등록할 수 있고, 그 사유는 남은 중복 모두에 기록된다.
+ * 처리하지 않은 중복 경고(디자인 ‘NewBookingWarn’). 중복이 남은 채 등록을 누르면 시트 위에 뜬다.
+ * [pairs]는 중복 쌍마다 (제목 줄, 강의실·날짜·시간 줄). 사유를 입력해야 등록할 수 있고, 그 사유는 남은 중복 모두에 기록된다.
  */
 @Composable
 internal fun UnresolvedConflictsDialog(

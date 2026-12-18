@@ -14,7 +14,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** 신청 하나에서 계산하는 실제 사용 ([effectiveOccupancies]) — 예외(취소·변경) 적용 */
+/** 신청 하나에서 계산하는 실제 사용([effectiveOccupancies]): 예외(취소·변경) 적용 */
 class EffectiveOccurrencesTest {
     private fun d(s: String) = LocalDate.parse(s)
     private fun t(s: String) = LocalTime.parse(s)
@@ -22,7 +22,7 @@ class EffectiveOccurrencesTest {
     private val room1 = ClassroomId(1)
     private val room2 = ClassroomId(2)
 
-    /** 월요일 09:00–10:30, 1번 강의실, 3/2 ~ 4/27 (9회) */
+    /** 월요일 09:00~10:30, 1번 강의실, 3/2~4/27(9회) */
     private fun rule(vararg deltas: RoomOccupancyDeltaDTO) = RoomOccupancyDTO(
         RoomOccupancyId(1), RoomUsageId(1), setOf(DayOfWeek.MONDAY), d("2026-03-02"), d("2026-04-27"), room1, t("09:00"), t("10:30"), deltas.toList(),
     )
@@ -87,7 +87,7 @@ class EffectiveOccurrencesTest {
 
     @Test
     fun canceledUsageStillListsItsDates() {
-        // 신청 하나에서 계산할 때는 취소 여부를 보지 않는다 — ‘취소된 사용 포함’ 목록의 횟수가 이것이다
+        // 신청 하나에서 계산할 때는 취소 여부를 보지 않는다. ‘취소된 사용 포함’ 목록의 횟수가 이것이다.
         val r = rule()
         assertEquals(9, usage(r, canceled = true).effectiveOccupancies().count())
     }
