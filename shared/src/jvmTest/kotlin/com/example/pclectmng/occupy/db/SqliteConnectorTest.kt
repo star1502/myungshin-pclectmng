@@ -582,7 +582,9 @@ class SqliteConnectorTest {
             assertFailsWith<SQLException> {
                 f.createUsage(usage("없는 학기").copy(semesterId = SemesterId(999)), listOf(rule(DayOfWeek.TUESDAY, room, "09:00", "10:00")))
             }
-            f.cancelUsage(block)
+            assertFailsWith<RuleViolation> { f.cancelUsage(block) }
+            assertEquals(UsageType.BLOCK, f.findUsage(block)?.usageType)
+            f.deleteUsage(block)
         }
         assertEquals(before, snapshot(), "올린 뒤에도 사용·예외·중복 무시·프로그램이 그대로여야 합니다")
         assertEquals(listOf(listOf<Any?>(SqliteConnector.SCHEMA_VERSION)), rows(url, "PRAGMA user_version"))
@@ -777,7 +779,10 @@ class SqliteConnectorTest {
         assertEquals(emptyList(),db.allExceptions())
         assertEquals(0,db.weekEffectiveOccupancies(room301.id,d("2026-03-09")).size)
         assertEquals(1,db.weekEffectiveOccupancies(room301.id,d("2026-03-16")).size)
-        db.cancelUsage(id)
+        // 취소 요청으로는 지워지지 않는다. 대여불가는 삭제 요청으로만 없앤다.
+        assertFailsWith<RuleViolation> { db.cancelUsage(id) }
+        assertEquals(UsageType.BLOCK, db.findUsage(id)?.usageType)
+        db.deleteUsage(id)
         assertEquals(null,db.findUsage(id))
     }
 

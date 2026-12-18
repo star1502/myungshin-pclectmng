@@ -141,7 +141,7 @@ interface OccupyApi {
     /** 확정 전 예약을 확정한다. 이미 확정된 건은 그대로 둔다. 취소된 건이 섞여 있으면 [ApiError.INVALID]. */
     fun confirmUsages(ids: List<RoomUsageId>)
 
-    /** 사용 취소·폐강. 기록은 남는다. 대여불가는 취소 기록을 남기지 않고 지운다. */
+    /** 사용 취소·폐강. 기록은 남는다. 대여불가가 하나라도 있으면 전체 요청을 거절한다. */
     fun cancelUsages(ids: List<RoomUsageId>)
 
     /** 신청과 모든 일정·날짜별 변경·중복 무시 기록을 영구 삭제한다. */

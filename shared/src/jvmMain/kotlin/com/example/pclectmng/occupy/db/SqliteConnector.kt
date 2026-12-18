@@ -319,21 +319,21 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         sql.query("SELECT program_id FROM room_usage_program WHERE usage_id = ?", usageId) { ProgramId(it.getLong(1)) }.toSet()
 
     /**
-     * 대여불가는 취소 상태가 없으므로 삭제한다.
+     * 대여불가는 취소 상태가 없어 명시적인 삭제 요청만 허용한다.
      * 취소한 신청은 더 겹치지 않으므로 그 신청의 일정에 걸린 중복 무시 기록도 함께 지운다.
      */
     fun cancelUsage(usageId: RoomUsageId) {
         transaction {
-            if (findUsage(usageId)?.usageType == UsageType.BLOCK) deleteUsage(usageId)
-            else {
-                found(sql.execute("UPDATE room_usage SET is_canceled = 1 WHERE id = ?", usageId), TargetKind.USAGE)
-                sql.execute(
-                    """DELETE FROM overlap_ignore
-                        WHERE occupancy_id_1 IN (SELECT id FROM room_occupancy WHERE usage_id = ?)
-                           OR occupancy_id_2 IN (SELECT id FROM room_occupancy WHERE usage_id = ?)""",
-                    usageId, usageId,
-                )
+            rule(findUsage(usageId)?.usageType != UsageType.BLOCK) {
+                "대여불가는 취소할 수 없습니다. 해제하려면 영구 삭제를 선택하세요."
             }
+            found(sql.execute("UPDATE room_usage SET is_canceled = 1 WHERE id = ?", usageId), TargetKind.USAGE)
+            sql.execute(
+                """DELETE FROM overlap_ignore
+                    WHERE occupancy_id_1 IN (SELECT id FROM room_occupancy WHERE usage_id = ?)
+                       OR occupancy_id_2 IN (SELECT id FROM room_occupancy WHERE usage_id = ?)""",
+                usageId, usageId,
+            )
         }
     }
 
