@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.ui.common
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,6 +42,20 @@ internal fun <T : Any> AppState.dialogValue(title: String, read: ApiRead<T>): T?
             MSButton("다시 확인", read.retry)
         }) {
             HelpText(error.message.orEmpty(), LocalPalette.current.danger, Lucide.circleAlert)
+        }
+    }
+    return read.result.getOrNull()
+}
+
+/** 조회 오류를 빈 목록이나 0건으로 표시하지 않고, 실패한 영역에서만 다시 읽는다. */
+@Composable
+internal fun <T : Any> AppState.screenData(vararg keys: Any?, load: OccupyApi.() -> T): T? {
+    val read = rememberApiRead(*keys, load = load)
+    val error = read.result.exceptionOrNull()
+    if (error != null) {
+        Column(verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
+            MSBannerText(Tone.Danger, error.message.orEmpty())
+            MSButton("다시 확인", read.retry)
         }
     }
     return read.result.getOrNull()
