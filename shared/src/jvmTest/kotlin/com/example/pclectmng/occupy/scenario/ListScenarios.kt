@@ -3,7 +3,7 @@ package com.example.pclectmng.occupy.scenario
 import com.example.pclectmng.occupy.DTO.ProgramDTO
 import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.format.hm
-import com.example.pclectmng.occupy.ui.common.Kind
+import com.example.pclectmng.occupy.model.Kind
 import com.example.pclectmng.occupy.ui.export.cellText
 import com.example.pclectmng.occupy.ui.export.writeUsageWorkbook
 import com.example.pclectmng.occupy.ui.week.loadMonth

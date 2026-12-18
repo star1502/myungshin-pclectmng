@@ -1,5 +1,9 @@
 package com.example.pclectmng.occupy.ui.common
 
+import com.example.pclectmng.occupy.DTO.weekOfTerm
+
+import com.example.pclectmng.occupy.DTO.semesterOf
+
 import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.format.parseTime

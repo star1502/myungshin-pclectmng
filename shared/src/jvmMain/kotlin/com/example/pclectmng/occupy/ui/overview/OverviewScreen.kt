@@ -56,7 +56,7 @@ import com.example.pclectmng.occupy.ui.common.TimeInput
 import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.format.dayName
 import com.example.pclectmng.occupy.ui.common.interactive
-import com.example.pclectmng.occupy.ui.common.kindOf
+import com.example.pclectmng.occupy.model.kindOf
 import com.example.pclectmng.occupy.ui.common.mondayOfWeek
 import com.example.pclectmng.occupy.ui.common.of
 import com.example.pclectmng.occupy.format.parseTime

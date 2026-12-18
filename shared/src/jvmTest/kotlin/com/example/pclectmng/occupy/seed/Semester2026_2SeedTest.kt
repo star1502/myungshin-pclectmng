@@ -24,9 +24,9 @@ import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.Sheet
 import com.example.pclectmng.occupy.ui.View
-import com.example.pclectmng.occupy.ui.common.Kind
+import com.example.pclectmng.occupy.model.Kind
 import com.example.pclectmng.occupy.ui.common.PrintPalette
-import com.example.pclectmng.occupy.ui.common.kindOf
+import com.example.pclectmng.occupy.model.kindOf
 import com.example.pclectmng.occupy.ui.common.termLabel
 import com.example.pclectmng.occupy.ui.export.PrintSheet
 import com.example.pclectmng.occupy.ui.export.cellText

@@ -24,7 +24,7 @@ import com.example.pclectmng.occupy.format.today
 import com.example.pclectmng.occupy.service.SaveResult
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.common.input
-import com.example.pclectmng.occupy.ui.common.semesterOf
+import com.example.pclectmng.occupy.DTO.semesterOf
 import com.example.pclectmng.occupy.ui.onForeignKey
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate

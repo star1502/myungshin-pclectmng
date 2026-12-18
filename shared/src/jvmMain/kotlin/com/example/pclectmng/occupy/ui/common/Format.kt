@@ -1,12 +1,18 @@
 package com.example.pclectmng.occupy.ui.common
 
+import com.example.pclectmng.occupy.format.short
+
+import com.example.pclectmng.occupy.format.label
+
+import com.example.pclectmng.occupy.format.hm
+
+import com.example.pclectmng.occupy.DTO.semesterOf
+import com.example.pclectmng.occupy.DTO.weekOfTerm
+import com.example.pclectmng.occupy.model.Kind
+
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
-import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.format.dayName
-import com.example.pclectmng.occupy.format.hm
-import com.example.pclectmng.occupy.format.label
-import com.example.pclectmng.occupy.format.short
 import com.example.pclectmng.occupy.format.withJosa
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
@@ -51,18 +57,6 @@ fun phone(raw: String?): String {
 }
 
 fun LocalDate.mondayOfWeek(): LocalDate = minus(dayOfWeek.isoDayNumber - 1, DateTimeUnit.DAY)
-
-/** 학기 안의 기간 표시: 2026학년도 2학기 · 16주차 / 계절학기 / 방학 */
-fun semesterOf(semesters: List<SemesterDTO>, date: LocalDate): SemesterDTO? = semesters.firstOrNull {
-    date in it.regularStartDate..it.vacationEndDate
-}
-
-/**
- * [date] 가 정규학기 몇 주차인지. 정규학기 밖이면 null.
- * 주차는 달력의 주(월~일)가 아니라 개강일부터 7일씩 센다 — 개강이 수요일이면 1주차는 수요일 ~ 다음 주 화요일.
- */
-fun weekOfTerm(s: SemesterDTO, date: LocalDate): Int? =
-    if (date in s.regularStartDate..s.regularEndDate) s.regularStartDate.daysUntil(date) / 7 + 1 else null
 
 fun termLabel(s: SemesterDTO?, date: LocalDate): String {
     if (s == null) return "학기 밖"
@@ -131,30 +125,8 @@ fun termKind(s: SemesterDTO?, date: LocalDate): String = when {
 fun dates(from: LocalDate, to: LocalDate): List<LocalDate> =
     generateSequence(from) { it.plus(1, DateTimeUnit.DAY) }.takeWhile { it <= to }.toList()
 
-// 사용 유형 코딩 — 정규 외·외부 대여는 같은 색, 확정 전이면 예약 색(연한 파랑), 사용 블락은 실습실 엑셀의 '예약불가' 분홍
+// 사용 구분별 색 — 정규 외·외부 대여는 같은 색, 확정 전이면 예약 색(연한 파랑), 대여불가는 실습실 엑셀의 '예약불가' 분홍
 
-enum class Kind(val tag: String, val prefix: String) {
-    Regular("정규수업", ""),
-    Exam("시험 대여", "시험 · "),
-    NonRegular("정규 외", "정규 외 · "),
-    External("외부 대여", "외부 · "),
-    Reserved("대여 예약", "예약 · "),
-    Block("대여불가", "대여불가 · "),
-}
-
-fun kindOf(type: UsageType, pending: Boolean): Kind = when {
-    pending -> Kind.Reserved
-    type == UsageType.REGULAR_CLASS -> Kind.Regular
-    type == UsageType.EXAM_RENTAL -> Kind.Exam
-    type == UsageType.NON_REGULAR_CLASS -> Kind.NonRegular
-    type == UsageType.EXTERNAL_RENTAL -> Kind.External
-    else -> Kind.Block
-}
-
-/** 월 보기에 나오는 대여 일정 — 정규수업과 사용 블락은 빼고 정규 외·시험 대여·외부 대여·대여 예약만 */
-val Kind.isRental: Boolean get() = this == Kind.Exam || this == Kind.NonRegular || this == Kind.External || this == Kind.Reserved
-
-/** 유형 바탕·글자(= 세로 막대)·인쇄 테두리·고를 때 채우는 진한 색 */
 data class KindColors(
     val bg: androidx.compose.ui.graphics.Color,
     val fg: androidx.compose.ui.graphics.Color,

@@ -63,12 +63,12 @@ import com.example.pclectmng.occupy.ui.common.MSSelect
 import com.example.pclectmng.occupy.ui.common.MSTag
 import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.Head
-import com.example.pclectmng.occupy.ui.common.Kind
+import com.example.pclectmng.occupy.model.Kind
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.ui.common.interactive
-import com.example.pclectmng.occupy.ui.common.kindOf
+import com.example.pclectmng.occupy.model.kindOf
 import com.example.pclectmng.occupy.format.period
 import com.example.pclectmng.occupy.ui.common.ruleLabel
 import com.example.pclectmng.occupy.ui.common.semesterTitle

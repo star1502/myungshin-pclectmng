@@ -4,9 +4,9 @@ import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.domain.DateDraft
 import com.example.pclectmng.occupy.domain.RuleDraft
 import com.example.pclectmng.occupy.format.hm
-import com.example.pclectmng.occupy.ui.common.Kind
+import com.example.pclectmng.occupy.model.Kind
 import com.example.pclectmng.occupy.ui.common.input
-import com.example.pclectmng.occupy.ui.common.kindOf
+import com.example.pclectmng.occupy.model.kindOf
 import kotlinx.datetime.DayOfWeek.FRIDAY
 import kotlinx.datetime.DayOfWeek.MONDAY
 import kotlinx.datetime.DayOfWeek.SATURDAY

@@ -1,5 +1,9 @@
 package com.example.pclectmng.occupy.ui.common
 
+import com.example.pclectmng.occupy.format.hm
+
+import com.example.pclectmng.occupy.model.Kind
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,7 +35,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import com.example.pclectmng.occupy.format.hm
 import kotlinx.datetime.LocalTime
 
 // ---------------------------------------------------------------------------
