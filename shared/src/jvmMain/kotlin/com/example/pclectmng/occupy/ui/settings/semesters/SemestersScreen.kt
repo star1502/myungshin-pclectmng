@@ -4,6 +4,7 @@ import com.example.pclectmng.occupy.ui.settings.leftLine
 
 import com.example.pclectmng.occupy.format.short
 
+import com.example.pclectmng.occupy.ui.common.screenData
 import com.example.pclectmng.occupy.ui.common.interactive
 
 import com.example.pclectmng.occupy.ui.common.input
@@ -69,13 +70,13 @@ import com.example.pclectmng.occupy.ui.common.MSShape
 @Composable
 fun SemestersScreen(appState: AppState) {
     val c = LocalPalette.current
-    val semesters = remember(appState.revision) { appState.api.semesters() }
+    val semesters = appState.screenData { semesters() } ?: return
     var draft by remember { mutableStateOf<SemesterDTO?>(null) }
     var selected by remember { mutableStateOf(semesterOf(semesters, today())?.id ?: semesters.firstOrNull()?.id) }
     Column(Modifier.fillMaxSize().background(c.surface)) {
         SettingsHeader("학기", "${semesters.size}개 학기") {
             MSButton("학기 추가", {
-                draft = appState.api.suggestNextSemester()
+                appState.read { suggestNextSemester() }?.let { draft = it }
             }, icon = Lucide.plus)
         }
         Row(Modifier.weight(1f)) {
@@ -116,7 +117,7 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDone: (Semest
     val c = LocalPalette.current
     val adding = sem.id.value == 0L
     var deleting by remember { mutableStateOf(false) }
-    val usageCount = remember(sem.id, appState.revision) { appState.api.usagesOf(sem.id, includeCanceled = true).size }
+    val usageCount = appState.screenData(sem.id) { usagesOf(sem.id, includeCanceled = true).size } ?: return
     var name by remember { mutableStateOf(sem.name) }
     val fields = remember {
         mutableStateOf(
@@ -190,7 +191,7 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDone: (Semest
             appState.write("학기 삭제 완료") {
                 deleteSemester(sem.id)
             }?.let {
-                if (appState.semesterId == sem.id) appState.semesterId = appState.api.semesters().firstOrNull()?.id
+                if (appState.semesterId == sem.id) appState.semesterId = appState.read { semesters() }?.firstOrNull()?.id
                 onDone(null)
             }
         }, kind = Btn.Danger)

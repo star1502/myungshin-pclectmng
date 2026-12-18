@@ -13,13 +13,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.ui.AppState
+import com.example.pclectmng.occupy.ui.common.screenData
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.BtnSize
 import com.example.pclectmng.occupy.ui.common.MSBannerText
@@ -60,7 +60,7 @@ private val OpenSource = listOf(
 @Composable
 fun AboutScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
-    val about = remember(appState.revision) { appState.api.about() }
+    val about = appState.screenData { about() } ?: return
     val usageCount = about.usageCount
     val size = Files.size(appState.file)
     val env = "${System.getProperty("os.name")} · Java ${System.getProperty("java.version")}"

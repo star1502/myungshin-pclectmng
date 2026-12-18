@@ -3,6 +3,7 @@ package com.example.pclectmng.occupy.ui.settings.rooms
 import com.example.pclectmng.occupy.ui.settings.leftLine
 
 
+import com.example.pclectmng.occupy.ui.common.screenData
 import com.example.pclectmng.occupy.ui.common.input
 
 import androidx.compose.foundation.background
@@ -75,10 +76,10 @@ import com.example.pclectmng.occupy.ui.common.SearchFieldWidth
 @Composable
 fun RoomsScreen(appState: AppState) {
     val c = LocalPalette.current
-    val rooms = remember(appState.revision) { appState.api.classrooms() }
-    val programs = remember(appState.revision) { appState.api.programs() }
-    val installs = remember(appState.revision) { appState.api.classroomPrograms() }
-    val upcoming = remember(appState.revision, today()) { appState.api.upcomingOccupancies() }
+    val rooms = appState.screenData { classrooms() } ?: return
+    val programs = appState.screenData { programs() } ?: return
+    val installs = appState.screenData { classroomPrograms() } ?: return
+    val upcoming = appState.screenData(today()) { upcomingOccupancies() } ?: return
     var selected by remember { mutableStateOf(rooms.firstOrNull()?.id) }
     var query by remember { mutableStateOf("") }
     val shown = rooms.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }

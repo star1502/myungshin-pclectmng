@@ -25,6 +25,7 @@ import com.example.pclectmng.occupy.format.parseDate
 import com.example.pclectmng.occupy.format.today
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.Sheet
+import com.example.pclectmng.occupy.ui.common.screenData
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.BtnSize
 import com.example.pclectmng.occupy.ui.common.DateField
@@ -53,7 +54,7 @@ import com.example.pclectmng.occupy.ui.settings.SettingsHeader
 @Composable
 fun HolidaysScreen(appState: AppState) {
     val c = LocalPalette.current
-    val holidays = remember(appState.revision) { appState.api.holidays() }
+    val holidays = appState.screenData { holidays() } ?: return
     var adding by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().background(c.surface)) {

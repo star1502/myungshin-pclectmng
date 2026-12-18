@@ -174,6 +174,11 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit) {
             Box(Modifier.fillMaxSize().padding(bottom = MSSpace.xxxl), contentAlignment = Alignment.BottomCenter) { MSToast(message) }
         }
         // 에러 창
+        appState.readError?.let { message ->
+            MSDialog("데이터를 불러오지 못했어요", message, footer = {
+                MSButton("닫기", { appState.readError = null })
+            })
+        }
         appState.error?.let { message ->
             MSDialog("변경 내용이 저장되지 않았어요", message, footer = {
                 MSButton("닫기", { appState.error = null })

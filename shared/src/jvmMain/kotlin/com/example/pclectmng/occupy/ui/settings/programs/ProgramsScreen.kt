@@ -2,6 +2,7 @@ package com.example.pclectmng.occupy.ui.settings.programs
 
 import com.example.pclectmng.occupy.ui.settings.leftLine
 
+import com.example.pclectmng.occupy.ui.common.screenData
 import com.example.pclectmng.occupy.ui.common.tnum
 
 import com.example.pclectmng.occupy.ui.common.input
@@ -55,10 +56,10 @@ import com.example.pclectmng.occupy.ui.common.SearchFieldWidth
 @Composable
 fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
-    val programs = remember(appState.revision) { appState.api.programs() }
-    val installs = remember(appState.revision) { appState.api.classroomPrograms() }
+    val programs = appState.screenData { programs() } ?: return
+    val installs = appState.screenData { classroomPrograms() } ?: return
     /** 프로그램이 하나라도 필요한 사용(취소된 것 포함) */
-    val needing = remember(appState.revision) { appState.api.allUsages().filter { it.usingPrograms.isNotEmpty() } }
+    val needing = appState.screenData { allUsages().filter { it.usingPrograms.isNotEmpty() } } ?: return
     var selected by remember { mutableStateOf(programs.firstOrNull()?.id) }
     var query by remember { mutableStateOf("") }
     var newName by remember { mutableStateOf<String?>(null) }
