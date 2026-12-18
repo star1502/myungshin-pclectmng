@@ -260,7 +260,6 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                                 var destination by remember { mutableStateOf<ClassroomId?>(null) }
                                 var note by remember { mutableStateOf("") }
                                 val target = candidates.find { it.id == destination }
-                                val changedTime = options.blocked == MoveBlock.TIME_CHANGED
                                 fun applyMove() {
                                     val r = target ?: return
                                     val errors = appState.save("${date.label()} · ${u.usageName} → ${r.name}") {
@@ -276,26 +275,22 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                                         "${it.date.label()} · ${timeRange(it.startTime1, it.endTime1)} / ${timeRange(it.startTime2, it.endTime2)} 중복"
                                     }
                                 }
-                                if (changedTime) {
-                                    Txt("이미 시간이 변경된 일정입니다. 시간 변경을 복원한 뒤 이동하세요.", MSType.table, c.warningText)
-                                } else {
-                                    MSInput(note, { note = it }, Modifier.fillMaxWidth(), placeholder = "이 날짜만 이동하는 사유")
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-                                        MSSelect(target?.name ?: "강의실 옮기기", candidates.map {
-                                            "${it.name} · ${it.campus.label} · ${it.capacity}석" + if (it in suitable) " · 추천" else ""
-                                        }, { destination = candidates[it].id }, Modifier.weight(1f))
-                                        MSButton("적용", {
-                                            if (options.needsConfirm && target != null) {
-                                                appState.sheet = com.example.pclectmng.occupy.ui.Sheet.Confirm(
-                                                    "정규수업을 이동하시겠습니까?",
-                                                    "${u.usageName} · ${date.label()} · ${timeRange(side.start, side.end)} → ${target.name}",
-                                                    ::applyMove,
-                                                )
-                                            } else applyMove()
-                                        }, enabled = target != null && note.isNotBlank(), kind = Btn.Primary, size = BtnSize.Sm)
-                                    }
-                                    if (target != null && target !in suitable) Txt("정원 또는 필요한 프로그램을 확인하세요.", MSType.caption, c.warningText)
+                                MSInput(note, { note = it }, Modifier.fillMaxWidth(), placeholder = "이 날짜만 이동하는 사유")
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+                                    MSSelect(target?.name ?: "강의실 옮기기", candidates.map {
+                                        "${it.name} · ${it.campus.label} · ${it.capacity}석" + if (it in suitable) " · 추천" else ""
+                                    }, { destination = candidates[it].id }, Modifier.weight(1f))
+                                    MSButton("적용", {
+                                        if (options.needsConfirm && target != null) {
+                                            appState.sheet = com.example.pclectmng.occupy.ui.Sheet.Confirm(
+                                                "정규수업을 이동하시겠습니까?",
+                                                "${u.usageName} · ${date.label()} · ${timeRange(side.start, side.end)} → ${target.name}",
+                                                ::applyMove,
+                                            )
+                                        } else applyMove()
+                                    }, enabled = target != null && note.isNotBlank(), kind = Btn.Primary, size = BtnSize.Sm)
                                 }
+                                if (target != null && target !in suitable) Txt("정원 또는 필요한 프로그램을 확인하세요.", MSType.caption, c.warningText)
                             }
                             MSButton("이 날짜 삭제…", {
                                 appState.sheet = com.example.pclectmng.occupy.ui.Sheet.Cancel(com.example.pclectmng.occupy.ui.PeekTarget(u.id, rule.id, date))

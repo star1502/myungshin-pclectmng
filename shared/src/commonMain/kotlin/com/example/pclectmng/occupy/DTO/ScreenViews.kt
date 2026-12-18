@@ -46,7 +46,7 @@ data class UsageRowDTO(
 data class UsageListDTO(val all: List<UsageRowDTO>, val shown: List<UsageRowDTO>)
 
 /** 겹친 날짜 하루를 다른 강의실로 옮길 수 없는 까닭 */
-enum class MoveBlock { BLOCK_USAGE, TIME_CHANGED, NO_FREE_ROOM }
+enum class MoveBlock { BLOCK_USAGE, NO_FREE_ROOM }
 
 /**
  * 중복 화면에서 한쪽 일정의 하루를 옮길 곳.

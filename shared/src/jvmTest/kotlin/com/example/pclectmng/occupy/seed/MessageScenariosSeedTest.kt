@@ -1,6 +1,5 @@
 package com.example.pclectmng.occupy.seed
 
-import com.example.pclectmng.occupy.DTO.MoveBlock
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.api.ApiError
@@ -176,8 +175,12 @@ class MessageScenariosSeedTest {
     fun h08_moveChoicesOnTheConflictScreen() {
         val rental = occ(MessageScenarios.H08_RENTAL)
         val lecture = occ(MessageScenarios.H08_CLASS)
-        // 11/10은 대여 쪽 시간이 바뀌어 있어 옮길 수 없다.
-        assertEquals(MoveBlock.TIME_CHANGED, api.moveOptions(rental.id, date("2026-11-10")).blocked)
+        val day = date("2026-11-10")
+        val target = api.moveOptions(rental.id, day).free.first()
+        assertIs<SaveResult.Saved<Unit>>(api.moveOccurrence(rental.id, day, target.id, "중복 해소"))
+        val moved = occ(MessageScenarios.H08_RENTAL).deltas.single()
+        assertEquals(target.id, moved.newClassroomId)
+        assertEquals("11:30", moved.newStartTime.toString())
         // 11/3의 대여(30명): 비어 있지만 정원이 모자란 104호는 추천이 아니다.
         val forRental = api.moveOptions(rental.id, date("2026-11-03"))
         assertNull(forRental.blocked)

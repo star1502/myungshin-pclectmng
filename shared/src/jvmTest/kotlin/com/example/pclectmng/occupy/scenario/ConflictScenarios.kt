@@ -223,7 +223,7 @@ fun conflictScenarios(r: MutableList<Sc>) {
         }
     }
 
-    r.scenario("C12", "옮기려는 쪽이 정규수업·대여불가·시간 변경 건", "정규수업은 추가 확인한다. 대여불가 쪽에는 이동·날짜 삭제가 없다. 이미 시간이 바뀐 날은 시간 변경을 복원해야 이 경로로 옮길 수 있다.") {
+    r.scenario("C12", "옮기려는 쪽이 정규수업·대여불가·시간 변경 건", "정규수업은 추가 확인한다. 대여불가 쪽에는 이동·날짜 삭제가 없다. 변경된 시간을 유지한 채 이동한다.") {
         Env.common("C12").use { env ->
             val reg = common(env, type = UsageType.REGULAR_CLASS, name = "정규 실습")
             val blk = addDated(env, "통제", listOf(listOf("9/8", "08:00", "22:00", "A")), type = UsageType.BLOCK, reason = "준비").id()
@@ -244,19 +244,10 @@ fun conflictScenarios(r: MutableList<Sc>) {
             val list = env.db.conflicts().filter { it.occupancyId1 == pair.first && it.occupancyId2 == pair.second }.sortedBy { it.date }
             val (first, sides) = env.openConflict(pair, list.indexOfFirst { it.date == md("9/8") })
             val side = sides.single { it.usage.id == y }
-            eq("시간이 바뀐 날(9/8)은 이동 대신 안내(changedTime)", true, side.changedTime, CODE)
-            eq("적용 불가", null, env.applyConflictMove(side, first.date, env.room("B"), "사유"), CODE)
-            obs("${first.date.s()} 실제 시간 ${side.start.hm()}–${side.end.hm()} / 규칙 ${side.rule.startTime.hm()}–${side.rule.endTime.hm()}")
-            val restore = editSave("안내대로 시간 변경 복원: ‘겹치는 실습’ 9/8 블록 → 수정 → 10:00–11:00", env.edit(y, md("9/8")).set(start = "10:00", end = "11:00"))
-            obs("복원 결과 ${restore.kind()}: ${(restore as? EditOutcome.Conflicted)?.conflicts?.joinToString { env.conflictText(it) }}")
-            val list2 = env.db.conflicts().filter { it.occupancyId1 == pair.first && it.occupancyId2 == pair.second }.sortedBy { it.date }
-            val moved = list2.indexOfFirst { it.date == md("9/8") }.takeIf { it >= 0 }?.let { i ->
-                val (f2, s2) = env.openConflict(pair, i)
-                env.applyConflictMove(s2.single { it.usage.id == y }, f2.date, env.room("B"), "사유")
-            }
-            yes("시간 변경을 복원하면 이 경로로 옮길 수 있다", restore is EditOutcome.Saved && moved?.isEmpty() == true, "복원 ${restore.kind()}, 이동 ${moved?.let { if (it.isEmpty()) "Saved" else "Conflicted" } ?: "적용 불가(changedTime 또는 대상 없음)"}")
+            val moved = env.applyConflictMove(side, first.date, env.room("B"), "사유")
+            yes("시간을 유지하고 이동", moved?.isEmpty() == true, moved)
+            eq("이동 후 시간", listOf("B 10:15–11:15"), env.eff(y, first.date, first.date).map { "${env.roomName(it.classroomId)} ${it.startTime.hm()}–${it.endTime.hm()}" })
         }
-        note("정규수업 확인 창·대여불가 쪽 버튼 없음·시간 변경 안내는 ConflictsScreen.kt:247, 258, 274-290 의 조건을 옮겨 판정했다(코드 확인). ‘복원 후 이동’은 실제로 실행했다: 복원한 시간이 처리할 중복에 이미 올라 있는 상대와 여전히 겹쳐도 저장되고(SqliteConnector.restoreOccurrence), 이어서 그 날짜만 옮길 수 있다. 무시해 둔 상대와 겹치는 경우의 복원은 ScheduleEditTest 에서 확인한다.")
     }
 
     r.scenario("C13", "이미 저장된 겹침을 인정", "선택 날짜만이 아니라 두 일정의 겹침 전체가 무시된다. 시간표 양쪽은 남고 ‘무시한 중복’에서 사유를 볼 수 있다.") {

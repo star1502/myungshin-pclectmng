@@ -165,7 +165,7 @@ interface OccupyApi {
 
     /**
      * 겹친 일정 [occupancyId]의 [date] 하루만 [classroomId]로 옮긴다. [reason]은 필수다.
-     * 대여불가이거나 그 날짜의 시간이 이미 바뀌어 있으면 [ApiError.INVALID].
+     * 그날 변경한 시간은 유지한다. 대여불가이거나 휴강한 날짜이면 [ApiError.INVALID].
      */
     fun moveOccurrence(occupancyId: RoomOccupancyId, date: LocalDate, classroomId: ClassroomId, reason: String): SaveResult<Unit>
 
