@@ -56,6 +56,8 @@ import com.example.pclectmng.occupy.ui.TimetableNav
 import com.example.pclectmng.occupy.ui.common.MSSegmented
 import com.example.pclectmng.occupy.ui.common.MSDialog
 import kotlinx.datetime.LocalDate
+import java.nio.file.Files
+import java.nio.file.Path
 import kotlinx.datetime.number
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.Sheet
@@ -84,6 +86,17 @@ import com.example.pclectmng.occupy.ui.common.weekly
 import com.example.pclectmng.occupy.ui.common.MSSpace
 import com.example.pclectmng.occupy.ui.common.TableRowHeight
 import com.example.pclectmng.occupy.ui.common.TableHeadHeight
+
+internal fun AppState.exportUsageWorkbook(file: Path, ids: List<RoomUsageId>, month: LocalDate?) {
+    try {
+        val bytes = api.usageWorkbook(ids, month)
+        saveFile(file) { Files.write(it, bytes) }
+        toast = "Excel ${ids.size}건 저장 완료"
+    } catch (e: Exception) {
+        toast = null
+        error = "Excel 저장 실패 (${e.message})"
+    }
+}
 
 /** 사용 목록: 검색·유형 필터·일괄 선택 */
 @Composable
@@ -122,11 +135,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
             return
         }
         val file = chooseExport(appState.view.title, "xlsx") ?: return
-        runCatching {
-            val bytes = appState.api.usageWorkbook(target.map { r -> r.usage.id }, month)
-            saveFile(file) { java.nio.file.Files.write(it, bytes) }
-        }.onSuccess { appState.toast = "Excel ${target.size}건 저장 완료" }
-            .onFailure { appState.error = "Excel 저장 실패 (${it.message})" }
+        appState.exportUsageWorkbook(file, target.map { it.usage.id }, month)
     }
     val visibleChecked = rows.filter { it.usage.id in checked }
     val exportVisible by rememberUpdatedState<() -> Unit>({ exportExcel(rows) })
