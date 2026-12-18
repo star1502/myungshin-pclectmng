@@ -17,6 +17,7 @@ import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.format.dayName
 import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.service.OccupyService
+import com.example.pclectmng.occupy.seed.Semester2026_2
 import com.example.pclectmng.occupy.ui.AppState
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -30,7 +31,7 @@ import java.nio.file.StandardCopyOption
  * 시나리오 실행 도구.
  *  - 결과 기록(Sc·Check)과 results.json 쓰기
  *  - 시나리오마다 새 DB(임시 파일)를 여는 Env
- *  - 예시 DB(data/2026-2-예시.db)는 Files.copy로 임시 폴더에 복사한 뒤 복사본만 연다.
+ *  - 초기 데이터로 만든 DB 또는 별도로 지정한 예시 DB를 임시 폴더에 복사한 뒤 복사본만 연다.
  */
 
 // =====================================================================
@@ -78,7 +79,7 @@ class Sc(val id: String, val title: String, val expected: String) {
 
     val verdict: String
         get() {
-            if (error != null && checks.isEmpty()) return "확인 불가"
+            if (error != null) return "확인 불가"
             if (checks.isEmpty()) return fallbackVerdict ?: "확인 불가"
             val t = checks.count { it.pass == true }
             val f = checks.count { it.pass == false }
@@ -191,15 +192,12 @@ val FAR_TO: LocalDate = LocalDate(2027, 12, 31)
 // =====================================================================
 
 object Example {
-    /** data/2026-2-예시.db의 위치. 테스트의 작업 폴더(shared/)에서 위로 찾는다. */
+    /** 문서 작성 당시의 로컬 DB는 명시적으로 대조할 때만 쓴다. */
+    val external = System.getenv("SCENARIO_DB")?.takeIf { it.isNotBlank() }?.let { Path.of(it).toAbsolutePath() }
     val path: Path by lazy {
-        var dir: Path? = Path.of(System.getProperty("user.dir")).toAbsolutePath()
-        while (dir != null) {
-            val p = dir.resolve("data").resolve("2026-2-예시.db")
-            if (Files.exists(p)) return@lazy p
-            dir = dir.parent
+        external ?: tempDir.resolve("2026-2.db").also { file ->
+            OccupyService.open(file).use { Semester2026_2.load(it) }
         }
-        error("data/2026-2-예시.db 를 찾을 수 없습니다")
     }
 
     lateinit var tempDir: Path
@@ -235,18 +233,21 @@ object Example {
 // =====================================================================
 
 class Env(val file: Path, val db: OccupyService, val tag: String = "", private val autoDump: Boolean = false) : AutoCloseable {
+    /** 지난 예약의 상태와 신청일은 시나리오 작성일 기준으로 검사한다. */
+    val today = LocalDate(2026, 12, 18)
     /** 화면에서 쓰는 창구. 화면 동작을 옮긴 드라이버에서는 저장소([db])가 아니라 이것만 호출한다. */
-    val api = LocalOccupyApi(db)
+    val api = LocalOccupyApi(db, today = { today })
     val state = AppState(api, file) // 최근 파일 목록(사용자 설정)을 바꾸지 않도록 openLocalApp은 쓰지 않는다.
 
     /** 닫기 전에 이 DB의 최종 상태(모든 신청의 일정·예외·실제 배치, 중복·무시)를 지금 시나리오의 observed에 남긴다. */
     override fun close() {
         val sc = Current.sc
-        if (autoDump && sc != null) runCatching {
-            db.allUsages().forEach { u -> sc.obs("[최종 상태 $tag] ${describe(u.id)} · 실제 ${count(u.id)}회 · 배치 ${placement(u.id)}") }
-            sc.obs("[최종 상태 $tag] 처리할 중복 ${db.conflicts().size}행, 무시 ${db.overlapIgnores().map { "${it.occupancyId1.value}-${it.occupancyId2.value} ‘${it.reason}’" }}")
+        db.use {
+            if (autoDump && sc != null) {
+                db.allUsages().forEach { u -> sc.obs("[최종 상태 $tag] ${describe(u.id)} · 실제 ${count(u.id)}회 · 배치 ${placement(u.id)}") }
+                sc.obs("[최종 상태 $tag] 처리할 중복 ${db.conflicts().size}행, 무시 ${db.overlapIgnores().map { "${it.occupancyId1.value}-${it.occupancyId2.value} ‘${it.reason}’" }}")
+            }
         }
-        db.close()
     }
 
     fun rooms() = db.classrooms()

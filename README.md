@@ -27,6 +27,18 @@ Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
 
 - Desktop tests: `./gradlew :shared:jvmTest`
 
+기본 테스트는 임시 DB에 2026-2 초기 데이터를 넣어 업무 시나리오 147개와 신청서 찾아보기·합계 84개를 검사한다.
+부분 일치, 불일치, 미수행, 실행 오류가 있으면 테스트가 실패한다. 보고서가 필요하면 다음처럼 실행한다.
+
+```sh
+SCENARIO_RUN_DIR="$PWD/build/scenario-run" ./gradlew :shared:jvmTest --tests '*ScenarioRunTest' --rerun
+```
+
+`summary.txt`, `results.json`, `db-profile.txt`는 실패할 때도 판정 전에 작성한다.
+문서 작성 당시 예시 파일과 대조하려면 위 명령 앞에 `SCENARIO_DB="$PWD/data/2026-2-예시.db"`를 붙인다.
+원본은 복사만 한다. 초기 데이터의 수업은 53건이며 문서 작성 당시 예시 파일은 54건이다.
+로컬에서 변경한 예시 파일은 내용에 따라 대조가 실패할 수 있다.
+
 ### Windows Portable 빌드·서명
 
 Windows PC에서 저장소 루트를 열고 실행한다. (jpackage 는 다른 OS 용으로 빌드하지 못해서 Mac 에서는 만들 수 없다)

@@ -1,13 +1,14 @@
 package com.example.pclectmng.occupy.scenario
 
-import com.example.pclectmng.occupy.format.hm
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
- * docs/usage-scenarios.md의 시나리오 147개와 신청서별 찾아보기 79행을 화면과 같은 코드 경로로 실행해
- * SCENARIO_RUN_DIR 폴더에 results.json을 쓴다. 환경 변수가 없으면 아무것도 하지 않는다.
+ * 기본 JVM 테스트에서도 업무 시나리오와 찾아보기·합계를 검사한다.
+ * SCENARIO_RUN_DIR을 지정하면 실패한 경우에도 판정 전에 상세 보고서를 쓴다.
  *
  *   SCENARIO_RUN_DIR=$PWD/build/scenario-run ./gradlew :shared:jvmTest --tests '*scenario*' --rerun --console=plain
  */
@@ -15,11 +16,13 @@ class ScenarioRunTest {
 
     @Test
     fun runScenarios() {
-        val out = System.getenv("SCENARIO_RUN_DIR")?.takeIf { it.isNotBlank() }?.let { Path.of(it).toAbsolutePath() } ?: return
-        Files.createDirectories(out)
+        val out = System.getenv("SCENARIO_RUN_DIR")?.takeIf { it.isNotBlank() }?.let { Path.of(it).toAbsolutePath() }
         Example.tempDir = Files.createTempDirectory("pclectmng-scenario")
         try {
-            Files.writeString(out.resolve("db-profile.txt"), profile())
+            if (out != null) {
+                Files.createDirectories(out)
+                Files.writeString(out.resolve("db-profile.txt"), profile())
+            }
             val results = mutableListOf<Sc>()
             val groups: List<Pair<String, (MutableList<Sc>) -> Unit>> = listOf(
                 "move" to ::moveScenarios,
@@ -42,7 +45,16 @@ class ScenarioRunTest {
                 }
                 println("[scenario] $name: ${results.size - before}개")
             }
-            writeResults(out, results)
+            if (out != null) writeResults(out, results)
+            val failures = results.filter { it.verdict != "일치" }
+            assertTrue(failures.isEmpty(), failures.joinToString("\n") { sc ->
+                val details = sc.error ?: sc.checks.filter { it.pass != true }
+                    .joinToString { "${it.claim} → ${it.actual}" }.ifEmpty { sc.notes.joinToString() }
+                "[${sc.id}] ${sc.title} (${sc.verdict}) $details"
+            })
+            val (index, main) = results.map { it.id }.partition { it.startsWith("IDX") || it.startsWith("TOT") }
+            assertEquals(147, main.distinct().size, "업무 시나리오 수")
+            assertEquals(84, index.distinct().size, "신청서 79건과 합계 5건")
         } finally {
             Example.tempDir.toFile().deleteRecursively()
         }
@@ -96,6 +108,3 @@ class ScenarioRunTest {
         }
     }
 }
-
-@Suppress("unused")
-private fun keep() = hm("09:00").hm()

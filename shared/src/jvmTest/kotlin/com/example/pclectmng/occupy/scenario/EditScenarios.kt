@@ -9,7 +9,6 @@ import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.DTO.ProgramDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.model.UsageType
-import com.example.pclectmng.occupy.format.today
 import kotlinx.datetime.DayOfWeek.FRIDAY
 import kotlinx.datetime.DayOfWeek.MONDAY
 import kotlinx.datetime.DayOfWeek.THURSDAY
@@ -436,7 +435,7 @@ fun editScenarios(r: MutableList<Sc>) {
         Env.common("E20").use { env ->
             val u = common(env, pending = true, memo = "확정 메일 회신 요청 (완료)")
             val applied = env.usage(u).appliedOn
-            eq("신규 신청일 = 앱 등록일(today)", today(), applied)
+            eq("신규 신청일 = 앱 등록일(today)", env.today, applied)
             val f = env.editForm(u); f.memo = "확정 메일 회신 요청 (완료) · 원본 접수일 11/11 · 진행중"
             formSave("신청 수정: 메모에 원본 접수일·진행중 추가", f)
             eq("신청일 그대로", applied, env.usage(u).appliedOn)
