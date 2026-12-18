@@ -142,6 +142,9 @@ data class ScheduleEditRequest(
  */
 data class ScheduleEditReview(val issue: String?, val changed: Boolean, val needsMoveConfirm: Boolean, val affectedCount: Int?)
 
+/** 사용자가 화면에서 확인한 중복과 해당 중복에만 적용할 사유. */
+data class OverlapApproval(val conflicts: List<ConflictDTO>, val reason: String)
+
 /** 일정 삭제를 확인한 결과. [removesUsage]면 마지막 일정이라 신청과 연결된 기록까지 영구 삭제된다. */
 data class DeleteOccupancyReview(val removesUsage: Boolean)
 

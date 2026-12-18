@@ -29,6 +29,7 @@ import com.example.pclectmng.occupy.api.BookingReview
 import com.example.pclectmng.occupy.api.DeleteOccupancyReview
 import com.example.pclectmng.occupy.api.EditRange
 import com.example.pclectmng.occupy.api.OccupyApi
+import com.example.pclectmng.occupy.api.OverlapApproval
 import com.example.pclectmng.occupy.api.RoomSearchQuery
 import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.api.ScheduleEditRequest
@@ -349,15 +350,25 @@ class LocalOccupyApi(
         decideScheduleEdit(usage, occ, edit)
     }
 
-    override fun saveScheduleEdit(edit: ScheduleEditRequest): SaveResult<Unit> = call {
+    override fun saveScheduleEdit(edit: ScheduleEditRequest, approval: OverlapApproval?): SaveResult<Unit> = call {
         val (usage, occ) = load(edit.occupancyId)
         decideScheduleEdit(usage, occ, edit).issue?.let { invalid(it) }
         if (usage.isCanceled) invalid("취소된 신청의 일정은 수정할 수 없습니다.")
         // 범위와 일시 변경을 지우는지는 저장 전 검사(decideScheduleEdit)와 같은 함수로 정한다.
-        saveScheduleEdit(
+        fun apply(reason: String?) = saveScheduleEdit(
             occ, checkNotNull(edit.scope()), edit.startTime!!, edit.endTime!!, edit.classroomId,
             alignModified = edit.dropsModified(occ), moveReason = edit.reason.takeIf { edit.range == EditRange.ONLY },
+            overlapReason = reason,
         )
+        val result = apply(null)
+        if (result !is SaveResult.Conflicted || approval == null) return@call result
+        val ignored = overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet()
+        if (result.conflicts.any { (it.occupancyId1 to it.occupancyId2) !in ignored }) {
+            invalid("기존 중복 무시 내역이 변경되었습니다. 중복을 다시 확인하세요.")
+        }
+        // 첫 시도는 중복이 있으면 되돌려진다. 같은 트랜잭션 안에서 확인한 내용에만 사유를 붙인다.
+        if (approval.reason.isBlank() || result.conflicts.toSet() != approval.conflicts.toSet()) return@call result
+        apply(approval.reason.trim())
     }
 
     override fun moveOccurrence(occupancyId: RoomOccupancyId, date: LocalDate, classroomId: ClassroomId, reason: String): SaveResult<Unit> = call {

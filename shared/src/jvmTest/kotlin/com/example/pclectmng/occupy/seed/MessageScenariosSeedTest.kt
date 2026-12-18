@@ -3,6 +3,7 @@ package com.example.pclectmng.occupy.seed
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.api.ApiError
+import com.example.pclectmng.occupy.api.OverlapApproval
 import com.example.pclectmng.occupy.api.ApiException
 import com.example.pclectmng.occupy.api.BookingDate
 import com.example.pclectmng.occupy.api.BookingRequest
@@ -151,6 +152,17 @@ class MessageScenariosSeedTest {
         assertEquals(setOf(MessageScenarios.H04, MessageScenarios.H05), setOf(nameOf(conflict.usageId1), nameOf(conflict.usageId2)))
         // 일정 수정에서 강의실을 원래 곳으로 골라도 같은 까닭으로 막힌다.
         assertIs<SaveResult.Conflicted>(api.saveScheduleEdit(edit(MessageScenarios.H04, "2026-11-02", EditRange.ONLY, "13:00-15:00", MessageScenarios.R102)))
+    }
+
+    @Test
+    fun h06_onlyReviewedIgnoredConflictsCanBeApprovedAgain() {
+        val request = edit(MessageScenarios.H06_A, "2026-11-04", EditRange.ONLY, "14:00-17:00")
+        val found = assertIs<SaveResult.Conflicted>(api.saveScheduleEdit(request))
+        val approved = OverlapApproval(found.conflicts, "시험 시간 연장")
+        assertIs<SaveResult.Conflicted>(api.saveScheduleEdit(request, approved.copy(conflicts = emptyList())))
+        assertIs<SaveResult.Saved<Unit>>(api.saveScheduleEdit(request, approved))
+        assertTrue(api.overlapIgnores().any { it.reason == approved.reason })
+        assertEquals("17:00", occ(MessageScenarios.H06_A).deltas.single().newEndTime.toString())
     }
 
     @Test
