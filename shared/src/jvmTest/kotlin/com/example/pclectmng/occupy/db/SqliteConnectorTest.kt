@@ -9,6 +9,7 @@ import com.example.pclectmng.occupy.db.entity.ClassroomEntity
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.db.entity.ClassroomProgramEntity
 import com.example.pclectmng.occupy.model.ExceptionType
+import com.example.pclectmng.occupy.db.entity.HolidayEntity
 import com.example.pclectmng.occupy.model.InstallType
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyDeltaEntity
 import com.example.pclectmng.occupy.db.entity.ProgramEntity
@@ -437,6 +438,38 @@ class SqliteConnectorTest {
         """SELECT classroom_id, occurrence_date, min(usage_id_1, usage_id_2), max(usage_id_1, usage_id_2), start_time_1, start_time_2
              FROM v_conflict ORDER BY 1, 2, 3, 4, 5, 6""",
     )
+
+    @Test
+    fun schemaVersion6DatabaseKeepsTheHolidayListThatWasBuiltIn() = withTempDb("v6.db") { file, url ->
+        // 새 파일에는 공휴일이 없다.
+        SqliteConnector.open(file).use {
+            assertEquals(emptyList(), it.holidays())
+            it.insertHoliday(HolidayEntity(d("2028-01-01"), "신정"))
+            assertIs<ConstraintViolation.Unique>(assertFailsWith<SQLException> { it.insertHoliday(HolidayEntity(d("2028-01-01"), "임시공휴일")) })
+        }
+        assertFailsWith<SQLException> { DriverManager.getConnection(url).use { c -> c.createStatement().use { it.executeUpdate("INSERT INTO holiday VALUES ('2028-02-30', '없는 날짜')") } } }
+        assertFailsWith<SQLException> { DriverManager.getConnection(url).use { c -> c.createStatement().use { it.executeUpdate("INSERT INTO holiday VALUES (NULL, '날짜 없음')") } } }
+
+        // 스키마 6으로 되돌린다: holiday 테이블이 없고 user_version = 6.
+        DriverManager.getConnection(url).use { c -> c.createStatement().use { it.executeUpdate("DROP TABLE holiday; PRAGMA user_version = 6;") } }
+
+        SqliteConnector.open(file).use { db ->
+            val holidays = db.holidays()
+            // 스키마 6까지 코드에 들어 있던 2026·2027년 목록(토·일요일과 겹치는 날 포함)
+            assertEquals(mapOf(2026 to 22, 2027 to 24), holidays.groupingBy { it.holidayDate.year }.eachCount())
+            assertEquals(holidays.sortedBy { it.holidayDate }, holidays)
+            val names = holidays.associate { "${it.holidayDate}" to it.name }
+            assertEquals("추석 연휴", names["2026-09-24"])
+            assertEquals("대체공휴일(개천절)", names["2026-10-05"])
+            assertEquals("대체공휴일(설날)", names["2027-02-09"])
+            assertEquals("대체공휴일(노동절)", names["2027-05-03"])
+            assertEquals("대체공휴일(기독탄신일)", names["2027-12-27"])
+            // 옮긴 뒤에도 고칠 수 있다.
+            db.deleteHoliday(d("2027-12-27"))
+            assertFailsWith<MissingTargetException> { db.deleteHoliday(d("2027-12-27")) }
+        }
+        assertEquals(listOf(listOf<Any?>(SqliteConnector.SCHEMA_VERSION)), rows(url, "PRAGMA user_version"))
+    }
 
     @Test
     fun schemaVersion1DatabaseIsMigrated() = withTempDb("v1.db") { file, url ->

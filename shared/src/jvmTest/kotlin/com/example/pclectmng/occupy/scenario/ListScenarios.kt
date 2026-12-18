@@ -139,7 +139,7 @@ fun listScenarios(r: MutableList<Sc>) {
             eq("일괄 처리 대상에 필터 밖 beta 포함", listOf("alpha", "beta"), sel.selectedRows.map { it.usage.usageName }, CODE)
             eq("일괄 확정 대상도 필터 밖 beta", listOf("beta"), sel.confirmable.map { it.usage.usageName }, CODE)
             val file = Files.createTempFile(Example.tempDir, "L08-", ".xlsx")
-            writeUsageWorkbook(file, sel.visibleChecked.map { it.usage }, env.rooms(), env.db.semesters(), null)
+            writeUsageWorkbook(file, sel.visibleChecked.map { it.usage }, env.rooms(), env.db.semesters(), null, env.holidays())
             step("선택 막대 ‘내보내기’: writeUsageWorkbook(선택한 행 중 보이는 것)")
             val names = XSSFWorkbook(file.toFile()).use { book -> val s = book.getSheetAt(0); (4..s.lastRowNum).map { s.getRow(it).getCell(5).stringCellValue } }
             eq("Excel 은 보이는 선택 행만", listOf("alpha"), names)
@@ -161,7 +161,7 @@ fun listScenarios(r: MutableList<Sc>) {
             val list = ListView(env, false, month)
             val rows = list.rows(withCanceled = true)
             val file = Files.createTempFile(Example.tempDir, "L09-", ".xlsx")
-            writeUsageWorkbook(file, rows.map { it.usage }, env.rooms(), env.db.semesters(), month)
+            writeUsageWorkbook(file, rows.map { it.usage }, env.rooms(), env.db.semesters(), month, env.holidays())
             step("9월 월별 목록 + 취소된 사용 포함 → 내보내기: writeUsageWorkbook(${rows.size}건, month=2026-09)")
             val sched = XSSFWorkbook(file.toFile()).use { book ->
                 val head = book.getSheetAt(1).getRow(0).map { cellText(it) }

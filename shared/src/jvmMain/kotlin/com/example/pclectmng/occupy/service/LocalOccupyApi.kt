@@ -13,6 +13,7 @@ import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ClassroomProgramDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
+import com.example.pclectmng.occupy.DTO.HolidayDTO
 import com.example.pclectmng.occupy.DTO.MoveBlock
 import com.example.pclectmng.occupy.DTO.MoveOptionsDTO
 import com.example.pclectmng.occupy.DTO.ProgramDTO
@@ -104,6 +105,15 @@ class LocalOccupyApi(
     }
 
     override fun deleteSemester(id: SemesterId) = call(ApiError.IN_USE to "신청 내역이 있는 학기는 삭제할 수 없습니다.") { deleteSemester(id) }
+
+    override fun holidays(): List<HolidayDTO> = call { holidays() }
+
+    override fun addHoliday(date: LocalDate, name: String): HolidayDTO = call(ApiError.DUPLICATE to "같은 날짜의 공휴일이 이미 존재합니다.") {
+        if (name.isBlank()) invalid("공휴일 이름을 입력하세요.")
+        HolidayDTO(date, name.trim()).also { insertHoliday(it) }
+    }
+
+    override fun deleteHoliday(date: LocalDate) = call { deleteHoliday(date) }
 
     // 강의실 조회
     override fun classrooms(campus: Campus?): List<ClassroomDTO> = call { classrooms(campus) }
@@ -341,7 +351,7 @@ class LocalOccupyApi(
     // =====================================================================
 
     override fun usageWorkbook(usageIds: List<RoomUsageId>, month: LocalDate?): ByteArray = call {
-        usageWorkbookBytes(usageIds.mapNotNull { findUsage(it) }, classrooms(), semesters(), month, today())
+        usageWorkbookBytes(usageIds.mapNotNull { findUsage(it) }, classrooms(), semesters(), month, holidays().map { it.date }.toSet(), today())
     }
 }
 

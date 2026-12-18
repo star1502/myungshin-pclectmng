@@ -5,6 +5,7 @@ enum class TargetKind(val label: String) {
     SEMESTER("학기"),
     CLASSROOM("강의실"),
     PROGRAM("프로그램"),
+    HOLIDAY("공휴일"),
     USAGE("신청"),
     OCCUPANCY("일정"),
     DATE_CHANGE("날짜별 변경"),

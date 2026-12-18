@@ -43,6 +43,7 @@ import kotlinx.datetime.LocalTime
  *  - 사용자 이름이 없는 시간표 전용 일정과 블록은 사용자를 '미기재'로 둔다.
  *  - 신청서의 작성자는 '신청서 작성자', 담당 교수는 '사용자'로 넣는다. 연락처는 신청서에 적힌 작성자 연락처다.
  *  - 날짜가 불분명하거나 시간 정보가 없는 건은 넣지 않는다([EXCLUDED]).
+ *  - 공휴일은 학기가 걸친 2026·2027년 목록([PublicHolidays])을 넣는다. 수업과 대여는 공휴일에도 일정을 그대로 둔다.
  *  - 자료에 함께 적혀 실제로 겹치는 일정(입학시험 블록과 수업·대여, 504 논사소×청년취업, 105 첨단공학인의 밤×기초통계)은
  *    무시하지 않고 '중복' 화면에 남긴다. 백주년 504 토요일 수업 2개씩 겹침만 시간표 메모를 사유로 무시한다.
  */
@@ -89,6 +90,53 @@ data class SeedReport(
     val ignored: List<Pair<UsageSeed, List<ConflictDTO>>>,
     val kept: List<Pair<UsageSeed, List<ConflictDTO>>>,
 )
+
+/**
+ * [UsageSeed]를 [semester] 학기의 사용으로 하나씩 넣고 결과를 모은다.
+ * [rooms]·[programs]는 이름으로 찾는, 이미 넣어 둔 강의실과 프로그램이다.
+ */
+class SeedLoader(
+    private val db: OccupyService,
+    private val semester: SemesterDTO,
+    private val rooms: Map<String, ClassroomDTO>,
+    private val programs: Map<String, ProgramDTO>,
+) {
+    val created = linkedMapOf<String, RoomUsageId>()
+    private val unexpected = mutableListOf<Pair<UsageSeed, List<ConflictDTO>>>()
+    private val ignored = mutableListOf<Pair<UsageSeed, List<ConflictDTO>>>()
+    private val kept = mutableListOf<Pair<UsageSeed, List<ConflictDTO>>>()
+
+    fun create(seed: UsageSeed) {
+        val occupancies = seed.slots.map { s ->
+            RoomOccupancyDTO(
+                usageId = RoomUsageId(0), days = s.days, startDate = s.from, endDate = s.to,
+                classroomId = rooms.getValue(s.room).id, startTime = s.start, endTime = s.end, deltas = emptyList(),
+            )
+        }
+        val memo = listOfNotNull(seed.memo, if (seed.headcount == null) "인원 미기재" else null).joinToString(" · ").ifEmpty { null }
+        val usage = RoomUsageDTO(
+            usageType = seed.type, semesterId = semester.id, appliedOn = seed.applied, headcount = seed.headcount ?: 1,
+            usageName = seed.name, userName = seed.user, applicantName = seed.applicant, department = seed.dept, userContact = seed.contact,
+            startDate = occupancies.minOf { it.startDate }, endDate = occupancies.maxOf { it.endDate },
+            memo = memo, roomOccupancies = occupancies, usingPrograms = seed.programs.map { programs.getValue(it) },
+        )
+        when (val r = db.createUsage(usage, seed.overlapReason)) {
+            is SaveResult.Saved -> {
+                created[Semester2026_2.key(seed)] = r.value
+                if (r.ignoredConflicts.isNotEmpty() && seed.keepConflicts) {
+                    r.ignoredConflicts.map { it.occupancyId1 to it.occupancyId2 }.distinct().forEach { (a, b) -> db.unignoreOverlap(a, b) }
+                    kept += seed to r.ignoredConflicts
+                } else if (r.ignoredConflicts.isNotEmpty()) {
+                    ignored += seed to r.ignoredConflicts
+                }
+                if (seed.canceled) db.cancelUsage(r.value)
+            }
+            is SaveResult.Conflicted -> unexpected += seed to r.conflicts
+        }
+    }
+
+    fun report() = SeedReport(created, unexpected, ignored, kept)
+}
 
 object Semester2026_2 {
 
@@ -529,56 +577,34 @@ object Semester2026_2 {
      * [pending]은 아직 결정하지 않은 일정처럼 추가로 넣을 사용(블록 앞에 넣는다).
      */
     fun load(db: OccupyService, pending: List<UsageSeed> = emptyList()): SeedReport = db.transaction {
-        val semester = insertSemester(SEMESTER)
-        val programs = ALL_PROGRAMS.associateWith { insertProgram(ProgramDTO(name = it)) }
-        val rooms = ROOMS.associate { (campus, name, capacity) ->
-            name to insertClassroom(ClassroomDTO(campus = campus, name = name, capacity = capacity, programs = emptyList()))
-        }
+        (PublicHolidays.YEAR_2026 + PublicHolidays.YEAR_2027).forEach { insertHoliday(it) }
+        val loader = SeedLoader(this, insertSemester(SEMESTER), insertRooms(this), insertPrograms(this))
+        installPrograms(this)
+
+        REGULAR.forEach(loader::create)
+        applyRegularChanges(this, loader.created)
+        APPLICATIONS.forEach(loader::create)
+        applyChanges(this, loader.created)
+        pending.forEach(loader::create)
+        BLOCKS.forEach(loader::create)
+        loader.report()
+    }
+
+    /** [ROOMS]를 넣는다. 반환값은 강의실 이름으로 찾는 표다. */
+    fun insertRooms(db: OccupyService): Map<String, ClassroomDTO> = ROOMS.associate { (campus, name, capacity) ->
+        name to db.insertClassroom(ClassroomDTO(campus = campus, name = name, capacity = capacity, programs = emptyList()))
+    }
+
+    /** [ALL_PROGRAMS]를 넣는다. 반환값은 프로그램 이름으로 찾는 표다. */
+    fun insertPrograms(db: OccupyService): Map<String, ProgramDTO> = ALL_PROGRAMS.associateWith { db.insertProgram(ProgramDTO(name = it)) }
+
+    /** 넣어 둔 강의실마다 [PROGRAMS_BY_ROOM]의 프로그램을 ‘기본 제공’으로 설치한다. */
+    fun installPrograms(db: OccupyService) {
+        val rooms = db.classrooms().associateBy { it.name }
+        val programs = db.programs().associateBy { it.name }
         PROGRAMS_BY_ROOM.forEach { (room, names) ->
-            names.forEach { installProgram(ClassroomProgramDTO(rooms.getValue(room).id, programs.getValue(it).id, InstallType.DEFAULT)) }
+            names.forEach { db.installProgram(ClassroomProgramDTO(rooms.getValue(room).id, programs.getValue(it).id, InstallType.DEFAULT)) }
         }
-
-        val created = linkedMapOf<String, RoomUsageId>()
-        val unexpected = mutableListOf<Pair<UsageSeed, List<ConflictDTO>>>()
-        val ignored = mutableListOf<Pair<UsageSeed, List<ConflictDTO>>>()
-        val kept = mutableListOf<Pair<UsageSeed, List<ConflictDTO>>>()
-
-        fun create(seed: UsageSeed) {
-            val occupancies = seed.slots.map { s ->
-                RoomOccupancyDTO(
-                    usageId = RoomUsageId(0), days = s.days, startDate = s.from, endDate = s.to,
-                    classroomId = rooms.getValue(s.room).id, startTime = s.start, endTime = s.end, deltas = emptyList(),
-                )
-            }
-            val memo = listOfNotNull(seed.memo, if (seed.headcount == null) "인원 미기재" else null).joinToString(" · ").ifEmpty { null }
-            val usage = RoomUsageDTO(
-                usageType = seed.type, semesterId = semester.id, appliedOn = seed.applied, headcount = seed.headcount ?: 1,
-                usageName = seed.name, userName = seed.user, applicantName = seed.applicant, department = seed.dept, userContact = seed.contact,
-                startDate = occupancies.minOf { it.startDate }, endDate = occupancies.maxOf { it.endDate },
-                memo = memo, roomOccupancies = occupancies, usingPrograms = seed.programs.map { programs.getValue(it) },
-            )
-            when (val r = createUsage(usage, seed.overlapReason)) {
-                is SaveResult.Saved -> {
-                    created[key(seed)] = r.value
-                    if (r.ignoredConflicts.isNotEmpty() && seed.keepConflicts) {
-                        r.ignoredConflicts.map { it.occupancyId1 to it.occupancyId2 }.distinct().forEach { (a, b) -> unignoreOverlap(a, b) }
-                        kept += seed to r.ignoredConflicts
-                    } else if (r.ignoredConflicts.isNotEmpty()) {
-                        ignored += seed to r.ignoredConflicts
-                    }
-                    if (seed.canceled) cancelUsage(r.value)
-                }
-                is SaveResult.Conflicted -> unexpected += seed to r.conflicts
-            }
-        }
-
-        REGULAR.forEach(::create)
-        applyRegularChanges(this, created)
-        APPLICATIONS.forEach(::create)
-        applyChanges(this, created)
-        pending.forEach(::create)
-        BLOCKS.forEach(::create)
-        SeedReport(created, unexpected, ignored, kept)
     }
 
     /** 이름이 같은 사용(예: 같은 과목의 여러 신청)을 구분하는 열쇠. */

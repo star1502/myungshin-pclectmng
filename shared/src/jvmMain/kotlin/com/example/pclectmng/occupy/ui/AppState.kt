@@ -45,6 +45,7 @@ enum class View(val title: String) {
     Rooms("강의실"),
     Programs("프로그램"),
     Semesters("학기"),
+    Holidays("공휴일"),
     About("프로그램 정보"),
 }
 

@@ -80,22 +80,25 @@ private val SCHEDULE_COLUMNS = listOf(
 
 internal fun writeUsageWorkbook(
     path: Path, usages: List<RoomUsageDTO>, rooms: List<ClassroomDTO>,
-    semesters: List<SemesterDTO>, month: LocalDate?, asOf: LocalDate = today(),
+    semesters: List<SemesterDTO>, month: LocalDate?, holidays: Set<LocalDate>, asOf: LocalDate = today(),
 ) {
-    Files.write(path, usageWorkbookBytes(usages, rooms, semesters, month, asOf))
+    Files.write(path, usageWorkbookBytes(usages, rooms, semesters, month, holidays, asOf))
 }
 
-/** 실습실 사용신청서 목록 Excel(xlsx)의 내용. 파일로 남기는 것은 받는 쪽에서 한다. */
+/**
+ * 실습실 사용신청서 목록 Excel(xlsx)의 내용. 파일로 남기는 것은 받는 쪽에서 한다.
+ * [holidays]는 저장소에 등록된 공휴일 날짜로, ‘주말·공휴일 사용 포함’ 칸을 채우는 데 쓰인다.
+ */
 internal fun usageWorkbookBytes(
     usages: List<RoomUsageDTO>, rooms: List<ClassroomDTO>,
-    semesters: List<SemesterDTO>, month: LocalDate?, asOf: LocalDate = today(),
+    semesters: List<SemesterDTO>, month: LocalDate?, holidays: Set<LocalDate>, asOf: LocalDate = today(),
 ): ByteArray {
     val sorted = usages.sortedWith(compareBy({ it.appliedOn }, { it.id.value }))
     val roomName = roomNames(rooms)
     return XSSFWorkbook().use { book ->
         book.getFontAt(0).apply { fontName = FONT; fontHeightInPoints = 11 }
         val styles = Styles(book)
-        writeFormSheet(book, styles, sorted, roomName, semesters, month, asOf)
+        writeFormSheet(book, styles, sorted, roomName, semesters, month, holidays, asOf)
         writeScheduleSheet(book, styles, sorted, roomName, month)
         java.io.ByteArrayOutputStream().also { book.write(it) }.toByteArray()
     }
@@ -103,7 +106,7 @@ internal fun usageWorkbookBytes(
 
 private fun writeFormSheet(
     book: XSSFWorkbook, styles: Styles, usages: List<RoomUsageDTO>, roomName: (ClassroomId) -> String,
-    semesters: List<SemesterDTO>, month: LocalDate?, asOf: LocalDate,
+    semesters: List<SemesterDTO>, month: LocalDate?, holidays: Set<LocalDate>, asOf: LocalDate,
 ) {
     val terms = usages.map { it.semesterId }.distinct()
         .mapNotNull { id -> semesters.find { it.id == id } }.sortedBy { it.regularStartDate }
@@ -146,7 +149,7 @@ private fun writeFormSheet(
     usages.forEachIndexed { i, u ->
         val rules = u.roomOccupancies.sortedWith(compareBy({ it.firstOccurrence }, { it.startTime }))
         val days = rules.flatMap { rule -> u.effectiveOccupancies(rule).map { it.date } }
-        val restDay = usesRestDay(u.usageType, days)
+        val restDay = usesRestDay(u.usageType, days, holidays)
         val progress = progressOf(u, days.maxOrNull() ?: u.endDate, asOf)
         val values: List<Any?> = listOf(
             u.appliedOn, u.usageType.formLabel, scheduleText(rules, termYear[u.semesterId]),
@@ -301,8 +304,8 @@ private val UsageType.formLabel: String
  * 주말·공휴일 사용 포함 여부. 정규수업은 공휴일에 수업하지 않으므로 토·일만 보고,
  * 그 밖의 사용은 매주 반복이 평일 공휴일에 걸치는 것도 포함한다.
  */
-private fun usesRestDay(type: UsageType, days: List<LocalDate>) =
-    days.any { if (type == UsageType.REGULAR_CLASS) it.isWeekend() else it.isWeekendOrHoliday() }
+private fun usesRestDay(type: UsageType, days: List<LocalDate>, holidays: Set<LocalDate>) =
+    days.any { if (type == UsageType.REGULAR_CLASS) it.isWeekend() else it.isWeekendOrHoliday(holidays) }
 
 /** 진행상황: 취소·폐강, 확정 전이면 예약, 마지막 사용일([lastDay])이 [asOf] 전이면 완료, 아니면 진행중. */
 private fun progressOf(u: RoomUsageDTO, lastDay: LocalDate, asOf: LocalDate) = when {

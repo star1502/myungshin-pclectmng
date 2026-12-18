@@ -97,6 +97,7 @@ class Semester2026_2SeedTest {
         assertEquals(11, db.classrooms().size)
         assertEquals(Semester2026_2.ALL_PROGRAMS.toSet(), db.programs().map { it.name }.toSet())
         assertEquals(listOf("2026-2"), db.semesters().map { it.name })
+        assertEquals(mapOf(2026 to 22, 2027 to 24), db.holidays().groupingBy { it.date.year }.eachCount())
         // 사용 기간은 세부내역의 처음~끝이다(화면의 사용 등록과 같다).
         all.forEach { u ->
             assertEquals(u.roomOccupancies.minOf { it.startDate } to u.roomOccupancies.maxOf { it.endDate }, u.startDate to u.endDate, u.usageName)
@@ -278,7 +279,7 @@ class Semester2026_2SeedTest {
         render("s08-day-m105-compact", 720, 720)
 
         state.day = date("2026-11-19")
-        listOf(View.Overview, View.List, View.Conflicts, View.Rooms, View.Programs, View.Semesters).forEachIndexed { i, v ->
+        listOf(View.Overview, View.List, View.Conflicts, View.Rooms, View.Programs, View.Semesters, View.Holidays).forEachIndexed { i, v ->
             state.go(v)
             render("s%02d-%s".format(i + 10, v.name.lowercase()))
         }
@@ -314,7 +315,7 @@ class Semester2026_2SeedTest {
     fun usageWorkbookFollowsTheApplicationListForm() {
         val target = Path.of("build/seed-2026-2-usages.xlsx")
         val all = db.allUsages()
-        writeUsageWorkbook(target, all, db.classrooms(), db.semesters(), null, asOf = date("2026-12-18"))
+        writeUsageWorkbook(target, all, db.classrooms(), db.semesters(), null, db.holidays().map { it.date }.toSet(), asOf = date("2026-12-18"))
         XSSFWorkbook(target.toFile()).use { book ->
             val form = book.getSheetAt(0)
             assertEquals(listOf("2026-2학기 신청서 목록", "날짜별 일정"), book.map { it.sheetName })

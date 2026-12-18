@@ -66,8 +66,9 @@ internal fun Cell(text: String, modifier: Modifier, strong: Boolean = false, ali
     Txt(text, (if (strong) MSType.tableStrong else MSType.table).tnum(), if (muted) LocalPalette.current.textSecondary else LocalPalette.current.text, modifier, 1, align = align)
 }
 
+/** 목록 한 줄. [onClick]이 null이면 고를 수 없는 줄이라 마우스를 올려도 색이 바뀌지 않는다. */
 @Composable
-internal fun ListRow(index: Int, selected: Boolean, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
+internal fun ListRow(index: Int, selected: Boolean, onClick: (() -> Unit)?, content: @Composable RowScope.() -> Unit) {
     val c = LocalPalette.current
     Row(
         Modifier.fillMaxWidth().height(TableRowHeight)

@@ -29,6 +29,7 @@ import com.example.pclectmng.occupy.db.entity.ClassroomProgramEntity
 import com.example.pclectmng.occupy.db.entity.ConflictView
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyDeltaEntity
 import com.example.pclectmng.occupy.db.entity.EffectiveOccupancyView
+import com.example.pclectmng.occupy.db.entity.HolidayEntity
 import com.example.pclectmng.occupy.db.entity.SuppressDuplicateOccupancyEntity
 import com.example.pclectmng.occupy.db.entity.ProgramEntity
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyEntity
@@ -115,7 +116,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     companion object {
-        const val SCHEMA_VERSION = 6
+        const val SCHEMA_VERSION = 7
         private const val SCHEMA_RESOURCE = "/db/schema.sql"
 
         /** 파일 DB를 연다. 파일이 없으면 만들고 스키마를 생성한다. */
@@ -241,7 +242,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     // =====================================================================
-    //  기준 정보: 학기/강의실/프로그램
+    //  기준 정보: 학기/공휴일/강의실/프로그램
     // =====================================================================
 
     // 과거 파일의 잘못된 기간도 읽어서 고칠 수 있도록 쓰기 시점에 검사한다.
@@ -265,6 +266,18 @@ class SqliteConnector private constructor(private val connection: Connection, fi
 
     fun findSemester(id: SemesterId): SemesterEntity? =
         query("SELECT * FROM semester WHERE id = ?", id) { it.toSemester() }.singleOrNull()
+
+    fun holidays(): List<HolidayEntity> =
+        query("SELECT * FROM holiday ORDER BY holiday_date") { HolidayEntity(it.date("holiday_date"), it.getString("name")) }
+
+    /** 그 날짜에 이미 공휴일이 있으면 기본 키가 겹쳐 실패한다. */
+    fun insertHoliday(h: HolidayEntity) {
+        execute("INSERT INTO holiday (holiday_date, name) VALUES (?, ?)", h.holidayDate, h.name)
+    }
+
+    fun deleteHoliday(date: LocalDate) {
+        found(execute("DELETE FROM holiday WHERE holiday_date = ?", date), TargetKind.HOLIDAY)
+    }
 
     fun insertClassroom(c: ClassroomEntity): ClassroomEntity {
         require(c.id.value == 0L) { "이미 저장된 강의실입니다: ${c.id}" }
