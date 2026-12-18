@@ -70,7 +70,7 @@ interface OccupyApi {
      */
     fun saveClassroom(room: ClassroomDTO, installs: List<ClassroomProgramDTO>): ClassroomDTO
 
-    /** 일정이 하나라도(지난 것 포함) 남아 있으면 [ApiError.IN_USE] */
+    /** 일정(지난 것 포함) 또는 설치된 프로그램이 하나라도 남아 있으면 [ApiError.IN_USE] */
     fun deleteClassroom(id: ClassroomId)
 
     /** 지금 이후의 실제 사용: 강의실 화면의 ‘완료되지 않은 사용’ */

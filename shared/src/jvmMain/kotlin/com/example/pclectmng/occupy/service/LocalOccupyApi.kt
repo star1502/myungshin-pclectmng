@@ -138,14 +138,17 @@ class LocalOccupyApi(
     }
 
     override fun deleteClassroom(id: ClassroomId) = try {
-        call { deleteClassroom(id) }
+        call {
+            if (classroomPrograms().any { it.classroomId == id }) throw ApiException(ApiError.IN_USE, ROOM_IN_USE)
+            deleteClassroom(id)
+        }
     } catch (e: ApiException) {
         if (e.error != ApiError.IN_USE) throw e
         // 지난 사용도 외래 키로 보호된다. 앞으로의 사용이 있으면 확인하는 사이에 다른 곳에서 등록한 것이다.
         val upcoming = upcomingOccupancies().any { it.classroomId == id }
         throw ApiException(
             ApiError.IN_USE,
-            if (upcoming) "다른 인스턴스에서 이 강의실에 먼저 사용을 등록했습니다." else "참조하는 대여/수업 기록이 있어 강의실을 삭제할 수 없습니다.",
+            if (upcoming) "다른 인스턴스에서 이 강의실에 먼저 사용을 등록했습니다." else ROOM_IN_USE,
             e,
         )
     }
@@ -430,6 +433,8 @@ class LocalOccupyApi(
         usageWorkbookBytes(requireSelection(usageIds), classrooms(), semesters(), month, holidays().map { it.date }.toSet(), today())
     }
 }
+
+private const val ROOM_IN_USE = "이 강의실을 대여하는 사용이 있거나, 이 강의실에 설치된 프로그램이 있으므로 삭제할 수 없습니다. 이 강의실을 대여하는 사용을 모두 삭제하고, 강의실 관리에서 설치된 프로그램을 모두 삭제하세요."
 
 /** 양식을 여는 동안 다른 곳에서 학기·강의실·프로그램을 지웠다. */
 private const val GONE_WHILE_BOOKING = "다른 인스턴스에서 이 학기/강의실/프로그램을 삭제하여 사용 등록할 수 없습니다."

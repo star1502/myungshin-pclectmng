@@ -216,9 +216,8 @@ private fun RoomDetail(
     }
     if (confirmDelete && room != null) {
         MSDialog(
-            if (usageCount > 0) "${room.name}에 미완료 사용 ${usageCount}건 있음" else "강의실 ${quoted(room.name, "이", "가")} 지워짐",
-            if (usageCount > 0) "사용이 남은 강의실은 지워지지 않음. 사용을 다른 강의실로 옮기거나 취소한 뒤에 지워야 함."
-            else "설치된 프로그램 목록도 함께 지워짐. 지난 사용 기록이 있으면 지워지지 않음.",
+            if (usageCount > 0) "${room.name}에 미완료 사용 ${usageCount}건 있음" else "‘${room.name}’ 강의실을 삭제하시겠습니까?",
+            "지난 사용과 취소된 신청을 포함해 사용 기록이나 설치된 프로그램이 남아 있으면 삭제할 수 없습니다.",
             footer = {
                 Spacer(Modifier.weight(1f))
                 MSButton("닫기", { confirmDelete = false })
