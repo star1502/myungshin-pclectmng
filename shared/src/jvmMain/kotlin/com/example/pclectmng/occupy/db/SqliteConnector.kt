@@ -108,7 +108,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     companion object {
-        const val SCHEMA_VERSION = 7
+        const val SCHEMA_VERSION = 8
 
         /** 다른 프로그램이 파일을 쓰는 동안 잠금이 풀리기를 기다리는 시간(초) */
         const val BUSY_WAIT_SECONDS = 5

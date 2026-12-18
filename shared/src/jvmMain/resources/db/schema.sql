@@ -8,6 +8,8 @@
 --   * 요일 묶음: TEXT 7글자 '0'/'1'(월요일부터 일요일 순서, 쓰는 요일이 '1'. 예: '0101000' = 화·목)
 --   * 불리언: INTEGER 0/1
 --   * 열거형: TEXT(Kotlin enum의 name과 동일)
+--   * 번호(id): INTEGER PRIMARY KEY AUTOINCREMENT. 지운 행의 번호는 다시 쓰이지 않는다.
+--     (같은 파일을 연 다른 곳의 낡은 화면에서 옛 번호로 보낸 요청이, 그 번호를 이어받은 다른 행에 닿지 않게 한다)
 --
 --  연결마다 반드시 `PRAGMA foreign_keys = ON;`을 실행해야 FK가 강제된다.
 --  이 스크립트에는 트랜잭션 밖/안 어디서든 실행 가능하도록 BEGIN/COMMIT을 넣지 않는다.
@@ -18,7 +20,7 @@
 -- 학기: 모든 기간(정규학기·계절학기·방학)이 반드시 있다.
 -- ---------------------------------------------------------------------
 CREATE TABLE semester (
-    id                  INTEGER PRIMARY KEY,
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
     name                TEXT    NOT NULL UNIQUE CHECK (length(trim(name)) > 0),   -- 예: '2026-1'
     regular_start_date  TEXT    NOT NULL CHECK (regular_start_date  IS date(regular_start_date)),
     regular_end_date    TEXT    NOT NULL CHECK (regular_end_date    IS date(regular_end_date)),
@@ -49,7 +51,7 @@ CREATE TABLE holiday (
 --   설치된 프로그램(1:N)은 classroom_program 매핑 테이블로 표현한다.
 -- ---------------------------------------------------------------------
 CREATE TABLE classroom (
-    id       INTEGER PRIMARY KEY,
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
     campus   TEXT    NOT NULL CHECK (campus IN ('CAMPUS_1', 'CAMPUS_2')),   -- 1캠/2캠
     name     TEXT    NOT NULL CHECK (length(trim(name)) > 0),
     capacity INTEGER NOT NULL CHECK (capacity >= 0),                       -- 수용정원
@@ -62,7 +64,7 @@ CREATE TABLE classroom (
 -- 프로그램
 -- ---------------------------------------------------------------------
 CREATE TABLE program (
-    id   INTEGER PRIMARY KEY,
+    id   INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT    NOT NULL UNIQUE COLLATE NOCASE CHECK (length(trim(name)) > 0)
 ) STRICT;
 
@@ -90,7 +92,7 @@ CREATE INDEX idx_classroom_program_program ON classroom_program (program_id);
 --   세부 장소 점유(1:N)는 room_occupancy.usage_id로 표현한다.
 -- ---------------------------------------------------------------------
 CREATE TABLE room_usage (
-    id           INTEGER PRIMARY KEY,
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
     usage_type   TEXT    NOT NULL CHECK (usage_type IN (
                      'REGULAR_CLASS',      -- 정규수업
                      'NON_REGULAR_CLASS',  -- 정규수업 이외
@@ -140,7 +142,7 @@ CREATE INDEX idx_room_usage_program_program ON room_usage_program (program_id);
 --   단발성 사용(시험대여 등)은 start_date = end_date로 표현한다.
 -- ---------------------------------------------------------------------
 CREATE TABLE room_occupancy (
-    id           INTEGER PRIMARY KEY,
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
     usage_id     INTEGER NOT NULL REFERENCES room_usage (id) ON DELETE CASCADE,
     days         TEXT    NOT NULL CHECK (days GLOB '[01][01][01][01][01][01][01]' AND days <> '0000000'),
     start_date   TEXT    NOT NULL CHECK (start_date IS date(start_date)),
@@ -175,7 +177,7 @@ CREATE INDEX idx_room_occupancy_classroom ON room_occupancy (classroom_id, start
 --   * 예외 기간은 occupancy 기간 안에 있어야 한다(트리거).
 -- ---------------------------------------------------------------------
 CREATE TABLE room_occupancy_delta (
-    id               INTEGER PRIMARY KEY,
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
     occupancy_id     INTEGER NOT NULL REFERENCES room_occupancy (id) ON DELETE CASCADE,  -- target_ID
     exception_type   TEXT    NOT NULL CHECK (exception_type IN ('CANCEL', 'MODIFY')),
     start_date       TEXT    NOT NULL CHECK (start_date IS date(start_date)),
@@ -399,4 +401,4 @@ SELECT o.* FROM v_overlap o
                     WHERE i.occupancy_id_1 = o.occupancy_id_1
                       AND i.occupancy_id_2 = o.occupancy_id_2);
 
-PRAGMA user_version = 7;
+PRAGMA user_version = 8;
