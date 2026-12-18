@@ -1,0 +1,60 @@
+package com.example.pclectmng.occupy.ui.booking
+
+import com.example.pclectmng.occupy.model.ClassroomId
+import kotlinx.datetime.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.fail
+
+class BookingFormStateTest {
+    private val day = LocalDate(2026, 11, 3)
+    private val form = BookingFormState(emptyList(), day, ClassroomId(1), null)
+
+    @Test
+    fun moveConfirmationPrecedesOverlapReasonAndBlocksRepeatedSubmission() {
+        fun unexpectedSave(): Unit = fail("확인을 마치기 전에 저장했습니다.")
+        form.submit(true, movingClass = true, hasConflicts = true, ::unexpectedSave)
+        assertEquals(BookingDialog.Move, form.dialog)
+        form.submit(true, movingClass = false, hasConflicts = false, ::unexpectedSave)
+        assertEquals(BookingDialog.Move, form.dialog)
+        form.confirmMove(true, hasConflicts = true, ::unexpectedSave)
+        assertEquals(BookingDialog.Conflicts, form.dialog)
+        form.submit(true, movingClass = false, hasConflicts = false, ::unexpectedSave)
+        form.dismiss()
+        assertNull(form.dialog)
+    }
+
+    @Test
+    fun onlyAConfirmedValidMoveWithoutConflictsSavesImmediately() {
+        var saves = 0
+        form.submit(false, movingClass = true, hasConflicts = false) { saves++ }
+        assertNull(form.dialog)
+        form.choosePrograms()
+        form.submit(true, movingClass = false, hasConflicts = false) { saves++ }
+        form.dismiss()
+        form.submit(true, movingClass = true, hasConflicts = false) { saves++ }
+        assertEquals(0, saves)
+        form.confirmMove(true, hasConflicts = false) { saves++ }
+        form.confirmMove(true, hasConflicts = false) { saves++ }
+        assertEquals(1, saves)
+    }
+
+    @Test
+    fun dateEditsPreserveOtherLinesAndTheWeeklyDraft() {
+        form.typeHeadcount("2명0")
+        form.addRule()
+        val weekly = form.request()
+        assertEquals("20", weekly.headcount)
+        assertEquals(2, weekly.rules.size)
+        form.mode = 1
+        form.pick(day)
+        form.addLine(day)
+        form.updateLine(day, 1, form.defaults.copy(room = ClassroomId(2)))
+        form.removeLine(day, 0)
+        assertEquals(ClassroomId(2), form.request().dates.getValue(day).single().room)
+        form.removeLine(day, 0)
+        form.mode = 0
+        assertEquals(weekly, form.request())
+    }
+}

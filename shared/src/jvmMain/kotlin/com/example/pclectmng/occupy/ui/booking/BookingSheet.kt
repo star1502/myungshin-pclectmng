@@ -80,7 +80,6 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
 @Composable
 private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, programs: List<ProgramDTO>, form: BookingFormState) = with(form) {
     val c = LocalPalette.current
-    var choosingPrograms by remember { mutableStateOf(false) }
     val semester = form.semester
     val request = form.request()
     // 기본 정보의 글자만 바뀐 때에는 일정과 중복을 다시 묻지 않도록, 확인에 쓰이는 값만 열쇠로 삼는다.
@@ -102,8 +101,6 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
     val usedRooms = review.usedRooms
     // 입력 오류가 있으면 등록 버튼이 꺼지고, 중복이 있으면 등록을 누를 때 '처리하지 않은 중복' 경고 창으로 사유를 받는다.
     val canSave = problems.isEmpty()
-    var warn by remember { mutableStateOf(false) }
-    var confirmMove by remember { mutableStateOf(false) }
     val movingClass = review.movingClass
 
     fun register() {
@@ -115,7 +112,7 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
         }
         if (!result.isNullOrEmpty()) {
             detected = result
-            warn = true
+            showConflicts()
         }
         if (result != null && result.isEmpty()) {
             appState.peekWhat = null
@@ -126,11 +123,7 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
         }
     }
 
-    fun submit() {
-        if (!canSave || choosingPrograms || warn || confirmMove) return
-        if (movingClass) confirmMove = true
-        else if (conflicts.isNotEmpty()) warn = true else register()
-    }
+    fun submit() = form.submit(canSave, movingClass, conflicts.isNotEmpty(), ::register)
 
     MSModal(
         1120.dp,
@@ -149,9 +142,9 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
         MSDivider(color = c.line)
         Row(Modifier.weight(1f)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) {
-                BookingFields(form, rooms, programs, review) { choosingPrograms = true }
+                BookingFields(form, rooms, programs, review) { choosePrograms() }
             }
-            BookingPreview(review, conflictOthers) { if (canSave) warn = true }
+            BookingPreview(review, conflictOthers, ::submit)
         }
         MSDivider()
         Row(Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.xl), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
@@ -165,29 +158,27 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
         }
     }
 
-    if (confirmMove) MSDialog("정규수업 강의실을 변경하시겠습니까?",
+    if (dialog == BookingDialog.Move) MSDialog("정규수업 강의실을 변경하시겠습니까?",
         usedRooms.joinToString { it.name }, footer = {
-            MSButton("돌아가기", { confirmMove = false })
+            MSButton("돌아가기", { dismiss() })
             MSButton("변경 확인", {
-                confirmMove = false
-                if (conflicts.isNotEmpty()) warn = true else register()
+                confirmMove(canSave, conflicts.isNotEmpty(), ::register)
             }, kind = Btn.Primary)
         })
-    if (choosingPrograms) {
+    if (dialog == BookingDialog.Programs) {
         var batch by remember { mutableStateOf(required) }
         MSDialog("프로그램 선택", footer = {
-            MSButton("닫기", { choosingPrograms = false })
-            MSButton("선택 확인", { required = batch; choosingPrograms = false }, kind = Btn.Primary)
+            MSButton("닫기", { dismiss() })
+            MSButton("선택 확인", { required = batch; dismiss() }, kind = Btn.Primary)
         }) {
             programs.forEach { p ->
                 MSCheckbox(p.id in batch, { batch = if (p.id in batch) batch - p.id else batch + p.id }, p.name)
             }
         }
     }
-    // 처리하지 않은 중복 경고: 시트 위에 뜨는 유일한 대화상자
-    if (warn && conflicts.isNotEmpty()) {
+    if (dialog == BookingDialog.Conflicts && conflicts.isNotEmpty()) {
         val pairs = conflictDescriptions(review, rooms, conflictOthers)
-        UnresolvedConflictsDialog(pairs, total, reason, { reason = it }, onBack = { warn = false }, onRegister = { register() })
+        UnresolvedConflictsDialog(pairs, total, reason, { reason = it }, onBack = { dismiss() }, onRegister = { register() })
     }
 }
 
