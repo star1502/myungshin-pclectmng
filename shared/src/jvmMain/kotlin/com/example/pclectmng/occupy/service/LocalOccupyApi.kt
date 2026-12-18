@@ -37,6 +37,7 @@ import com.example.pclectmng.occupy.api.ScheduleEditReview
 import com.example.pclectmng.occupy.api.UsageListQuery
 import com.example.pclectmng.occupy.db.ConstraintViolation
 import com.example.pclectmng.occupy.db.ScheduleChange
+import com.example.pclectmng.occupy.db.StorageFailure
 import com.example.pclectmng.occupy.domain.BookingForm
 import com.example.pclectmng.occupy.domain.check
 import com.example.pclectmng.occupy.domain.fitRooms
@@ -229,7 +230,7 @@ class LocalOccupyApi(
             formOf(request)
         } catch (e: ApiException) {
             return@call BookingReview(
-                emptyList(), emptyList(), listOf("중복 확인 실패 · ${e.message}"), emptyList(), emptyList(), emptyList(),
+                emptyList(), emptyList(), listOf("중복 확인 실패 · ${previewSentence(e)}"), emptyList(), emptyList(), emptyList(),
                 movingClass = false, people = request.headcount.toIntOrNull() ?: 0, start = null, end = null, total = 0,
                 conflicts = emptyList(), conflictCheckFailed = true,
             )
@@ -251,7 +252,11 @@ class LocalOccupyApi(
         }
         BookingReview(
             occupancies = check.occupancies, labels = check.labels,
-            problems = check.problems + listOfNotNull(preview.exceptionOrNull()?.let { "중복 확인 실패 · ${it.message}" }),
+            problems = check.problems + listOfNotNull(
+                // 어긋나는 날짜는 양식 확인에서 이미 알렸다. 같은 까닭으로 미리보기가 실패한 것은 다시 적지 않는다.
+                preview.exceptionOrNull()?.takeUnless { it is ConstraintViolation.ExceptionTimeInverted && check.problems.isNotEmpty() }
+                    ?.let { "중복 확인 실패 · ${previewSentence(it)}" },
+            ),
             notes = check.notes, usedRooms = check.usedRooms,
             suitableRooms = fitRooms(rooms, form.people, form.requiredPrograms).filter { it.isSuitable }.map { it.room },
             movingClass = check.movingClass, people = form.people, start = start, end = end, total = check.total,
@@ -323,6 +328,7 @@ class LocalOccupyApi(
         val (usage, rule) = load(occupancyId)
         if (reason.isBlank()) invalid("이 날짜만 이동하는 사유를 입력하세요.")
         if (usage.isCanceled) invalid("취소된 신청의 일정은 옮길 수 없습니다.")
+        if (!rule.occursOn(date)) invalid("선택한 날짜에 일정이 없습니다.")
         when (decideMoveOptions(usage, rule, date, classrooms(), effectiveOccupanciesBetween(date, date)).blocked) {
             MoveBlock.BLOCK_USAGE -> invalid("대여불가는 다른 강의실로 옮길 수 없습니다.")
             MoveBlock.TIME_CHANGED -> invalid("이미 시간이 변경된 일정입니다. 시간 변경을 복원한 뒤 이동하세요.")
@@ -368,6 +374,22 @@ class LocalOccupyApi(
 /** 양식을 여는 동안 다른 곳에서 학기·강의실·프로그램을 지웠다. */
 private const val GONE_WHILE_BOOKING = "다른 인스턴스에서 이 학기/강의실/프로그램을 삭제하여 사용 등록할 수 없습니다."
 
+/** 미리보기에서 난 예외를 저장할 때와 같은 문장으로 바꾼다. 예외의 원문은 화면에 내보내지 않는다. */
+private fun previewSentence(e: Throwable): String {
+    val failure = (e as? Exception)?.toApiException() ?: return e::class.simpleName.orEmpty()
+    return if (failure.error == ApiError.IN_USE) GONE_WHILE_BOOKING else failure.message
+}
+
+/** 손상된 파일을 열다가 처음 읽는 목록에서 실패했다 */
+private const val CORRUPT_ON_OPEN = "ERR_DBCORRUPTED_CANTREAD: 데이터베이스가 손상되어 데이터를 불러올 수 없습니다."
+
+/** 파일을 여는 중에 난 실패의 문장. 손상은 처음 읽는 목록에서 드러나므로, 불러오지 못했다는 문장으로 바꾼다. */
+internal fun ApiException.whileOpening(): ApiException =
+    if (cause is StorageFailure.Corrupt) ApiException(error, CORRUPT_ON_OPEN, cause, target) else this
+
+/** 문장에 적는 파일 경로 */
+private fun StorageFailure.path(): String = file?.toAbsolutePath()?.toString() ?: "(메모리)"
+
 /** 없는 대상을 알리는 문장 */
 private fun missingSentence(kind: TargetKind) = "${withJosa(kind.label, "이", "가")} 없습니다. 다른 곳에서 먼저 지웠을 수 있습니다."
 
@@ -387,5 +409,16 @@ internal fun Exception.toApiException(): ApiException = when (this) {
     is ConstraintViolation.Unique -> ApiException(ApiError.DUPLICATE, "같은 이름이 이미 있어 변경 내용 저장 안 됨. 다른 이름 입력 필요.", this)
     is ConstraintViolation.OccupancyOutsideUsage -> ApiException(ApiError.OUTSIDE_USAGE, "세부 장소사용은 사용 기간 안에 있어야 합니다.", this)
     is ConstraintViolation.ExceptionOverlap -> ApiException(ApiError.EXCEPTION_OVERLAP, "이 날짜에 이미 날짜별 변경 있음. 기존 변경을 먼저 지워야 함.", this)
+    // 어느 날짜인지는 저장 전 확인(domain의 invertedDaysSentence)에서 알린다. 여기는 그 확인을 지나온 경우의 안전망이다.
+    is ConstraintViolation.ExceptionTimeInverted -> ApiException(ApiError.INVALID, "일시 변경된 날짜의 시작, 종료 시간이 잘못되었습니다.", this)
+    is StorageFailure.ReadOnly -> ApiException(ApiError.FAILED, "ERR_RDONLY: 데이터베이스에 저장을 시도했지만 파일이 읽기 전용 상태입니다. 데이터베이스 파일 경로: ${path()}", this)
+    is StorageFailure.Busy -> ApiException(
+        ApiError.FAILED, "ERR_DBISBUSY: 데이터베이스에 저장하기 위해 ${waitedSeconds}초 동안 기다렸지만 아직도 사용 중입니다.\n데이터베이스 파일 경로: ${path()}", this,
+    )
+    is StorageFailure.Corrupt -> ApiException(ApiError.FAILED, "ERR_DBCORRUPTED: 데이터베이스가 손상되어 사용할 수 없습니다.", this)
+    is StorageFailure.FullOrDisconnected -> ApiException(ApiError.FAILED, "ERR_FULL_OR_DISCONNECT: 데이터베이스가 가득 찼거나 데이터베이스에 연결할 수 없습니다.", this)
+    is StorageFailure.NotDatabase -> ApiException(ApiError.FAILED, "ERR_NOT_SQLITE: 형식이 데이터베이스가 아닙니다.", this)
+    is StorageFailure.CannotOpen -> ApiException(ApiError.FAILED, "ERR_NO_PERMISSION: 데이터베이스 파일을 열 권한이 없거나 그런 폴더가 없습니다.", this)
+    is StorageFailure.VersionMismatch -> ApiException(ApiError.FAILED, "ERR_VERSION_MISMATCHING: 이 데이터베이스 파일 구조의 버전은 ${fileVersion}이지만 실제 구조가 다릅니다.", this)
     else -> ApiException(ApiError.FAILED, "변경 내용 저장 안 됨. (${message ?: this::class.simpleName})", this)
 }

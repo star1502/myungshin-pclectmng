@@ -105,7 +105,7 @@ sealed interface SaveResult<out T> {
  * }
  * ```
  */
-class SqliteConnector private constructor(private val connection: Connection, file: Path?) : AutoCloseable {
+class SqliteConnector private constructor(private val connection: Connection, private val file: Path?) : AutoCloseable {
 
     /** 프로그램이 [close] 없이 끝날 때 연결을 닫는다. 메모리 DB는 파일이 없으므로 null. */
     private val shutdownHook: Thread? = file?.let { Thread(::closeConnection, "pclectmng-db-close ${it.fileName}") }
@@ -117,6 +117,9 @@ class SqliteConnector private constructor(private val connection: Connection, fi
 
     companion object {
         const val SCHEMA_VERSION = 7
+
+        /** 다른 프로그램이 파일을 쓰는 동안 잠금이 풀리기를 기다리는 시간(초) */
+        const val BUSY_WAIT_SECONDS = 5
         private const val SCHEMA_RESOURCE = "/db/schema.sql"
 
         /** 파일 DB를 연다. 파일이 없으면 만들고 스키마를 생성한다. */
@@ -128,9 +131,13 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         private fun connect(url: String, file: Path?): SqliteConnector {
             val config = SQLiteConfig().apply {
                 enforceForeignKeys(true)
-                setBusyTimeout(5_000)
+                setBusyTimeout(BUSY_WAIT_SECONDS * 1_000)
             }
-            val connection = DriverManager.getConnection(url, config.toProperties())
+            val connection = try {
+                DriverManager.getConnection(url, config.toProperties())
+            } catch (e: SQLException) {
+                throw e.typed(file, BUSY_WAIT_SECONDS)
+            }
             val db = try {
                 SqliteConnector(connection, file)
             } catch (e: Throwable) {
@@ -185,7 +192,12 @@ class SqliteConnector private constructor(private val connection: Connection, fi
             // 테이블을 새로 만들어 옮기는 스크립트가 있으므로 외래 키를 끈 채로 실행하고, 커밋 전에 참조가 맞는지 확인한다.
             version in 1 until SCHEMA_VERSION -> withoutForeignKeys {
                 transaction {
-                    for (next in version + 1..SCHEMA_VERSION) runScript("/db/migrate_$next.sql")
+                    try {
+                        for (next in version + 1..SCHEMA_VERSION) runScript("/db/migrate_$next.sql")
+                    } catch (e: SQLException) {
+                        // 파일의 상태 때문에 난 실패는 그대로 두고, 스크립트가 맞지 않아 난 SQL 오류는 구조가 그 버전의 것이 아니라는 뜻이다.
+                        throw e as? StorageFailure ?: StorageFailure.VersionMismatch(e, file, version)
+                    }
                     val broken = query("PRAGMA foreign_key_check") { it.getString("table") }.distinct()
                     check(broken.isEmpty()) { "데이터베이스 업데이트 후 FOREIGN KEY 불일치" }
                 }
@@ -212,7 +224,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         val script = SqliteConnector::class.java.getResource(resource)?.readText()
             ?: error("$resource 리소스를 찾을 수 없습니다.")
         // sqlite-jdbc의 Statement.executeUpdate는 sqlite3_exec를 사용하므로 여러 문장(트리거 포함)을 한 번에 실행한다.
-        connection.createStatement().use { it.executeUpdate(script) }
+        typedErrors { connection.createStatement().use { it.executeUpdate(script) } }
     }
 
     /**
@@ -226,7 +238,8 @@ class SqliteConnector private constructor(private val connection: Connection, fi
                 return block().also { connection.commit() }
             } catch (e: Throwable) {
                 connection.rollback()
-                throw e
+                // 커밋에서 난 잠금·입출력 오류도 갈래를 붙여 던진다.
+                throw (e as? SQLException)?.typed(file, BUSY_WAIT_SECONDS) ?: e
             } finally {
                 connection.autoCommit = true
             }
@@ -995,12 +1008,12 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         }
     }
 
-    /** 제약 위반을 [ConstraintViolation]으로 바꿔 던진다. */
+    /** 제약 위반을 [ConstraintViolation]으로, 파일의 상태 때문에 난 실패를 [StorageFailure]로 바꿔 던진다. */
     private inline fun <T> typedErrors(block: () -> T): T =
         try {
             block()
         } catch (e: SQLException) {
-            throw e.typed()
+            throw e.typed(file, BUSY_WAIT_SECONDS)
         }
 
     /** INSERT … RETURNING id를 실행하고, 새 행 id를 [id]로 감싸 돌려준다. */

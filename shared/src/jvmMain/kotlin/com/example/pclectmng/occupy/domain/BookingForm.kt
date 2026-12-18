@@ -78,13 +78,31 @@ fun BookingForm.check(rooms: List<ClassroomDTO>, programs: List<ProgramDTO>): Bo
     return BookingCheck(
         occupancies = occupancies,
         labels = schedule.labels.toList(),
-        problems = schedule.problems + infoProblems(),
+        problems = schedule.problems + changedDayProblems(occupancies) + infoProblems(),
         notes = notes(usedRooms, programs, occupancies.minOfOrNull { it.startDate }, occupancies.maxOfOrNull { it.endDate }),
         usedRooms = usedRooms,
         movingClass = editing?.usageType == UsageType.REGULAR_CLASS && originals.any { old ->
             occupancies.none { it.id == old.id && it.classroomId == old.classroomId }
         },
     )
+}
+
+/**
+ * 신청을 수정하면서 일정의 시간을 바꿨을 때, 하루만 시작이나 종료 한쪽을 바꿔 둔 날이 새 시간과 어긋나는지 본다.
+ * 고친 기간과 요일에서 빠지는 날짜의 변경은 저장할 때 지워지므로 보지 않는다.
+ */
+private fun BookingForm.changedDayProblems(occupancies: List<RoomOccupancyDTO>): List<String> {
+    val originals = editing?.roomOccupancies.orEmpty().associateBy { it.id }
+    val inverted = occupancies.flatMap { o ->
+        val old = originals[o.id] ?: return@flatMap emptyList()
+        if (o.startTime == old.startTime && o.endTime == old.endTime) return@flatMap emptyList()
+        old.deltas.filter { x ->
+            val from = maxOf(x.startDate, o.startDate)
+            val to = minOf(x.endDate, o.endDate)
+            from <= to && o.days.intersect(old.days).any { firstOnOrAfter(from, it) <= to }
+        }.invertedBy(o.startTime, o.endTime)
+    }
+    return if (inverted.isEmpty()) emptyList() else listOf(invertedDaysSentence(inverted))
 }
 
 /** 기본 정보의 입력 오류 */
