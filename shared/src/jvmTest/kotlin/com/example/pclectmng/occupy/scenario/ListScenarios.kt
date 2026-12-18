@@ -61,7 +61,7 @@ fun listScenarios(r: MutableList<Sc>) {
             val u = common(env)
             editSave("M05: 9/8부터 B", env.edit(u, md("9/8")).set(scope = 1, effective = md("9/8"), room = env.room("B").id))
             res["M05"] = ListView(env, false).rows(onlyMoved = true).size
-            obs("M05 후 상세의 ‘반복’ 줄(Peek.kt:142-148): " + env.rules(u).joinToString(" / ") { "${env.roomName(it.classroomId)} ${it.startDate.s()}~${it.endDate.s()}" })
+            obs("M05 후 상세의 ‘반복’ 줄(Peek.kt:166-172): " + env.rules(u).joinToString(" / ") { "${env.roomName(it.classroomId)} ${it.startDate.s()}~${it.endDate.s()}" })
         }
         Env.common("L03b").use { env ->
             val u = common(env)

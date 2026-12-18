@@ -307,7 +307,7 @@ class EditDriver(val env: Env, val t: PeekTarget) {
     var note = current?.reason.orEmpty()
 
     init {
-        // 시간표에 블록이 있는 날짜여야 연다(Peek.kt:185 canEditSchedule, 취소된 날은 블록이 없다).
+        // 시간표에 블록이 있는 날짜여야 연다(Peek.kt:209 canEditSchedule, 취소된 날은 블록이 없다).
         check(!usage.isCanceled) { "취소된 신청은 수정 버튼이 없음" }
         check(env.eff(usage.id, date, date).any { it.occupancyId == occ.id }) { "${date} 에 ${occ.id} 블록이 없음" }
     }

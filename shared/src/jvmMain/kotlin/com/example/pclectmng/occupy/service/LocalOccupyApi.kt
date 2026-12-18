@@ -46,6 +46,7 @@ import com.example.pclectmng.occupy.format.today
 import com.example.pclectmng.occupy.model.Campus
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.model.EditScope
+import com.example.pclectmng.occupy.model.ExceptionType
 import com.example.pclectmng.occupy.model.ProgramId
 import com.example.pclectmng.occupy.model.RoomOccupancyId
 import com.example.pclectmng.occupy.model.RoomUsageId
@@ -328,6 +329,15 @@ class LocalOccupyApi(
             MoveBlock.NO_FREE_ROOM, null -> Unit // 빈 강의실이 아닌 곳을 고르면 아래 저장에서 중복으로 처리된다.
         }
         editOccupancy(occupancyId, EditScope.Only(date), ScheduleChange(classroomId = classroomId, reason = reason.trim()))
+    }
+
+    override fun restoreOccurrence(occupancyId: RoomOccupancyId, date: LocalDate): SaveResult<Unit> = call {
+        val (usage, rule) = load(occupancyId)
+        if (usage.isCanceled) invalid("취소된 신청의 일정은 수정할 수 없습니다.")
+        // 휴강한 날짜와 다른 곳에서 먼저 되돌린 날짜는 그대로 둔다.
+        val changed = rule.occursOn(date) && rule.deltas.any { it.type == ExceptionType.MODIFY && date in it.startDate..it.endDate }
+        if (!changed) invalid("이 날짜에는 일시 변경이 없습니다.")
+        restoreOccurrence(occupancyId, date)
     }
 
     override fun reviewDeleteOccupancy(occupancyId: RoomOccupancyId, scope: EditScope): DeleteOccupancyReview =

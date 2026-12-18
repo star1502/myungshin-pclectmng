@@ -163,6 +163,13 @@ interface OccupyApi {
      */
     fun moveOccurrence(occupancyId: RoomOccupancyId, date: LocalDate, classroomId: ClassroomId, reason: String): SaveResult<Unit>
 
+    /**
+     * 일정 [occupancyId]의 [date] 하루에 걸린 일시 변경을 걷어 원래 강의실과 시간으로 되돌린다. 변경 사유도 함께 지운다.
+     * 그 날짜에 일시 변경이 없거나 취소된 신청이면 [ApiError.INVALID].
+     * 되돌린 자리에 새 중복이 생기면 저장하지 않고 [SaveResult.Conflicted]를 돌려준다.
+     */
+    fun restoreOccurrence(occupancyId: RoomOccupancyId, date: LocalDate): SaveResult<Unit>
+
     /** 일정 삭제가 신청 자체를 없애는지 미리 본다. 저장하지 않는다. */
     fun reviewDeleteOccupancy(occupancyId: RoomOccupancyId, scope: EditScope): DeleteOccupancyReview
 
