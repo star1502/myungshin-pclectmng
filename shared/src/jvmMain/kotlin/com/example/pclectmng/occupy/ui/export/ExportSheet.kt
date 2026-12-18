@@ -231,9 +231,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                             target.fileName.toString().dropLast(4) + "_${i + 1}_${item.range.start}.png")
                     }
                     require(paths.drop(1).none { Files.exists(it) }) { "같은 이름의 PNG가 있습니다. 다른 파일 이름을 선택하세요." }
-                    pages.forEachIndexed { i, item ->
-                        saveFile(paths[i], replace = i == 0) { Files.write(it, renderPng(portrait) { sheet(item) }) }
-                    }
+                    saveFiles(paths) { i, path -> Files.write(path, renderPng(portrait) { sheet(pages[i]) }) }
                 }.onSuccess {
                     appState.toast = "시간표 ${pages.size}장 저장 완료"
                     appState.sheet = null
@@ -312,6 +310,33 @@ internal fun saveFile(target: Path, replace: Boolean = true, write: (Path) -> Un
         else Files.move(temp, target)
     } finally {
         Files.deleteIfExists(temp)
+    }
+}
+
+/**
+ * 여러 파일을 한꺼번에 저장한다. 모두 임시 파일로 쓴 뒤에 제자리로 옮기므로, 쓰는 도중 실패하면(디스크가 가득 참 등)
+ * 아무 파일도 생기거나 바뀌지 않는다. 첫 파일만 기존 파일을 바꿀 수 있고(저장 창에서 덮어쓰기를 확인한 파일) 나머지는 새 파일이어야 한다.
+ * 옮기다 실패하면 이번에 만든 파일을 지운다. 기존 파일은 맨 마지막에 바꾸므로 그 전에 실패하면 그대로 남는다.
+ */
+internal fun saveFiles(targets: List<Path>, write: (Int, Path) -> Unit) {
+    require(targets.isNotEmpty())
+    val temps = mutableListOf<Path>()
+    val placed = mutableListOf<Path>()
+    try {
+        targets.forEachIndexed { i, target ->
+            val temp = Files.createTempFile(target.toAbsolutePath().parent, ".pclect-", ".tmp").also(temps::add)
+            write(i, temp)
+        }
+        for (i in 1 until targets.size) {
+            Files.move(temps[i], targets[i])
+            placed.add(targets[i])
+        }
+        Files.move(temps[0], targets[0], StandardCopyOption.REPLACE_EXISTING)
+    } catch (e: Exception) {
+        placed.forEach { runCatching { Files.deleteIfExists(it) } }
+        throw e
+    } finally {
+        temps.forEach { runCatching { Files.deleteIfExists(it) } }
     }
 }
 
