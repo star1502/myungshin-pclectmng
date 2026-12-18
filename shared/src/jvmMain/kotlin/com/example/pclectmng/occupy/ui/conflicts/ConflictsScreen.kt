@@ -278,7 +278,11 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                                 MSInput(note, { note = it }, Modifier.fillMaxWidth(), placeholder = "이 날짜만 이동하는 사유")
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                                     MSSelect(target?.name ?: "강의실 옮기기", candidates.map {
-                                        "${it.name} · ${it.campus.label} · ${it.capacity}석" + if (it in suitable) " · 추천" else ""
+                                        "${it.name} · ${it.campus.label} · ${it.capacity}석" + when {
+                                            it in suitable -> " · 추천"
+                                            it.capacity < u.headcount -> " · 정원 초과"
+                                            else -> " · 프로그램 부족"
+                                        }
                                     }, { destination = candidates[it].id }, Modifier.weight(1f))
                                     MSButton("적용", {
                                         if (options.needsConfirm && target != null) {
@@ -290,7 +294,15 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                                         } else applyMove()
                                     }, enabled = target != null && note.isNotBlank(), kind = Btn.Primary, size = BtnSize.Sm)
                                 }
-                                if (target != null && target !in suitable) Txt("정원 또는 필요한 프로그램을 확인하세요.", MSType.caption, c.warningText)
+                                if (target != null && target !in suitable) {
+                                    if (u.headcount > target.capacity) {
+                                        Txt("정원 초과 · 신청 ${u.headcount}명 / 정원 ${target.capacity}명", MSType.tableStrong, c.warningText)
+                                    }
+                                    val missing = u.usingPrograms.filter { required -> target.programs.none { it.id == required.id } }
+                                    if (missing.isNotEmpty()) {
+                                        Txt("미설치 프로그램 · ${missing.joinToString { it.name }}", MSType.table, c.warningText)
+                                    }
+                                }
                             }
                             MSButton("이 날짜 삭제…", {
                                 appState.sheet = com.example.pclectmng.occupy.ui.Sheet.Cancel(com.example.pclectmng.occupy.ui.PeekTarget(u.id, rule.id, date))
