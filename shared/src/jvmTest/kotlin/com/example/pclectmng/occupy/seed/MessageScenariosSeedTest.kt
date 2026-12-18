@@ -400,7 +400,8 @@ class MessageScenariosSeedTest {
     @Test
     fun t09_aDayWasCanceledElsewhereWhileTurningTheUsageIntoABlock() {
         val form = editForm(usage(MessageScenarios.T09)).copy(type = UsageType.BLOCK)
-        assertEquals(emptyList(), api.reviewBooking(form).problems)
+        assertTrue(api.reviewBooking(form).problems.any { it.contains("이미 등록된 신청") })
+        assertEquals(ApiError.INVALID to "이미 등록된 신청은 대여불가로 바꿀 수 없습니다.", rejected { api.saveBooking(form) })
         val rule = occ(MessageScenarios.T09).id
         secondWindow { it.deleteOccupancy(rule, EditScope.Only(date("2026-11-06"))) }
         assertEquals(ApiError.INVALID to "취소 기록이 있는 신청은 대여불가로 바꿀 수 없습니다.", rejected { api.saveBooking(form, null) })
