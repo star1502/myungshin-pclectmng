@@ -228,16 +228,16 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
 
 @Composable
 fun BulkCancelDialog(appState: AppState, usageIds: List<RoomUsageId>) {
-    val usages = remember(usageIds) { usageIds.mapNotNull { appState.api.findUsage(it) } }
+    val usages = appState.dialogData("선택한 신청 처리", usageIds) { selectedUsages(usageIds) } ?: return
     val onlyDelete = usages.any { it.onlyDeletable }
-    var delete by remember { mutableStateOf(onlyDelete) }
+    var delete by remember(usages) { mutableStateOf(onlyDelete) }
     val status = usages.cancelLabel
     MSDialog("선택한 신청 ${usages.size}건 처리", footer = {
         Spacer(Modifier.weight(1f))
         MSButton("닫기", { appState.sheet = null })
         MSButton(if (delete) "영구 삭제 확인" else "$status 확인", {
             appState.write("신청 ${usages.size}건 처리 완료") {
-                if (delete) deleteUsages(usages.map { it.id }) else cancelUsages(usages.map { it.id })
+                if (delete) deleteUsages(usageIds) else cancelUsages(usageIds)
             }?.let { appState.sheet = null; appState.peekWhat = null }
         }, kind = Btn.Danger)
     }) {

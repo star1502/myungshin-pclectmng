@@ -91,6 +91,9 @@ interface OccupyApi {
     /** 신청 1건과 그 일정(날짜별 변경 포함)·필요한 프로그램 */
     fun findUsage(id: RoomUsageId): RoomUsageDTO?
 
+    /** 선택한 신청을 입력 순서로 읽는다. 선택이 비었거나 중복되면 [ApiError.INVALID], 하나라도 없으면 [ApiError.NOT_FOUND]. */
+    fun selectedUsages(ids: List<RoomUsageId>): List<RoomUsageDTO>
+
     fun usagesOf(semesterId: SemesterId, includeCanceled: Boolean = false): List<RoomUsageDTO>
 
     /** 모든 학기의 신청(취소된 것 포함) */
