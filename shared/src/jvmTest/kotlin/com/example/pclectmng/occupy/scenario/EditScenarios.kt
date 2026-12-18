@@ -390,16 +390,14 @@ fun editScenarios(r: MutableList<Sc>) {
         note("확인 창이 뜨는지는 BookingCheck.movingClass(BookingForm.kt:102-104, 실행)와 submit 흐름(BookingSheet.kt:224-228, 398-405)을 옮긴 운전자로 판단했다.")
     }
 
-    r.scenario("E18", "예약·일반 사용을 대여불가로 변경", "취소 이력 없는 신청은 예약이 해제되고 대여불가로 저장된다. 하루 취소가 있는 신청은 차단된다. 대여불가에서 일반 유형으로 다시 변경할 수 있다.") {
+    r.scenario("E18", "예약·일반 사용을 대여불가로 변경", "기존 신청의 대여불가 전환을 차단하고 예약과 유형을 유지한다.") {
         Env.common("E18a").use { env ->
             val u = common(env, pending = true)
+            val before = env.usage(u)
             val f = env.editForm(u); f.type = UsageType.BLOCK
-            formSave("(취소 이력 없음, 예약) 신청 수정: 유형 → 대여불가", f)
-            val after = env.usage(u)
-            eq("대여불가로 저장되고 예약 해제", "BLOCK/pending=false", "${after.usageType}/pending=${after.isPending}")
-            val g = env.editForm(u); g.type = UsageType.NON_REGULAR_CLASS
-            formSave("대여불가 → 정규 외", g)
-            eq("대여불가에서 일반 유형으로 되돌림", UsageType.NON_REGULAR_CLASS, env.usage(u).usageType)
+            val result = formSave("예약을 대여불가로 변경 시도", f)
+            yes("저장 차단", result is FormOutcome.Blocked, result.kind())
+            eq("예약 정보 유지", before, env.usage(u))
         }
         Env.common("E18b").use { env ->
             val u = common(env)

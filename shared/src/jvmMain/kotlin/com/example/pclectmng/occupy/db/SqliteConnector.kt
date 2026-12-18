@@ -352,9 +352,13 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         require(usage.id.value != 0L) { "아직 저장되지 않은 장소사용입니다." }
         transaction {
             if (usage.usageType == UsageType.BLOCK) {
-                rule(findUsage(usage.id)?.isCanceled != true &&
+                val original = findUsage(usage.id) ?: missing(TargetKind.USAGE)
+                rule(!original.isCanceled &&
                     exceptionsOfUsage(usage.id).none { it.type == ExceptionType.CANCEL }) {
                     "취소 기록이 있는 신청은 대여불가로 바꿀 수 없습니다."
+                }
+                rule(original.usageType == UsageType.BLOCK) {
+                    "이미 등록된 신청은 대여불가로 바꿀 수 없습니다."
                 }
             }
             val updated = sql.execute(

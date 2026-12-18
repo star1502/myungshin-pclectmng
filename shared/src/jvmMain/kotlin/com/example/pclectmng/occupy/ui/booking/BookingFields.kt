@@ -103,7 +103,8 @@ private fun BasicFields(form: BookingFormState, people: Int) = with(form) {
     val semester = form.semester
     SectionTitle("기본 정보")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg), verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
-        MSSelect(type.label, UsageType.entries.map { it.label }, { type = UsageType.entries[it] }, Modifier.width(134.dp))
+        val types = UsageType.entries.filter { it != UsageType.BLOCK || editing == null || editing.usageType == UsageType.BLOCK }
+        MSSelect(type.label, types.map { it.label }, { type = types[it] }, Modifier.width(134.dp))
         MSSelect(semester?.name ?: "학기 선택", semesters.map { it.name }, { termId = semesters[it].id }, Modifier.width(152.dp), invalid = semester == null)
         if (type != UsageType.BLOCK) MSCheckbox(pending, { pending = !pending }, "확정 전 예약")
     }
