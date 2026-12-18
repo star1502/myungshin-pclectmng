@@ -734,6 +734,63 @@ class SqliteConnectorTest {
         assertEquals(null,db.findUsage(id))
     }
 
+    private class Undo : RuntimeException()
+
+    /** [block]을 트랜잭션 안에서 해 보고 결과만 남긴 채 바꾼 것을 모두 되돌린다. */
+    private fun <T> tryAndUndo(block: () -> T): T {
+        var result: T? = null
+        try {
+            db.transaction { result = block(); throw Undo() }
+        } catch (_: Undo) {
+        }
+        @Suppress("UNCHECKED_CAST")
+        return result as T
+    }
+
+    /** 삭제 전 경고(신청까지 지워지는지)가 모든 일정과 범위에서 실제 삭제 결과와 같다. */
+    @Test
+    fun deleteWarningMatchesWhatDeleteDoes() {
+        val monWed = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY)
+        val cases = listOf(
+            usage("반복 하나") to listOf(rule(monWed, room301, "09:00", "10:00", "2026-03-02", "2026-03-18")),
+            usage("한 번", type = UsageType.EXAM_RENTAL) to listOf(rule(DayOfWeek.WEDNESDAY, room301, "11:00", "12:00", "2026-03-04", "2026-03-04")),
+            usage("[대여불가] 공사", type = UsageType.BLOCK) to listOf(rule(DayOfWeek.MONDAY, room301, "13:00", "14:00", "2026-03-02", "2026-03-16")),
+            usage("일정 둘") to listOf(
+                rule(DayOfWeek.TUESDAY, room302, "09:00", "10:00", "2026-03-03", "2026-03-17"),
+                rule(DayOfWeek.THURSDAY, room302, "09:00", "10:00", "2026-03-05", "2026-03-05"),
+            ),
+        )
+        var checked = 0
+        for ((u, rules) in cases) {
+            val usageId = assertIs<SaveResult.Saved<RoomUsageId>>(db.createUsage(u, rules)).value
+            for (r in db.occupanciesOf(usageId)) {
+                val dates = r.occurrenceDates().toList()
+                val scopes = dates.map { EditScope.Only(it) } + dates.map { EditScope.From(it) } +
+                    EditScope.From(d("2026-03-01")) + EditScope.All
+                for (scope in scopes) {
+                    val warned = db.deleteOccupancyRemovesUsage(r.id, scope)
+                    val removed = tryAndUndo { db.deleteOccupancy(r.id, scope); db.findUsage(usageId) == null }
+                    assertEquals(removed, warned, "${u.usageName} $scope")
+                    checked++
+                }
+            }
+            assertEquals(rules.size, db.occupanciesOf(usageId).size, "${u.usageName}: 해 본 삭제는 모두 되돌려져야 함")
+        }
+        assertTrue(checked > 30)
+    }
+
+    /** 지울 사용일이 없는 범위는 경고와 삭제에서 같은 문장으로 거절된다. */
+    @Test
+    fun deleteWarningRefusesLikeDelete() {
+        val usageId = createDbClass()
+        val monday = db.occupanciesOf(usageId).first()
+        for (scope in listOf(EditScope.Only(d("2026-03-03")), EditScope.From(d("2026-06-20")))) {
+            val warned = assertFailsWith<RuleViolation> { db.deleteOccupancyRemovesUsage(monday.id, scope) }
+            val deleted = assertFailsWith<RuleViolation> { db.deleteOccupancy(monday.id, scope) }
+            assertEquals(deleted.message, warned.message)
+        }
+    }
+
     @Test
     fun previewAndSaveCheckEveryOccurrenceAndAdjacentTimes() {
         createDbClass()

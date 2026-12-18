@@ -3,6 +3,7 @@ package com.example.pclectmng.occupy.db
 import com.example.pclectmng.occupy.model.ruleDates
 
 import com.example.pclectmng.occupy.model.effectiveDates
+import com.example.pclectmng.occupy.model.keptDeltaPeriod
 
 import com.example.pclectmng.occupy.model.TargetKind
 
@@ -471,31 +472,23 @@ class SqliteConnector private constructor(private val connection: Connection, pr
             it.toOccupancyException()
         }
 
-    /** 규칙 단위 삭제. 여러 요일도 한 규칙이며, 다른 강의실의 규칙은 유지한다. */
+    /** 규칙 단위 삭제. 여러 요일도 한 규칙이며, 다른 강의실의 규칙은 유지한다. 규칙에 할 일은 [deletionOf]에서 정한다. */
     fun deleteOccupancy(id: RoomOccupancyId, scope: EditScope) = transaction {
         val old = findOccupancy(id) ?: missing(TargetKind.OCCUPANCY)
         val usage = findUsage(old.usageId) ?: missing(TargetKind.USAGE)
-        val last = old.occurrenceDates().last()
-        when {
-            scope is EditScope.Only && !old.occursOn(scope.date) -> violation("선택한 날짜에 일정이 없습니다.")
-            scope is EditScope.From && scope.from > last -> violation("삭제할 일정이 없습니다.")
-            scope is EditScope.Only && old.firstOccurrence != last -> {
-                if (usage.usageType != UsageType.BLOCK) {
-                    cancelOccurrence(id, scope.date)
-                } else {
-                    // 대여불가에는 CANCEL을 남기지 않고 해당 날짜를 전후 규칙에서 제외한다.
-                    val date = scope.date
-                    if (date < last) {
-                        // 일정은 그대로이고 하루만 빠지므로, 뒤쪽 규칙에도 무시 기록을 이어 둔다.
-                        splitOccupancy(old, date.plus(1, DateTimeUnit.DAY), ScheduleChange(days = old.days))?.let { divideOverlapIgnores(id, it) }
-                    }
-                    if (date == old.firstOccurrence) removeRule(id)
-                    else shorten(id, date.minus(1, DateTimeUnit.DAY))
+        when (val deletion = deletionOf(old, scope, usage.usageType)) {
+            is RuleDeletion.CancelDay -> cancelOccurrence(id, deletion.date)
+            is RuleDeletion.CutDay -> {
+                val date = deletion.date
+                if (date < old.occurrenceDates().last()) {
+                    // 일정은 그대로이고 하루만 빠지므로, 뒤쪽 규칙에도 무시 기록을 이어 둔다.
+                    splitOccupancy(old, date.plus(1, DateTimeUnit.DAY), ScheduleChange(days = old.days))?.let { divideOverlapIgnores(id, it) }
                 }
+                if (date == old.firstOccurrence) removeRule(id)
+                else shorten(id, date.minus(1, DateTimeUnit.DAY))
             }
-            scope is EditScope.From && scope.from > old.firstOccurrence ->
-                shorten(id, scope.from.minus(1, DateTimeUnit.DAY))
-            else -> removeRule(id)
+            is RuleDeletion.ShortenTo -> shorten(id, deletion.last)
+            RuleDeletion.Remove -> removeRule(id)
         }
         val remaining = occupanciesOf(old.usageId)
         if (remaining.isEmpty()) deleteUsage(old.usageId)
@@ -503,17 +496,13 @@ class SqliteConnector private constructor(private val connection: Connection, pr
     }
 
     /**
-     * [deleteOccupancy]가 신청 자체를 없애는지: 규칙이 통째로 지워지고 그것이 신청의 마지막 규칙일 때다.
-     * 규칙이 통째로 지워지는 것은 전체 삭제, 첫 사용일부터의 삭제, 한 번뿐인 일정의 하루 삭제다.
+     * [deleteOccupancy]로 신청까지 지워지는지: 규칙을 통째로 지우고([RuleDeletion.Remove]) 그것이 신청의 마지막 규칙일 때다.
+     * 지울 사용일이 없는 범위는 삭제할 때와 같이 거절한다.
      */
     fun deleteOccupancyRemovesUsage(id: RoomOccupancyId, scope: EditScope): Boolean {
         val old = findOccupancy(id) ?: missing(TargetKind.OCCUPANCY)
-        val whole = when (scope) {
-            is EditScope.Only -> old.firstOccurrence == old.occurrenceDates().last()
-            is EditScope.From -> scope.from <= old.firstOccurrence
-            EditScope.All -> true
-        }
-        return whole && occupanciesOf(old.usageId).size == 1
+        val usage = findUsage(old.usageId) ?: missing(TargetKind.USAGE)
+        return deletionOf(old, scope, usage.usageType) == RuleDeletion.Remove && occupanciesOf(old.usageId).size == 1
     }
 
     private fun shorten(id: RoomOccupancyId, last: LocalDate) {
@@ -555,14 +544,11 @@ class SqliteConnector private constructor(private val connection: Connection, pr
             else if (rule != existing.getValue(rule.id)) {
                 val before = existing.getValue(rule.id)
                 for (x in exceptionsOf(rule.id)) {
-                    val from = maxOf(x.startDate, rule.startDate)
-                    val to = minOf(x.endDate, rule.endDate)
-                    if (from > to || rule.days.intersect(before.days).none {
-                            com.example.pclectmng.occupy.model.firstOnOrAfter(from, it) <= to
-                        }) {
+                    val kept = keptDeltaPeriod(x.startDate..x.endDate, rule.startDate..rule.endDate, before.days, rule.days)
+                    if (kept == null) {
                         execute("DELETE FROM room_occupancy_delta WHERE id = ?", x.id)
-                    } else if (x.startDate != from || x.endDate != to) {
-                        execute("UPDATE room_occupancy_delta SET start_date = ?, end_date = ? WHERE id = ?", from, to, x.id)
+                    } else if (x.startDate != kept.start || x.endDate != kept.endInclusive) {
+                        execute("UPDATE room_occupancy_delta SET start_date = ?, end_date = ? WHERE id = ?", kept.start, kept.endInclusive, x.id)
                     }
                 }
                 updateOccupancy(rule)
@@ -572,17 +558,9 @@ class SqliteConnector private constructor(private val connection: Connection, pr
         old.id
     }
 
-    fun previewReplacement(usage: RoomUsageEntity, rules: List<RoomOccupancyEntity>, programs: Set<ProgramId>): List<ConflictView> {
-        var found = emptyList<ConflictView>()
-        try {
-            transaction {
-                found = (replaceUsage(usage, rules, programs) as? SaveResult.Conflicted)?.conflicts.orEmpty()
-                throw PreviewRollback()
-            }
-        } catch (_: PreviewRollback) {
-        }
-        return found
-    }
+    /** 신청을 수정하기 전에 생길 중복을 미리 본다. 아무것도 저장하지 않는다. */
+    fun previewReplacement(usage: RoomUsageEntity, rules: List<RoomOccupancyEntity>, programs: Set<ProgramId>): List<ConflictView> =
+        previewConflicts { replaceUsage(usage, rules, programs) }
 
     /** 장소사용 [usageId]의 모든 세부내역에 걸린 예외. */
     fun exceptionsOfUsage(usageId: RoomUsageId): List<RoomOccupancyDeltaEntity> =
@@ -968,11 +946,18 @@ class SqliteConnector private constructor(private val connection: Connection, pr
     }
 
     /** 등록하기 전에 생길 중복을 미리 본다. 아무것도 저장하지 않는다. */
-    fun previewUsageConflicts(usage: RoomUsageEntity, occupancies: List<RoomOccupancyEntity>): List<ConflictView> {
+    fun previewUsageConflicts(usage: RoomUsageEntity, occupancies: List<RoomOccupancyEntity>): List<ConflictView> =
+        previewConflicts { createUsage(usage, occupancies) }
+
+    /**
+     * [save]를 실제로 해 보고 생길 중복을 돌려준 뒤, 바꾼 것을 모두 되돌린다.
+     * 저장과 같은 코드를 거치므로 미리 본 중복과 저장할 때의 중복이 같다.
+     */
+    private fun previewConflicts(save: SqliteConnector.() -> SaveResult<*>): List<ConflictView> {
         var found = emptyList<ConflictView>()
         try {
             transaction {
-                found = (createUsage(usage, occupancies) as? SaveResult.Conflicted)?.conflicts.orEmpty()
+                found = (save() as? SaveResult.Conflicted)?.conflicts.orEmpty()
                 throw PreviewRollback()
             }
         } catch (_: PreviewRollback) {
