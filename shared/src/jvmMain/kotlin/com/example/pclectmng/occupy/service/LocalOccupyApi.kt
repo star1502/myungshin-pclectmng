@@ -1,0 +1,340 @@
+package com.example.pclectmng.occupy.service
+
+import com.example.pclectmng.occupy.DTO.AboutDTO
+import com.example.pclectmng.occupy.DTO.ClassroomDTO
+import com.example.pclectmng.occupy.DTO.ClassroomProgramDTO
+import com.example.pclectmng.occupy.DTO.ConflictDTO
+import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
+import com.example.pclectmng.occupy.DTO.MoveBlock
+import com.example.pclectmng.occupy.DTO.MoveOptionsDTO
+import com.example.pclectmng.occupy.DTO.ProgramDTO
+import com.example.pclectmng.occupy.DTO.RoomFitDTO
+import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
+import com.example.pclectmng.occupy.DTO.RoomUsageDTO
+import com.example.pclectmng.occupy.DTO.SemesterDTO
+import com.example.pclectmng.occupy.DTO.SuppressDuplicateOccupancyDTO
+import com.example.pclectmng.occupy.DTO.UsageListDTO
+import com.example.pclectmng.occupy.api.ApiError
+import com.example.pclectmng.occupy.api.ApiException
+import com.example.pclectmng.occupy.api.BookingRequest
+import com.example.pclectmng.occupy.api.BookingReview
+import com.example.pclectmng.occupy.api.DeleteOccupancyReview
+import com.example.pclectmng.occupy.api.EditRange
+import com.example.pclectmng.occupy.api.OccupyApi
+import com.example.pclectmng.occupy.api.RoomSearchQuery
+import com.example.pclectmng.occupy.api.SaveResult
+import com.example.pclectmng.occupy.api.ScheduleEditRequest
+import com.example.pclectmng.occupy.api.ScheduleEditReview
+import com.example.pclectmng.occupy.api.UsageListQuery
+import com.example.pclectmng.occupy.db.ConstraintViolation
+import com.example.pclectmng.occupy.db.ScheduleChange
+import com.example.pclectmng.occupy.domain.BookingForm
+import com.example.pclectmng.occupy.domain.DateDraft
+import com.example.pclectmng.occupy.domain.RuleDraft
+import com.example.pclectmng.occupy.domain.check
+import com.example.pclectmng.occupy.domain.fitRooms
+import com.example.pclectmng.occupy.domain.nextSemester
+import com.example.pclectmng.occupy.export.usageWorkbookBytes
+import com.example.pclectmng.occupy.format.today
+import com.example.pclectmng.occupy.model.Campus
+import com.example.pclectmng.occupy.model.ClassroomId
+import com.example.pclectmng.occupy.model.EditScope
+import com.example.pclectmng.occupy.model.ProgramId
+import com.example.pclectmng.occupy.model.RoomOccupancyId
+import com.example.pclectmng.occupy.model.RoomUsageId
+import com.example.pclectmng.occupy.model.SemesterId
+import com.example.pclectmng.occupy.model.UsageType
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.toKotlinLocalTime
+import com.example.pclectmng.occupy.domain.moveOptions as decideMoveOptions
+import com.example.pclectmng.occupy.domain.reviewScheduleEdit as decideScheduleEdit
+import com.example.pclectmng.occupy.domain.usageList as buildUsageList
+
+/**
+ * [OccupyApi] 를 이 프로세스 안의 저장소([OccupyService])로 구현한다. 웹 서버로 나누면 이 클래스가 서버 쪽 처리기가 된다.
+ *
+ *  - 호출 하나를 트랜잭션 하나로 실행한다. 실패하면 그 호출이 한 일은 전부 되돌린다.
+ *  - 저장소·규칙 위반 예외는 모두 [ApiException] 으로 바꿔 내보낸다.
+ *  - 화면이 보낸 값은 저장 직전에 저장소에서 다시 읽은 자료와 견주어 검사한다.
+ *  - 오늘 날짜와 지금 시각은 [today]·[now] 로 이쪽에서 정한다.
+ */
+class LocalOccupyApi(
+    private val service: OccupyService,
+    private val today: () -> LocalDate = ::today,
+    private val now: () -> LocalTime = { java.time.LocalTime.now().toKotlinLocalTime() },
+) : OccupyApi {
+
+    private fun <T> call(block: OccupyService.() -> T): T = try {
+        service.transaction(block)
+    } catch (e: ApiException) {
+        throw e
+    } catch (e: Exception) {
+        throw e.toApi()
+    }
+
+    private fun Exception.toApi(): ApiException {
+        val error = when (this) {
+            is ConstraintViolation.ForeignKey -> ApiError.IN_USE
+            is ConstraintViolation.Unique -> ApiError.DUPLICATE
+            is ConstraintViolation.OccupancyOutsideUsage -> ApiError.OUTSIDE_USAGE
+            is ConstraintViolation.ExceptionOverlap -> ApiError.EXCEPTION_OVERLAP
+            is NoSuchElementException -> ApiError.NOT_FOUND
+            is IllegalArgumentException, is IllegalStateException -> ApiError.INVALID
+            else -> ApiError.FAILED
+        }
+        return ApiException(error, message, this)
+    }
+
+    private fun invalid(message: String): Nothing = throw ApiException(ApiError.INVALID, message)
+
+    // =====================================================================
+    //  기준 정보
+    // =====================================================================
+
+    override fun about(): AboutDTO = call {
+        AboutDTO(OccupyService.SCHEMA_VERSION, semesters().sumOf { usagesOf(it.id, includeCanceled = true).size })
+    }
+
+    override fun semesters(): List<SemesterDTO> = call { semesters() }
+
+    override fun suggestNextSemester(): SemesterDTO = call { nextSemester(semesters(), today()) }
+
+    override fun saveSemester(semester: SemesterDTO): SemesterDTO = call {
+        if (semester.id.value == 0L) insertSemester(semester) else semester.also { updateSemester(it) }
+    }
+
+    override fun deleteSemester(id: SemesterId) = call { deleteSemester(id) }
+
+    override fun classrooms(campus: Campus?): List<ClassroomDTO> = call { classrooms(campus) }
+
+    override fun classroomPrograms(): List<ClassroomProgramDTO> = call { classroomPrograms() }
+
+    override fun saveClassroom(room: ClassroomDTO, installs: List<ClassroomProgramDTO>): ClassroomDTO = call {
+        val saved = if (room.id.value == 0L) insertClassroom(room.copy(programs = emptyList())) else room.also { updateClassroom(it) }
+        val wanted = installs.map { it.copy(classroomId = saved.id) }
+        val current = classroomPrograms().filter { it.classroomId == saved.id }
+        current.filter { old -> wanted.none { it.programId == old.programId } }.forEach { uninstallProgram(saved.id, it.programId) }
+        (wanted - current.toSet()).forEach { installProgram(it) }
+        saved
+    }
+
+    override fun deleteClassroom(id: ClassroomId) = call { deleteClassroom(id) }
+
+    override fun upcomingOccupancies(): List<EffectiveOccupancyDTO> = call {
+        val day = today()
+        val time = now()
+        val end = allOccupancies().maxOfOrNull { it.endDate }
+        if (end == null || end < day) emptyList()
+        else effectiveOccupanciesBetween(day, end).filter { it.date > day || it.endTime > time }
+    }
+
+    override fun programs(): List<ProgramDTO> = call { programs() }
+
+    override fun addProgram(name: String): ProgramDTO = call { insertProgram(ProgramDTO(name = name.trim())) }
+
+    override fun renameProgram(id: ProgramId, name: String) = call { renameProgram(id, name.trim()) }
+
+    override fun deleteProgram(id: ProgramId) = call { deleteProgram(id) }
+
+    // =====================================================================
+    //  조회
+    // =====================================================================
+
+    override fun findUsage(id: RoomUsageId): RoomUsageDTO? = call { findUsage(id) }
+
+    override fun usagesOf(semesterId: SemesterId, includeCanceled: Boolean): List<RoomUsageDTO> = call { usagesOf(semesterId, includeCanceled) }
+
+    override fun allUsages(): List<RoomUsageDTO> = call { allUsages() }
+
+    override fun allOccupancies(): List<RoomOccupancyDTO> = call { allOccupancies() }
+
+    override fun effectiveOccupancies(classroomId: ClassroomId, from: LocalDate, to: LocalDate): List<EffectiveOccupancyDTO> =
+        call { effectiveOccupancies(classroomId, from, to) }
+
+    override fun effectiveOccupanciesBetween(from: LocalDate, to: LocalDate): List<EffectiveOccupancyDTO> =
+        call { effectiveOccupanciesBetween(from, to) }
+
+    override fun conflicts(classroomId: ClassroomId?, from: LocalDate?, to: LocalDate?): List<ConflictDTO> =
+        call { conflicts(classroomId, from, to) }
+
+    override fun allOverlaps(): List<ConflictDTO> = call { allOverlaps() }
+
+    override fun overlapIgnores(): List<SuppressDuplicateOccupancyDTO> = call { overlapIgnores() }
+
+    override fun usageList(query: UsageListQuery): UsageListDTO = call {
+        val usages = if (query.month != null) allUsages() else query.semesterId?.let { usagesOf(it, includeCanceled = true) }.orEmpty()
+        buildUsageList(usages, conflicts(), classrooms().associate { it.id to it.name }, query, today())
+    }
+
+    override fun findRooms(query: RoomSearchQuery): List<RoomFitDTO> = call {
+        val occupancies = query.dates.distinct().sorted().flatMap { effectiveOccupanciesBetween(it, it) }
+        fitRooms(classrooms(query.campus), query.minCapacity, query.programs, occupancies, query.start..<query.end)
+    }
+
+    override fun moveOptions(occupancyId: RoomOccupancyId, date: LocalDate): MoveOptionsDTO = call {
+        val (usage, rule) = load(occupancyId)
+        decideMoveOptions(usage, rule, date, classrooms(), effectiveOccupanciesBetween(date, date))
+    }
+
+    /** 일정 [id] 와 그 신청을 저장소에서 다시 읽는다 (날짜별 변경 포함). */
+    private fun OccupyService.load(id: RoomOccupancyId): Pair<RoomUsageDTO, RoomOccupancyDTO> {
+        val usage = allOccupancies().firstOrNull { it.id == id }?.let { findUsage(it.usageId) }
+            ?: throw ApiException(ApiError.NOT_FOUND, "일정이 없습니다. 다른 곳에서 먼저 지웠을 수 있습니다.")
+        return usage to usage.roomOccupancies.first { it.id == id }
+    }
+
+    // =====================================================================
+    //  사용 등록 · 신청 수정 · 확정 · 취소
+    // =====================================================================
+
+    /** 양식의 글자를 저장소의 자료와 맞춘다: 학기, 수정하는 신청, 각 줄이 잇는 원래 일정. */
+    private fun OccupyService.formOf(request: BookingRequest): BookingForm {
+        val editing = request.editingId?.let { findUsage(it) ?: throw ApiException(ApiError.NOT_FOUND, "수정할 신청이 없습니다.") }
+        val originals = editing?.roomOccupancies.orEmpty().associateBy { it.id }
+        fun original(id: RoomOccupancyId?): RoomOccupancyDTO? =
+            id?.let { originals[it] ?: invalid("신청이 변경되었습니다. 다시 열어 주세요.") }
+        return BookingForm(
+            type = request.type, semester = semesters().find { it.id == request.semesterId },
+            name = request.name, headcount = request.headcount, user = request.user,
+            weekly = request.weekly, from = request.from, to = request.to,
+            rules = request.rules.map { RuleDraft(it.days, it.start, it.end, it.rooms, original(it.originalId), it.from, it.to) },
+            perDate = request.dates.mapValues { (_, lines) ->
+                lines.map { DateDraft(it.start, it.end, it.room, original(it.originalId)?.id ?: RoomOccupancyId(0)) }
+            },
+            required = request.requiredPrograms, editing = editing,
+        )
+    }
+
+    override fun reviewBooking(request: BookingRequest): BookingReview = call {
+        val rooms = classrooms()
+        val form = try {
+            formOf(request)
+        } catch (e: ApiException) {
+            return@call BookingReview(
+                emptyList(), emptyList(), listOf("중복 확인 실패 · ${e.message}"), emptyList(), emptyList(), emptyList(),
+                movingClass = false, people = request.headcount.toIntOrNull() ?: 0, start = null, end = null, total = 0,
+                conflicts = emptyList(), conflictCheckFailed = true,
+            )
+        }
+        val check = form.check(rooms, programs())
+        val semester = form.semester
+        val start = check.start
+        val end = check.end
+        val preview = runCatching {
+            if (semester == null || start == null || end == null) emptyList()
+            else {
+                val draft = RoomUsageDTO(
+                    id = form.editing?.id ?: RoomUsageId(0), usageType = form.type, isPending = request.pending && form.type != UsageType.BLOCK,
+                    semesterId = semester.id, appliedOn = form.editing?.appliedOn ?: today(), headcount = 1, usageName = "미리보기", userName = "미리보기",
+                    startDate = start, endDate = end, roomOccupancies = check.occupancies, usingPrograms = emptyList(),
+                )
+                if (form.editing == null) previewUsageConflicts(draft) else previewReplacement(draft)
+            }
+        }
+        BookingReview(
+            occupancies = check.occupancies, labels = check.labels,
+            problems = check.problems + listOfNotNull(preview.exceptionOrNull()?.let { "중복 확인 실패 · ${it.message}" }),
+            notes = check.notes, usedRooms = check.usedRooms,
+            suitableRooms = fitRooms(rooms, form.people, form.required).filter { it.isSuitable }.map { it.room },
+            movingClass = check.movingClass, people = form.people, start = start, end = end, total = check.total,
+            conflicts = preview.getOrDefault(emptyList()), conflictCheckFailed = preview.isFailure,
+        )
+    }
+
+    override fun saveBooking(request: BookingRequest, overlapReason: String?): SaveResult<RoomUsageId> = call {
+        val form = formOf(request)
+        val programs = programs()
+        // 양식을 여는 동안 다른 곳에서 지운 학기·프로그램을 가리키면, 빼고 저장하지 않고 거절한다.
+        if (request.semesterId != null && form.semester == null || form.required.any { id -> programs.none { it.id == id } }) {
+            throw ApiException(ApiError.IN_USE, "양식이 가리키는 학기나 프로그램이 없습니다. 다른 곳에서 먼저 지웠을 수 있습니다.")
+        }
+        val check = form.check(classrooms(), programs)
+        val semester = form.semester
+        val start = check.start
+        val end = check.end
+        if (check.problems.isNotEmpty() || semester == null || start == null || end == null) {
+            invalid(check.problems.firstOrNull() ?: "일정을 입력하세요.")
+        }
+        val editing = form.editing
+        if (editing?.isCanceled == true) invalid("취소된 신청은 수정할 수 없습니다.")
+        val usage = RoomUsageDTO(
+            id = editing?.id ?: RoomUsageId(0), memo = request.memo.trim().ifEmpty { null },
+            usageType = form.type, isPending = request.pending && form.type != UsageType.BLOCK, semesterId = semester.id,
+            appliedOn = editing?.appliedOn ?: today(), headcount = form.people, usageName = form.name.trim(), userName = form.user.trim(),
+            applicantName = request.applicant.trim().ifEmpty { null }, department = request.department.trim().ifEmpty { null },
+            userContact = request.contact.trim().ifEmpty { null }, startDate = start, endDate = end,
+            roomOccupancies = check.occupancies, usingPrograms = programs.filter { it.id in form.required },
+        )
+        val reason = overlapReason?.trim()?.ifEmpty { null }
+        if (editing == null) createUsage(usage, reason) else replaceUsage(usage, reason)
+    }
+
+    override fun confirmUsages(ids: List<RoomUsageId>) = call { ids.forEach { confirmUsage(it) } }
+
+    override fun cancelUsages(ids: List<RoomUsageId>) = call { ids.forEach { cancelUsage(it) } }
+
+    override fun deleteUsages(ids: List<RoomUsageId>) = call { ids.forEach { deleteUsage(it) } }
+
+    // =====================================================================
+    //  일정 수정 · 삭제
+    // =====================================================================
+
+    override fun reviewScheduleEdit(edit: ScheduleEditRequest): ScheduleEditReview = call {
+        val (usage, occ) = load(edit.occupancyId)
+        decideScheduleEdit(usage, occ, edit)
+    }
+
+    override fun saveScheduleEdit(edit: ScheduleEditRequest): SaveResult<Unit> = call {
+        val (usage, occ) = load(edit.occupancyId)
+        decideScheduleEdit(usage, occ, edit).issue?.let { invalid(it) }
+        if (usage.isCanceled) invalid("취소된 신청의 일정은 수정할 수 없습니다.")
+        val scope = when (edit.range) {
+            EditRange.ONLY -> EditScope.Only(edit.date)
+            EditRange.FROM -> EditScope.From(edit.effectiveFrom!!)
+            EditRange.ALL -> EditScope.All
+        }
+        // 한 번뿐인 일정은 날짜별 변경을 남기지 않고 일정 자체를 바꾼다.
+        val single = occ.occurrenceDates().take(2).count() == 1
+        saveScheduleEdit(
+            occ, scope, edit.startTime!!, edit.endTime!!, edit.classroomId,
+            alignModified = edit.alignModified || single, moveReason = edit.reason.takeIf { edit.range == EditRange.ONLY },
+        )
+    }
+
+    override fun moveOccurrence(occupancyId: RoomOccupancyId, date: LocalDate, classroomId: ClassroomId, reason: String): SaveResult<Unit> = call {
+        val (usage, rule) = load(occupancyId)
+        if (reason.isBlank()) invalid("이 날짜만 이동하는 사유를 입력하세요.")
+        if (usage.isCanceled) invalid("취소된 신청의 일정은 옮길 수 없습니다.")
+        when (decideMoveOptions(usage, rule, date, classrooms(), effectiveOccupanciesBetween(date, date)).blocked) {
+            MoveBlock.BLOCK_USAGE -> invalid("대여불가는 다른 강의실로 옮길 수 없습니다.")
+            MoveBlock.TIME_CHANGED -> invalid("이미 시간이 변경된 일정입니다. 시간 변경을 복원한 뒤 이동하세요.")
+            MoveBlock.NO_FREE_ROOM, null -> Unit // 빈 강의실이 아닌 곳을 고르면 아래 저장이 중복으로 돌려준다
+        }
+        editOccupancy(occupancyId, EditScope.Only(date), ScheduleChange(classroomId = classroomId, reason = reason.trim()))
+    }
+
+    override fun reviewDeleteOccupancy(occupancyId: RoomOccupancyId, scope: EditScope): DeleteOccupancyReview =
+        call { DeleteOccupancyReview(deleteOccupancyRemovesUsage(occupancyId, scope)) }
+
+    override fun deleteOccupancy(occupancyId: RoomOccupancyId, scope: EditScope) = call { deleteOccupancy(occupancyId, scope) }
+
+    // =====================================================================
+    //  중복 무시
+    // =====================================================================
+
+    override fun ignoreOverlap(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId, reason: String) = call {
+        if (reason.isBlank()) invalid("무시 사유를 입력하세요.")
+        ignoreOverlap(SuppressDuplicateOccupancyDTO.of(occupancyIdA, occupancyIdB, reason.trim()))
+    }
+
+    override fun unignoreOverlap(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId) = call { unignoreOverlap(occupancyIdA, occupancyIdB) }
+
+    // =====================================================================
+    //  내보내기
+    // =====================================================================
+
+    override fun usageWorkbook(usageIds: List<RoomUsageId>, month: LocalDate?): ByteArray = call {
+        usageWorkbookBytes(usageIds.mapNotNull { findUsage(it) }, classrooms(), semesters(), month, today())
+    }
+}

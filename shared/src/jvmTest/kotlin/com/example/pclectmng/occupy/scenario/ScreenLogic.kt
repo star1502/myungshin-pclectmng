@@ -9,7 +9,7 @@ import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.model.RoomOccupancyId
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.UsageType
-import com.example.pclectmng.occupy.domain.RoomFit
+import com.example.pclectmng.occupy.DTO.RoomFitDTO
 import com.example.pclectmng.occupy.domain.fitRooms
 import com.example.pclectmng.occupy.format.today
 import com.example.pclectmng.occupy.model.Kind
@@ -102,7 +102,7 @@ class ListView(val env: Env, val classes: Boolean, val month: LocalDate? = null)
 }
 
 /** 중복 상세 한쪽의 이동 후보 (ConflictsScreen.kt:229-253) */
-class MoveSide(val rule: RoomOccupancyDTO, val usage: RoomUsageDTO, val start: LocalTime, val end: LocalTime, val fits: List<RoomFit>) {
+class MoveSide(val rule: RoomOccupancyDTO, val usage: RoomUsageDTO, val start: LocalTime, val end: LocalTime, val fits: List<RoomFitDTO>) {
     val free get() = fits.map { it.room }
     val suitable get() = fits.filter { it.isSuitable }.map { it.room }
     /** 추천(정원·프로그램 충족) 먼저, 나머지 빈 방 뒤 */
