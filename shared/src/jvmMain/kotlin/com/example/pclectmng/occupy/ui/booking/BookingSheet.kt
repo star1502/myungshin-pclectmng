@@ -1,22 +1,5 @@
 package com.example.pclectmng.occupy.ui.booking
 
-import com.example.pclectmng.occupy.ui.common.tnum
-
-import com.example.pclectmng.occupy.format.label
-
-import com.example.pclectmng.occupy.ui.common.interactive
-
-import com.example.pclectmng.occupy.ui.common.input
-
-import com.example.pclectmng.occupy.format.hm
-
-
-import com.example.pclectmng.occupy.api.BookingRequest
-
-import com.example.pclectmng.occupy.api.BookingDate
-
-import com.example.pclectmng.occupy.api.BookingRule
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -55,19 +38,33 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
+import com.example.pclectmng.occupy.DTO.ProgramDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
+import com.example.pclectmng.occupy.api.BookingDate
+import com.example.pclectmng.occupy.api.BookingRule
+import com.example.pclectmng.occupy.format.dayName
+import com.example.pclectmng.occupy.format.label
+import com.example.pclectmng.occupy.format.parseDate
+import com.example.pclectmng.occupy.format.parseTime
+import com.example.pclectmng.occupy.format.period
+import com.example.pclectmng.occupy.format.today
 import com.example.pclectmng.occupy.model.UsageType
+import com.example.pclectmng.occupy.model.kindOf
 import com.example.pclectmng.occupy.model.ruleDates
 import com.example.pclectmng.occupy.ui.AppState
-import com.example.pclectmng.occupy.ui.common.DateField
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.BtnSize
 import com.example.pclectmng.occupy.ui.common.ConflictCard
+import com.example.pclectmng.occupy.ui.common.DateField
+import com.example.pclectmng.occupy.ui.common.HelpText
+import com.example.pclectmng.occupy.ui.common.Ic
+import com.example.pclectmng.occupy.ui.common.LocalPalette
+import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.MSBannerText
 import com.example.pclectmng.occupy.ui.common.MSButton
 import com.example.pclectmng.occupy.ui.common.MSCheckbox
-import com.example.pclectmng.occupy.ui.common.MSDialog
 import com.example.pclectmng.occupy.ui.common.MSChip
+import com.example.pclectmng.occupy.ui.common.MSDialog
 import com.example.pclectmng.occupy.ui.common.MSDivider
 import com.example.pclectmng.occupy.ui.common.MSField
 import com.example.pclectmng.occupy.ui.common.MSInput
@@ -77,25 +74,19 @@ import com.example.pclectmng.occupy.ui.common.MSModal
 import com.example.pclectmng.occupy.ui.common.MSPanel
 import com.example.pclectmng.occupy.ui.common.MSSegmented
 import com.example.pclectmng.occupy.ui.common.MSSelect
+import com.example.pclectmng.occupy.ui.common.MSShape
+import com.example.pclectmng.occupy.ui.common.MSSpace
+import com.example.pclectmng.occupy.ui.common.MSStroke
 import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.MSWeekdays
-import com.example.pclectmng.occupy.ui.common.HelpText
-import com.example.pclectmng.occupy.ui.common.Ic
-import com.example.pclectmng.occupy.ui.common.LocalPalette
-import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.SectionTitle
 import com.example.pclectmng.occupy.ui.common.TimeInput
 import com.example.pclectmng.occupy.ui.common.Tone
 import com.example.pclectmng.occupy.ui.common.Txt
-import com.example.pclectmng.occupy.format.dayName
-import com.example.pclectmng.occupy.model.kindOf
-import com.example.pclectmng.occupy.format.parseDate
-import com.example.pclectmng.occupy.format.parseTime
-import com.example.pclectmng.occupy.format.period
+import com.example.pclectmng.occupy.ui.common.interactive
 import com.example.pclectmng.occupy.ui.common.quoted
-import com.example.pclectmng.occupy.DTO.semesterOf
 import com.example.pclectmng.occupy.ui.common.timeRange
-import com.example.pclectmng.occupy.format.today
+import com.example.pclectmng.occupy.ui.common.tnum
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -103,57 +94,22 @@ import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
-import com.example.pclectmng.occupy.ui.common.MSStroke
-import com.example.pclectmng.occupy.ui.common.MSSpace
-import com.example.pclectmng.occupy.ui.common.MSShape
 
 /** 사용 등록: 매주 반복(강의실 여러 곳) 또는 날짜 지정(부정기). 오른쪽에 등록 결과와 중복을 미리 보여 준다. */
 @Composable
 fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsageDTO? = null) {
-    val c = LocalPalette.current
     val semesters = remember { appState.api.semesters() }
     val programs = remember { appState.api.programs() }
-    val current = semesters.find { it.id == editing?.semesterId } ?: semesterOf(semesters, appState.day) ?: semesters.firstOrNull()
-    var termId by remember { mutableStateOf(current?.id) }
-    var type by remember { mutableStateOf(editing?.usageType ?: UsageType.REGULAR_CLASS) }
-    var pending by remember { mutableStateOf(editing?.isPending ?: false) }
-    var name by remember { mutableStateOf(editing?.usageName.orEmpty()) }
-    var headcount by remember { mutableStateOf(editing?.headcount?.toString().orEmpty()) }
-    var user by remember { mutableStateOf(editing?.userName.orEmpty()) }
-    var applicant by remember { mutableStateOf(editing?.applicantName.orEmpty()) }
-    var dept by remember { mutableStateOf(editing?.department.orEmpty()) }
-    var contact by remember { mutableStateOf(editing?.userContact.orEmpty()) }
-    var memo by remember { mutableStateOf(editing?.memo.orEmpty()) }
-    val originals = editing?.roomOccupancies.orEmpty()
-    val byDate = originals.isNotEmpty() && originals.all { it.startDate == it.endDate }
-    var mode by remember { mutableStateOf(if (byDate) 1 else 0) }
-    var from by remember { mutableStateOf((editing?.startDate ?: current?.regularStartDate ?: today()).input()) }
-    var to by remember { mutableStateOf((editing?.endDate ?: current?.regularEndDate ?: today()).input()) }
-    var rules by remember {
-        mutableStateOf(originals.map {
-            BookingRule(it.days, it.startTime.hm(), it.endTime.hm(), listOf(it.classroomId), it.id, it.startDate.input(), it.endDate.input())
-        }.ifEmpty { listOf(BookingRule(rooms = listOfNotNull(appState.roomId))) })
-    }
-    var defaults by remember { mutableStateOf(BookingDate("10:00", "12:00", appState.roomId)) }
-    var perDate by remember {
-        mutableStateOf(if (!byDate) emptyMap() else originals.groupBy({ it.startDate }, {
-            BookingDate(it.startTime.hm(), it.endTime.hm(), it.classroomId, it.id)
-        }))
-    }
-    val picked = perDate.keys
-    var month by remember {
-        val anchor = editing?.startDate ?: appState.day
-        mutableStateOf(anchor.minus(anchor.day - 1, DateTimeUnit.DAY))
-    }
-    var required by remember { mutableStateOf(editing?.usingPrograms.orEmpty().map { it.id }.toSet()) }
+    val form = remember(editing, semesters) { BookingFormState(semesters, appState.day, appState.roomId, editing) }
+    BookingContent(appState, rooms, programs, form)
+}
+
+@Composable
+private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, programs: List<ProgramDTO>, form: BookingFormState) = with(form) {
+    val c = LocalPalette.current
     var choosingPrograms by remember { mutableStateOf(false) }
-    // ---- 입력 → 일정 목록 + 고칠 곳. 해석과 검사는 받는 쪽에서 하고, 화면에서는 적힌 글자를 그대로 보낸다. ----
-    val semester = semesters.find { it.id == termId }
-    val request = BookingRequest(
-        editingId = editing?.id, type = type, pending = pending, semesterId = termId, name = name, headcount = headcount, user = user,
-        applicant = applicant, department = dept, contact = contact, memo = memo,
-        weekly = mode == 0, from = from, to = to, rules = rules, dates = perDate, requiredPrograms = required,
-    )
+    val semester = form.semester
+    val request = form.request()
     // 기본 정보의 글자만 바뀐 때에는 일정과 중복을 다시 묻지 않도록, 확인에 쓰이는 값만 열쇠로 삼는다.
     val review = remember(request.copy(applicant = "", department = "", contact = "", memo = ""), appState.revision) { appState.api.reviewBooking(request) }
     val occupancies = review.occupancies
@@ -240,7 +196,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
                     MSField("사용 이름", Modifier.weight(1f)) { MSInput(name, { name = it }, Modifier.fillMaxWidth(), invalid = name.isBlank(), placeholder = "예: 데이터베이스설계 (01분반)") }
-                    MSField("사용 인원", Modifier.width(120.dp)) { MSInput(headcount, { headcount = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), suffix = "명", invalid = people <= 0) }
+                    MSField("사용 인원", Modifier.width(120.dp)) { MSInput(headcount, form::typeHeadcount, Modifier.fillMaxWidth(), suffix = "명", invalid = people <= 0) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
                     MSField("사용자", Modifier.weight(1f)) { MSInput(user, { user = it }, Modifier.fillMaxWidth(), invalid = user.isBlank(), placeholder = "담당 교수 등 실제 사용자") }
@@ -258,12 +214,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
                     if (editing != null) Txt("확인 시 표시된 일정으로 저장", MSType.caption, c.textSecondary)
                 }
                 if (mode == 0) {
-                    if (type == UsageType.REGULAR_CLASS && semester != null) {
-                        fun applyPeriod(a: LocalDate, b: LocalDate) {
-                            from = a.input()
-                            to = b.input()
-                            if (editing != null) rules = rules.map { it.copy(from = from, to = to) }
-                        }
+                    if (periodButtonsShown && semester != null) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                             MSButton("정규학기 적용", { applyPeriod(semester.regularStartDate, semester.regularEndDate) }, size = BtnSize.Sm)
                             MSButton("계절학기 적용", { applyPeriod(semester.seasonalStartDate, semester.seasonalEndDate) }, size = BtnSize.Sm)
@@ -276,21 +227,18 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
                     }
                     rules.forEachIndexed { i, r ->
                         if (editing != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-                            fun periodChange(v: BookingRule) { rules = rules.toMutableList().also { it[i] = v } }
-                            DateField(r.from ?: from, { periodChange(r.copy(from = it)) })
-                            DateField(r.to ?: to, { periodChange(r.copy(to = it)) })
+                            DateField(r.from ?: from, { updateRule(i, r.copy(from = it)) })
+                            DateField(r.to ?: to, { updateRule(i, r.copy(to = it)) })
                         }
-                        RuleRow(i, r, rooms, parseDate(r.from ?: from), parseDate(r.to ?: to), onChange = { nr -> rules = rules.toMutableList().also { it[i] = nr } }, onRemove = if (rules.size > 1) ({ rules = rules.filterIndexed { j, _ -> j != i } }) else null)
+                        RuleRow(i, r, rooms, parseDate(r.from ?: from), parseDate(r.to ?: to), onChange = { updateRule(i, it) },
+                            onRemove = if (rules.size > 1) ({ removeRule(i) }) else null)
                     }
-                    MSButton("일정 추가", { rules = rules + BookingRule(rooms = rules.last().rooms) }, size = BtnSize.Sm, icon = Lucide.plus)
+                    MSButton("일정 추가", { addRule() }, size = BtnSize.Sm, icon = Lucide.plus)
                 } else {
-                    fun pick(d: LocalDate) {
-                        perDate = if (d in picked) perDate - d else perDate + (d to listOf(defaults))
-                    }
                     FlowRow(Modifier.then(if (picked.isEmpty()) Modifier.border(MSStroke.thin, c.danger, MSShape.md) else Modifier).padding(MSSpace.xs),
                         horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
-                        MonthGrid(month, picked, ::pick)
-                        MonthGrid(month.plus(1, DateTimeUnit.MONTH), picked, ::pick)
+                        MonthGrid(month, picked, form::pick)
+                        MonthGrid(month.plus(1, DateTimeUnit.MONTH), picked, form::pick)
                         MSButton("이전 달", { month = month.minus(1, DateTimeUnit.MONTH) }, size = BtnSize.Sm)
                         MSButton("다음 달", { month = month.plus(1, DateTimeUnit.MONTH) }, size = BtnSize.Sm)
                     }
@@ -303,14 +251,14 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
                     }
                     picked.sorted().forEach { d ->
                         val items = perDate.getValue(d)
-                        MSButton("${d.label()} 일정 추가", { perDate = perDate + (d to (items + defaults)) }, size = BtnSize.Sm, icon = Lucide.plus)
+                        MSButton("${d.label()} 일정 추가", { addLine(d) }, size = BtnSize.Sm, icon = Lucide.plus)
                         items.forEachIndexed { i, dd ->
-                            fun set(v: BookingDate) { perDate = perDate + (d to items.toMutableList().also { it[i] = v }) }
+                            fun set(v: BookingDate) = updateLine(d, i, v)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                                 TimeInput(dd.start, { set(dd.copy(start = it)) }, parseTime(dd.start)==null)
                                 TimeInput(dd.end, { set(dd.copy(end = it)) }, parseTime(dd.end).let { end -> end == null || parseTime(dd.start)?.let { it >= end } == true })
                                 MSSelect(rooms.find { it.id == dd.room }?.name ?: "강의실", labels, { set(dd.copy(room = rooms[it].id)) }, Modifier.width(170.dp), invalid = dd.room == null)
-                                MSButton("빼기", { perDate = if (items.size == 1) perDate - d else perDate + (d to items.filterIndexed { n, _ -> n != i }) }, size = BtnSize.Sm)
+                                MSButton("빼기", { removeLine(d, i) }, size = BtnSize.Sm)
                             }
                         }
                     }
