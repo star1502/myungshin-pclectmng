@@ -44,12 +44,12 @@ internal fun Set<DayOfWeek>.names(): String = sorted().joinToString("·") { "월
 
 /** 세부내역(엔티티·DTO 공통)의 반복 규칙 검사. */
 internal fun requireRule(days: Set<DayOfWeek>, startDate: LocalDate, endDate: LocalDate, startTime: LocalTime, endTime: LocalTime) {
-    require(days.isNotEmpty()) { "반복 요일을 하나 이상 골라야 합니다." }
+    rule(days.isNotEmpty()) { "반복 요일을 하나 이상 골라야 합니다." }
     requirePeriod(startDate, endDate, "세부내역")
     requireMinutePrecision(startTime, "startTime")
     requireMinutePrecision(endTime, "endTime")
-    require(startTime < endTime) { "시작시각($startTime)이 종료시각($endTime)보다 빨라야 합니다." }
-    require(firstOnOrAfter(startDate, days) <= endDate) { "$startDate~$endDate 기간에 ${days.names()}요일이 없습니다." }
+    rule(startTime < endTime) { "시작시각($startTime)이 종료시각($endTime)보다 빨라야 합니다." }
+    rule(firstOnOrAfter(startDate, days) <= endDate) { "$startDate~$endDate 기간에 ${days.names()}요일이 없습니다." }
 }
 
 /** [startDate]~[endDate] 에서 [days] 요일인 날짜들 (예외 미적용). */
@@ -63,7 +63,7 @@ internal fun requireNotBlank(value: String?, column: String) {
 }
 
 internal fun requirePeriod(start: LocalDate, end: LocalDate, what: String) {
-    require(start <= end) { "$what 시작일($start)이 종료일($end)보다 늦습니다." }
+    rule(start <= end) { "$what 시작일($start)이 종료일($end)보다 늦습니다." }
 }
 
 internal fun requireMinutePrecision(time: LocalTime?, column: String) {

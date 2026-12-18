@@ -1,5 +1,11 @@
 package com.example.pclectmng.occupy.service
 
+import com.example.pclectmng.occupy.model.RuleViolation
+
+import com.example.pclectmng.occupy.db.MissingTargetException
+
+import com.example.pclectmng.occupy.model.TargetKind
+
 import com.example.pclectmng.occupy.DTO.AboutDTO
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ClassroomProgramDTO
@@ -67,26 +73,13 @@ class LocalOccupyApi(
 
     private fun <T> call(block: OccupyService.() -> T): T = try {
         service.transaction(block)
-    } catch (e: ApiException) {
-        throw e
     } catch (e: Exception) {
-        throw e.toApi()
-    }
-
-    private fun Exception.toApi(): ApiException {
-        val error = when (this) {
-            is ConstraintViolation.ForeignKey -> ApiError.IN_USE
-            is ConstraintViolation.Unique -> ApiError.DUPLICATE
-            is ConstraintViolation.OccupancyOutsideUsage -> ApiError.OUTSIDE_USAGE
-            is ConstraintViolation.ExceptionOverlap -> ApiError.EXCEPTION_OVERLAP
-            is NoSuchElementException -> ApiError.NOT_FOUND
-            is IllegalArgumentException, is IllegalStateException -> ApiError.INVALID
-            else -> ApiError.FAILED
-        }
-        return ApiException(error, message, this)
+        throw e.toApiException()
     }
 
     private fun invalid(message: String): Nothing = throw ApiException(ApiError.INVALID, message)
+
+    private fun notFound(kind: TargetKind): Nothing = throw ApiException(ApiError.NOT_FOUND, "찾는 ${kind.label} 없음", target = kind)
 
     // =====================================================================
     //  기준 정보
@@ -107,8 +100,10 @@ class LocalOccupyApi(
 
     override fun deleteSemester(id: SemesterId) = call { deleteSemester(id) }
 
+    // 강의실 조회
     override fun classrooms(campus: Campus?): List<ClassroomDTO> = call { classrooms(campus) }
 
+    //강의실에 설치된 프로그램
     override fun classroomPrograms(): List<ClassroomProgramDTO> = call { classroomPrograms() }
 
     override fun saveClassroom(room: ClassroomDTO, installs: List<ClassroomProgramDTO>): ClassroomDTO = call {
@@ -130,6 +125,9 @@ class LocalOccupyApi(
         else effectiveOccupanciesBetween(day, end).filter { it.date > day || it.endTime > time }
     }
 
+    // =====================================================================
+    //  프로그램 관련
+    // =====================================================================
     override fun programs(): List<ProgramDTO> = call { programs() }
 
     override fun addProgram(name: String): ProgramDTO = call { insertProgram(ProgramDTO(name = name.trim())) }
@@ -139,7 +137,7 @@ class LocalOccupyApi(
     override fun deleteProgram(id: ProgramId) = call { deleteProgram(id) }
 
     // =====================================================================
-    //  조회
+    //  강의실사용 조회
     // =====================================================================
 
     override fun findUsage(id: RoomUsageId): RoomUsageDTO? = call { findUsage(id) }
@@ -181,7 +179,7 @@ class LocalOccupyApi(
     /** 일정 [id] 와 그 신청을 저장소에서 다시 읽는다 (날짜별 변경 포함). */
     private fun OccupyService.load(id: RoomOccupancyId): Pair<RoomUsageDTO, RoomOccupancyDTO> {
         val usage = allOccupancies().firstOrNull { it.id == id }?.let { findUsage(it.usageId) }
-            ?: throw ApiException(ApiError.NOT_FOUND, "일정이 없습니다. 다른 곳에서 먼저 지웠을 수 있습니다.")
+            ?: notFound(TargetKind.OCCUPANCY)
         return usage to usage.roomOccupancies.first { it.id == id }
     }
 
@@ -191,7 +189,7 @@ class LocalOccupyApi(
 
     /** 양식의 글자를 저장소의 자료와 맞춘다: 학기, 수정하는 신청, 각 줄이 잇는 원래 일정. */
     private fun OccupyService.formOf(request: BookingRequest): BookingForm {
-        val editing = request.editingId?.let { findUsage(it) ?: throw ApiException(ApiError.NOT_FOUND, "수정할 신청이 없습니다.") }
+        val editing = request.editingId?.let { findUsage(it) ?: notFound(TargetKind.USAGE) }
         val originals = editing?.roomOccupancies.orEmpty().associateBy { it.id }
         fun original(id: RoomOccupancyId?): RoomOccupancyDTO? =
             id?.let { originals[it] ?: invalid("신청이 변경되었습니다. 다시 열어 주세요.") }
@@ -338,4 +336,21 @@ class LocalOccupyApi(
     override fun usageWorkbook(usageIds: List<RoomUsageId>, month: LocalDate?): ByteArray = call {
         usageWorkbookBytes(usageIds.mapNotNull { findUsage(it) }, classrooms(), semesters(), month, today())
     }
+}
+
+/**
+ * 저장소와 규칙이 던진 예외를 계약의 실패로 바꾼다.
+ * 거절로 나가는 것은 그렇게 알리려고 만든 전용 예외뿐이다: 대상 없음([MissingTargetException]), 규칙 위반([RuleViolation]),
+ * 저장소 제약([ConstraintViolation]). 그 밖의 예외는 일반 `require`·컬렉션 함수가 던진 것까지 모두 예상하지 못한 실패
+ * ([ApiError.FAILED])다 — 코드의 실수가 ‘요청이 거절됐다’로 보이지 않게 한다.
+ */
+internal fun Exception.toApiException(): ApiException = when (this) {
+    is ApiException -> this
+    is MissingTargetException -> ApiException(ApiError.NOT_FOUND, message, this, kind)
+    is RuleViolation -> ApiException(ApiError.INVALID, message, this)
+    is ConstraintViolation.ForeignKey -> ApiException(ApiError.IN_USE, message, this)
+    is ConstraintViolation.Unique -> ApiException(ApiError.DUPLICATE, message, this)
+    is ConstraintViolation.OccupancyOutsideUsage -> ApiException(ApiError.OUTSIDE_USAGE, message, this)
+    is ConstraintViolation.ExceptionOverlap -> ApiException(ApiError.EXCEPTION_OVERLAP, message, this)
+    else -> ApiException(ApiError.FAILED, message ?: this::class.simpleName, this)
 }

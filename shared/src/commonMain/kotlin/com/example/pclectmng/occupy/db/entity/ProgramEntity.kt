@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.db.entity
 
+import com.example.pclectmng.occupy.model.rule
+
 import com.example.pclectmng.occupy.model.*
 
 import kotlinx.datetime.LocalDate
@@ -27,7 +29,7 @@ data class ClassroomProgramEntity(
 ) {
     init {
         requireNotBlank(installerName, "installerName")
-        require(installType != InstallType.USER_INSTALLED || (installedOn != null && installerName != null)) {
+        rule(installType != InstallType.USER_INSTALLED || (installedOn != null && installerName != null)) {
             "사용자 설치 프로그램은 설치일과 설치자 이름이 필요합니다."
         }
     }

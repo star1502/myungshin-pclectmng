@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.DTO
 
+import com.example.pclectmng.occupy.model.rule
+
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.model.InstallType
 import com.example.pclectmng.occupy.model.ProgramId
@@ -29,7 +31,7 @@ data class ClassroomProgramDTO(
 ) {
     init {
         requireNotBlank(installerName, "installerName")
-        require(installType != InstallType.USER_INSTALLED || (installedOn != null && installerName != null)) {
+        rule(installType != InstallType.USER_INSTALLED || (installedOn != null && installerName != null)) {
             "사용자 설치 프로그램은 설치일과 설치자 이름이 필요합니다."
         }
     }

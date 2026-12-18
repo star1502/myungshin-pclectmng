@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.db
 
+import com.example.pclectmng.occupy.model.RuleViolation
+
 import com.example.pclectmng.occupy.model.EditScope
 
 import com.example.pclectmng.occupy.model.Campus
@@ -308,7 +310,7 @@ class SqliteConnectorTest {
         db.confirmUsage(usageId) // 이미 확정된 건은 그대로
 
         db.cancelUsage(usageId)
-        assertFailsWith<IllegalStateException> { db.confirmUsage(usageId) }
+        assertFailsWith<RuleViolation> { db.confirmUsage(usageId) }
         assertFailsWith<NoSuchElementException> { db.confirmUsage(RoomUsageId(999)) }
     }
 

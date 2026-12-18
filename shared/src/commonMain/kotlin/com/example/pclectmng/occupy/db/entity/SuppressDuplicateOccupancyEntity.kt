@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.db.entity
 
+import com.example.pclectmng.occupy.model.rule
+
 import com.example.pclectmng.occupy.model.*
 
 
@@ -15,7 +17,7 @@ data class SuppressDuplicateOccupancyEntity(
 ) {
     init {
         require(occupancyId1 < occupancyId2) { "occupancyId1 < occupancyId2 여야 합니다: $occupancyId1, $occupancyId2" }
-        require(reason.isNotBlank()) { "무시 사유를 입력해야 합니다." }
+        rule(reason.isNotBlank()) { "무시 사유를 입력해야 합니다." }
     }
 
     companion object {

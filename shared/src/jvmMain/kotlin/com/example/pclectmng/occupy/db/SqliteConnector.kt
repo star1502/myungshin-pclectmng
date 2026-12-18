@@ -1,5 +1,11 @@
 package com.example.pclectmng.occupy.db
 
+import com.example.pclectmng.occupy.model.TargetKind
+
+import com.example.pclectmng.occupy.model.violation
+
+import com.example.pclectmng.occupy.model.rule
+
 import com.example.pclectmng.occupy.model.toDayBits
 
 import com.example.pclectmng.occupy.model.EditScope
@@ -51,7 +57,7 @@ data class ScheduleChange(
 ) {
     init {
         require(days != null || classroomId != null || startTime != null || endTime != null) { "바꿀 값이 없습니다." }
-        require(days == null || days.isNotEmpty()) { "반복 요일을 하나 이상 골라야 합니다." }
+        rule(days == null || days.isNotEmpty()) { "반복 요일을 하나 이상 골라야 합니다." }
     }
 
     fun applyTo(o: RoomOccupancyEntity, startDate: LocalDate = o.startDate): RoomOccupancyEntity = o.copy(
@@ -236,8 +242,8 @@ class SqliteConnector private constructor(private val connection: Connection, fi
 
     // 과거 파일의 잘못된 기간도 읽어서 고칠 수 있도록 쓰기 시점에 검사한다.
     private fun validateOrder(s: SemesterEntity) {
-        require(s.regularEndDate < s.seasonalStartDate) { "계절학기는 정규학기 종료 후 시작해야 합니다." }
-        require(s.seasonalEndDate < s.vacationStartDate) { "방학은 계절학기 종료 후 시작해야 합니다." }
+        rule(s.regularEndDate < s.seasonalStartDate) { "계절학기는 정규학기 종료 후 시작해야 합니다." }
+        rule(s.seasonalEndDate < s.vacationStartDate) { "방학은 계절학기 종료 후 시작해야 합니다." }
     }
 
     fun insertSemester(s: SemesterEntity): SemesterEntity {
@@ -326,9 +332,9 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         programIds: Set<ProgramId> = emptySet(),
         overlapReason: String? = null,
     ): SaveResult<RoomUsageId> {
-        require(usage.usageType != UsageType.BLOCK || !usage.isCanceled) { "대여불가는 취소로 등록할 수 없습니다." }
+        rule(usage.usageType != UsageType.BLOCK || !usage.isCanceled) { "대여불가는 취소로 등록할 수 없습니다." }
         require(usage.id.value == 0L) { "이미 저장된 장소사용입니다: ${usage.id}" }
-        require(occupancies.isNotEmpty()) { "세부내역이 하나 이상 필요합니다." }
+        rule(occupancies.isNotEmpty()) { "세부내역이 하나 이상 필요합니다." }
         return saveCheckingOverlaps(overlapReason) {
             val usageId = insert(
                 """INSERT INTO room_usage (usage_type, is_pending, semester_id, applied_on, headcount, usage_name,
@@ -362,12 +368,12 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     fun cancelUsage(usageId: RoomUsageId) {
         transaction {
             if (findUsage(usageId)?.usageType == UsageType.BLOCK) deleteUsage(usageId)
-            else found(execute("UPDATE room_usage SET is_canceled = 1 WHERE id = ?", usageId), "신청이")
+            else found(execute("UPDATE room_usage SET is_canceled = 1 WHERE id = ?", usageId), TargetKind.USAGE)
         }
     }
 
     fun deleteUsage(id: RoomUsageId) {
-        found(execute("DELETE FROM room_usage WHERE id = ?", id), "신청이")
+        found(execute("DELETE FROM room_usage WHERE id = ?", id), TargetKind.USAGE)
     }
 
     /**
@@ -381,7 +387,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         require(usage.id.value != 0L) { "아직 저장되지 않은 장소사용입니다." }
         transaction {
             if (usage.usageType == UsageType.BLOCK) {
-                require(findUsage(usage.id)?.isCanceled != true &&
+                rule(findUsage(usage.id)?.isCanceled != true &&
                     exceptionsOfUsage(usage.id).none { it.type == ExceptionType.CANCEL }) {
                     "취소 기록이 있는 신청은 대여불가로 바꿀 수 없습니다."
                 }
@@ -394,7 +400,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
                 usage.usageType, usage.isPending, usage.appliedOn, usage.headcount, usage.usageName,
                 usage.userName, usage.applicantName, usage.department, usage.userContact, usage.memo, usage.id,
             )
-            found(updated, "신청이")
+            found(updated, TargetKind.USAGE)
             if (programIds != null) {
                 execute("DELETE FROM room_usage_program WHERE usage_id = ?", usage.id)
                 programIds.forEach {
@@ -406,8 +412,8 @@ class SqliteConnector private constructor(private val connection: Connection, fi
 
     /** 확정 전(is_pending = 1) 장소사용을 확정한다. 이미 확정된 건은 그대로 둔다. 취소된 사용은 확정할 수 없다. */
     fun confirmUsage(usageId: RoomUsageId) {
-        val usage = findUsage(usageId) ?: throw NoSuchElementException("장소사용이 없습니다: $usageId")
-        check(!usage.isCanceled) { "취소된 사용은 확정할 수 없습니다: ‘${usage.usageName}’" }
+        val usage = findUsage(usageId) ?: missing(TargetKind.USAGE)
+        rule(!usage.isCanceled) { "취소된 사용은 확정할 수 없습니다: ‘${usage.usageName}’" }
         execute("UPDATE room_usage SET is_pending = 0 WHERE id = ?", usageId)
     }
 
@@ -426,12 +432,12 @@ class SqliteConnector private constructor(private val connection: Connection, fi
 
     /** 규칙 단위 삭제. 여러 요일도 한 규칙이며, 다른 강의실의 규칙은 유지한다. */
     fun deleteOccupancy(id: RoomOccupancyId, scope: EditScope) = transaction {
-        val old = findOccupancy(id) ?: missing("일정이")
-        val usage = findUsage(old.usageId) ?: missing("신청이")
+        val old = findOccupancy(id) ?: missing(TargetKind.OCCUPANCY)
+        val usage = findUsage(old.usageId) ?: missing(TargetKind.USAGE)
         val last = old.occurrenceDates().last()
         when {
-            scope is EditScope.Only && !old.occursOn(scope.date) -> error("선택한 날짜에 일정이 없습니다.")
-            scope is EditScope.From && scope.from > last -> error("삭제할 일정이 없습니다.")
+            scope is EditScope.Only && !old.occursOn(scope.date) -> violation("선택한 날짜에 일정이 없습니다.")
+            scope is EditScope.From && scope.from > last -> violation("삭제할 일정이 없습니다.")
             scope is EditScope.Only && old.firstOccurrence != last -> {
                 if (usage.usageType != UsageType.BLOCK) {
                     cancelOccurrence(id, scope.date)
@@ -459,7 +465,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
      * 규칙이 통째로 지워지는 것은 전체 삭제, 첫 사용일부터의 삭제, 한 번뿐인 일정의 하루 삭제다.
      */
     fun deleteOccupancyRemovesUsage(id: RoomOccupancyId, scope: EditScope): Boolean {
-        val old = findOccupancy(id) ?: missing("일정이")
+        val old = findOccupancy(id) ?: missing(TargetKind.OCCUPANCY)
         val whole = when (scope) {
             is EditScope.Only -> old.firstOccurrence == old.occurrenceDates().last()
             is EditScope.From -> scope.from <= old.firstOccurrence
@@ -475,7 +481,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     private fun removeRule(id: RoomOccupancyId) {
-        found(execute("DELETE FROM room_occupancy WHERE id = ?", id), "일정이")
+        found(execute("DELETE FROM room_occupancy WHERE id = ?", id), TargetKind.OCCUPANCY)
     }
 
     private fun setUsagePeriod(id: RoomUsageId, start: LocalDate, end: LocalDate) {
@@ -489,12 +495,12 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         programs: Set<ProgramId>,
         overlapReason: String? = null,
     ): SaveResult<RoomUsageId> = saveCheckingOverlaps(overlapReason) {
-        val old = findUsage(usage.id) ?: missing("신청이")
-        require(!old.isCanceled || usage.usageType != UsageType.BLOCK) { "취소된 신청을 대여불가로 변경할 수 없습니다." }
-        require(rules.isNotEmpty()) { "일정이 하나 이상 필요합니다." }
+        val old = findUsage(usage.id) ?: missing(TargetKind.USAGE)
+        rule(!old.isCanceled || usage.usageType != UsageType.BLOCK) { "취소된 신청을 대여불가로 변경할 수 없습니다." }
+        rule(rules.isNotEmpty()) { "일정이 하나 이상 필요합니다." }
         val existing = occupanciesOf(old.id).associateBy { it.id }
         val retained = rules.map { it.id }.filter { it.value != 0L }
-        require(retained.distinct().size == retained.size && existing.keys.containsAll(retained)) { "신청이 변경되었습니다. 다시 열어 주세요." }
+        rule(retained.distinct().size == retained.size && existing.keys.containsAll(retained)) { "신청이 변경되었습니다. 다시 열어 주세요." }
         val start = rules.minOf { it.startDate }
         val end = rules.maxOf { it.endDate }
         setUsagePeriod(old.id, minOf(start, old.startDate), maxOf(end, old.endDate))
@@ -578,7 +584,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         alignModified: Boolean = false,
         resetFirst: Boolean = false,
     ): SaveResult<Unit> = saveCheckingOverlaps<Unit>(overlapReason) {
-        val old = findOccupancy(occupancyId) ?: throw NoSuchElementException("세부내역이 없습니다: $occupancyId")
+        val old = findOccupancy(occupancyId) ?: missing(TargetKind.OCCUPANCY)
         when (scope) {
             EditScope.All -> {
                 if (alignModified) execute("DELETE FROM room_occupancy_delta WHERE occupancy_id = ? AND exception_type = 'MODIFY'", old.id)
@@ -589,8 +595,8 @@ class SqliteConnector private constructor(private val connection: Connection, fi
                 splitOccupancy(old, scope.from, change)
             }
             is EditScope.Only -> {
-                require(change.days == null) { "하루치 변경으로는 요일을 옮길 수 없습니다. 그 날짜를 취소하고 새 세부내역을 추가하세요." }
-                require(change.classroomId == null || (change.startTime == null && change.endTime == null)) {
+                rule(change.days == null) { "하루치 변경으로는 요일을 옮길 수 없습니다. 그 날짜를 취소하고 새 세부내역을 추가하세요." }
+                rule(change.classroomId == null || (change.startTime == null && change.endTime == null)) {
                     "하루만 변경할 때는 시간과 강의실 중 하나만 변경할 수 있습니다."
                 }
                 clearExceptionOn(old, scope.date)
@@ -615,8 +621,8 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         require(x.id.value == 0L) { "이미 저장된 예외입니다: ${x.id}" }
         return saveCheckingOverlaps(overlapReason) {
             if (x.type == ExceptionType.CANCEL) {
-                val rule = findOccupancy(x.occupancyId) ?: missing("일정이")
-                require(findUsage(rule.usageId)?.usageType != UsageType.BLOCK) { "대여불가는 취소할 수 없습니다." }
+                val target = findOccupancy(x.occupancyId) ?: missing(TargetKind.OCCUPANCY)
+                rule(findUsage(target.usageId)?.usageType != UsageType.BLOCK) { "대여불가는 취소할 수 없습니다." }
             }
             insertException(x)
         }
@@ -625,8 +631,8 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     /** 세부내역 [occupancyId] 의 [date] 하루 사용분을 취소한다. 그 날짜에 이미 예외(변경)가 있으면 취소가 대신한다. */
     fun cancelOccurrence(occupancyId: RoomOccupancyId, date: LocalDate) {
         transaction {
-            val occupancy = findOccupancy(occupancyId) ?: throw NoSuchElementException("세부내역이 없습니다: $occupancyId")
-            require(findUsage(occupancy.usageId)?.usageType != UsageType.BLOCK) { "대여불가는 취소할 수 없습니다." }
+            val occupancy = findOccupancy(occupancyId) ?: missing(TargetKind.OCCUPANCY)
+            rule(findUsage(occupancy.usageId)?.usageType != UsageType.BLOCK) { "대여불가는 취소할 수 없습니다." }
             clearExceptionOn(occupancy, date)
             insertException(RoomOccupancyDeltaEntity.cancel(occupancyId, date))
         }
@@ -641,12 +647,12 @@ class SqliteConnector private constructor(private val connection: Connection, fi
      */
     fun restoreOccurrence(occupancyId: RoomOccupancyId, date: LocalDate, overlapReason: String? = null) =
         saveCheckingOverlaps<Unit>(overlapReason, keepUnresolved = true) {
-            val occupancy = findOccupancy(occupancyId) ?: throw NoSuchElementException("세부내역이 없습니다: $occupancyId")
+            val occupancy = findOccupancy(occupancyId) ?: missing(TargetKind.OCCUPANCY)
             clearExceptionOn(occupancy, date)
         }
 
     fun deleteException(exceptionId: RoomOccupancyDeltaId) = saveCheckingOverlaps<Unit>(null) {
-        found(execute("DELETE FROM room_occupancy_delta WHERE id = ?", exceptionId), "날짜별 변경이")
+        found(execute("DELETE FROM room_occupancy_delta WHERE id = ?", exceptionId), TargetKind.DATE_CHANGE)
     }
 
     /**
@@ -771,7 +777,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
      * [keepUnresolved] 를 켜면 실행 전에 무시되지 않은 중복이던 쌍·날짜는 시간이 달라져도 새 중복으로 보지 않는다.
      */
     private fun <T> saveCheckingOverlaps(overlapReason: String?, keepUnresolved: Boolean = false, block: () -> T): SaveResult<T> {
-        require(overlapReason == null || overlapReason.isNotBlank()) { "무시 사유가 비어 있습니다." }
+        rule(overlapReason == null || overlapReason.isNotBlank()) { "무시 사유가 비어 있습니다." }
         return try {
             transaction {
                 val before = allOverlaps().toSet()
@@ -813,32 +819,32 @@ class SqliteConnector private constructor(private val connection: Connection, fi
                 s.name, s.regularStartDate, s.regularEndDate, s.seasonalStartDate, s.seasonalEndDate,
                 s.vacationStartDate, s.vacationEndDate, s.id,
             ),
-            "학기가",
+            TargetKind.SEMESTER,
         )
     }
 
     /** 사용이 남아 있으면 FK(RESTRICT) 때문에 실패한다. */
     fun deleteSemester(id: SemesterId) {
-        found(execute("DELETE FROM semester WHERE id = ?", id), "학기가")
+        found(execute("DELETE FROM semester WHERE id = ?", id), TargetKind.SEMESTER)
     }
 
     fun updateClassroom(c: ClassroomEntity) {
-        found(execute("UPDATE classroom SET campus = ?, name = ?, capacity = ? WHERE id = ?", c.campus, c.name, c.capacity, c.id), "강의실이")
+        found(execute("UPDATE classroom SET campus = ?, name = ?, capacity = ? WHERE id = ?", c.campus, c.name, c.capacity, c.id), TargetKind.CLASSROOM)
     }
 
     /** 일정이 남아 있으면 FK(RESTRICT) 때문에 실패한다. */
     fun deleteClassroom(id: ClassroomId) {
-        found(execute("DELETE FROM classroom WHERE id = ?", id), "강의실이")
+        found(execute("DELETE FROM classroom WHERE id = ?", id), TargetKind.CLASSROOM)
     }
 
     fun programs(): List<ProgramEntity> = query("SELECT * FROM program ORDER BY name") { ProgramEntity(ProgramId(it.getLong("id")), it.getString("name")) }
 
     fun renameProgram(id: ProgramId, name: String) {
-        found(execute("UPDATE program SET name = ? WHERE id = ?", ProgramEntity(id, name).name, id), "프로그램이")
+        found(execute("UPDATE program SET name = ? WHERE id = ?", ProgramEntity(id, name).name, id), TargetKind.PROGRAM)
     }
 
     fun deleteProgram(id: ProgramId) {
-        found(execute("DELETE FROM program WHERE id = ?", id), "프로그램이")
+        found(execute("DELETE FROM program WHERE id = ?", id), TargetKind.PROGRAM)
     }
 
     fun uninstallProgram(classroomId: ClassroomId, programId: ProgramId) {
@@ -865,7 +871,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
                 "DELETE FROM overlap_ignore WHERE occupancy_id_1 = ? AND occupancy_id_2 = ?",
                 minOf(occupancyIdA, occupancyIdB), maxOf(occupancyIdA, occupancyIdB),
             ),
-            "무시한 중복이",
+            TargetKind.OVERLAP_IGNORE,
         )
     }
 
@@ -895,16 +901,13 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         }
     }
 
-    /**
-     * 고치거나 지운 행이 없으면 대상이 없는 것이다 — 조용히 넘어가지 않고 실패로 알린다.
-     * [what] 은 조사를 붙인 대상 이름이다 ("학기가").
-     */
-    private fun found(changed: Int, what: String) {
-        if (changed == 0) missing(what)
+    /** 고치거나 지운 행이 없으면 대상이 없는 것이다 — 조용히 넘어가지 않고 [MissingTargetException] 으로 알린다. */
+    private fun found(changed: Int, kind: TargetKind) {
+        if (changed == 0) missing(kind)
     }
 
-    /** 찾는 대상이 없다. [what] 은 조사를 붙인 대상 이름이다 ("학기가"). */
-    private fun missing(what: String): Nothing = throw NoSuchElementException("$what 없습니다. 다른 곳에서 먼저 지웠을 수 있습니다.")
+    /** 찾는 대상이 없다. */
+    private fun missing(kind: TargetKind): Nothing = throw MissingTargetException(kind)
 
     private fun execute(sql: String, vararg args: Any?): Int = typedErrors {
         connection.prepareStatement(sql).use { statement ->
