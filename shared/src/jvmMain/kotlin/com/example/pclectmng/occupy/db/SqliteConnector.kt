@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.db
 
+import com.example.pclectmng.occupy.model.toDayBits
+
 import com.example.pclectmng.occupy.model.EditScope
 
 import com.example.pclectmng.occupy.model.UsageType
@@ -24,7 +26,6 @@ import com.example.pclectmng.occupy.db.entity.RoomUsageEntity
 import com.example.pclectmng.occupy.db.entity.RoomUsageProgramEntity
 import com.example.pclectmng.occupy.db.entity.SemesterEntity
 import com.example.pclectmng.occupy.model.dayBitsToSet
-import com.example.pclectmng.occupy.model.toDayBits
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -451,6 +452,20 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         val remaining = occupanciesOf(old.usageId)
         if (remaining.isEmpty()) deleteUsage(old.usageId)
         else setUsagePeriod(old.usageId, remaining.minOf { it.startDate }, remaining.maxOf { it.endDate })
+    }
+
+    /**
+     * [deleteOccupancy] 가 신청 자체를 없애는지: 규칙이 통째로 지워지고 그것이 신청의 마지막 규칙일 때다.
+     * 규칙이 통째로 지워지는 것은 전체 삭제, 첫 사용일부터의 삭제, 한 번뿐인 일정의 하루 삭제다.
+     */
+    fun deleteOccupancyRemovesUsage(id: RoomOccupancyId, scope: EditScope): Boolean {
+        val old = findOccupancy(id) ?: error("삭제할 일정이 없습니다.")
+        val whole = when (scope) {
+            is EditScope.Only -> old.firstOccurrence == old.occurrenceDates().last()
+            is EditScope.From -> scope.from <= old.firstOccurrence
+            EditScope.All -> true
+        }
+        return whole && occupanciesOf(old.usageId).size == 1
     }
 
     private fun shorten(id: RoomOccupancyId, last: LocalDate) {

@@ -1,5 +1,9 @@
 package com.example.pclectmng.occupy.domain
 
+import com.example.pclectmng.occupy.format.short
+
+import com.example.pclectmng.occupy.format.hm
+
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ProgramDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
@@ -12,12 +16,10 @@ import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.model.firstOnOrAfter
 import com.example.pclectmng.occupy.format.dayName
-import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.format.label
 import com.example.pclectmng.occupy.format.parseDate
 import com.example.pclectmng.occupy.format.parseTime
 import com.example.pclectmng.occupy.format.period
-import com.example.pclectmng.occupy.format.short
 import com.example.pclectmng.occupy.format.withJosa
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -118,7 +120,8 @@ private fun BookingForm.notes(usedRooms: List<ClassroomDTO>, programs: List<Prog
     usedRooms.filter { people > it.capacity }.forEach { add("사용 인원이 ${it.name} 정원 (${it.capacity})명을 초과합니다.") }
     usedRooms.forEach { r ->
         required.filter { pid -> r.programs.none { it.id == pid } }.forEach { pid ->
-            add("${r.name}에는 ${withJosa(programs.first { it.id == pid }.name, "이", "가")} 설치되지 않았습니다.")
+            // 다른 곳에서 먼저 지운 프로그램은 이름이 없어 안내하지 않는다. 그런 양식은 저장할 때 거절된다.
+            programs.firstOrNull { it.id == pid }?.let { add("${r.name}에는 ${withJosa(it.name, "이", "가")} 설치되지 않았습니다.") }
         }
     }
     if (type == UsageType.REGULAR_CLASS && semester != null && start != null && end != null &&
