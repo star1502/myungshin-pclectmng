@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.edit
 
+import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.api.ApiException
 import com.example.pclectmng.occupy.api.OccupyApi
@@ -19,7 +20,8 @@ internal sealed interface CancelAction {
     class Ready(val removesUsage: Boolean = false, val submit: OccupyApi.() -> Unit) : CancelAction
 }
 
-internal fun OccupyApi.prepareCancel(target: PeekTarget, option: Int): CancelAction = try {
+/** [seen]은 대화상자에 보이는 일정이다. 지울 때 저장소의 일정이 이것과 다르면 거절된다. */
+internal fun OccupyApi.prepareCancel(target: PeekTarget, option: Int, seen: RoomOccupancyDTO? = null): CancelAction = try {
     val id = target.occupancyId
     val date = target.date
     if (id == null || date == null) {
@@ -36,7 +38,7 @@ internal fun OccupyApi.prepareCancel(target: PeekTarget, option: Int): CancelAct
             else -> error("알 수 없는 삭제 범위 $option")
         }
         val review = reviewDeleteOccupancy(id, scope)
-        CancelAction.Ready(review.removesUsage) { deleteOccupancy(id, scope, review) }
+        CancelAction.Ready(review.removesUsage) { deleteOccupancy(id, scope, review, seen) }
     }
 } catch (e: ApiException) {
     CancelAction.Blocked(e.message)

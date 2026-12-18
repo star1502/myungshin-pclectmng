@@ -369,7 +369,7 @@ class CancelDriver(val env: Env, val t: PeekTarget) {
         ) else listOfNotNull(status.takeIf { !permanent }, "신청 전체 영구 삭제")
 
     private val prepared = mutableMapOf<Int, CancelAction>()
-    private val selected get() = prepared.getOrPut(option) { env.api.prepareCancel(t, option) }
+    private val selected get() = prepared.getOrPut(option) { env.api.prepareCancel(t, option, rule) }
 
     /** 고른 선택지에서 대화상자에 표시된 경고. 삭제한 뒤에도 그때 보였던 값이 반환된다. */
     val lastWarning: Boolean get() = (selected as? CancelAction.Ready)?.removesUsage == true

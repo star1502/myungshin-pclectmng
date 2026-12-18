@@ -189,8 +189,10 @@ interface OccupyApi {
     /**
      * 일정을 [scope] 범위에서 지운다. 하루만이면 휴강(대여불가는 그 날짜를 기간에서 제외), 마지막 일정이면 신청까지 지운다.
      * 화면에서 확인한 [review]와 신청 삭제 여부가 달라졌으면 아무것도 지우지 않는다.
+     * [seen]은 삭제 창을 열 때 읽은 일정(날짜별 변경 포함)이다. 저장소의 지금 값과 다르면 아무것도 지우지 않는다.
+     * 확인한 뒤 다른 곳에서 기간을 늘린 일정이 확인한 것보다 많이 지워지지 않게 한다.
      */
-    fun deleteOccupancy(occupancyId: RoomOccupancyId, scope: EditScope, review: DeleteOccupancyReview? = null)
+    fun deleteOccupancy(occupancyId: RoomOccupancyId, scope: EditScope, review: DeleteOccupancyReview? = null, seen: RoomOccupancyDTO? = null)
 
     // =====================================================================
     //  중복 무시

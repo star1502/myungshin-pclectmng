@@ -203,7 +203,7 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
         tile || option == 1 -> "삭제"
         else -> status
     }
-    val prepared = remember(t, option, appState.revision, attempt) { appState.api.prepareCancel(t, option) }
+    val prepared = remember(t, option, appState.revision, attempt, rule) { appState.api.prepareCancel(t, option, rule) }
     MSDialog(if (tile && suspendDay) "일정 휴강·삭제" else if (tile) "일정 삭제" else "신청 처리", "‘${usage.usageName}’", width = 540.dp, footer = {
         Spacer(Modifier.weight(1f))
         MSButton("닫기", { appState.sheet = null })
