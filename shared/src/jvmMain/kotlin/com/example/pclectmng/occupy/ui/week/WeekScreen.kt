@@ -1,5 +1,19 @@
 package com.example.pclectmng.occupy.ui.week
 
+import com.example.pclectmng.occupy.ui.common.tnum
+
+import com.example.pclectmng.occupy.format.short
+
+import com.example.pclectmng.occupy.ui.common.of
+
+import com.example.pclectmng.occupy.ui.common.mondayOfWeek
+
+import com.example.pclectmng.occupy.format.label
+
+import com.example.pclectmng.occupy.ui.common.interactive
+
+import com.example.pclectmng.occupy.ui.common.kindTile
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -9,7 +23,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import com.example.pclectmng.occupy.ui.TimetableNav
 import com.example.pclectmng.occupy.ui.common.MSSegmented
-import com.example.pclectmng.occupy.ui.common.kindTile
 import com.example.pclectmng.occupy.ui.common.monthTitle
 import com.example.pclectmng.occupy.ui.common.tilePaddingStart
 import com.example.pclectmng.occupy.ui.common.tileText
@@ -50,15 +63,8 @@ import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.format.dayName
-import com.example.pclectmng.occupy.ui.common.interactive
 import com.example.pclectmng.occupy.model.kindOf
-import com.example.pclectmng.occupy.format.label
-import com.example.pclectmng.occupy.ui.common.mondayOfWeek
-import com.example.pclectmng.occupy.ui.common.of
-import com.example.pclectmng.occupy.format.short
-import com.example.pclectmng.occupy.ui.common.termLabel
 import com.example.pclectmng.occupy.ui.common.timeRange
-import com.example.pclectmng.occupy.ui.common.tnum
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -79,9 +85,9 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
     val monday = appState.day.mondayOfWeek()
     val data = remember(appState.revision, room.id, monday) {
         WeekData(
-            occurrences = appState.db.effectiveOccupancies(room.id, monday, monday.plus(6, DateTimeUnit.DAY)),
-            ignored = appState.db.overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet(),
-            semesters = appState.db.semesters(),
+            occurrences = appState.api.effectiveOccupancies(room.id, monday, monday.plus(6, DateTimeUnit.DAY)),
+            ignored = appState.api.overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet(),
+            semesters = appState.api.semesters(),
             programCount = room.programs.size,
         )
     }

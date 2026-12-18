@@ -1,5 +1,17 @@
 package com.example.pclectmng.occupy.ui.list
 
+import com.example.pclectmng.occupy.ui.common.tnum
+
+import com.example.pclectmng.occupy.ui.common.ruleLabel
+
+import com.example.pclectmng.occupy.ui.common.interactive
+
+import com.example.pclectmng.occupy.api.UsageListQuery
+
+import com.example.pclectmng.occupy.DTO.UsageRowStatus
+
+import com.example.pclectmng.occupy.DTO.UsageRowDTO
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
@@ -34,19 +46,16 @@ import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
-import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.View
 import com.example.pclectmng.occupy.ui.export.chooseExport
 import com.example.pclectmng.occupy.ui.export.saveFile
-import com.example.pclectmng.occupy.export.writeUsageWorkbook
 import com.example.pclectmng.occupy.ui.TimetableNav
 import com.example.pclectmng.occupy.ui.common.MSSegmented
 import com.example.pclectmng.occupy.ui.common.MSDialog
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.number
-import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.Sheet
 import com.example.pclectmng.occupy.ui.common.Badge
@@ -67,28 +76,19 @@ import com.example.pclectmng.occupy.model.Kind
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.Txt
-import com.example.pclectmng.occupy.ui.common.interactive
-import com.example.pclectmng.occupy.model.kindOf
 import com.example.pclectmng.occupy.format.period
-import com.example.pclectmng.occupy.ui.common.ruleLabel
 import com.example.pclectmng.occupy.ui.common.semesterTitle
 import com.example.pclectmng.occupy.ui.common.timeRange
-import com.example.pclectmng.occupy.ui.common.tnum
-import com.example.pclectmng.occupy.format.today
 import com.example.pclectmng.occupy.ui.common.weekly
 import com.example.pclectmng.occupy.ui.common.MSSpace
 import com.example.pclectmng.occupy.ui.common.TableRowHeight
 import com.example.pclectmng.occupy.ui.common.TableHeadHeight
 
-private class UsageRow(val usage: RoomUsageDTO, val rules: List<RoomOccupancyDTO>, val count: Int) {
-    val kind = kindOf(usage.usageType, usage.isPending)
-}
-
 /** 사용 목록 — 검색·유형 필터·일괄 선택 */
 @Composable
 fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>) {
     val c = LocalPalette.current
-    val semesters = remember(appState.revision) { appState.db.semesters() }
+    val semesters = remember(appState.revision) { appState.api.semesters() }
     // 학기는 사이드바의 학기 선택과 같은 값을 쓴다 (학기를 바꾸면 모든 화면이 그 학기 기준)
     val semesterId = appState.semesterId
     val classes = appState.view == View.Classes
@@ -100,35 +100,13 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     var withCanceled by remember(classes, semesterId) { mutableStateOf(false) }
     var checked by remember(classes, semesterId, month, appState.revision) { mutableStateOf(setOf<RoomUsageId>()) }
 
-    val all = remember(appState.revision, semesterId, classes, month) {
-        val source = if (month != null) appState.db.allUsages()
-            else semesterId?.let { appState.db.usagesOf(it, includeCanceled = true) }.orEmpty()
-        source.filter { (it.usageType == UsageType.REGULAR_CLASS) == classes }.mapNotNull { u ->
-            val counts = u.roomOccupancies.associateWith { rule -> rule.effectiveOccurrences(month).count() }
-            if (month != null && counts.values.none { it > 0 }) null
-            else UsageRow(u, counts.filterValues { month == null || it > 0 }.keys.toList(), counts.values.sum())
-        }
+    // 행마다의 횟수·상태·중복 수와 필터는 받는 쪽이 계산한다.
+    val list = remember(appState.revision, semesterId, classes, month, query, kinds, onlyConflicts, onlyMoved, withCanceled) {
+        appState.api.usageList(UsageListQuery(semesterId, classes, month, query, kinds, onlyConflicts, onlyMoved, withCanceled))
     }
+    val all = list.all
+    val rows = list.shown
     val roomName = rooms.associate { it.id to it.name }
-    val conflictPairs = conflicts.filter { month == null || it.date.year == month.year && it.date.month == month.month }.flatMap { listOf(it.usageId1 to (it.occupancyId1 to it.occupancyId2), it.usageId2 to (it.occupancyId1 to it.occupancyId2)) }
-        .distinct().groupBy({ it.first }, { it.second }).mapValues { it.value.size }
-    val q = query.trim()
-    val changes = all.associate { row ->
-        row.usage.id to row.rules.flatMap { rule ->
-            // 그 기간(달)의 실제 사용에 적용된 MODIFY 예외
-            val applied = rule.effectiveOccurrences(month).mapNotNull { it.delta }.toSet()
-            rule.deltas.filter { it in applied }
-        }
-    }
-    val rows = all.filter { r ->
-        (withCanceled || !r.usage.isCanceled) &&
-            (!onlyMoved || changes[r.usage.id].orEmpty().isNotEmpty()) &&
-            (kinds.isEmpty() || r.kind in kinds) &&
-            (!onlyConflicts || (conflictPairs[r.usage.id] ?: 0) > 0) &&
-            (q.isEmpty() || listOfNotNull(r.usage.usageName, r.usage.userName, r.usage.applicantName, r.usage.department).any { it.contains(q, ignoreCase = true) } ||
-                r.rules.any { roomName[it.classroomId].orEmpty().contains(q, ignoreCase = true) } ||
-                changes[r.usage.id].orEmpty().any { roomName[it.newClassroomId].orEmpty().contains(q, ignoreCase = true) })
-    }
     val visibleIds = rows.map { it.usage.id }.toSet()
     val outside = checked - visibleIds
     val selectedRows = all.filter { it.usage.id in checked }
@@ -137,14 +115,15 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     val confirmable = cancelable.filter { it.usage.isPending }
 
     // Excel 저장: 위 막대 ‘내보내기’는 보이는 행 전체, 선택 막대 ‘내보내기’는 선택한 행 중 보이는 것만
-    fun exportExcel(target: List<UsageRow>) {
+    fun exportExcel(target: List<UsageRowDTO>) {
         if (target.isEmpty()) {
             appState.toast = "내보낼 사용 없음"
             return
         }
         val file = chooseExport(appState.view.title, "xlsx") ?: return
         runCatching {
-            saveFile(file) { writeUsageWorkbook(it, target.map { r -> r.usage }, rooms, semesters, month) }
+            val bytes = appState.api.usageWorkbook(target.map { r -> r.usage.id }, month)
+            saveFile(file) { java.nio.file.Files.write(it, bytes) }
         }.onSuccess { appState.toast = "Excel ${target.size}건 저장 완료" }
             .onFailure { appState.error = "Excel 저장 실패 (${it.message})" }
     }
@@ -260,18 +239,18 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
                     Box(Modifier.width(96.dp)) { MSTag(r.kind) }
                     Txt(u.usageName, MSType.table, text, Modifier.weight(2.2f), 1, if (u.isCanceled) TextDecoration.LineThrough else null)
                     Txt(listOfNotNull(u.userName, u.department).joinToString(" · "), MSType.table, text, Modifier.weight(1.4f), 1)
-                    val moved = changes[u.id].orEmpty()
+                    val moved = r.changes
                     val roomLabels = r.rules.map { roomName[it.classroomId].orEmpty() } + moved.mapNotNull { roomName[it.newClassroomId] }
                     Txt(roomLabels.distinct().joinToString(", "), MSType.table, text, Modifier.weight(1.2f), 1)
                     Txt((if (moved.isEmpty()) "" else "(일시적으로 변경됨) ") + scheduleLabel(r.rules), MSType.table.tnum(), text, Modifier.weight(1.6f), 1)
                     Txt(period(u.startDate, u.endDate), MSType.table.tnum(), text, Modifier.width(150.dp), 1)
                     Txt("${u.headcount}", MSType.table.tnum(), text, Modifier.width(56.dp), 1, align = TextAlign.End)
                     Box(Modifier.width(96.dp).padding(start = MSSpace.lg)) {
-                        val n = conflictPairs[u.id] ?: 0
-                        when {
-                            u.isCanceled -> MSBadge(if (classes) "폐강" else "취소됨", Badge.Danger)
-                            n > 0 -> MSBadge("중복 $n", Badge.Warning)
-                            u.isPending && u.endDate < today() -> MSBadge("확정 안 됨", Badge.Neutral)
+                        when (r.status) {
+                            UsageRowStatus.CANCELED -> MSBadge(if (classes) "폐강" else "취소됨", Badge.Danger)
+                            UsageRowStatus.CONFLICT -> MSBadge("중복 ${r.conflictCount}", Badge.Warning)
+                            UsageRowStatus.UNCONFIRMED -> MSBadge("확정 안 됨", Badge.Neutral)
+                            null -> Unit
                         }
                     }
                 }
@@ -290,7 +269,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
         MSButton("닫기", { confirming = false })
         MSButton("확정 확인", {
             appState.write("예약 ${confirmable.size}건 확정 완료") {
-                confirmable.forEach { confirmUsage(it.usage.id) }
+                confirmUsages(confirmable.map { it.usage.id })
             }?.let { confirming = false }
         }, kind = Btn.Primary)
     }) { confirmable.forEach { Txt(it.usage.usageName, MSType.table) } }

@@ -8,6 +8,6 @@ import com.example.pclectmng.occupy.ui.booking.BookingSheet
 
 @Composable
 fun UsageInfoDialog(appState: AppState, usageId: RoomUsageId, rooms: List<ClassroomDTO>) {
-    val editing = remember(usageId) { appState.db.findUsage(usageId) } ?: return
+    val editing = remember(usageId) { appState.api.findUsage(usageId) } ?: return
     BookingSheet(appState, rooms, editing)
 }

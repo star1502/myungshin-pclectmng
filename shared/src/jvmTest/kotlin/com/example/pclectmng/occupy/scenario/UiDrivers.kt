@@ -1,10 +1,27 @@
 package com.example.pclectmng.occupy.scenario
 
+import com.example.pclectmng.occupy.ui.common.input
+
+import com.example.pclectmng.occupy.DTO.cancelLabel
+
+import com.example.pclectmng.occupy.api.ApiException
+
+import com.example.pclectmng.occupy.api.EditRange
+
+import com.example.pclectmng.occupy.api.ScheduleEditRequest
+
+import com.example.pclectmng.occupy.api.BookingReview
+
+import com.example.pclectmng.occupy.api.BookingDate
+
+import com.example.pclectmng.occupy.api.BookingRule
+
+import com.example.pclectmng.occupy.api.BookingRequest
+
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
-import com.example.pclectmng.occupy.DTO.cancelLabel
 import com.example.pclectmng.occupy.model.EditScope
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.model.ExceptionType
@@ -12,8 +29,6 @@ import com.example.pclectmng.occupy.model.ProgramId
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.SemesterId
 import com.example.pclectmng.occupy.model.UsageType
-import com.example.pclectmng.occupy.domain.BookingCheck
-import com.example.pclectmng.occupy.domain.BookingForm
 import com.example.pclectmng.occupy.domain.DateDraft
 import com.example.pclectmng.occupy.domain.RuleDraft
 import com.example.pclectmng.occupy.domain.check
@@ -23,7 +38,6 @@ import com.example.pclectmng.occupy.format.parseTime
 import com.example.pclectmng.occupy.format.today
 import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.ui.PeekTarget
-import com.example.pclectmng.occupy.ui.common.input
 import com.example.pclectmng.occupy.DTO.semesterOf
 import com.example.pclectmng.occupy.ui.onForeignKey
 import kotlinx.datetime.DayOfWeek
@@ -148,54 +162,46 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
         else { addLine(d); setLine(d, perDate.getValue(d).lastIndex) { DateDraft(start, end, room) } }
     }
 
-    // ---- 계산 (BookingSheet.kt:147-185) ----
-    fun form() = BookingForm(type, semester, name, headcount, user, weekly = mode == 0, from, to, rules, perDate, required, editing)
-    fun review(): BookingCheck = form().check(rooms, programs)
+    // ---- 계산: 화면과 같이 적힌 글자를 그대로 보내고, 확인과 저장은 OccupyApi 가 한다 (BookingSheet.kt) ----
+    fun request() = BookingRequest(
+        editingId = editing?.id, type = type, pending = pending, semesterId = termId, name = name, headcount = headcount, user = user,
+        applicant = applicant, department = dept, contact = contact, memo = memo,
+        weekly = mode == 0, from = from, to = to,
+        rules = rules.map { BookingRule(it.days, it.start, it.end, it.rooms, it.original?.id, it.from, it.to) },
+        dates = perDate.mapValues { (_, lines) -> lines.map { BookingDate(it.start, it.end, it.room, it.id.takeIf { id -> id.value != 0L }) } },
+        requiredPrograms = required,
+    )
 
-    private var previewKey: Any? = null
-    private var previewValue: Result<List<ConflictDTO>> = Result.success(emptyList())
+    private var reviewKey: Any? = null
+    private var reviewValue: BookingReview? = null
     private var detected: List<ConflictDTO>? = null
     private var detectedKey: Any? = null
 
-    /** remember(occupancies, semester?.id, type, pending, appState.revision) 와 같이 열쇠가 바뀔 때만 다시 계산한다 (BookingSheet.kt:157-169) */
-    fun preview(): Result<List<ConflictDTO>> {
-        val r = review()
-        val key = listOf(r.occupancies, semester?.id, type, pending, state.revision)
-        if (key != previewKey) {
-            previewKey = key
-            val semester = semester
-            val start = r.start
-            val end = r.end
-            previewValue = runCatching {
-                if (semester == null || start == null || end == null) emptyList()
-                else {
-                    val draft = RoomUsageDTO(
-                        id = editing?.id ?: RoomUsageId(0), usageType = type, isPending = pending && type != UsageType.BLOCK, semesterId = semester.id,
-                        appliedOn = editing?.appliedOn ?: today(), headcount = 1, usageName = "미리보기", userName = "미리보기",
-                        startDate = start, endDate = end, roomOccupancies = r.occupancies, usingPrograms = emptyList(),
-                    )
-                    if (editing == null) env.db.previewUsageConflicts(draft) else env.db.previewReplacement(draft)
-                }
-            }
-        }
-        return previewValue
+    /** remember(확인에 쓰이는 값, appState.revision) 과 같이 열쇠가 바뀔 때만 다시 묻는다 */
+    fun review(): BookingReview {
+        val r = request()
+        val key = listOf(r.copy(applicant = "", department = "", contact = "", memo = ""), state.revision)
+        if (key != reviewKey) { reviewKey = key; reviewValue = env.api.reviewBooking(r) }
+        return reviewValue!!
     }
 
-    fun problems(): List<String> = review().problems + listOfNotNull(preview().exceptionOrNull()?.let { "중복 확인 실패 · ${it.message}" })
+    fun preview(): Result<List<ConflictDTO>> = review().let { if (it.conflictCheckFailed) Result.failure(IllegalStateException(it.problems.lastOrNull())) else Result.success(it.conflicts) }
+
+    fun problems(): List<String> = review().problems
     val canSave get() = problems().isEmpty()
 
-    /** detected ?: preview (BookingSheet.kt:171-172). detected 는 preview·occupancies 가 바뀌면 사라진다. */
+    /** detected ?: review.conflicts. detected 는 확인 결과의 중복·일정이 바뀌면 사라진다. */
     fun conflicts(): List<ConflictDTO> {
-        val p = preview()
-        val key = listOf(p, review().occupancies)
+        val r = review()
+        val key = listOf(r.conflicts, r.occupancies)
         if (key != detectedKey) { detected = null }
-        return detected ?: p.getOrDefault(emptyList())
+        return detected ?: r.conflicts
     }
 
-    /** 오른쪽 ‘확인할 중복’ 묶음 (BookingSheet.kt:173-177): 상대 신청 이름(새 일정끼리면 null) → 중복 행 */
+    /** 오른쪽 ‘확인할 중복’ 묶음: 상대 신청 이름(새 일정끼리면 null) → 중복 행 */
     fun conflictGroups(): Map<String?, List<ConflictDTO>> {
         val cs = conflicts()
-        val names = cs.flatMap { listOf(it.usageId1, it.usageId2) }.distinct().filter { it != editing?.id }.associateWith { env.db.findUsage(it) }
+        val names = cs.flatMap { listOf(it.usageId1, it.usageId2) }.distinct().filter { it != editing?.id }.associateWith { env.api.findUsage(it) }
         return cs.groupBy { cf -> (names[cf.usageId1] ?: names[cf.usageId2])?.usageName }
     }
 
@@ -203,7 +209,7 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
     val total get() = review().total
 
     /**
-     * 등록 확인 / 수정 확인 (BookingSheet.kt:224-228) → 필요하면 변경 확인 창 → 중복 경고 창 → register().
+     * 등록 확인 / 수정 확인 → 필요하면 변경 확인 창 → 중복 경고 창 → register().
      * [confirmMove] 는 정규수업 강의실 변경 확인 창에서 ‘변경 확인’을 누르는지, [warnReason] 은 중복 경고 창에 적는 사유.
      */
     fun submit(confirmMove: Boolean = true, warnReason: String? = null): FormOutcome {
@@ -217,33 +223,20 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
         return register()
     }
 
-    /** BookingSheet.kt:196-222 */
     fun register(): FormOutcome {
         val r = review()
-        val semester = semester
-        val start = r.start
-        val end = r.end
-        if (!canSave || semester == null || start == null || end == null) return FormOutcome.Blocked(problems().distinct())
+        if (!canSave || semester == null || r.start == null || r.end == null) return FormOutcome.Blocked(problems().distinct())
         val cs = conflicts()
         if (cs.isNotEmpty() && reason.isBlank()) return FormOutcome.WarnShown(cs)
-        val usage = RoomUsageDTO(
-            id = editing?.id ?: RoomUsageId(0), memo = memo.trim().ifEmpty { null },
-            usageType = type, isPending = pending && type != UsageType.BLOCK, semesterId = semester.id, appliedOn = editing?.appliedOn ?: today(),
-            headcount = form().people, usageName = name.trim(), userName = user.trim(), applicantName = applicant.trim().ifEmpty { null },
-            department = dept.trim().ifEmpty { null }, userContact = contact.trim().ifEmpty { null },
-            startDate = start, endDate = end,
-            roomOccupancies = r.occupancies, usingPrograms = programs.filter { it.id in required },
-        )
         var created: RoomUsageId? = null
         val approval = reason.trim().takeIf { cs.isNotEmpty() && it.isNotEmpty() }
         state.error = null
-        val result = state.save("‘${usage.usageName}’ ${r.total}회 저장 완료", onError = onForeignKey("다른 인스턴스에서 이 학기/강의실/프로그램을 삭제하여 사용 등록할 수 없습니다.")) {
-            if (editing == null) createUsage(usage, approval).also { created = (it as? SaveResult.Saved<RoomUsageId>)?.value }
-            else replaceUsage(usage, approval)
+        val result = state.save("‘${name.trim()}’ ${r.total}회 저장 완료", onError = onForeignKey("다른 인스턴스에서 이 학기/강의실/프로그램을 삭제하여 사용 등록할 수 없습니다.")) {
+            saveBooking(request(), approval).also { created = (it as? SaveResult.Saved<RoomUsageId>)?.value }
         }
         return when {
             result == null -> FormOutcome.Error(state.error)
-            result.isNotEmpty() -> { detected = result; detectedKey = listOf(preview(), review().occupancies); FormOutcome.SaveConflicted(result) }
+            result.isNotEmpty() -> { detected = result; detectedKey = review().let { listOf(it.conflicts, it.occupancies) }; FormOutcome.SaveConflicted(result) }
             else -> FormOutcome.Saved(created ?: editing!!.id, approval)
         }
     }
@@ -328,15 +321,16 @@ class EditDriver(val env: Env, val t: PeekTarget) {
     val newRoom get() = roomId != occ.classroomId
     val newTime get() = st != occ.startTime || et != occ.endTime
 
-    /** EditDialogs.kt:77-83 */
-    val issue: String?
-        get() = when {
-            st == null || et == null -> "시작과 종료 시간을 입력하세요. 예시 09, 0930, 09:30"
-            st!! >= et!! -> "종료 시간은 시작 시간보다 늦어야 합니다."
-            scope == 0 && newRoom && newTime -> "하루만 변경할 때는 강의실과 시간 중 하나만 변경할 수 있습니다."
-            scope == 1 && (from == null || from!! !in occ.startDate..dates.last()) -> "적용 시작일이 일정 기간을 벗어났습니다."
-            else -> null
-        }
+    /** 대화상자가 보내는 요청 (EditDialogs.kt) */
+    fun request() = ScheduleEditRequest(
+        occ.id, date, EditRange.entries[scope], st, et, roomId, effectiveFrom = from.takeIf { scope == 1 },
+        alignModified = align, reason = note.takeIf { scope == 0 },
+    )
+
+    /** 바꿀 수 있는지, 한 번 더 물어야 하는지는 OccupyApi 가 판단한다 */
+    private fun review() = env.api.reviewScheduleEdit(request())
+
+    val issue: String? get() = review().issue
 
     private var conflicts: List<ConflictDTO> = emptyList()
     private var conflictsKey: Any? = null
@@ -346,10 +340,10 @@ class EditDriver(val env: Env, val t: PeekTarget) {
     fun shownConflicts(): List<ConflictDTO> = if (conflictsKey == key()) conflicts else emptyList()
 
     /** EditDialogs.kt:116-117 */
-    val enabled get() = issue == null && shownConflicts().isEmpty() && (newTime || newRoom || current != null || scope == 2 && align)
+    val enabled get() = issue == null && shownConflicts().isEmpty() && review().changed
 
     /** EditDialogs.kt:87 */
-    val movingClass get() = usage.usageType == UsageType.REGULAR_CLASS && roomId != (current?.newClassroomId ?: occ.classroomId)
+    val movingClass get() = review().needsMoveConfirm
 
     /** ‘일시 변경된 일정도 새 값으로 통일’ 체크 상자가 보이는지 (EditDialogs.kt:137) */
     val alignShown get() = !single && scope == 2 && occ.deltas.any { it.type == ExceptionType.MODIFY }
@@ -365,17 +359,10 @@ class EditDriver(val env: Env, val t: PeekTarget) {
 
     /** 변경 확인 (EditDialogs.kt:110-118) → 정규수업이면 이동 확인 창 (151-155) → saveChanges (88-106) */
     fun save(confirmMove: Boolean = true): EditOutcome {
-        if (!enabled) return EditOutcome.Disabled(issue, "issue=$issue, 지난 중복 ${shownConflicts().size}, 바뀐 값 없음=${!(newTime || newRoom || current != null || scope == 2 && align)}")
+        if (!enabled) return EditOutcome.Disabled(issue, "issue=$issue, 지난 중복 ${shownConflicts().size}, 바뀐 값 없음=${!review().changed}")
         if (movingClass && !confirmMove) return EditOutcome.MoveDeclined
-        val range = when (scope) {
-            0 -> EditScope.Only(date)
-            1 -> EditScope.From(from!!)
-            else -> EditScope.All
-        }
         env.state.error = null
-        val result = env.state.save("일정 변경 완료") {
-            saveScheduleEdit(occ, range, st!!, et!!, roomId, align || single, moveReason = note.takeIf { scope == 0 })
-        }
+        val result = env.state.save("일정 변경 완료") { saveScheduleEdit(request()) }
         return when {
             result == null -> EditOutcome.Error(env.state.error)
             result.isEmpty() -> EditOutcome.Saved
@@ -421,7 +408,18 @@ class CancelDriver(val env: Env, val t: PeekTarget) {
         ) else listOfNotNull(status.takeIf { !permanent }, "신청 전체 영구 삭제")
 
     /** ‘마지막 일정이므로 … 영구 삭제됩니다.’ 경고 (EditDialogs.kt:191-192) */
-    val lastWarning get() = tile && usage.roomOccupancies.size == 1 && (option == 2 || option == 1 && date == rule!!.firstOccurrence)
+    private val warnings = mutableMapOf<Int, Boolean>()
+
+    /** 고른 선택지에서 대화상자가 보여 준 경고. 삭제한 뒤에도 그때 보였던 값을 답한다. */
+    val lastWarning: Boolean get() = warnings.getOrPut(option) {
+        tile && try {
+            env.api.reviewDeleteOccupancy(rule!!.id, when (option) {
+                0 -> EditScope.Only(date!!)
+                1 -> EditScope.From(date!!)
+                else -> EditScope.All
+            }).removesUsage
+        } catch (e: ApiException) { false }
+    }
 
     val action get() = if (tile || option == 1) "삭제" else status
 
@@ -429,6 +427,7 @@ class CancelDriver(val env: Env, val t: PeekTarget) {
     fun confirm(): Boolean {
         if (tile) check(option in (if (repeated) 0..2 else 2..2)) { "보이지 않는 선택지 $option" }
         else check(option == 1 || !permanent) { "영구 삭제만 가능" }
+        lastWarning // 확인을 누르기 전에 보인 경고를 남겨 둔다
         env.state.error = null
         return env.state.write("${usage.usageName} · $action 완료") {
             if (tile) {
@@ -437,7 +436,7 @@ class CancelDriver(val env: Env, val t: PeekTarget) {
                     1 -> EditScope.From(date!!)
                     else -> EditScope.All
                 })
-            } else if (option == 1) deleteUsage(usage.id) else cancelUsage(usage.id)
+            } else if (option == 1) deleteUsages(listOf(usage.id)) else cancelUsages(listOf(usage.id))
         } != null
     }
 
@@ -470,7 +469,7 @@ class BulkCancelDriver(val env: Env, ids: List<RoomUsageId>) {
         check(delete || !onlyDelete)
         env.state.error = null
         return env.state.write("신청 ${usages.size}건 처리 완료") {
-            usages.forEach { if (delete) deleteUsage(it.id) else cancelUsage(it.id) }
+            if (delete) deleteUsages(usages.map { it.id }) else cancelUsages(usages.map { it.id })
         } != null
     }
 }

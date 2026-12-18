@@ -14,6 +14,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.example.pclectmng.occupy.ui.App
+import com.example.pclectmng.occupy.app.openLocalApp
 import com.example.pclectmng.occupy.ui.AppState
 import org.jetbrains.skia.Image
 import java.awt.Dimension
@@ -47,7 +48,7 @@ private fun runApp(args: Array<String>) = application {
     val windowState = rememberWindowState(size = DpSize(1600.dp, 900.dp))
 
     fun open(path: Path) {
-        runCatching { AppState.open(path) }
+        runCatching { openLocalApp(path) }
             .onSuccess {
                 app?.close()
                 app = it

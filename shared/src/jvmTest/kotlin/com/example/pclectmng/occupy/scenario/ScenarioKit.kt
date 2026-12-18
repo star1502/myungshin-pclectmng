@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.scenario
 
+import com.example.pclectmng.occupy.service.LocalOccupyApi
+
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ClassroomProgramDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
@@ -233,7 +235,9 @@ object Example {
 // =====================================================================
 
 class Env(val file: Path, val db: OccupyService, val tag: String = "", private val autoDump: Boolean = false) : AutoCloseable {
-    val state = AppState(db, file) // AppState.open 은 최근 파일 목록을 바꾸므로 쓰지 않는다
+    /** 화면이 쓰는 창구. 화면 동작을 옮긴 운전자들은 저장소([db])가 아니라 이것만 부른다. */
+    val api = LocalOccupyApi(db)
+    val state = AppState(api, file) // 최근 파일 목록(사용자 설정)을 바꾸지 않도록 openLocalApp 은 쓰지 않는다
 
     /** 닫기 전에 이 DB 의 최종 상태(모든 신청의 일정·예외·실제 배치, 중복·무시)를 지금 시나리오의 observed 에 남긴다 */
     override fun close() {

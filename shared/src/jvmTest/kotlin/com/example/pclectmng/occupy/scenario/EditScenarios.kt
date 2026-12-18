@@ -1,15 +1,14 @@
 package com.example.pclectmng.occupy.scenario
 
+import com.example.pclectmng.occupy.ui.common.input
+
+import com.example.pclectmng.occupy.format.hm
+
 import com.example.pclectmng.occupy.DTO.ProgramDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
-import com.example.pclectmng.occupy.model.ExceptionType
 import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.domain.DateDraft
-import com.example.pclectmng.occupy.domain.RuleDraft
-import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.format.today
-import com.example.pclectmng.occupy.model.Kind
-import com.example.pclectmng.occupy.ui.common.input
 import kotlinx.datetime.DayOfWeek.FRIDAY
 import kotlinx.datetime.DayOfWeek.MONDAY
 import kotlinx.datetime.DayOfWeek.THURSDAY

@@ -1,5 +1,11 @@
 package com.example.pclectmng.occupy.ui.week
 
+import com.example.pclectmng.occupy.ui.common.tnum
+
+import com.example.pclectmng.occupy.ui.common.of
+
+import com.example.pclectmng.occupy.ui.common.kindTile
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -49,15 +55,11 @@ import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.NowPill
 import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.format.dayName
-import com.example.pclectmng.occupy.ui.common.interactive
 import com.example.pclectmng.occupy.model.kindOf
-import com.example.pclectmng.occupy.ui.common.kindTile
 import com.example.pclectmng.occupy.ui.common.rememberNow
-import com.example.pclectmng.occupy.ui.common.of
 import com.example.pclectmng.occupy.ui.common.tilePaddingStart
 import com.example.pclectmng.occupy.ui.common.tileText
 import com.example.pclectmng.occupy.ui.common.timeRange
-import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.format.today
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime

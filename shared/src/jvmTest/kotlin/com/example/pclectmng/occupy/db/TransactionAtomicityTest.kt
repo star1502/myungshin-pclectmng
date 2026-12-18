@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.db
 
+import com.example.pclectmng.occupy.service.LocalOccupyApi
+
 import com.example.pclectmng.occupy.model.EditScope
 
 import com.example.pclectmng.occupy.model.Campus
@@ -161,10 +163,10 @@ class TransactionAtomicityTest {
     fun appStateWriteRollsBackTheWholeUserAction() {
         val ok = createUsage(DayOfWeek.MONDAY)
         OccupyService.open(file).use { service ->
-            val state = AppState(service, file)
+            val state = AppState(LocalOccupyApi(service), file)
             val before = snapshot()
             // 일괄 취소 중 하나가 실패하면 앞의 취소도 되돌아간다
-            assertNull(state.write("취소됐어요") { cancelUsage(ok); cancelUsage(RoomUsageId(999)) })
+            assertNull(state.write("취소됐어요") { cancelUsages(listOf(ok, RoomUsageId(999))) })
             assertNotNull(state.error)
             assertEquals(before, snapshot())
         }

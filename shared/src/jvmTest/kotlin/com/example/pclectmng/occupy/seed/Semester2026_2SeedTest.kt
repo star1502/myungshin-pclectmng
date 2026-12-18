@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.seed
 
+import com.example.pclectmng.occupy.service.LocalOccupyApi
+
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
@@ -232,7 +234,7 @@ class Semester2026_2SeedTest {
     @Test
     fun everyScreenRendersWithSemesterData() {
         val out = System.getenv("UI_SNAPSHOT_DIR")?.let { Path.of(it).also(Files::createDirectories) }
-        val state = AppState(db, file)
+        val state = AppState(LocalOccupyApi(db), file)
         fun render(name: String, width: Int = 1600, height: Int = 900) {
             val scene = ImageComposeScene(width, height, Density(1f)) { App(state, {}) }
             try {

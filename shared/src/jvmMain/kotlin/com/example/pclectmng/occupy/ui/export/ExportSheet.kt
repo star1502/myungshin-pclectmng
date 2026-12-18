@@ -1,5 +1,13 @@
 package com.example.pclectmng.occupy.ui.export
 
+import com.example.pclectmng.occupy.ui.common.tnum
+
+import com.example.pclectmng.occupy.ui.common.mondayOfWeek
+
+import com.example.pclectmng.occupy.ui.common.input
+
+import com.example.pclectmng.occupy.format.hm
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -53,7 +61,6 @@ import com.example.pclectmng.occupy.ui.common.MSDivider
 import com.example.pclectmng.occupy.ui.common.MSModal
 import com.example.pclectmng.occupy.ui.common.MSPalette
 import com.example.pclectmng.occupy.ui.common.MSType
-import com.example.pclectmng.occupy.ui.common.HelpText
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.PrintPalette
@@ -61,14 +68,7 @@ import com.example.pclectmng.occupy.ui.common.ScreenPalette
 import com.example.pclectmng.occupy.ui.common.SectionTitle
 import com.example.pclectmng.occupy.ui.common.Tone
 import com.example.pclectmng.occupy.ui.common.Txt
-import com.example.pclectmng.occupy.format.hm
-import com.example.pclectmng.occupy.ui.common.input
-import com.example.pclectmng.occupy.ui.common.mondayOfWeek
 import com.example.pclectmng.occupy.ui.common.nowTime
-import com.example.pclectmng.occupy.format.period
-import com.example.pclectmng.occupy.ui.common.phone
-import com.example.pclectmng.occupy.ui.common.termLabel
-import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.format.today
 import com.example.pclectmng.occupy.ui.week.Legend
 import com.example.pclectmng.occupy.ui.week.WeekGrid
@@ -116,9 +116,9 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     val start = parseDate(from)
     val end = parseDate(to)
     val valid = start != null && end != null && start <= end
-    val ignored = remember(appState.revision) { appState.db.overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet() }
+    val ignored = remember(appState.revision) { appState.api.overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet() }
     val bookings = remember(appState.revision, start, end) {
-        if (valid) appState.db.effectiveOccupanciesBetween(start, end).groupBy { it.classroomId } else emptyMap()
+        if (valid) appState.api.effectiveOccupanciesBetween(start, end).groupBy { it.classroomId } else emptyMap()
     }
     val selected = rooms.filter { it.id in chosen }
     val empty = selected.filter { bookings[it.id].isNullOrEmpty() }

@@ -1,5 +1,17 @@
 package com.example.pclectmng.occupy.ui.week
 
+import com.example.pclectmng.occupy.ui.common.of
+
+import com.example.pclectmng.occupy.format.label
+
+import com.example.pclectmng.occupy.ui.common.kindTile
+
+import com.example.pclectmng.occupy.model.isRental
+
+import com.example.pclectmng.occupy.ui.common.interactive
+
+import com.example.pclectmng.occupy.format.hm
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.background
@@ -60,13 +72,7 @@ import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.Tooltip
 import com.example.pclectmng.occupy.ui.common.Txt
-import com.example.pclectmng.occupy.format.hm
-import com.example.pclectmng.occupy.ui.common.interactive
-import com.example.pclectmng.occupy.model.isRental
 import com.example.pclectmng.occupy.model.kindOf
-import com.example.pclectmng.occupy.ui.common.kindTile
-import com.example.pclectmng.occupy.format.label
-import com.example.pclectmng.occupy.ui.common.of
 import com.example.pclectmng.occupy.ui.common.shortSpan
 import com.example.pclectmng.occupy.ui.common.tilePaddingStart
 import com.example.pclectmng.occupy.ui.common.tileText
@@ -108,9 +114,9 @@ fun loadMonth(s: AppState, room: ClassroomDTO, day: LocalDate): MonthData {
     val start = first.minus(first.dayOfWeek.isoDayNumber % 7, DateTimeUnit.DAY)
     val end = last.plus(6 - last.dayOfWeek.isoDayNumber % 7, DateTimeUnit.DAY)
     val rows = (0..start.daysUntil(end) / 7).map { w -> (0 until 7).map { start.plus(w * 7 + it, DateTimeUnit.DAY) } }
-    val items = s.db.effectiveOccupancies(room.id, start, end).filter { kindOf(it.usageType, it.isPending).isRental }
-    val conflicts = s.db.conflicts(room.id, start, end).flatMap { listOf(it.occupancyId1 to it.date, it.occupancyId2 to it.date) }.toSet()
-    return MonthData(first, rows, items, conflicts, s.db.semesters())
+    val items = s.api.effectiveOccupancies(room.id, start, end).filter { kindOf(it.usageType, it.isPending).isRental }
+    val conflicts = s.api.conflicts(room.id, start, end).flatMap { listOf(it.occupancyId1 to it.date, it.occupancyId2 to it.date) }.toSet()
+    return MonthData(first, rows, items, conflicts, s.api.semesters())
 }
 
 /** 여러 날 이어지는 대여 하나 — 같은 사용·같은 시간이 하루도 빠지지 않고 이어진 날짜들 */

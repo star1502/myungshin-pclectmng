@@ -1,5 +1,21 @@
 package com.example.pclectmng.occupy.ui.overview
 
+import com.example.pclectmng.occupy.format.short
+
+import com.example.pclectmng.occupy.ui.common.input
+
+import com.example.pclectmng.occupy.ui.common.tnum
+
+import com.example.pclectmng.occupy.ui.common.of
+
+import com.example.pclectmng.occupy.ui.common.mondayOfWeek
+
+import com.example.pclectmng.occupy.ui.common.interactive
+
+import com.example.pclectmng.occupy.ui.common.kindTile
+
+import com.example.pclectmng.occupy.api.RoomSearchQuery
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +36,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import com.example.pclectmng.occupy.ui.TimetableNav
 import com.example.pclectmng.occupy.ui.common.NowPill
-import com.example.pclectmng.occupy.ui.common.kindTile
 import com.example.pclectmng.occupy.ui.common.rememberNow
 import com.example.pclectmng.occupy.ui.common.tilePaddingStart
 import com.example.pclectmng.occupy.ui.common.tileText
@@ -55,14 +70,9 @@ import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.TimeInput
 import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.format.dayName
-import com.example.pclectmng.occupy.ui.common.interactive
 import com.example.pclectmng.occupy.model.kindOf
-import com.example.pclectmng.occupy.ui.common.mondayOfWeek
-import com.example.pclectmng.occupy.ui.common.of
 import com.example.pclectmng.occupy.format.parseTime
-import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.format.today
-import com.example.pclectmng.occupy.domain.fitRooms
 import com.example.pclectmng.occupy.ui.week.Legend
 import com.example.pclectmng.occupy.ui.week.hourRange
 import kotlinx.datetime.DateTimeUnit
@@ -71,8 +81,6 @@ import kotlinx.datetime.LocalDate
 import com.example.pclectmng.occupy.ui.common.MSChip
 import com.example.pclectmng.occupy.ui.common.DateField
 import com.example.pclectmng.occupy.format.parseDate
-import com.example.pclectmng.occupy.ui.common.input
-import com.example.pclectmng.occupy.format.short
 import kotlinx.datetime.plus
 import com.example.pclectmng.occupy.ui.common.MSSpace
 import com.example.pclectmng.occupy.ui.common.TableHeadHeight
@@ -87,7 +95,7 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val day = appState.day
     val monday = day.mondayOfWeek()
     val data = remember(appState.revision, day) {
-        appState.db.effectiveOccupanciesBetween(day, day) to appState.db.programs()
+        appState.api.effectiveOccupanciesBetween(day, day) to appState.api.programs()
     }
     val (occurrences, programs) = data
     var campus by remember { mutableStateOf(0) }
@@ -107,13 +115,12 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val shown = rooms.filter { campus == 0 || it.campus == Campus.entries[campus - 1] }
     val byRoom = occurrences.groupBy { it.classroomId }
 
-    // 검색 날짜들의 실제 사용
-    val searched = remember(appState.revision, days, day, f, t) {
-        if (!searching) emptyList() else days.sorted().flatMap { date ->
-            if (date == day) occurrences else appState.db.effectiveOccupanciesBetween(date, date)
-        }
+    // 조건에 맞는지는 받는 쪽이 강의실마다 판단하고, 어떤 까닭을 보여 줄지만 화면이 고른다.
+    val fits = remember(appState.revision, days, campus, f, t, minPeople, program?.id) {
+        if (f == null || t == null || !searching) emptyMap()
+        else appState.api.findRooms(RoomSearchQuery(days.sorted(), f, t, minPeople, listOfNotNull(program?.id), Campus.entries.getOrNull(campus - 1)))
+            .associateBy { it.room.id }
     }
-    val fits = if (searching) fitRooms(shown, minPeople, listOfNotNull(program?.id), searched, f..<t).associateBy { it.room.id } else emptyMap()
 
     fun why(room: ClassroomDTO): String? {
         val fit = fits[room.id] ?: return null

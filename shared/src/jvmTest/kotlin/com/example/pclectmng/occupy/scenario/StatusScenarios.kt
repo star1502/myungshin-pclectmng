@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.scenario
 
+import com.example.pclectmng.occupy.ui.common.input
+
 import com.example.pclectmng.occupy.DTO.SuppressDuplicateOccupancyDTO
 import com.example.pclectmng.occupy.model.ExceptionType
 import com.example.pclectmng.occupy.model.RoomUsageId
@@ -8,7 +10,6 @@ import com.example.pclectmng.occupy.domain.RuleDraft
 import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.model.Kind
-import com.example.pclectmng.occupy.ui.common.input
 import com.example.pclectmng.occupy.model.kindOf
 import kotlinx.datetime.DayOfWeek.FRIDAY
 import kotlinx.datetime.DayOfWeek.MONDAY
@@ -45,7 +46,7 @@ fun statusScenarios(r: MutableList<Sc>) {
             val before = env.placement(u)
             val kindBefore = env.usage(u).let { kindOf(it.usageType, it.isPending).tag }
             obs("상세 버튼(시간표에서) ${peekButtons(env, u, true)}")
-            env.state.write("예약 확정 완료") { confirmUsage(u) }
+            env.state.write("예약 확정 완료") { confirmUsages(listOf(u)) }
             step("상세 → 확정 → 확인 (Peek.kt:187-190: confirmUsage)")
             val after = env.usage(u)
             eq("표시 유형 대여 예약 → 정규 외", "대여 예약 → 정규 외", "$kindBefore → ${kindOf(after.usageType, after.isPending).tag}")
@@ -64,7 +65,7 @@ fun statusScenarios(r: MutableList<Sc>) {
             val sel = list.selection(setOf(p, c, x), visible)
             obs("세 건 선택: 확정 대상 ${sel.confirmable.map { it.usage.usageName }} → 버튼 ‘확정 (${sel.confirmable.size}건)’")
             eq("확정 대상은 취소되지 않은 예약만", listOf("예약"), sel.confirmable.map { it.usage.usageName }, CODE)
-            env.state.write("예약 확정") { sel.confirmable.forEach { confirmUsage(it.usage.id) } }
+            env.state.write("예약 확정") { confirmUsages(sel.confirmable.map { it.usage.id }) }
             step("확정 확인 (ListScreen.kt:289-296: confirmable.forEach { confirmUsage })")
             eq("결과: 예약 확정, 취소된 예약은 그대로", "예약 pending=false / 취소된 예약 pending=true 취소=true",
                 "예약 pending=${env.usage(p).isPending} / 취소된 예약 pending=${env.usage(x).isPending} 취소=${env.usage(x).isCanceled}")
