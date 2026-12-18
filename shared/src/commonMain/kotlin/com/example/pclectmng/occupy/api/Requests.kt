@@ -114,6 +114,9 @@ data class BookingReview(
 
 enum class EditRange { ONLY, FROM, ALL }
 
+/** 현재도 신청에 속하는 일정과 사용일을 확인한 뒤 수정 창에 보낼 값. */
+data class ScheduleEditTarget(val usageName: String, val rule: RoomOccupancyDTO, val date: LocalDate)
+
 /**
  * 시간표 블록의 일정 수정. [date]는 고른 블록의 날짜, [range]가 [EditRange.FROM]이면 [effectiveFrom]부터 바꾼다.
  * 시간과 적용 시작일은 해석하지 못한 입력이면 null로 보낸다.
