@@ -25,7 +25,7 @@ import com.example.pclectmng.occupy.model.SemesterId
 import com.example.pclectmng.occupy.ui.common.NavUnit
 import com.example.pclectmng.occupy.ui.common.mondayOfWeek
 import com.example.pclectmng.occupy.ui.common.nowTime
-import com.example.pclectmng.occupy.ui.common.semesterOf
+import com.example.pclectmng.occupy.DTO.semesterOf
 import com.example.pclectmng.occupy.format.today
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate

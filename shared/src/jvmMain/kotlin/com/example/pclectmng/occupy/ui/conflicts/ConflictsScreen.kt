@@ -65,7 +65,7 @@ import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Tone
 import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.ui.common.interactive
-import com.example.pclectmng.occupy.ui.common.kindOf
+import com.example.pclectmng.occupy.model.kindOf
 import com.example.pclectmng.occupy.ui.common.kindTile
 import com.example.pclectmng.occupy.ui.common.tilePaddingStart
 import com.example.pclectmng.occupy.format.label

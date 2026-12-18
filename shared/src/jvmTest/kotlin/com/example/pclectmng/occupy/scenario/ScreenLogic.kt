@@ -12,8 +12,8 @@ import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.domain.RoomFit
 import com.example.pclectmng.occupy.domain.fitRooms
 import com.example.pclectmng.occupy.format.today
-import com.example.pclectmng.occupy.ui.common.Kind
-import com.example.pclectmng.occupy.ui.common.kindOf
+import com.example.pclectmng.occupy.model.Kind
+import com.example.pclectmng.occupy.model.kindOf
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 

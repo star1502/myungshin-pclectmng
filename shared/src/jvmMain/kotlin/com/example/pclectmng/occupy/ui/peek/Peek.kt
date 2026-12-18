@@ -47,11 +47,11 @@ import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.DlRow
 import com.example.pclectmng.occupy.ui.common.HelpText
 import com.example.pclectmng.occupy.ui.common.Ic
-import com.example.pclectmng.occupy.ui.common.Kind
+import com.example.pclectmng.occupy.model.Kind
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.Txt
-import com.example.pclectmng.occupy.ui.common.kindOf
+import com.example.pclectmng.occupy.model.kindOf
 import com.example.pclectmng.occupy.format.label
 import com.example.pclectmng.occupy.format.period
 import com.example.pclectmng.occupy.ui.common.phone
