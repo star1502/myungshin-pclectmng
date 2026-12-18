@@ -134,19 +134,27 @@ private fun WeeklyFields(form: BookingFormState, rooms: List<ClassroomDTO>) = wi
         }
     }
     if (editing == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+        Txt("기본 기간", MSType.tableStrong)
         DateField(from, { from = it })
         Txt("–", MSType.table, c.textSecondary)
         DateField(to, { to = it })
     }
     rules.forEachIndexed { i, r ->
-        if (editing != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+        val separate = r.from != null || r.to != null
+        if (editing == null) MSCheckbox(separate, {
+            updateRule(i, if (separate) r.copy(from = null, to = null) else r.copy(from = from, to = to))
+        }, "일정 ${i + 1}의 기간 따로 지정")
+        if (editing != null || separate) FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
             DateField(r.from ?: from, { updateRule(i, r.copy(from = it)) })
             DateField(r.to ?: to, { updateRule(i, r.copy(to = it)) })
         }
         RuleRow(i, r, rooms, parseDate(r.from ?: from), parseDate(r.to ?: to), onChange = { updateRule(i, it) },
             onRemove = if (rules.size > 1) ({ removeRule(i) }) else null)
     }
-    MSButton("일정 추가", { addRule() }, size = BtnSize.Sm, icon = Lucide.plus)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+        MSButton("일정 추가", { addRule() }, size = BtnSize.Sm, icon = Lucide.plus)
+        MSButton("같은 강의실로 기간 추가", { addPeriod() }, size = BtnSize.Sm, icon = Lucide.plus)
+    }
 }
 
 @Composable

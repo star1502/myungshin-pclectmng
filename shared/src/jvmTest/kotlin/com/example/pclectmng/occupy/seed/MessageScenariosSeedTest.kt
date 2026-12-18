@@ -16,11 +16,13 @@ import com.example.pclectmng.occupy.api.ScheduleEditRequest
 import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.format.label
 import com.example.pclectmng.occupy.model.EditScope
+import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.seed.Semester2026_2.date
 import com.example.pclectmng.occupy.seed.Semester2026_2.time
 import com.example.pclectmng.occupy.service.LocalOccupyApi
 import com.example.pclectmng.occupy.service.OccupyService
+import com.example.pclectmng.occupy.ui.booking.BookingFormState
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import java.nio.file.Files
@@ -205,6 +207,26 @@ class MessageScenariosSeedTest {
         assertTrue(forLecture.needsConfirm)
         assertTrue(room(MessageScenarios.ANNEX_203).id in forLecture.suitable)
         assertTrue(forLecture.free.none { it.name == MessageScenarios.R101 || it.name == MessageScenarios.R103 })
+    }
+
+    @Test
+    fun differentPeriodsInTheSameRoomCanBeRegisteredTogether() {
+        val room = room(MessageScenarios.ANNEX_203).id
+        val form = BookingFormState(api.semesters(), today, room, null)
+        form.name = "기간별 실습"
+        form.user = "담당자"
+        form.typeHeadcount("10")
+        form.applyPeriod(date("2026-12-01"), date("2026-12-08"))
+        form.updateRule(0, form.rules.single().copy(days = setOf(DayOfWeek.TUESDAY)))
+        form.addPeriod()
+        assertTrue(api.reviewBooking(form.request()).problems.isNotEmpty())
+        form.updateRule(1, form.rules.last().copy(from = "2026-12-15", to = "2026-12-22", start = "13:00", end = "14:00"))
+        val saved = assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(form.request()))
+        val rules = api.findUsage(saved.value)!!.roomOccupancies.sortedBy { it.startDate }
+        assertEquals(listOf(room, room), rules.map { it.classroomId })
+        assertEquals(listOf("2026-12-01", "2026-12-15"), rules.map { it.startDate.toString() })
+        assertEquals(listOf("2026-12-08", "2026-12-22"), rules.map { it.endDate.toString() })
+        assertEquals(listOf("09:00", "13:00"), rules.map { it.startTime.hm() })
     }
 
     /** H09의 양식: 두 강의실을 쓰는 외부 대여와 덧붙인 한 줄. [일정 추가]로 생긴 줄에는 앞줄의 강의실이 그대로 들어간다. */
