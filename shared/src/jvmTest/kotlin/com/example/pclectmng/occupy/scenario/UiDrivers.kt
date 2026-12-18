@@ -19,6 +19,7 @@ import com.example.pclectmng.occupy.api.BookingDate
 import com.example.pclectmng.occupy.api.BookingRule
 
 import com.example.pclectmng.occupy.ui.booking.BookingFormState
+import com.example.pclectmng.occupy.ui.booking.reviewKey
 
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
@@ -140,7 +141,7 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
     /** remember(확인에 쓰이는 값, appState.revision)과 같이 열쇠가 바뀔 때만 다시 묻는다. */
     fun review(): BookingReview {
         val r = request()
-        val key = listOf(r.copy(applicant = "", department = "", contact = "", memo = ""), state.revision)
+        val key = listOf(r.reviewKey(), state.revision)
         if (key != reviewKey) { reviewKey = key; reviewValue = env.api.reviewBooking(r) }
         return reviewValue!!
     }

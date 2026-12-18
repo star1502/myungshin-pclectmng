@@ -83,7 +83,7 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
     val semester = form.semester
     val request = form.request()
     // 기본 정보의 글자만 바뀐 때에는 일정과 중복을 다시 묻지 않도록, 확인에 쓰이는 값만 열쇠로 삼는다.
-    val review = remember(request.copy(applicant = "", department = "", contact = "", memo = ""), appState.revision) { appState.api.reviewBooking(request) }
+    val review = remember(request.reviewKey(), appState.revision) { appState.api.reviewBooking(request) }
     val occupancies = review.occupancies
     val start = review.start
     val end = review.end
