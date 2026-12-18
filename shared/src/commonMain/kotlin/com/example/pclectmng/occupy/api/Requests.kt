@@ -1,0 +1,146 @@
+package com.example.pclectmng.occupy.api
+
+import com.example.pclectmng.occupy.DTO.ClassroomDTO
+import com.example.pclectmng.occupy.DTO.ConflictDTO
+import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
+import com.example.pclectmng.occupy.model.Campus
+import com.example.pclectmng.occupy.model.ClassroomId
+import com.example.pclectmng.occupy.model.Kind
+import com.example.pclectmng.occupy.model.ProgramId
+import com.example.pclectmng.occupy.model.RoomOccupancyId
+import com.example.pclectmng.occupy.model.RoomUsageId
+import com.example.pclectmng.occupy.model.SemesterId
+import com.example.pclectmng.occupy.model.UsageType
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+
+// =====================================================================
+//  사용 등록·신청 수정
+// =====================================================================
+
+/**
+ * 매주 반복 일정 한 줄. 시간·날짜는 입력란 글자 그대로 보낸다.
+ * 신청을 수정할 때 [originalId] 는 이 줄이 잇는 원래 일정이고, [from]·[to] 는 이 줄만의 기간이다(null 이면 양식의 기간).
+ */
+data class BookingRule(
+    val days: Set<DayOfWeek> = emptySet(),
+    val start: String = "09:00",
+    val end: String = "10:15",
+    val rooms: List<ClassroomId> = emptyList(),
+    val originalId: RoomOccupancyId? = null,
+    val from: String? = null,
+    val to: String? = null,
+)
+
+/** 날짜 지정 일정 한 줄. 신청을 수정할 때 [originalId] 는 원래 일정이다. */
+data class BookingDate(val start: String, val end: String, val room: ClassroomId?, val originalId: RoomOccupancyId? = null)
+
+/**
+ * 사용 등록·신청 수정 양식에 적힌 값 전체. 글자는 입력란 그대로 보내고 해석과 검사는 받는 쪽이 한다.
+ * [editingId] 가 있으면 그 신청을 수정한다. [weekly] 면 [from]·[to]·[rules], 아니면 [dates] 로 일정을 만든다.
+ */
+data class BookingRequest(
+    val editingId: RoomUsageId? = null,
+    val type: UsageType,
+    val pending: Boolean = false,
+    val semesterId: SemesterId?,
+    val name: String,
+    val headcount: String,
+    val user: String,
+    val applicant: String = "",
+    val department: String = "",
+    val contact: String = "",
+    val memo: String = "",
+    val weekly: Boolean,
+    val from: String = "",
+    val to: String = "",
+    val rules: List<BookingRule> = emptyList(),
+    val dates: Map<LocalDate, List<BookingDate>> = emptyMap(),
+    val requiredPrograms: Set<ProgramId> = emptySet(),
+)
+
+/**
+ * [BookingRequest] 를 확인한 결과. 아무것도 저장하지 않는다.
+ * [labels] 는 [occupancies] 와 같은 순서의 이름표, [problems] 는 저장을 막는 입력 오류, [notes] 는 저장은 되는 확인 사항,
+ * [conflicts] 는 저장하면 새로 생길 중복이다. [suitableRooms] 는 인원과 필요한 프로그램을 채우는 강의실이다.
+ */
+data class BookingReview(
+    val occupancies: List<RoomOccupancyDTO>,
+    val labels: List<String>,
+    val problems: List<String>,
+    val notes: List<String>,
+    val usedRooms: List<ClassroomDTO>,
+    val suitableRooms: List<ClassroomDTO>,
+    val movingClass: Boolean,
+    val people: Int,
+    val start: LocalDate?,
+    val end: LocalDate?,
+    val total: Int,
+    val conflicts: List<ConflictDTO>,
+    /** 중복을 확인하지 못했다 ([problems] 에 까닭이 들어 있다) */
+    val conflictCheckFailed: Boolean,
+)
+
+// =====================================================================
+//  일정 수정·삭제
+// =====================================================================
+
+enum class EditRange { ONLY, FROM, ALL }
+
+/**
+ * 시간표 블록의 일정 수정. [date] 는 고른 블록의 날짜, [range] 가 [EditRange.FROM] 이면 [effectiveFrom] 부터 바꾼다.
+ * 시간과 적용 시작일은 해석하지 못한 입력이면 null 로 보낸다.
+ */
+data class ScheduleEditRequest(
+    val occupancyId: RoomOccupancyId,
+    val date: LocalDate,
+    val range: EditRange,
+    val startTime: LocalTime?,
+    val endTime: LocalTime?,
+    val classroomId: ClassroomId,
+    val effectiveFrom: LocalDate? = null,
+    /** 전체 수정에서 일시 변경된 날도 새 값으로 통일 */
+    val alignModified: Boolean = false,
+    /** 하루만 수정의 변경 사유 */
+    val reason: String? = null,
+)
+
+/**
+ * [ScheduleEditRequest] 를 확인한 결과.
+ * [issue] 가 있으면 저장할 수 없다. [changed] 가 false 면 바뀌는 것이 없어 저장할 것이 없다.
+ * [needsMoveConfirm] 은 정규수업의 강의실을 옮기므로 한 번 더 물어야 한다는 뜻이고, [affectedCount] 는 지정한 날부터 바뀌는 횟수다.
+ */
+data class ScheduleEditReview(val issue: String?, val changed: Boolean, val needsMoveConfirm: Boolean, val affectedCount: Int?)
+
+/** 일정 삭제를 확인한 결과. [removesUsage] 면 마지막 일정이라 신청과 연결된 기록까지 영구 삭제된다. */
+data class DeleteOccupancyReview(val removesUsage: Boolean)
+
+// =====================================================================
+//  목록·강의실 찾기
+// =====================================================================
+
+/**
+ * 사용 목록([classes] = false)·수업 목록([classes] = true).
+ * [month] 가 있으면 그 달에 사용이 있는 모든 학기의 신청을, 없으면 [semesterId] 학기의 신청을 본다.
+ */
+data class UsageListQuery(
+    val semesterId: SemesterId?,
+    val classes: Boolean,
+    val month: LocalDate? = null,
+    val text: String = "",
+    val kinds: Set<Kind> = emptySet(),
+    val onlyConflicts: Boolean = false,
+    val onlyMoved: Boolean = false,
+    val withCanceled: Boolean = false,
+)
+
+/** 빈 강의실 찾기: [dates] 모든 날의 [start]~[end] 에 비어 있고 조건을 채우는지 강의실마다 알려 준다. */
+data class RoomSearchQuery(
+    val dates: List<LocalDate>,
+    val start: LocalTime,
+    val end: LocalTime,
+    val minCapacity: Int = 0,
+    val programs: List<ProgramId> = emptyList(),
+    val campus: Campus? = null,
+)
