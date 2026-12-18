@@ -10,6 +10,7 @@ import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ClassroomProgramDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
+import com.example.pclectmng.occupy.DTO.HolidayDTO
 import com.example.pclectmng.occupy.DTO.ProgramDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDeltaDTO
@@ -20,6 +21,7 @@ import com.example.pclectmng.occupy.db.entity.ClassroomEntity
 import com.example.pclectmng.occupy.db.entity.ClassroomProgramEntity
 import com.example.pclectmng.occupy.db.entity.ConflictView
 import com.example.pclectmng.occupy.db.entity.EffectiveOccupancyView
+import com.example.pclectmng.occupy.db.entity.HolidayEntity
 import com.example.pclectmng.occupy.db.entity.ProgramEntity
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyDeltaEntity
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyEntity
@@ -42,6 +44,12 @@ internal fun SemesterDTO.toEntity() = SemesterEntity(
     seasonalStartDate = seasonalStartDate, seasonalEndDate = seasonalEndDate,
     vacationStartDate = vacationStartDate, vacationEndDate = vacationEndDate,
 )
+
+// ---- 공휴일 ----
+
+internal fun HolidayEntity.toDTO() = HolidayDTO(date = holidayDate, name = name)
+
+internal fun HolidayDTO.toEntity() = HolidayEntity(holidayDate = date, name = name)
 
 // ---- 강의실·프로그램 ----
 

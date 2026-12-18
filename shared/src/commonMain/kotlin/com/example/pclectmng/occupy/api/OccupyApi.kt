@@ -5,6 +5,7 @@ import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ClassroomProgramDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
+import com.example.pclectmng.occupy.DTO.HolidayDTO
 import com.example.pclectmng.occupy.DTO.MoveOptionsDTO
 import com.example.pclectmng.occupy.DTO.ProgramDTO
 import com.example.pclectmng.occupy.DTO.RoomFitDTO
@@ -33,7 +34,7 @@ import kotlinx.datetime.LocalDate
 interface OccupyApi {
 
     // =====================================================================
-    //  기준 정보: 학기·강의실·프로그램
+    //  기준 정보: 학기·공휴일·강의실·프로그램
     // =====================================================================
 
     fun about(): AboutDTO
@@ -48,6 +49,14 @@ interface OccupyApi {
 
     /** 신청이 남아 있으면 [ApiError.IN_USE] */
     fun deleteSemester(id: SemesterId)
+
+    /** 공휴일 목록(날짜순). 새 파일에는 하나도 없다. */
+    fun holidays(): List<HolidayDTO>
+
+    /** 공휴일을 추가한다. 그 날짜에 이미 공휴일이 있으면 [ApiError.DUPLICATE], 이름이 비어 있으면 [ApiError.INVALID]. */
+    fun addHoliday(date: LocalDate, name: String): HolidayDTO
+
+    fun deleteHoliday(date: LocalDate)
 
     /** 강의실 목록. 각 강의실에 설치된 프로그램(이름순)을 함께 담는다. */
     fun classrooms(campus: Campus? = null): List<ClassroomDTO>

@@ -84,6 +84,7 @@ import com.example.pclectmng.occupy.ui.list.ListScreen
 import com.example.pclectmng.occupy.ui.overview.OverviewScreen
 import com.example.pclectmng.occupy.ui.peek.Peek
 import com.example.pclectmng.occupy.ui.settings.about.AboutScreen
+import com.example.pclectmng.occupy.ui.settings.holidays.HolidaysScreen
 import com.example.pclectmng.occupy.ui.settings.programs.ProgramsScreen
 import com.example.pclectmng.occupy.ui.settings.rooms.RoomsScreen
 import com.example.pclectmng.occupy.ui.settings.semesters.SemestersScreen
@@ -191,6 +192,7 @@ private fun Body(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<
         View.Rooms -> RoomsScreen(appState)
         View.Programs -> ProgramsScreen(appState, rooms)
         View.Semesters -> SemestersScreen(appState)
+        View.Holidays -> HolidaysScreen(appState)
         View.About -> AboutScreen(appState, rooms)
     }
 }
@@ -205,7 +207,7 @@ private fun TopBar(appState: AppState, rooms: List<ClassroomDTO>, showMenu: Bool
     val room = rooms.firstOrNull { it.id == appState.roomId }
     val path: List<String> = when (appState.view) {
         View.Week -> listOfNotNull(room?.let { it.campus.label }, room?.name ?: "주간 강의실 시간표")
-        View.Rooms, View.Programs, View.Semesters, View.About -> listOf("설정", appState.view.title)
+        View.Rooms, View.Programs, View.Semesters, View.Holidays, View.About -> listOf("설정", appState.view.title)
         else -> listOf(appState.view.title)
     }
     var more by remember { mutableStateOf(false) }
@@ -298,6 +300,7 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                 NavItem("강의실", Lucide.building, appState.view == View.Rooms, { appState.go(View.Rooms) })
                 NavItem("프로그램", Lucide.monitor, appState.view == View.Programs, { appState.go(View.Programs) })
                 NavItem("학기", Lucide.calendarRange, appState.view == View.Semesters, { appState.go(View.Semesters) })
+                NavItem("공휴일", Lucide.calendarX, appState.view == View.Holidays, { appState.go(View.Holidays) })
                 NavItem("프로그램 정보", Lucide.info, appState.view == View.About, { appState.go(View.About) })
             }
             // 아래 고정: 미니 달력 → 열린 파일. 목록이 더 내려갈 수 있으면 위에 1px 구분선
@@ -496,7 +499,7 @@ private fun NavigationRail(state: AppState, wide: Boolean) {
         MSButton(null, { state.toggleSidebar(wide) }, icon = Lucide.panelLeftOpen, kind = Btn.Quiet, tooltip = "메뉴 펼치기")
         listOf(View.Week to Lucide.calendarDays, View.Overview to Lucide.table, View.Classes to Lucide.calendarRange,
             View.List to Lucide.list, View.Conflicts to Lucide.triangleAlert, View.Rooms to Lucide.building,
-            View.Programs to Lucide.monitor, View.Semesters to Lucide.history).forEach { (target, icon) ->
+            View.Programs to Lucide.monitor, View.Semesters to Lucide.history, View.Holidays to Lucide.calendarX).forEach { (target, icon) ->
             MSButton(null, { state.go(target) }, kind = if (state.view == target) Btn.Primary else Btn.Quiet,
                 icon = icon, tooltip = target.title)
         }

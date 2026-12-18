@@ -4,6 +4,7 @@ import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ClassroomProgramDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
+import com.example.pclectmng.occupy.DTO.HolidayDTO
 import com.example.pclectmng.occupy.DTO.ProgramDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
@@ -61,6 +62,18 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
 
     /** 사용이 남아 있으면 실패한다. */
     fun deleteSemester(id: SemesterId) = db.deleteSemester(id)
+
+    // =====================================================================
+    //  공휴일
+    // =====================================================================
+
+    /** 공휴일 목록(날짜순). */
+    fun holidays(): List<HolidayDTO> = db.holidays().map { it.toDTO() }
+
+    /** 그 날짜에 이미 공휴일이 있으면 실패한다. */
+    fun insertHoliday(h: HolidayDTO) = db.insertHoliday(h.toEntity())
+
+    fun deleteHoliday(date: LocalDate) = db.deleteHoliday(date)
 
     // =====================================================================
     //  강의실·프로그램

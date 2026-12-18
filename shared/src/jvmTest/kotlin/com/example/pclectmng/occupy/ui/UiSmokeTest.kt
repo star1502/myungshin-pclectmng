@@ -12,6 +12,7 @@ import com.example.pclectmng.occupy.db.SqliteConnector
 import com.example.pclectmng.occupy.model.Campus
 import com.example.pclectmng.occupy.db.entity.ClassroomEntity
 import com.example.pclectmng.occupy.db.entity.ClassroomProgramEntity
+import com.example.pclectmng.occupy.db.entity.HolidayEntity
 import com.example.pclectmng.occupy.model.InstallType
 import com.example.pclectmng.occupy.db.entity.ProgramEntity
 import com.example.pclectmng.occupy.model.ProgramId
@@ -144,7 +145,7 @@ class UiSmokeTest {
         val selected = state.api.allUsages().filter { it.usageName == "파이썬 프로그래밍" }
         val target = Files.createTempFile("usage-test", ".xlsx")
         try {
-            writeUsageWorkbook(target, selected, state.api.classrooms(), state.api.semesters(), d("2026-12-01"), asOf = d("2026-12-18"))
+            writeUsageWorkbook(target, selected, state.api.classrooms(), state.api.semesters(), d("2026-12-01"), state.api.holidays().map { it.date }.toSet(), asOf = d("2026-12-18"))
             XSSFWorkbook(target.toFile()).use { book ->
                 // 신청서 목록: 2행 제목, 3~4행 머리글, 5행부터 신청(A열 번호)
                 val form = book.getSheetAt(0)
@@ -213,7 +214,7 @@ class UiSmokeTest {
         // 컬러로 내보내면 화면과 같은 Apple 캘린더 모양 블록
         val color = renderPng { PrintSheet(room301, d("2026-12-14"), week, ignored, "2026학년도 2학기 · 16주차", "", ScreenPalette) }
         out?.let { Files.write(it.resolve("15-print-color.png"), color) }
-        listOf(View.Overview, View.List, View.Conflicts, View.Rooms, View.Programs, View.Semesters, View.About).forEachIndexed { i, v ->
+        listOf(View.Overview, View.List, View.Conflicts, View.Rooms, View.Programs, View.Semesters, View.About, View.Holidays).forEachIndexed { i, v ->
             state.go(v)
             render("%02d-%s".format(i + 8, v.name.lowercase()))
         }
@@ -279,6 +280,8 @@ class UiSmokeTest {
                 vacationStartDate = d("2026-07-16"), vacationEndDate = d("2026-08-31"),
             ),
         )
+        listOf("2026-09-24" to "추석 연휴", "2026-09-25" to "추석", "2026-09-26" to "추석 연휴", "2026-10-03" to "개천절", "2026-10-05" to "대체공휴일(개천절)")
+            .forEach { (date, name) -> db.insertHoliday(HolidayEntity(d(date), name)) }
         val rooms = listOf(
             Campus.CAMPUS_1 to ("명신관 301 PC실" to 45), Campus.CAMPUS_1 to ("명신관 302 PC실" to 40),
             Campus.CAMPUS_1 to ("순헌관 B104 멀티미디어실" to 30), Campus.CAMPUS_1 to ("진리관 210 실습실" to 36),

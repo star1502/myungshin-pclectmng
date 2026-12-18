@@ -34,6 +34,17 @@ CREATE TABLE semester (
 
 
 -- ---------------------------------------------------------------------
+-- 공휴일: 관공서 공휴일(대체공휴일·선거일·임시공휴일 포함). 날짜 하나에 한 행이다.
+--   토·일요일과 겹치는 공휴일도 적는다. 공휴일이 아닌 토·일요일은 적지 않는다.
+--   새 파일에는 한 행도 없다. 설정의 ‘공휴일’ 화면에서 해마다 넣는다.
+-- ---------------------------------------------------------------------
+CREATE TABLE holiday (
+    holiday_date TEXT NOT NULL PRIMARY KEY CHECK (holiday_date IS date(holiday_date)),
+    name         TEXT NOT NULL CHECK (length(trim(name)) > 0)   -- 예: '어린이날', '대체공휴일(광복절)'
+) STRICT;
+
+
+-- ---------------------------------------------------------------------
 -- 강의실
 --   설치된 프로그램(1:N)은 classroom_program 매핑 테이블로 표현한다.
 -- ---------------------------------------------------------------------
@@ -395,4 +406,4 @@ SELECT o.* FROM v_overlap o
                     WHERE i.occupancy_id_1 = o.occupancy_id_1
                       AND i.occupancy_id_2 = o.occupancy_id_2);
 
-PRAGMA user_version = 6;
+PRAGMA user_version = 7;

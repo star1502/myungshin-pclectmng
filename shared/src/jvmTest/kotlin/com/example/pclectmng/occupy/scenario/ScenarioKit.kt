@@ -250,6 +250,9 @@ class Env(val file: Path, val db: OccupyService, val tag: String = "", private v
     }
 
     fun rooms() = db.classrooms()
+
+    /** 등록된 공휴일 날짜(사용 목록 Excel의 ‘주말·공휴일 사용 포함’ 칸) */
+    fun holidays() = db.holidays().map { it.date }.toSet()
     fun room(name: String): ClassroomDTO = rooms().firstOrNull { it.name == name } ?: error("강의실 없음: $name")
     fun roomName(id: ClassroomId?): String = rooms().firstOrNull { it.id == id }?.name ?: "?$id"
     val semester: SemesterDTO get() = db.semesters().first { it.name == "2026-2" }

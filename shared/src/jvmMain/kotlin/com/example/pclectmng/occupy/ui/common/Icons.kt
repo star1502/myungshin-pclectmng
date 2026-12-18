@@ -45,6 +45,7 @@ object Lucide {
         "M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2", "M10 6h4", "M10 10h4", "M10 14h4", "M10 18h4",
     )
     val monitor = icon("monitor", rect(2, 3, 20, 14, 2), "M8 21h8", "M12 17v4")
+    val calendarX = icon("calendar-x", "M8 2v4", "M16 2v4", rect(3, 4, 18, 18, 2), "M3 10h18", "m14 14-4 4", "m10 14 4 4")
     val calendarRange = icon(
         "calendar-range",
         rect(3, 4, 18, 18, 2), "M16 2v4", "M3 10h18", "M8 2v4", "M17 14h-6", "M13 18H7", "M7 14h.01", "M17 18h.01",

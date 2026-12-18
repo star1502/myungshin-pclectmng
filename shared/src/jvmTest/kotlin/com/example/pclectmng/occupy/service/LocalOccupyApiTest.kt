@@ -74,6 +74,29 @@ class LocalOccupyApiTest {
     }
 
     @Test
+    fun holidaysAreKeptInTheFileOnePerDate() {
+        assertEquals(emptyList(), api.holidays(), "새 파일에는 공휴일이 없다")
+        api.addHoliday(d("2027-05-05"), " 어린이날 ")
+        api.addHoliday(d("2027-05-03"), "대체공휴일(노동절)")
+        api.addHoliday(d("2027-05-01"), "노동절") // 토요일과 겹치는 날도 넣을 수 있다.
+        assertEquals(
+            listOf("2027-05-01" to "노동절", "2027-05-03" to "대체공휴일(노동절)", "2027-05-05" to "어린이날"),
+            api.holidays().map { "${it.date}" to it.name },
+            "날짜순이고 이름의 앞뒤 공백은 뺀다",
+        )
+
+        val duplicate = assertFailsWith<ApiException> { api.addHoliday(d("2027-05-05"), "임시공휴일") }
+        assertEquals(ApiError.DUPLICATE to "같은 날짜의 공휴일이 이미 존재합니다.", duplicate.error to duplicate.message)
+        val blank = assertFailsWith<ApiException> { api.addHoliday(d("2027-06-06"), "  ") }
+        assertEquals(ApiError.INVALID to "공휴일 이름을 입력하세요.", blank.error to blank.message)
+        assertEquals(3, api.holidays().size)
+
+        api.deleteHoliday(d("2027-05-03"))
+        assertEquals(listOf("노동절", "어린이날"), api.holidays().map { it.name })
+        assertNotFound(TargetKind.HOLIDAY) { api.deleteHoliday(d("2027-05-03")) }
+    }
+
+    @Test
     fun changingWhatDoesNotExistIsRejected() {
         assertNotFound(TargetKind.SEMESTER) { api.saveSemester(semester.copy(id = SemesterId(999))) }
         assertNotFound(TargetKind.CLASSROOM) { api.saveClassroom(ClassroomDTO(id = ClassroomId(999), campus = Campus.CAMPUS_1, name = "A", capacity = 40, programs = emptyList()), emptyList()) }
