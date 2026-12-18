@@ -1,4 +1,10 @@
-package com.example.pclectmng.occupy.ui.export
+package com.example.pclectmng.occupy.export
+
+import com.example.pclectmng.occupy.format.hm
+
+import com.example.pclectmng.occupy.domain.isWeekendOrHoliday
+
+import com.example.pclectmng.occupy.domain.isWeekend
 
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
@@ -6,10 +12,7 @@ import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.model.UsageType
-import com.example.pclectmng.occupy.domain.isWeekend
-import com.example.pclectmng.occupy.domain.isWeekendOrHoliday
 import com.example.pclectmng.occupy.format.dayName
-import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.format.today
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -77,14 +80,22 @@ internal fun writeUsageWorkbook(
     path: Path, usages: List<RoomUsageDTO>, rooms: List<ClassroomDTO>,
     semesters: List<SemesterDTO>, month: LocalDate?, asOf: LocalDate = today(),
 ) {
+    Files.write(path, usageWorkbookBytes(usages, rooms, semesters, month, asOf))
+}
+
+/** 실습실 사용신청서 목록 Excel(xlsx)의 내용. 파일로 남기는 것은 받는 쪽이 한다. */
+internal fun usageWorkbookBytes(
+    usages: List<RoomUsageDTO>, rooms: List<ClassroomDTO>,
+    semesters: List<SemesterDTO>, month: LocalDate?, asOf: LocalDate = today(),
+): ByteArray {
     val sorted = usages.sortedWith(compareBy({ it.appliedOn }, { it.id.value }))
     val roomName = roomNames(rooms)
-    XSSFWorkbook().use { book ->
+    return XSSFWorkbook().use { book ->
         book.getFontAt(0).apply { fontName = FONT; fontHeightInPoints = 11 }
         val styles = Styles(book)
         writeFormSheet(book, styles, sorted, roomName, semesters, month, asOf)
         writeScheduleSheet(book, styles, sorted, roomName, month)
-        Files.newOutputStream(path).use { book.write(it) }
+        java.io.ByteArrayOutputStream().also { book.write(it) }.toByteArray()
     }
 }
 

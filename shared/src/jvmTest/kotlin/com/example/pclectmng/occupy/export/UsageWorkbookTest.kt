@@ -1,4 +1,4 @@
-package com.example.pclectmng.occupy.ui.export
+package com.example.pclectmng.occupy.export
 
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.model.ClassroomId
