@@ -199,7 +199,7 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
                 MSOption(option == 1, "이 날부터 이후 일정 모두 삭제", "${date.short()}부터 같은 반복 일정의 모든 요일 삭제", { option = 1 })
             }
             MSOption(option == 2, if (repeated) "이 반복 일정 전체 삭제" else "이 일정 삭제",
-                "${rule.ruleLabel()} · 다른 강의실과 별도 일정은 유지", { option = 2 })
+                "${rule.ruleLabel()} · 이 사용신청의 다른 반복 일정은 유지하기", { option = 2 })
         } else {
             if (!permanent) {
                 val filter = if (usage.usageType == UsageType.REGULAR_CLASS) "수업 목록의 ‘폐강 포함’" else "사용 목록의 ‘취소된 사용 포함’"
