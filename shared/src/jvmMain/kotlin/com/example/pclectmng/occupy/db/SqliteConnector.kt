@@ -517,7 +517,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
      * 세부내역 [occupancyId]를 [scope] 범위에서 [change]대로 바꾼다.
      *
      * - [EditScope.All]:   규칙 자체를 UPDATE. 기존 예외·중복 무시 기록은 유지된다.
-     * - [EditScope.From]:  규칙을 from 전날까지로 줄이고 from부터의 새 규칙을 만든다.
+     * - [EditScope.From]:  규칙을 from 전날까지로 줄이고 from부터의 새 규칙을 만든다. from이 휴강한 날이면 그 휴강은 남는다.
      *                      from 이후의 예외는 새 규칙으로 옮긴다. 중복 무시 기록은 옮기지 않으므로 새 규칙의 중복은 다시 경고된다.
      *                      from 이전에 사용 날짜가 없으면 [EditScope.All]과 같다.
      * - [EditScope.Only]:  그 날짜의 사용분을 ‘규칙의 값 + [change]’로 만드는 MODIFY 예외를 둔다.
@@ -535,7 +535,10 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         resetFirst: Boolean = false,
     ): SaveResult<Unit> = saveCheckingOverlaps<Unit>(overlapReason) {
         val old = findOccupancy(occupancyId) ?: missing(TargetKind.OCCUPANCY)
-        when (val edit = ruleEditOf(scope, old.firstOccurrence, old::occursOn, alignModified, resetFirst)) {
+        // 휴강한 날은 걷을 변경이 있는 사용일로 보지 않는다. 그날부터 바꾸는 수정으로 휴강이 풀려 수업이 다시 생기지 않게 한다.
+        val canceled = exceptionsOf(old.id).filter { it.type == ExceptionType.CANCEL }
+        val held: (LocalDate) -> Boolean = { day -> old.occursOn(day) && canceled.none { day >= it.startDate && day <= it.endDate } }
+        when (val edit = ruleEditOf(scope, old.firstOccurrence, held, alignModified, resetFirst)) {
             is RuleEdit.Whole -> {
                 if (edit.dropModified) sql.execute("DELETE FROM room_occupancy_delta WHERE occupancy_id = ? AND exception_type = 'MODIFY'", old.id)
                 edit.clearDay?.let { clearExceptionOn(old, it) }
