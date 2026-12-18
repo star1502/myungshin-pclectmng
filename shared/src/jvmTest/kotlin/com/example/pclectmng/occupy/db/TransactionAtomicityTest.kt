@@ -1,15 +1,17 @@
 package com.example.pclectmng.occupy.db
 
-import com.example.pclectmng.occupy.db.entity.Campus
+import com.example.pclectmng.occupy.model.EditScope
+
+import com.example.pclectmng.occupy.model.Campus
 import com.example.pclectmng.occupy.db.entity.ClassroomEntity
-import com.example.pclectmng.occupy.db.entity.ClassroomId
+import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.db.entity.ProgramEntity
-import com.example.pclectmng.occupy.db.entity.ProgramId
+import com.example.pclectmng.occupy.model.ProgramId
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyEntity
 import com.example.pclectmng.occupy.db.entity.RoomUsageEntity
-import com.example.pclectmng.occupy.db.entity.RoomUsageId
+import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.db.entity.SemesterEntity
-import com.example.pclectmng.occupy.db.entity.UsageType
+import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.ui.AppState
 import kotlinx.datetime.DayOfWeek

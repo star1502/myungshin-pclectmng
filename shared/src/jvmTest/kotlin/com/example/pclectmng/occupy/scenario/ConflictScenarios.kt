@@ -2,10 +2,10 @@ package com.example.pclectmng.occupy.scenario
 
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.SuppressDuplicateOccupancyDTO
-import com.example.pclectmng.occupy.db.entity.Campus
-import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
-import com.example.pclectmng.occupy.db.entity.RoomUsageId
-import com.example.pclectmng.occupy.db.entity.UsageType
+import com.example.pclectmng.occupy.model.Campus
+import com.example.pclectmng.occupy.model.RoomOccupancyId
+import com.example.pclectmng.occupy.model.RoomUsageId
+import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.View
@@ -237,7 +237,7 @@ fun conflictScenarios(r: MutableList<Sc>) {
         }
         Env.common("C12t").use { env ->
             val (x, y) = openPair(env, "10:00", "11:00")
-            val prep = env.db.transaction { editOccupancy(env.rule(y).id, com.example.pclectmng.occupy.db.EditScope.Only(md("9/8")), com.example.pclectmng.occupy.db.ScheduleChange(startTime = hm("10:15"), endTime = hm("11:15")), overlapReason = "준비") }
+            val prep = env.db.transaction { editOccupancy(env.rule(y).id, com.example.pclectmng.occupy.model.EditScope.Only(md("9/8")), com.example.pclectmng.occupy.db.ScheduleChange(startTime = hm("10:15"), endTime = hm("11:15")), overlapReason = "준비") }
             env.db.overlapIgnores().forEach { env.db.unignoreOverlap(it.occupancyId1, it.occupancyId2) }
             step("준비(서비스 직접): ‘겹치는 실습’ 9/8 하루만 10:15–11:15, 사유로 저장 후 무시 해제 → ${prep::class.simpleName} (화면의 하루만 수정은 겹친 채 시간을 바꾸면 사유 입력 없이 차단되므로)")
             val pair = env.pairOf(x, y)
@@ -328,7 +328,7 @@ fun conflictScenarios(r: MutableList<Sc>) {
             obs("결과 ${out.kind()}: ${(out as? EditOutcome.Conflicted)?.conflicts?.joinToString { env.conflictText(it) + " (일정 ${it.occupancyId1.value}-${it.occupancyId2.value})" }}")
             obs("무시 기록 ${env.db.overlapIgnores().map { "${it.occupancyId1.value}-${it.occupancyId2.value}" }}, 원래 일정 #${env.rule(x).id.value}")
             yes("뒤쪽 새 일정의 겹침이 새 중복으로 보고됨(무시 승계 없음)", out is EditOutcome.Conflicted && out.conflicts.all { it.date >= md("9/10") }, out.kind())
-            val r2 = env.db.transaction { editOccupancy(env.rule(x).id, com.example.pclectmng.occupy.db.EditScope.From(md("9/10")), com.example.pclectmng.occupy.db.ScheduleChange(startTime = hm("09:00"), endTime = hm("10:45")), overlapReason = "합반") }
+            val r2 = env.db.transaction { editOccupancy(env.rule(x).id, com.example.pclectmng.occupy.model.EditScope.From(md("9/10")), com.example.pclectmng.occupy.db.ScheduleChange(startTime = hm("09:00"), endTime = hm("10:45")), overlapReason = "합반") }
             step("(서비스 직접, 사유 포함) editOccupancy(From 9/10, 09:00–10:45, overlapReason=‘합반’) → ${r2::class.simpleName}")
             val ig = env.db.overlapIgnores().map { "${it.occupancyId1.value}-${it.occupancyId2.value}" }
             obs("사유로 저장한 뒤 무시 기록 $ig, 일정 ${env.rules(x).map { "#${it.id.value} ${it.startDate.s()}~${it.endDate.s()}" }}")

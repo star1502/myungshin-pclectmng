@@ -35,7 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
-import com.example.pclectmng.occupy.db.entity.Campus
+import com.example.pclectmng.occupy.model.Campus
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.PeekTarget

@@ -1,10 +1,10 @@
 package com.example.pclectmng.occupy.scenario
 
-import com.example.pclectmng.occupy.db.EditScope
+import com.example.pclectmng.occupy.model.EditScope
 import com.example.pclectmng.occupy.db.ScheduleChange
-import com.example.pclectmng.occupy.db.entity.ExceptionType
-import com.example.pclectmng.occupy.db.entity.RoomUsageId
-import com.example.pclectmng.occupy.db.entity.UsageType
+import com.example.pclectmng.occupy.model.ExceptionType
+import com.example.pclectmng.occupy.model.RoomUsageId
+import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.domain.RuleDraft
 import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.service.SaveResult

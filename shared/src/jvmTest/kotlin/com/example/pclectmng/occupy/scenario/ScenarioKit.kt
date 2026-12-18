@@ -8,10 +8,10 @@ import com.example.pclectmng.occupy.DTO.ProgramDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
-import com.example.pclectmng.occupy.db.entity.Campus
-import com.example.pclectmng.occupy.db.entity.ClassroomId
-import com.example.pclectmng.occupy.db.entity.ExceptionType
-import com.example.pclectmng.occupy.db.entity.RoomUsageId
+import com.example.pclectmng.occupy.model.Campus
+import com.example.pclectmng.occupy.model.ClassroomId
+import com.example.pclectmng.occupy.model.ExceptionType
+import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.format.dayName
 import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.service.OccupyService
@@ -321,7 +321,7 @@ class Env(val file: Path, val db: OccupyService, val tag: String = "", private v
         /** 공통 예제: 다른 일정이 없는 A·B·C (정원 40)와 2026-2학기 (예시 DB의 학기 값) */
         fun common(tag: String = "common", capacity: Int = 40): Env = fresh(tag).also { env ->
             val sem = Example.base.semester
-            env.db.insertSemester(sem.copy(id = com.example.pclectmng.occupy.db.entity.SemesterId(0)))
+            env.db.insertSemester(sem.copy(id = com.example.pclectmng.occupy.model.SemesterId(0)))
             listOf("A", "B", "C").forEach { env.db.insertClassroom(ClassroomDTO(campus = Campus.CAMPUS_1, name = it, capacity = capacity, programs = emptyList())) }
             env.state.roomId = env.room("A").id
         }
@@ -329,7 +329,7 @@ class Env(val file: Path, val db: OccupyService, val tag: String = "", private v
         /** 빈 테스트 DB: 예시 DB의 학기·강의실·프로그램·설치 정보만 옮기고 사용은 없다 (#번호 재현용) */
         fun exampleBase(tag: String = "base"): Env = fresh(tag).also { env ->
             val b = Example.base
-            env.db.insertSemester(b.semester.copy(id = com.example.pclectmng.occupy.db.entity.SemesterId(0)))
+            env.db.insertSemester(b.semester.copy(id = com.example.pclectmng.occupy.model.SemesterId(0)))
             val programs = b.programs.associate { it.id to env.db.insertProgram(ProgramDTO(name = it.name)) }
             val rooms = b.rooms.associate { it.id to env.db.insertClassroom(it.copy(id = ClassroomId(0), programs = emptyList())) }
             b.installs.forEach { cp ->

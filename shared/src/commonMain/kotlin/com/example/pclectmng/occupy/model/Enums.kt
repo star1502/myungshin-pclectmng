@@ -1,4 +1,4 @@
-package com.example.pclectmng.occupy.db.entity
+package com.example.pclectmng.occupy.model
 
 /** classroom.campus — label 은 화면 용어(디자인 시스템) */
 enum class Campus(val label: String) {

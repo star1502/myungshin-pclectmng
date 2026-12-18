@@ -5,10 +5,10 @@ import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDeltaDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
-import com.example.pclectmng.occupy.db.entity.ClassroomId
-import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
-import com.example.pclectmng.occupy.db.entity.RoomUsageId
-import com.example.pclectmng.occupy.db.entity.UsageType
+import com.example.pclectmng.occupy.model.ClassroomId
+import com.example.pclectmng.occupy.model.RoomOccupancyId
+import com.example.pclectmng.occupy.model.RoomUsageId
+import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.domain.RoomFit
 import com.example.pclectmng.occupy.domain.fitRooms
 import com.example.pclectmng.occupy.format.today
@@ -138,7 +138,7 @@ fun Env.applyConflictMove(side: MoveSide, date: LocalDate, target: ClassroomDTO?
     if (target == null || note.isBlank() || target !in side.candidates || side.changedTime || !side.moveShown) return null
     state.error = null
     return state.save("${date} · ${side.usage.usageName} → ${target.name}") {
-        editOccupancy(side.rule.id, com.example.pclectmng.occupy.db.EditScope.Only(date),
+        editOccupancy(side.rule.id, com.example.pclectmng.occupy.model.EditScope.Only(date),
             com.example.pclectmng.occupy.db.ScheduleChange(classroomId = target.id, reason = note.trim()))
     }
 }

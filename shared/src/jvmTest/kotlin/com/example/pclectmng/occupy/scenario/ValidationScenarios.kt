@@ -3,9 +3,9 @@ package com.example.pclectmng.occupy.scenario
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ProgramDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
-import com.example.pclectmng.occupy.db.EditScope
-import com.example.pclectmng.occupy.db.entity.Campus
-import com.example.pclectmng.occupy.db.entity.UsageType
+import com.example.pclectmng.occupy.model.EditScope
+import com.example.pclectmng.occupy.model.Campus
+import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.domain.DateDraft
 import com.example.pclectmng.occupy.domain.RuleDraft
 import com.example.pclectmng.occupy.format.hm
@@ -34,7 +34,7 @@ fun validationScenarios(r: MutableList<Sc>) {
             val f = FormDriver(env).apply { type = UsageType.NON_REGULAR_CLASS; name = "실습"; headcount = "20"; user = "담당자"; rules = listOf(RuleDraft(TUE_THU, "09:00", "10:30", emptyList())); from = md("9/1").input(); to = md("9/17").input() }
             val out = formSave("빈 DB 에서 사용 등록 시도", f)
             yes("차단(학기·강의실 입력 오류)", out is FormOutcome.Blocked && "설정에서 학기를 먼저 추가하세요." in out.problems && out.problems.any { "강의실을 선택하세요" in it }, out.kind())
-            env.db.insertSemester(Example.base.semester.copy(id = com.example.pclectmng.occupy.db.entity.SemesterId(0)))
+            env.db.insertSemester(Example.base.semester.copy(id = com.example.pclectmng.occupy.model.SemesterId(0)))
             env.db.insertClassroom(ClassroomDTO(campus = Campus.CAMPUS_1, name = "A", capacity = 40, programs = emptyList()))
             step("설정에서 학기·강의실 추가(프로그램은 0개)")
             val g = FormDriver.weekly(env, UsageType.NON_REGULAR_CLASS, "실습", 20, "담당자", md("9/1"), md("9/17"), TUE_THU, "09:00", "10:30", listOf(env.room("A").id))

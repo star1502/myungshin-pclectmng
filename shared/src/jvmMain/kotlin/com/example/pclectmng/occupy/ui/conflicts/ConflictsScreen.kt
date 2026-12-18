@@ -29,9 +29,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.pclectmng.occupy.db.EditScope
-import com.example.pclectmng.occupy.db.entity.UsageType
-import com.example.pclectmng.occupy.db.entity.ClassroomId
+import com.example.pclectmng.occupy.model.EditScope
+import com.example.pclectmng.occupy.model.UsageType
+import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.ui.common.MSSelect
 import com.example.pclectmng.occupy.ui.common.MSDialog
 import androidx.compose.foundation.layout.FlowRow
@@ -40,9 +40,9 @@ import com.example.pclectmng.occupy.db.ScheduleChange
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
-import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
+import com.example.pclectmng.occupy.model.RoomOccupancyId
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
-import com.example.pclectmng.occupy.db.entity.RoomUsageId
+import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.DTO.SuppressDuplicateOccupancyDTO
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.Badge

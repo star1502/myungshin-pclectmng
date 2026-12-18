@@ -9,7 +9,7 @@
  *  - 각 엔티티의 init 블록은 schema.sql 의 CHECK 제약과 같은 규칙을 검사한다.
  *    DB 에 가기 전에 잘못된 값을 걸러내기 위한 것이며, 최종 판단은 DB 제약/트리거가 한다.
  */
-package com.example.pclectmng.occupy.db.entity
+package com.example.pclectmng.occupy.model
 
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek

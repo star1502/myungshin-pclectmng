@@ -1,4 +1,4 @@
-package com.example.pclectmng.occupy.db.entity
+package com.example.pclectmng.occupy.model
 
 import kotlin.jvm.JvmInline
 

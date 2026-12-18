@@ -16,12 +16,12 @@ import androidx.compose.ui.input.key.type
 import com.example.pclectmng.occupy.db.ConstraintViolation
 import com.example.pclectmng.occupy.service.SaveResult
 import com.example.pclectmng.occupy.service.OccupyService
-import com.example.pclectmng.occupy.db.entity.ClassroomId
+import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
-import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
-import com.example.pclectmng.occupy.db.entity.RoomUsageId
-import com.example.pclectmng.occupy.db.entity.SemesterId
+import com.example.pclectmng.occupy.model.RoomOccupancyId
+import com.example.pclectmng.occupy.model.RoomUsageId
+import com.example.pclectmng.occupy.model.SemesterId
 import com.example.pclectmng.occupy.ui.common.NavUnit
 import com.example.pclectmng.occupy.ui.common.mondayOfWeek
 import com.example.pclectmng.occupy.ui.common.nowTime

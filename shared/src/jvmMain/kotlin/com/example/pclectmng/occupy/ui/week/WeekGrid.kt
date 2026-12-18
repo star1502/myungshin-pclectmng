@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
-import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
+import com.example.pclectmng.occupy.model.RoomOccupancyId
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.common.MSDivider
 import com.example.pclectmng.occupy.ui.common.MSTag

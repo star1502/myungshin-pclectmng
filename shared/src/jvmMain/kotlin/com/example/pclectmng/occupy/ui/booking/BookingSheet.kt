@@ -44,9 +44,9 @@ import com.example.pclectmng.occupy.domain.DateDraft
 import com.example.pclectmng.occupy.domain.RuleDraft
 import com.example.pclectmng.occupy.domain.check
 import com.example.pclectmng.occupy.domain.fitRooms
-import com.example.pclectmng.occupy.db.entity.RoomUsageId
-import com.example.pclectmng.occupy.db.entity.UsageType
-import com.example.pclectmng.occupy.db.entity.firstOnOrAfter
+import com.example.pclectmng.occupy.model.RoomUsageId
+import com.example.pclectmng.occupy.model.UsageType
+import com.example.pclectmng.occupy.model.firstOnOrAfter
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.DateField
 import com.example.pclectmng.occupy.ui.common.Btn

@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.db.entity
 
+import com.example.pclectmng.occupy.model.*
+
 
 /**
  * 겹치는 장소사용 무시 Case (overlap_ignore).

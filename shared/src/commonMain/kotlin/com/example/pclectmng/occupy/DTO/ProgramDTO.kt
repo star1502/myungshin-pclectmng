@@ -1,9 +1,9 @@
 package com.example.pclectmng.occupy.DTO
 
-import com.example.pclectmng.occupy.db.entity.ClassroomId
-import com.example.pclectmng.occupy.db.entity.InstallType
-import com.example.pclectmng.occupy.db.entity.ProgramId
-import com.example.pclectmng.occupy.db.entity.requireNotBlank
+import com.example.pclectmng.occupy.model.ClassroomId
+import com.example.pclectmng.occupy.model.InstallType
+import com.example.pclectmng.occupy.model.ProgramId
+import com.example.pclectmng.occupy.model.requireNotBlank
 import kotlinx.datetime.LocalDate
 
 

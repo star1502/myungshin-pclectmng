@@ -1,6 +1,6 @@
 package com.example.pclectmng.occupy.scenario
 
-import com.example.pclectmng.occupy.db.entity.UsageType
+import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.seed.Semester2026_2
 import com.example.pclectmng.occupy.service.OccupyService
 import java.nio.file.Files

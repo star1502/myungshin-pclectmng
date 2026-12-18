@@ -1,8 +1,8 @@
 package com.example.pclectmng.occupy.ui.export
 
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
-import com.example.pclectmng.occupy.db.entity.ClassroomId
-import com.example.pclectmng.occupy.db.entity.RoomUsageId
+import com.example.pclectmng.occupy.model.ClassroomId
+import com.example.pclectmng.occupy.model.RoomUsageId
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.DayOfWeek.FRIDAY
 import kotlinx.datetime.DayOfWeek.MONDAY

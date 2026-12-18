@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.db.entity
 
+import com.example.pclectmng.occupy.model.*
+
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime

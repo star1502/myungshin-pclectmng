@@ -22,11 +22,11 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
-import com.example.pclectmng.occupy.db.entity.ClassroomId
+import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.ui.AppState
-import com.example.pclectmng.occupy.db.entity.UsageType
+import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.DTO.SuppressDuplicateOccupancyDTO
 import com.example.pclectmng.occupy.ui.common.MSInput
 import com.example.pclectmng.occupy.ui.common.MSField
@@ -128,7 +128,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
             }
 
             peekTarget.rules.forEach { rule ->
-                rule.deltas.filter { it.type == com.example.pclectmng.occupy.db.entity.ExceptionType.MODIFY }.forEach { delta ->
+                rule.deltas.filter { it.type == com.example.pclectmng.occupy.model.ExceptionType.MODIFY }.forEach { delta ->
                     val updatedRoom = rooms.firstOrNull { it.id == (delta.newClassroomId ?: rule.classroomId) }
                     Column {
                         Txt("${period(delta.startDate, delta.endDate)} (일시적으로 변경됨)", MSType.tableStrong, c.textLink)

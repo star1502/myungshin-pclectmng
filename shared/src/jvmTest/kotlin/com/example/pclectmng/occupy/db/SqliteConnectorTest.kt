@@ -1,20 +1,22 @@
 package com.example.pclectmng.occupy.db
 
-import com.example.pclectmng.occupy.db.entity.Campus
+import com.example.pclectmng.occupy.model.EditScope
+
+import com.example.pclectmng.occupy.model.Campus
 import com.example.pclectmng.occupy.db.entity.ClassroomEntity
-import com.example.pclectmng.occupy.db.entity.ClassroomId
+import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.db.entity.ClassroomProgramEntity
-import com.example.pclectmng.occupy.db.entity.ExceptionType
-import com.example.pclectmng.occupy.db.entity.InstallType
+import com.example.pclectmng.occupy.model.ExceptionType
+import com.example.pclectmng.occupy.model.InstallType
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyDeltaEntity
 import com.example.pclectmng.occupy.db.entity.ProgramEntity
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyEntity
-import com.example.pclectmng.occupy.db.entity.RoomOccupancyId
+import com.example.pclectmng.occupy.model.RoomOccupancyId
 import com.example.pclectmng.occupy.db.entity.RoomUsageEntity
-import com.example.pclectmng.occupy.db.entity.RoomUsageId
+import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.db.entity.SemesterEntity
-import com.example.pclectmng.occupy.db.entity.SemesterId
-import com.example.pclectmng.occupy.db.entity.UsageType
+import com.example.pclectmng.occupy.model.SemesterId
+import com.example.pclectmng.occupy.model.UsageType
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
