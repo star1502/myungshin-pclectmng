@@ -5,6 +5,7 @@ import com.example.pclectmng.occupy.model.ExceptionType
 import com.example.pclectmng.occupy.model.effectiveDates
 
 import com.example.pclectmng.occupy.model.ClassroomId
+import com.example.pclectmng.occupy.model.OccupancySlot
 import com.example.pclectmng.occupy.model.RoomOccupancyDeltaId
 import com.example.pclectmng.occupy.model.RoomOccupancyId
 import com.example.pclectmng.occupy.model.RoomUsageId
@@ -21,12 +22,12 @@ import kotlinx.datetime.LocalTime
  * [effectiveOccupancies]에서는 신청의 취소 여부를 보지 않는다.
  */
 data class EffectiveOccupancyDTO(
-    val occupancyId: RoomOccupancyId,
+    override val occupancyId: RoomOccupancyId,
     val usageId: RoomUsageId,
-    val date: LocalDate,
-    val classroomId: ClassroomId,
-    val startTime: LocalTime,
-    val endTime: LocalTime,
+    override val date: LocalDate,
+    override val classroomId: ClassroomId,
+    override val startTime: LocalTime,
+    override val endTime: LocalTime,
     /** 이 날짜에 적용된 MODIFY 예외. 없으면 null. */
     val exceptionId: RoomOccupancyDeltaId?,
     val usageType: UsageType,
@@ -35,7 +36,7 @@ data class EffectiveOccupancyDTO(
     val department: String?,
     val headcount: Int,
     val isPending: Boolean,
-) {
+) : OccupancySlot {
     val dayOfWeek: DayOfWeek get() = date.dayOfWeek
     val isModified: Boolean get() = exceptionId != null
 }

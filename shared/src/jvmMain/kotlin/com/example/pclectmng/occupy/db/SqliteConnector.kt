@@ -3,6 +3,7 @@ package com.example.pclectmng.occupy.db
 import com.example.pclectmng.occupy.model.ruleDates
 
 import com.example.pclectmng.occupy.model.effectiveDates
+import com.example.pclectmng.occupy.model.forEachOverlap
 import com.example.pclectmng.occupy.model.keptDeltaPeriod
 import com.example.pclectmng.occupy.model.RuleEdit
 import com.example.pclectmng.occupy.model.ruleEditOf
@@ -803,12 +804,9 @@ class SqliteConnector private constructor(private val connection: Connection, pr
      * 날짜 → 강의실 → 세부내역순이고, 쌍은 항상 occupancyId1 < occupancyId2다. 끝 시각이 다음의 시작 시각과 같으면 겹치지 않는다.
      */
     private fun overlaps(from: LocalDate? = null, to: LocalDate? = null): List<ConflictView> =
-        effective(from, to).groupBy { it.classroomId to it.date }.values.flatMap { sameRoomAndDay ->
-            val uses = sameRoomAndDay.sortedBy { it.occupancyId }
-            uses.flatMapIndexed { i, a ->
-                uses.drop(i + 1).filter { b -> b.occupancyId > a.occupancyId && b.startTime < a.endTime && a.startTime < b.endTime }.map { b ->
-                    ConflictView(a.classroomId, a.date, a.occupancyId, a.usageId, a.startTime, a.endTime, b.occupancyId, b.usageId, b.startTime, b.endTime)
-                }
+        buildList {
+            effective(from, to).forEachOverlap { a, b ->
+                add(ConflictView(a.classroomId, a.date, a.occupancyId, a.usageId, a.startTime, a.endTime, b.occupancyId, b.usageId, b.startTime, b.endTime))
             }
         }.sortedWith(compareBy({ it.date }, { it.classroomId.value }, { it.occupancyId1 }, { it.occupancyId2 }))
 
