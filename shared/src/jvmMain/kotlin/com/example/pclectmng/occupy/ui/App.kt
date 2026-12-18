@@ -83,6 +83,7 @@ import com.example.pclectmng.occupy.ui.edit.UsageInfoDialog
 import com.example.pclectmng.occupy.ui.export.ExportSheet
 import com.example.pclectmng.occupy.ui.list.ListScreen
 import com.example.pclectmng.occupy.ui.overview.OverviewScreen
+import com.example.pclectmng.occupy.ui.peek.ChangeHistoryDialog
 import com.example.pclectmng.occupy.ui.peek.Peek
 import com.example.pclectmng.occupy.ui.settings.about.AboutScreen
 import com.example.pclectmng.occupy.ui.settings.holidays.HolidaysScreen
@@ -160,6 +161,7 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit) {
             Sheet.Export -> ExportSheet(appState, rooms)
             is Sheet.Edit -> EditDialog(appState, sheet.target, rooms)
             is Sheet.EditInfo -> UsageInfoDialog(appState, sheet.usageId, rooms)
+            is Sheet.Changes -> ChangeHistoryDialog(appState, rooms, sheet)
             is Sheet.Cancel -> CancelDialog(appState, sheet.target)
             is Sheet.BulkCancel -> BulkCancelDialog(appState, sheet.usageIds)
             null -> Unit

@@ -168,6 +168,9 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
             }
             Spacer(Modifier.width(MSSpace.sm))
             MSChip("일시 변경만", onlyMoved, { onlyMoved = !onlyMoved })
+            MSButton("일시 변경 내역", {
+                appState.sheet = Sheet.Changes(rows.filter { it.changes.isNotEmpty() }.map { it.usage.id }, month)
+            }, size = BtnSize.Sm, enabled = rows.any { it.changes.isNotEmpty() }, tooltip = "현재 목록의 시간·강의실 변경 내역")
             MSChip("중복 있는 것만", onlyConflicts, { onlyConflicts = !onlyConflicts })
             MSChip(if (classes) "폐강 포함" else "취소된 사용 포함", withCanceled, { withCanceled = !withCanceled })
             Spacer(Modifier.weight(1f))

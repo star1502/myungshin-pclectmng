@@ -238,6 +238,9 @@ class UiSmokeTest {
         val early = ScheduleEditRequest(wed.id, d("2026-12-14"), EditRange.ONLY, LocalTime(7, 0), LocalTime(8, 0), wed.classroomId, reason = "보강")
         assertEquals(emptyList(), state.save("일정 변경 완료") { saveScheduleEdit(early) })
         render("24-peek-day-change")
+        state.sheet = Sheet.Changes(listOf(dataStructure.id))
+        render("25-change-history")
+        state.sheet = null
         assertEquals(emptyList(), state.save("원래대로 복원됨") { restoreOccurrence(wed.id, d("2026-12-14")) })
         assertEquals(emptyList(), state.api.findUsage(dataStructure.id)!!.roomOccupancies.first { it.id == wed.id }.deltas)
         // 월 보기: 정규수업은 빼고 대여만
