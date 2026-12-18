@@ -289,7 +289,7 @@ class SqliteConnectorTest {
         assertEquals(emptySet(), db.requiredProgramIds(usageId))
 
         assertFailsWith<IllegalArgumentException> { db.updateUsageInfo(usage("새 사용")) }
-        assertFailsWith<IllegalStateException> { db.updateUsageInfo(after.copy(id = RoomUsageId(999))) }
+        assertFailsWith<NoSuchElementException> { db.updateUsageInfo(after.copy(id = RoomUsageId(999))) }
     }
 
     @Test
