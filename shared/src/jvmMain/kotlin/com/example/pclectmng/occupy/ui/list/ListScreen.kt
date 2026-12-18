@@ -40,7 +40,7 @@ import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.View
 import com.example.pclectmng.occupy.ui.export.chooseExport
 import com.example.pclectmng.occupy.ui.export.saveFile
-import com.example.pclectmng.occupy.ui.export.writeUsageWorkbook
+import com.example.pclectmng.occupy.export.writeUsageWorkbook
 import com.example.pclectmng.occupy.ui.TimetableNav
 import com.example.pclectmng.occupy.ui.common.MSSegmented
 import com.example.pclectmng.occupy.ui.common.MSDialog

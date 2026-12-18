@@ -29,9 +29,9 @@ import com.example.pclectmng.occupy.ui.common.PrintPalette
 import com.example.pclectmng.occupy.model.kindOf
 import com.example.pclectmng.occupy.ui.common.termLabel
 import com.example.pclectmng.occupy.ui.export.PrintSheet
-import com.example.pclectmng.occupy.ui.export.cellText
+import com.example.pclectmng.occupy.export.cellText
 import com.example.pclectmng.occupy.ui.export.renderPng
-import com.example.pclectmng.occupy.ui.export.writeUsageWorkbook
+import com.example.pclectmng.occupy.export.writeUsageWorkbook
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.plus
 import org.apache.poi.xssf.usermodel.XSSFCellStyle
