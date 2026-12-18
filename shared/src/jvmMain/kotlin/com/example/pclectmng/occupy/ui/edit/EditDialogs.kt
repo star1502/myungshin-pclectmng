@@ -15,7 +15,8 @@ import com.example.pclectmng.occupy.DTO.cancelLabel
 
 import com.example.pclectmng.occupy.api.ScheduleEditReview
 
-import com.example.pclectmng.occupy.api.ApiException
+import com.example.pclectmng.occupy.ui.common.dialogData
+import com.example.pclectmng.occupy.ui.common.rememberApiRead
 
 import com.example.pclectmng.occupy.api.ScheduleEditRequest
 
@@ -64,9 +65,9 @@ import com.example.pclectmng.occupy.ui.common.MSSpace
 
 @Composable
 fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
-    val date = t.date ?: return
-    val usage = remember(t) { appState.api.findUsage(t.usageId) } ?: return
-    val occ = usage.roomOccupancies.firstOrNull { it.id == t.occupancyId } ?: return
+    val (usageName, occ, date) = appState.dialogData("일정 수정", t) {
+        scheduleEditTarget(t.usageId, t.occupancyId, t.date)
+    } ?: return
     val current = occ.deltas.firstOrNull { date in it.startDate..it.endDate }
     val dates = remember(occ) { occ.occurrenceDates().toList() }
     val single = dates.size == 1
@@ -85,16 +86,15 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
         occ.id, date, EditRange.entries[scope], st, et, roomId, effectiveFrom = from.takeIf { scope == 1 },
         alignModified = align, reason = note.takeIf { scope == 0 },
     )
-    val review = remember(request, appState.revision) {
-        // 다른 곳에서 먼저 지운 일정이면 그 까닭을 그대로 보여 주고 저장을 막는다.
-        try { appState.api.reviewScheduleEdit(request) } catch (e: ApiException) { ScheduleEditReview(e.message, false, false, null) }
-    }
+    val check = appState.rememberApiRead(request) { reviewScheduleEdit(request) }
+    val review = check.result.getOrElse { ScheduleEditReview(it.message, false, false, null) }
     val issue = review.issue
     var conflicts by remember(scope, st, et, roomId, effective, align) { mutableStateOf<List<ConflictDTO>>(emptyList()) }
     val c = LocalPalette.current
     var confirmMove by remember { mutableStateOf(false) }
     val movingClass = review.needsMoveConfirm
     fun saveChanges() {
+        if (issue != null || !review.changed || conflicts.isNotEmpty()) return
         val result = appState.save("일정 변경 완료") { saveScheduleEdit(request) }
         if (result != null) {
             conflicts = result
@@ -106,9 +106,10 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
             }
         }
     }
-    MSDialog("일정 수정", "‘${usage.usageName}’ · ${occ.ruleLabel()}", 560.dp, footer = {
+    MSDialog("일정 수정", "‘${usageName}’ · ${occ.ruleLabel()}", 560.dp, footer = {
         Spacer(Modifier.weight(1f))
         MSButton("닫기", { appState.sheet = null })
+        if (check.result.isFailure) MSButton("다시 확인", check.retry)
         MSButton("변경 확인", {
             if (movingClass) {
                 confirmMove = true
@@ -142,15 +143,24 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
         issue?.let { HelpText(it, c.danger, Lucide.circleAlert) }
         if (conflicts.isNotEmpty()) {
             Txt("겹치는 일정이 있습니다. 시간 또는 강의실을 변경하세요.", MSType.tableStrong, c.danger)
+            fun otherId(item: ConflictDTO) =
+                if (item.occupancyId1 == occ.id || item.usageId1 == t.usageId) item.usageId2 else item.usageId1
+            val names = appState.rememberApiRead(conflicts) {
+                conflicts.map(::otherId).distinct().associateWith { findUsage(it)?.usageName }
+            }
+            names.result.exceptionOrNull()?.let {
+                HelpText(it.message.orEmpty(), c.danger, Lucide.circleAlert)
+                MSButton("다시 확인", names.retry)
+            }
             conflicts.forEach { item ->
-                val other = if (item.occupancyId1 == occ.id || item.usageId1 == t.usageId) item.usageId2 else item.usageId1
-                Txt("${item.date.label()} · ${rooms.find { it.id == item.classroomId }?.name} · ${appState.api.findUsage(other)?.usageName.orEmpty()} · " +
+                val other = otherId(item)
+                Txt("${item.date.label()} · ${rooms.find { it.id == item.classroomId }?.name} · ${names.result.getOrNull()?.get(other).orEmpty()} · " +
                     "${timeRange(item.startTime1, item.endTime1)} / ${timeRange(item.startTime2, item.endTime2)}", MSType.table)
             }
         }
     }
     if (confirmMove) MSDialog("정규수업을 이동하시겠습니까?",
-        "${usage.usageName} · ${rooms.find { it.id == roomId }?.name} · ${timeRange(st!!, et!!)}", footer = {
+        "${usageName} · ${rooms.find { it.id == roomId }?.name} · ${timeRange(st!!, et!!)}", footer = {
             MSButton("돌아가기", { confirmMove = false })
             MSButton("이동 확인", { confirmMove = false; saveChanges() }, kind = Btn.Primary)
         })

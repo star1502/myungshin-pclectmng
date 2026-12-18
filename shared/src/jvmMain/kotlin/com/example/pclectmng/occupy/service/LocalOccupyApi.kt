@@ -34,6 +34,7 @@ import com.example.pclectmng.occupy.api.RoomSearchQuery
 import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.api.ScheduleEditRequest
 import com.example.pclectmng.occupy.api.ScheduleEditReview
+import com.example.pclectmng.occupy.api.ScheduleEditTarget
 import com.example.pclectmng.occupy.api.UsageListQuery
 import com.example.pclectmng.occupy.db.ConstraintViolation
 import com.example.pclectmng.occupy.db.ScheduleChange
@@ -315,6 +316,17 @@ class LocalOccupyApi(
     // =====================================================================
     //  일정 수정·삭제
     // =====================================================================
+
+    override fun scheduleEditTarget(usageId: RoomUsageId, occupancyId: RoomOccupancyId?, date: LocalDate?): ScheduleEditTarget = call {
+        if (occupancyId == null || date == null) invalid("수정할 일정을 다시 선택하세요.")
+        val usage = findUsage(usageId) ?: notFound(TargetKind.USAGE)
+        val rule = usage.roomOccupancies.firstOrNull { it.id == occupancyId } ?: notFound(TargetKind.OCCUPANCY)
+        if (usage.isCanceled) invalid("취소된 신청의 일정은 수정할 수 없습니다.")
+        if (!rule.occursOn(date) || rule.deltas.any { it.type == ExceptionType.CANCEL && date in it.startDate..it.endDate }) {
+            invalid("선택한 날짜에 일정이 없습니다.")
+        }
+        ScheduleEditTarget(usage.usageName, rule, date)
+    }
 
     override fun reviewScheduleEdit(edit: ScheduleEditRequest): ScheduleEditReview = call {
         val (usage, occ) = load(edit.occupancyId)

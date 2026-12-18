@@ -148,6 +148,9 @@ interface OccupyApi {
     //  일정 수정·삭제
     // =====================================================================
 
+    /** 열려는 일정이 신청에서 사라졌거나 해당 날짜에 사용하지 않으면 수정을 시작하지 않는다. */
+    fun scheduleEditTarget(usageId: RoomUsageId, occupancyId: RoomOccupancyId?, date: LocalDate?): ScheduleEditTarget
+
     /** 일정 수정을 확인한다. 저장하지 않는다. */
     fun reviewScheduleEdit(edit: ScheduleEditRequest): ScheduleEditReview
 
