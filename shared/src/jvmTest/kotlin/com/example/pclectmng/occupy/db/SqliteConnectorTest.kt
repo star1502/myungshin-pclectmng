@@ -768,6 +768,60 @@ class SqliteConnectorTest {
     }
 
     @Test
+    fun cancelingUsageRemovesOnlyItsOverlapIgnores() {
+        createDbClass()
+        val exam = assertIs<SaveResult.Saved<RoomUsageId>>(
+            db.createUsage(usage("시험"), listOf(rule(DayOfWeek.MONDAY, room301, "11:00", "13:00")), overlapReason = "합반"),
+        ).value
+        assertIs<SaveResult.Saved<RoomUsageId>>(
+            db.createUsage(usage("특강"), listOf(rule(DayOfWeek.WEDNESDAY, room301, "11:00", "13:00")), overlapReason = "공동 진행"),
+        )
+        assertEquals(listOf("합반", "공동 진행"), db.overlapIgnores().map { it.reason })
+
+        db.cancelUsage(exam)
+        // 취소한 신청의 무시 기록만 지워지고, 일정과 다른 쌍의 무시 기록은 남는다.
+        assertEquals(listOf("공동 진행"), db.overlapIgnores().map { it.reason })
+        assertEquals(1, db.occupanciesOf(exam).size)
+        assertEquals(emptyList(), db.conflicts())
+    }
+
+    @Test
+    fun deletingOneDayOfBlockKeepsItsOverlapsIgnored() {
+        createDbClass()
+        // 월요일 3/2·3/9·3/16·3/23·3/30, 수업(09:00~12:00)과 매번 겹친다.
+        val block = assertIs<SaveResult.Saved<RoomUsageId>>(
+            db.createUsage(
+                usage("[대여불가] 공사", "2026-03-02", "2026-03-30", UsageType.BLOCK),
+                listOf(rule(DayOfWeek.MONDAY, room301, "11:00", "13:00", "2026-03-02", "2026-03-30")),
+                overlapReason = "공사 중 수업 진행",
+            ),
+        ).value
+        // 3/2 하루만 대여불가와 겹치는 시험
+        assertIs<SaveResult.Saved<RoomUsageId>>(
+            db.createUsage(
+                usage("시험", "2026-03-02", "2026-03-02", UsageType.EXAM_RENTAL),
+                listOf(rule(DayOfWeek.MONDAY, room301, "12:00", "14:00", "2026-03-02", "2026-03-02")),
+                overlapReason = "시험 감독",
+            ),
+        )
+        val first = db.occupanciesOf(block).single()
+        assertEquals(listOf("공사 중 수업 진행", "시험 감독"), db.overlapIgnores().map { it.reason })
+
+        // 가운데 날짜 삭제: 규칙이 둘로 나뉘고, 뒤쪽 규칙에는 여전히 겹치는 수업과의 무시 기록만 이어진다.
+        db.deleteOccupancy(first.id, EditScope.Only(d("2026-03-16")))
+        val later = db.occupanciesOf(block).single { it.id != first.id }
+        assertEquals(emptyList(), db.conflicts())
+        assertEquals(listOf("공사 중 수업 진행", "공사 중 수업 진행", "시험 감독"), db.overlapIgnores().map { it.reason }.sorted())
+        assertEquals(listOf("공사 중 수업 진행"), db.overlapIgnores().filter { later.id in listOf(it.occupancyId1, it.occupancyId2) }.map { it.reason })
+
+        // 첫 날짜 삭제: 앞쪽 규칙은 지워지고 3/9만 남은 새 규칙에 수업과의 무시 기록이 이어진다.
+        db.deleteOccupancy(first.id, EditScope.Only(d("2026-03-02")))
+        assertEquals(null, db.findOccupancy(first.id))
+        assertEquals(emptyList(), db.conflicts())
+        assertEquals(listOf("공사 중 수업 진행", "공사 중 수업 진행"), db.overlapIgnores().map { it.reason })
+    }
+
+    @Test
     fun sameDateWithSeveralRoomsAndBackToBackTimes() {
         val day = "2026-04-06"
         fun once(room: ClassroomEntity, from: String, to: String) =

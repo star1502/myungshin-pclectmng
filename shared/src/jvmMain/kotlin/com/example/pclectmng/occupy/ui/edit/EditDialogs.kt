@@ -203,7 +203,7 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
         } else {
             if (!permanent) {
                 val filter = if (usage.usageType == UsageType.REGULAR_CLASS) "수업 목록의 ‘폐강 포함’" else "사용 목록의 ‘취소된 사용 포함’"
-                MSOption(option == 0, status, "모든 날짜의 시간표에서 빠집니다. ${filter}을 선택하면 기록을 볼 수 있습니다.", { option = 0 })
+                MSOption(option == 0, status, "모든 날짜의 시간표에서 빠지고 중복 무시 기록은 삭제됩니다. ${filter}을 선택하면 기록을 볼 수 있습니다.", { option = 0 })
             }
             MSOption(option == 1, "신청 전체 영구 삭제", "신청과 모든 일정, 날짜별 변경 및 중복 무시 기록을 삭제합니다. 복구할 수 없습니다.", { option = 1 })
         }
@@ -227,7 +227,7 @@ fun BulkCancelDialog(appState: AppState, usageIds: List<RoomUsageId>) {
     }) {
         if (!onlyDelete) {
             val filter = if (status == "폐강") "폐강 포함" else "취소된 사용 포함"
-            MSOption(!delete, status, "모든 날짜의 시간표에서 빠집니다. 목록에서 ‘$filter’을 선택하면 기록을 볼 수 있습니다.", { delete = false })
+            MSOption(!delete, status, "모든 날짜의 시간표에서 빠지고 중복 무시 기록은 삭제됩니다. 목록에서 ‘$filter’을 선택하면 기록을 볼 수 있습니다.", { delete = false })
         } else {
             Txt("대여불가 또는 이미 처리한 신청을 선택했습니다. 영구 삭제만 가능합니다.", MSType.table, LocalPalette.current.danger)
         }

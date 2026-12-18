@@ -368,11 +368,22 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     fun requiredProgramIds(usageId: RoomUsageId): Set<ProgramId> =
         query("SELECT program_id FROM room_usage_program WHERE usage_id = ?", usageId) { ProgramId(it.getLong(1)) }.toSet()
 
-    /** 대여불가는 취소 상태가 없으므로 삭제한다. */
+    /**
+     * 대여불가는 취소 상태가 없으므로 삭제한다.
+     * 취소한 신청은 더 겹치지 않으므로 그 신청의 일정에 걸린 중복 무시 기록도 함께 지운다.
+     */
     fun cancelUsage(usageId: RoomUsageId) {
         transaction {
             if (findUsage(usageId)?.usageType == UsageType.BLOCK) deleteUsage(usageId)
-            else found(execute("UPDATE room_usage SET is_canceled = 1 WHERE id = ?", usageId), TargetKind.USAGE)
+            else {
+                found(execute("UPDATE room_usage SET is_canceled = 1 WHERE id = ?", usageId), TargetKind.USAGE)
+                execute(
+                    """DELETE FROM overlap_ignore
+                        WHERE occupancy_id_1 IN (SELECT id FROM room_occupancy WHERE usage_id = ?)
+                           OR occupancy_id_2 IN (SELECT id FROM room_occupancy WHERE usage_id = ?)""",
+                    usageId, usageId,
+                )
+            }
         }
     }
 
@@ -449,7 +460,8 @@ class SqliteConnector private constructor(private val connection: Connection, fi
                     // 대여불가에는 CANCEL을 남기지 않고 해당 날짜를 전후 규칙에서 제외한다.
                     val date = scope.date
                     if (date < last) {
-                        splitOccupancy(old, date.plus(1, DateTimeUnit.DAY), ScheduleChange(days = old.days))
+                        // 일정은 그대로이고 하루만 빠지므로, 뒤쪽 규칙에도 무시 기록을 이어 둔다.
+                        splitOccupancy(old, date.plus(1, DateTimeUnit.DAY), ScheduleChange(days = old.days))?.let { carryIgnores(id, it) }
                     }
                     if (date == old.firstOccurrence) removeRule(id)
                     else shorten(id, date.minus(1, DateTimeUnit.DAY))
@@ -679,11 +691,16 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         }
     }
 
-    private fun splitOccupancy(old: RoomOccupancyEntity, from: LocalDate, change: ScheduleChange) {
+    /**
+     * [old]를 [from] 전날까지로 줄이고 [from]부터는 [change]를 적용한 새 규칙으로 나눈다. 반환값은 새 규칙의 ID다.
+     * [from]이 첫 사용일 이전이면 나누지 않고 [old]에 [change]를 적용하며, 이때는 null이 반환된다.
+     * 중복 무시 기록은 새 규칙으로 옮기지 않는다.
+     */
+    private fun splitOccupancy(old: RoomOccupancyEntity, from: LocalDate, change: ScheduleChange): RoomOccupancyId? {
         require(from <= old.endDate) { "$from 은(는) 세부내역 종료일(${old.endDate}) 이후입니다." }
         if (from <= old.firstOccurrence) {
             updateOccupancy(change.applyTo(old))
-            return
+            return null
         }
         val dayBefore = from.minus(1, DateTimeUnit.DAY)
         // 1) from부터의 새 규칙(트리거가 예외 기간을 검사하므로 새 규칙을 먼저 만든다)
@@ -701,6 +718,26 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         }
         // 3) 기존 규칙을 from 전날까지로 줄인다.
         execute("UPDATE room_occupancy SET end_date = ? WHERE id = ?", dayBefore, old.id)
+        return newId
+    }
+
+    /** [from]의 중복 무시 기록 가운데 [to]와 실제로 겹치는 상대의 것만 같은 사유로 [to]에도 남긴다. */
+    private fun carryIgnores(from: RoomOccupancyId, to: RoomOccupancyId) {
+        val overlapping = overlaps().mapNotNull {
+            when (to) {
+                it.occupancyId1 -> it.occupancyId2
+                it.occupancyId2 -> it.occupancyId1
+                else -> null
+            }
+        }.toSet()
+        for (ig in overlapIgnores()) {
+            val partner = when (from) {
+                ig.occupancyId1 -> ig.occupancyId2
+                ig.occupancyId2 -> ig.occupancyId1
+                else -> continue
+            }
+            if (partner in overlapping) ignoreOverlap(SuppressDuplicateOccupancyEntity.of(to, partner, ig.reason))
+        }
     }
 
     private fun insertOccupancy(o: RoomOccupancyEntity): RoomOccupancyId = insert(
