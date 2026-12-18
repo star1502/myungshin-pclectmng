@@ -10,6 +10,7 @@ import com.example.pclectmng.occupy.model.ExceptionType
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.format.hm
+import com.example.pclectmng.occupy.format.label
 import com.example.pclectmng.occupy.api.SaveResult
 import kotlinx.datetime.DayOfWeek.FRIDAY
 import kotlinx.datetime.DayOfWeek.MONDAY
@@ -250,10 +251,9 @@ fun timeScenarios(r: MutableList<Sc>) {
             editSave("9/8 하루만 종료 10:00", env.edit(u, md("9/8")).set(end = "10:00"))
             val snap = env.snapshot()
             val out = editSave("9/15 블록 → 반복 일정 전체 수정 → 10:30–12:00, 일시 변경 유지(통일 체크 안 함)", env.edit(u, md("9/15")).set(scope = 2, start = "10:30", end = "12:00"))
-            yes("저장 안 됨(오류)", out is EditOutcome.Error, out.kind())
+            eq("변경 확인 비활성화 및 오류 날짜 표시", "${md("9/8").label()}의 시작, 종료 시간이 잘못되었습니다.", (out as? EditOutcome.Disabled)?.issue)
             eq("DB 그대로", true, env.snapshot() == snap)
         }
-        note("차단은 트리거 trg_occupancy_time_update(schema.sql:255-264)의 RAISE 이며 화면은 AppState.friendly 의 기본 문구로 오류 창을 띄운다(observed 의 Error 문구).")
     }
 
     r.scenario("T15", "적용 시작일을 기간 밖으로 입력", "차단. 유효 범위는 일정 시작일～마지막 규칙상 사용일이다. 기간 안의 비수업일은 M06처럼 허용한다.") {
