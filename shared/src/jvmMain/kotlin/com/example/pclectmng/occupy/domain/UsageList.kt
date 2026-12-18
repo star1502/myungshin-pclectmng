@@ -3,6 +3,8 @@ package com.example.pclectmng.occupy.domain
 import com.example.pclectmng.occupy.DTO.effectiveOccupancies
 
 import com.example.pclectmng.occupy.DTO.ConflictDTO
+import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
+import com.example.pclectmng.occupy.DTO.RoomOccupancyDeltaDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.DTO.UsageListDTO
 import com.example.pclectmng.occupy.DTO.UsageRowDTO
@@ -10,6 +12,7 @@ import com.example.pclectmng.occupy.DTO.UsageRowStatus
 import com.example.pclectmng.occupy.api.UsageListQuery
 import com.example.pclectmng.occupy.api.filterRows
 import com.example.pclectmng.occupy.model.ClassroomId
+import com.example.pclectmng.occupy.model.RoomOccupancyDeltaId
 import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.model.kindOf
 import kotlinx.datetime.LocalDate
@@ -34,17 +37,24 @@ fun usageList(
         .flatMap { listOf(it.usageId1 to (it.occupancyId1 to it.occupancyId2), it.usageId2 to (it.occupancyId1 to it.occupancyId2)) }
         .distinct().groupBy({ it.first }, { it.second }).mapValues { it.value.size }
     val all = usages.filter { (it.usageType == UsageType.REGULAR_CLASS) == query.classes }.mapNotNull { u ->
-        val counts = u.roomOccupancies.associateWith { rule -> u.effectiveOccupancies(rule, month).count() }
-        if (month != null && counts.values.none { it > 0 }) return@mapNotNull null
-        val rules = counts.filterValues { month == null || it > 0 }.keys.toList()
-        val changes = rules.flatMap { rule ->
-            // 그 기간(달)의 실제 사용에 적용된 날짜별 변경
-            val applied = u.effectiveOccupancies(rule, month).mapNotNull { it.exceptionId }.toSet()
-            rule.deltas.filter { it.id in applied }
+        val rules = mutableListOf<RoomOccupancyDTO>()
+        val changes = mutableListOf<RoomOccupancyDeltaDTO>()
+        var count = 0
+        for (rule in u.roomOccupancies) {
+            val applied = mutableSetOf<RoomOccupancyDeltaId>()
+            val before = count
+            for (occurrence in u.effectiveOccupancies(rule, month)) {
+                count++
+                occurrence.exceptionId?.let { applied.add(it) }
+            }
+            if (month != null && count == before) continue
+            rules += rule
+            rule.deltas.filterTo(changes) { it.id in applied }
         }
+        if (month != null && count == 0) return@mapNotNull null
         val conflictCount = conflictPairs[u.id] ?: 0
         UsageRowDTO(
-            usage = u, rules = rules, count = counts.values.sum(), kind = kindOf(u.usageType, u.isPending),
+            usage = u, rules = rules, count = count, kind = kindOf(u.usageType, u.isPending),
             changes = changes, conflictCount = conflictCount,
             status = when {
                 u.isCanceled -> UsageRowStatus.CANCELED
