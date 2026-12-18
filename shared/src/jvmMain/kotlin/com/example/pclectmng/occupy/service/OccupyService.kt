@@ -27,7 +27,8 @@ import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.db.SaveResult as DbSaveResult
 
 /**
- * 화면이 쓰는 DB 창구. [SqliteConnector] 를 감싸고 엔티티 대신 DTO 로 주고받는다.
+ * 저장소를 DTO 로 읽고 쓰는 창구. [SqliteConnector] 를 감싸고 엔티티 대신 DTO 로 주고받는다.
+ * 화면은 이 클래스를 직접 쓰지 않고 [LocalOccupyApi] 가 구현하는 [com.example.pclectmng.occupy.api.OccupyApi] 만 쓴다.
  *
  * - 강의실은 설치된 프로그램([ClassroomDTO.programs])을, 장소사용은 세부내역(과 그 예외)·필요한 프로그램을 함께 읽어 온다.
  * - 쓰기 메서드는 DTO 에 함께 담긴 값 중 각 메서드 설명에 적은 것만 저장한다.
@@ -159,6 +160,9 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
     fun deleteUsage(id: RoomUsageId) = db.deleteUsage(id)
 
     fun deleteOccupancy(id: RoomOccupancyId, scope: EditScope) = db.deleteOccupancy(id, scope)
+
+    /** [deleteOccupancy] 가 마지막 일정을 지워 신청까지 없애는지 */
+    fun deleteOccupancyRemovesUsage(id: RoomOccupancyId, scope: EditScope): Boolean = db.deleteOccupancyRemovesUsage(id, scope)
 
     fun cancelUsage(usageId: RoomUsageId) = db.cancelUsage(usageId)
 
