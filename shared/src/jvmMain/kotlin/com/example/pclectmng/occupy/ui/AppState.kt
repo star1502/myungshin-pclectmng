@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.ui
 
+import com.example.pclectmng.occupy.ui.common.mondayOfWeek
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -13,9 +15,10 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
-import com.example.pclectmng.occupy.db.ConstraintViolation
+import com.example.pclectmng.occupy.api.ApiError
+import com.example.pclectmng.occupy.api.ApiException
+import com.example.pclectmng.occupy.api.OccupyApi
 import com.example.pclectmng.occupy.api.SaveResult
-import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
@@ -23,7 +26,6 @@ import com.example.pclectmng.occupy.model.RoomOccupancyId
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.SemesterId
 import com.example.pclectmng.occupy.ui.common.NavUnit
-import com.example.pclectmng.occupy.ui.common.mondayOfWeek
 import com.example.pclectmng.occupy.ui.common.nowTime
 import com.example.pclectmng.occupy.DTO.semesterOf
 import com.example.pclectmng.occupy.format.today
@@ -60,8 +62,11 @@ sealed interface Sheet {
     data class BulkCancel(val usageIds: List<RoomUsageId>) : Sheet
 }
 
-/** 열린 파일 하나에 대한 화면 상태. 화면들은 [revision] 이 바뀔 때마다 DB 를 다시 읽는다. */
-class AppState(val db: OccupyService, val file: Path) {
+/**
+ * 열린 파일 하나에 대한 화면 상태. 화면들은 [revision] 이 바뀔 때마다 [api] 로 다시 읽는다.
+ * 화면은 저장소를 모르고 [api] 만 쓴다. [onClose] 는 화면을 닫을 때 그 뒤의 자원(파일 등)을 놓는다.
+ */
+class AppState(val api: OccupyApi, val file: Path, private val onClose: () -> Unit = {}) {
     var revision by mutableIntStateOf(0)
         private set
     var view by mutableStateOf(View.Week)
@@ -86,7 +91,7 @@ class AppState(val db: OccupyService, val file: Path) {
         get() = shownDay
         set(value) {
             shownDay = value
-            semesterOf(db.semesters(), value)?.let { semesterId = it.id }
+            semesterOf(api.semesters(), value)?.let { semesterId = it.id }
         }
     var peekWhat by mutableStateOf<PeekTarget?>(null)
     var sheet by mutableStateOf<Sheet?>(null)
@@ -103,9 +108,9 @@ class AppState(val db: OccupyService, val file: Path) {
     var savedAt by mutableStateOf(nowTime())
 
     init {
-        roomId = db.classrooms().firstOrNull()?.id
+        roomId = api.classrooms().firstOrNull()?.id
         if (roomId == null) view = View.Rooms
-        val semesters = db.semesters()
+        val semesters = api.semesters()
         semesterId = (semesterOf(semesters, shownDay) ?: semesters.maxByOrNull { it.regularStartDate })?.id
     }
 
@@ -165,41 +170,41 @@ class AppState(val db: OccupyService, val file: Path) {
     }
 
     /**
-     * 사용자 동작 1개 = 트랜잭션 1개. 성공하면 화면을 다시 읽고 [done] 을 토스트로 보여 준다.
+     * 사용자 동작 1개 = [api] 호출 1개. [call] 안에서는 호출을 하나만 한다 — 호출마다 따로 저장되므로 둘을 묶어 되돌릴 수 없다.
+     * 성공하면 화면을 다시 읽고 [done] 을 토스트로 보여 준다.
      * 실패하면 [onError] 가 그 동작에 맞춰 돌려준 문장을, null 이면 [friendly] 문장을 오류 창에 보여 준다.
      */
-    fun <T> write(done: String? = null, onError: (Throwable) -> String? = { null }, block: OccupyService.() -> T): T? = try {
-        db.transaction(block).also {
+    fun <T> write(done: String? = null, onError: (ApiException) -> String? = { null }, call: OccupyApi.() -> T): T? = try {
+        api.call().also {
             revision++
             savedAt = nowTime()
             if (done != null) toast = done
         }
     } catch (e: Exception) {
-        error = onError(e) ?: friendly(e)
+        val failure = e.asApi()
+        error = onError(failure) ?: friendly(failure)
         null
     }
 
     /**
-     * 중복 경고가 있을 수 있는 저장. 새 중복이 생기면 전부 되돌리고 그 중복 목록을 돌려준다(사유를 받아 다시 부르면 된다).
+     * 중복 경고가 있을 수 있는 저장. 새 중복이 생기면 아무것도 저장되지 않고 그 중복 목록을 돌려준다(사유를 받아 다시 부르면 된다).
      * 저장되면 빈 목록, 오류면 null. 오류 문장은 [write] 와 같이 [onError] 가 먼저 고른다.
      */
-    fun save(done: String, onError: (Throwable) -> String? = { null }, block: OccupyService.() -> SaveResult<*>): List<ConflictDTO>? = try {
-        db.transaction {
-            val result = block()
-            if (result is SaveResult.Conflicted) throw ConflictAbort(result.conflicts)
+    fun save(done: String, onError: (ApiException) -> String? = { null }, call: OccupyApi.() -> SaveResult<*>): List<ConflictDTO>? = try {
+        when (val result = api.call()) {
+            is SaveResult.Conflicted -> result.conflicts
+            is SaveResult.Saved -> {
+                revision++
+                savedAt = nowTime()
+                toast = done
+                emptyList()
+            }
         }
-        revision++
-        savedAt = nowTime()
-        toast = done
-        emptyList()
-    } catch (e: ConflictAbort) {
-        e.conflicts
     } catch (e: Exception) {
-        error = onError(e) ?: friendly(e)
+        val failure = e.asApi()
+        error = onError(failure) ?: friendly(failure)
         null
     }
-
-    private class ConflictAbort(val conflicts: List<ConflictDTO>) : RuntimeException(null, null, false, false)
 
     fun toggleSidebar(wide: Boolean) {
         if (wide) sidebarCollapsed = !sidebarCollapsed else sidebarOverlay = !sidebarOverlay
@@ -230,35 +235,34 @@ class AppState(val db: OccupyService, val file: Path) {
         return true
     }
 
-    fun close() = db.close()
-
-    companion object {
-        fun open(path: Path): AppState = AppState(OccupyService.open(path), path).also { Recent.add(path) }
-    }
+    fun close() = onClose()
 }
 
-/** SQLite 가 외래 키 제약으로 저장을 거부했다 */
-val Throwable.isForeignKey: Boolean get() = this is ConstraintViolation.ForeignKey
+/** [OccupyApi] 밖에서 난 예외(화면 쪽 실수 등)도 같은 길로 안내하도록 [ApiException] 으로 본다 */
+private fun Exception.asApi(): ApiException = this as? ApiException ?: ApiException(ApiError.FAILED, message, this)
 
-/** SQLite 가 UNIQUE 제약으로 저장을 거부했다 (기본 키가 겹친 경우 포함) */
-val Throwable.isUnique: Boolean get() = this is ConstraintViolation.Unique
+/** 다른 기록이 쓰고 있어 거절됐다 */
+val ApiException.isForeignKey: Boolean get() = error == ApiError.IN_USE
 
-/** [AppState.write]·[AppState.save] 의 onError: 외래 키 오류면 [text] */
-fun onForeignKey(text: String): (Throwable) -> String? = { e -> text.takeIf { e.isForeignKey } }
+/** 이름 등이 겹쳐 거절됐다 */
+val ApiException.isUnique: Boolean get() = error == ApiError.DUPLICATE
 
-/** [AppState.write]·[AppState.save] 의 onError: UNIQUE 오류면 [text] */
-fun onUnique(text: String): (Throwable) -> String? = { e -> text.takeIf { e.isUnique } }
+/** [AppState.write]·[AppState.save] 의 onError: 쓰고 있는 항목이라 거절됐으면 [text] */
+fun onForeignKey(text: String): (ApiException) -> String? = { e -> text.takeIf { e.isForeignKey } }
 
-/** DB 오류를 화면 문장으로. 동작별 문장([AppState.write] 의 onError)이 없을 때 쓰는 기본 문장이다. */
-fun friendly(e: Throwable): String {
+/** [AppState.write]·[AppState.save] 의 onError: 겹쳐서 거절됐으면 [text] */
+fun onUnique(text: String): (ApiException) -> String? = { e -> text.takeIf { e.isUnique } }
+
+/** 거절된 요청을 화면 문장으로. 동작별 문장([AppState.write] 의 onError)이 없을 때 쓰는 기본 문장이다. */
+fun friendly(e: ApiException): String {
     val m = e.message.orEmpty()
-    return when (e) {
-        is ConstraintViolation.ForeignKey -> "다른 기록이 이 항목을 쓰고 있어 변경 내용 저장 안 됨. 그 기록을 먼저 정리해야 함."
-        is ConstraintViolation.Unique -> "같은 이름이 이미 있어 변경 내용 저장 안 됨. 다른 이름 입력 필요."
-        is ConstraintViolation.OccupancyOutsideUsage -> "세부 장소사용은 사용 기간 안에 있어야 합니다."
-        is ConstraintViolation.ExceptionOverlap -> "이 날짜에 이미 날짜별 변경 있음. 기존 변경을 먼저 지워야 함."
-        is IllegalArgumentException, is IllegalStateException -> m
-        else -> "변경 내용 저장 안 됨. ($m)"
+    return when (e.error) {
+        ApiError.IN_USE -> "다른 기록이 이 항목을 쓰고 있어 변경 내용 저장 안 됨. 그 기록을 먼저 정리해야 함."
+        ApiError.DUPLICATE -> "같은 이름이 이미 있어 변경 내용 저장 안 됨. 다른 이름 입력 필요."
+        ApiError.OUTSIDE_USAGE -> "세부 장소사용은 사용 기간 안에 있어야 합니다."
+        ApiError.EXCEPTION_OVERLAP -> "이 날짜에 이미 날짜별 변경 있음. 기존 변경을 먼저 지워야 함."
+        ApiError.INVALID, ApiError.NOT_FOUND -> m
+        ApiError.FAILED -> "변경 내용 저장 안 됨. ($m)"
     }
 }
 

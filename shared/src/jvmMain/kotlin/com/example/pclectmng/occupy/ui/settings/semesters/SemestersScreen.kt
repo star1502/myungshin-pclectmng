@@ -1,5 +1,13 @@
 package com.example.pclectmng.occupy.ui.settings.semesters
 
+import com.example.pclectmng.occupy.ui.settings.leftLine
+
+import com.example.pclectmng.occupy.format.short
+
+import com.example.pclectmng.occupy.ui.common.interactive
+
+import com.example.pclectmng.occupy.ui.common.input
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -36,26 +44,19 @@ import com.example.pclectmng.occupy.ui.common.MSEmpty
 import com.example.pclectmng.occupy.ui.common.MSInput
 import com.example.pclectmng.occupy.ui.common.MSPanel
 import com.example.pclectmng.occupy.ui.common.MSType
-import com.example.pclectmng.occupy.ui.common.Ic
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.Tone
 import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.format.dayName
-import com.example.pclectmng.occupy.ui.common.input
-import com.example.pclectmng.occupy.ui.common.interactive
 import com.example.pclectmng.occupy.format.parseDate
-import com.example.pclectmng.occupy.ui.common.quoted
 import com.example.pclectmng.occupy.DTO.semesterOf
-import com.example.pclectmng.occupy.format.short
 import com.example.pclectmng.occupy.ui.common.termLabel
 import com.example.pclectmng.occupy.format.today
 import com.example.pclectmng.occupy.ui.onForeignKey
 import com.example.pclectmng.occupy.ui.onUnique
-import com.example.pclectmng.occupy.domain.nextSemester
 import com.example.pclectmng.occupy.ui.settings.DetailFooter
 import com.example.pclectmng.occupy.ui.settings.SettingsHeader
-import com.example.pclectmng.occupy.ui.settings.leftLine
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import com.example.pclectmng.occupy.ui.common.DateField
@@ -70,13 +71,13 @@ import com.example.pclectmng.occupy.ui.common.MSShape
 @Composable
 fun SemestersScreen(appState: AppState) {
     val c = LocalPalette.current
-    val semesters = remember(appState.revision) { appState.db.semesters() }
+    val semesters = remember(appState.revision) { appState.api.semesters() }
     var draft by remember { mutableStateOf<SemesterDTO?>(null) }
     var selected by remember { mutableStateOf(semesterOf(semesters, today())?.id ?: semesters.firstOrNull()?.id) }
     Column(Modifier.fillMaxSize().background(c.surface)) {
         SettingsHeader("학기", "${semesters.size}개 학기") {
             MSButton("학기 추가", {
-                draft = nextSemester(semesters, today())
+                draft = appState.api.suggestNextSemester()
             }, icon = Lucide.plus)
         }
         Row(Modifier.weight(1f)) {
@@ -117,7 +118,7 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDone: (Semest
     val c = LocalPalette.current
     val adding = sem.id.value == 0L
     var deleting by remember { mutableStateOf(false) }
-    val usageCount = remember(sem.id, appState.revision) { appState.db.usagesOf(sem.id, includeCanceled = true).size }
+    val usageCount = remember(sem.id, appState.revision) { appState.api.usagesOf(sem.id, includeCanceled = true).size }
     var name by remember { mutableStateOf(sem.name) }
     val fields = remember {
         mutableStateOf(
@@ -173,7 +174,7 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDone: (Semest
             onSave = {
                 val sm = candidate.getOrThrow()
                 appState.write("학기 저장 완료", onError = onUnique("이미 존재하는 학기입니다.")) {
-                    if (adding) insertSemester(sm) else { updateSemester(sm); sm }
+                    saveSemester(sm)
                 }?.let {
                     appState.selectSemester(it)
                     onDone(it)
@@ -191,7 +192,7 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDone: (Semest
             appState.write("학기 삭제 완료", onError = onForeignKey("신청 내역이 있는 학기는 삭제할 수 없습니다.")) {
                 deleteSemester(sem.id)
             }?.let {
-                if (appState.semesterId == sem.id) appState.semesterId = appState.db.semesters().firstOrNull()?.id
+                if (appState.semesterId == sem.id) appState.semesterId = appState.api.semesters().firstOrNull()?.id
                 onDone(null)
             }
         }, kind = Btn.Danger)

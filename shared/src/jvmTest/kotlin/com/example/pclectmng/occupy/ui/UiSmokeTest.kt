@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.ui
 
+import com.example.pclectmng.occupy.service.LocalOccupyApi
+
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
@@ -56,6 +58,7 @@ import kotlin.test.assertEquals
 class UiSmokeTest {
     private lateinit var file: Path
     private lateinit var state: AppState
+    private lateinit var service: OccupyService
     private val out = System.getenv("UI_SNAPSHOT_DIR")?.let { Path.of(it).also(Files::createDirectories) }
 
     @BeforeTest
@@ -63,7 +66,8 @@ class UiSmokeTest {
         file = Files.createTempFile("pclectmng-ui", ".sqlite")
         Files.delete(file)
         SqliteConnector.open(file).use { seed(it) }
-        state = AppState(OccupyService.open(file), file) // AppState.open 은 최근 파일 목록(사용자 설정)에 남기므로 쓰지 않는다
+        service = OccupyService.open(file)
+        state = AppState(LocalOccupyApi(service), file, onClose = service::close) // AppState.open 은 최근 파일 목록(사용자 설정)에 남기므로 쓰지 않는다
     }
 
     @AfterTest
@@ -84,7 +88,7 @@ class UiSmokeTest {
         }
     }
 
-    private val room301 get() = state.db.classrooms().first { it.name == "명신관 301 PC실" }
+    private val room301 get() = state.api.classrooms().first { it.name == "명신관 301 PC실" }
 
     @Test
     fun listCalendarAndOverviewNavigateIndependently() {
@@ -115,7 +119,7 @@ class UiSmokeTest {
                 savePdf(target, periods.size, portrait) { i ->
                     val range = periods[i]
                     val room = room301
-                    val list = state.db.effectiveOccupancies(room.id, range.start, range.endInclusive)
+                    val list = state.api.effectiveOccupancies(room.id, range.start, range.endInclusive)
                     renderPng(portrait) {
                         PrintSheet(room, range.start, list, emptySet(), "", "", PrintPalette, range.endInclusive, portrait)
                     }.also { bytes ->
@@ -137,10 +141,10 @@ class UiSmokeTest {
 
     @Test
     fun xlsxShowsOnlySelectedMonthAndEffectiveClassroom() {
-        val selected = state.db.allUsages().filter { it.usageName == "파이썬 프로그래밍" }
+        val selected = state.api.allUsages().filter { it.usageName == "파이썬 프로그래밍" }
         val target = Files.createTempFile("usage-test", ".xlsx")
         try {
-            writeUsageWorkbook(target, selected, state.db.classrooms(), state.db.semesters(), d("2026-12-01"), asOf = d("2026-12-18"))
+            writeUsageWorkbook(target, selected, state.api.classrooms(), state.api.semesters(), d("2026-12-01"), asOf = d("2026-12-18"))
             XSSFWorkbook(target.toFile()).use { book ->
                 // 신청서 목록: 2행 제목, 3~4행 머리글, 5행부터 신청 (A열 번호)
                 val form = book.getSheetAt(0)
@@ -176,7 +180,7 @@ class UiSmokeTest {
     fun everyScreenRenders() {
         state.day = d("2026-12-16")
         state.go(View.Week, room301.id)
-        val dataStructure = state.db.semesters().first().let { sem -> state.db.usagesOf(sem.id).first { it.usageName == "자료구조 (02분반)" } }
+        val dataStructure = state.api.semesters().first().let { sem -> state.api.usagesOf(sem.id).first { it.usageName == "자료구조 (02분반)" } }
         val wed = dataStructure.roomOccupancies.first { DayOfWeek.WEDNESDAY in it.days }
         state.peekWhat = PeekTarget(dataStructure.id, wed.id, d("2026-12-16"))
         render("01-week-peek")
@@ -202,8 +206,8 @@ class UiSmokeTest {
         state.sheet = Sheet.Export
         render("07-export")
         state.sheet = null
-        val week = state.db.effectiveOccupanciesBetween(d("2026-12-14"), d("2026-12-19")).filter { it.classroomId == room301.id }
-        val ignored = state.db.overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet()
+        val week = state.api.effectiveOccupanciesBetween(d("2026-12-14"), d("2026-12-19")).filter { it.classroomId == room301.id }
+        val ignored = state.api.overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet()
         val print = renderPng { PrintSheet(room301, d("2026-12-14"), week, ignored, "2026학년도 2학기 · 16주차", "", PrintPalette) }
         out?.let { Files.write(it.resolve("15-print.png"), print) }
         // 컬러로 내보내면 화면과 같은 Apple 캘린더 모양 블록
@@ -214,7 +218,7 @@ class UiSmokeTest {
             render("%02d-%s".format(i + 8, v.name.lowercase()))
         }
         // 확정 전 예약을 목록에서 열면 ‘확정’·‘정보 수정’ 버튼이 보인다
-        val pending = state.db.semesters().first().let { sem -> state.db.usagesOf(sem.id).first { it.isPending } }
+        val pending = state.api.semesters().first().let { sem -> state.api.usagesOf(sem.id).first { it.isPending } }
         state.go(View.List)
         state.peekWhat = PeekTarget(pending.id)
         render("16-list-pending-peek")
@@ -225,7 +229,7 @@ class UiSmokeTest {
     /** 팝업은 창 없는 장면에 그려지지 않아서 달력 팝업 내용만 따로 그려 본다 */
     @Test
     fun datePickerPopupRenders() {
-        val semesters = state.db.semesters()
+        val semesters = state.api.semesters()
         @OptIn(ExperimentalComposeUiApi::class)
         val scene = ImageComposeScene(340, 440, Density(1f)) {
             CompositionLocalProvider(LocalPalette provides ScreenPalette) {

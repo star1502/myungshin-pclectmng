@@ -1,5 +1,25 @@
 package com.example.pclectmng.occupy.ui.conflicts
 
+import com.example.pclectmng.occupy.ui.common.tnum
+
+import com.example.pclectmng.occupy.format.short
+
+import com.example.pclectmng.occupy.ui.common.ruleLabel
+
+import com.example.pclectmng.occupy.ui.common.of
+
+import com.example.pclectmng.occupy.format.label
+
+import com.example.pclectmng.occupy.ui.common.kindTile
+
+import com.example.pclectmng.occupy.ui.common.interactive
+
+import com.example.pclectmng.occupy.DTO.MoveOptionsDTO
+
+import com.example.pclectmng.occupy.api.ApiException
+
+import com.example.pclectmng.occupy.DTO.MoveBlock
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -29,14 +49,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.pclectmng.occupy.model.EditScope
-import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.ui.common.MSSelect
-import com.example.pclectmng.occupy.ui.common.MSDialog
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.key
-import com.example.pclectmng.occupy.db.ScheduleChange
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
@@ -48,9 +64,7 @@ import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.Badge
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.BtnSize
-import com.example.pclectmng.occupy.ui.common.ConflictCard
 import com.example.pclectmng.occupy.ui.common.MSBadge
-import com.example.pclectmng.occupy.ui.common.MSBannerText
 import com.example.pclectmng.occupy.ui.common.MSButton
 import com.example.pclectmng.occupy.ui.common.MSChip
 import com.example.pclectmng.occupy.ui.common.MSDivider
@@ -62,24 +76,13 @@ import com.example.pclectmng.occupy.ui.common.MSTag
 import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.DlRow
 import com.example.pclectmng.occupy.ui.common.LocalPalette
-import com.example.pclectmng.occupy.ui.common.Tone
 import com.example.pclectmng.occupy.ui.common.Txt
-import com.example.pclectmng.occupy.ui.common.interactive
 import com.example.pclectmng.occupy.model.kindOf
-import com.example.pclectmng.occupy.ui.common.kindTile
 import com.example.pclectmng.occupy.ui.common.tilePaddingStart
-import com.example.pclectmng.occupy.format.label
-import com.example.pclectmng.occupy.ui.common.of
 import com.example.pclectmng.occupy.format.period
 import com.example.pclectmng.occupy.ui.common.phone
 import com.example.pclectmng.occupy.ui.common.quoted
-import com.example.pclectmng.occupy.ui.common.ruleLabel
-import com.example.pclectmng.occupy.format.short
 import com.example.pclectmng.occupy.ui.common.timeRange
-import com.example.pclectmng.occupy.ui.common.tnum
-import com.example.pclectmng.occupy.ui.common.withRo
-import com.example.pclectmng.occupy.domain.fitRooms
-import com.example.pclectmng.occupy.ui.onForeignKey
 import kotlinx.datetime.LocalTime
 import com.example.pclectmng.occupy.ui.common.MSStroke
 import com.example.pclectmng.occupy.ui.common.MSSpace
@@ -95,10 +98,10 @@ private class Side(val rule: RoomOccupancyDTO, val usage: RoomUsageDTO, val star
 @Composable
 fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>) {
     val c = LocalPalette.current
-    val ignores = remember(appState.revision) { appState.db.overlapIgnores() }
-    val rules = remember(appState.revision) { appState.db.allOccupancies().associateBy { it.id } }
+    val ignores = remember(appState.revision) { appState.api.overlapIgnores() }
+    val rules = remember(appState.revision) { appState.api.allOccupancies().associateBy { it.id } }
     val usages = remember(appState.revision) { mutableMapOf<RoomUsageId, RoomUsageDTO?>() }
-    fun usageOf(occupancyId: RoomOccupancyId) = rules[occupancyId]?.let { r -> usages.getOrPut(r.usageId) { appState.db.findUsage(r.usageId) } }
+    fun usageOf(occupancyId: RoomOccupancyId) = rules[occupancyId]?.let { r -> usages.getOrPut(r.usageId) { appState.api.findUsage(r.usageId) } }
     var tab by remember { mutableStateOf(0) }
 
     val open = conflicts.groupBy { it.occupancyId1 to it.occupancyId2 }.map { (k, v) -> Pair2(k, v.sortedBy { it.date }) }
@@ -165,7 +168,7 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                     if (ig != null) {
                         val ids = ig.occupancyId1 to ig.occupancyId2
                         val dates = remember(ids, appState.revision) {
-                            appState.db.allOverlaps().filter { it.occupancyId1 == ids.first && it.occupancyId2 == ids.second }.sortedBy { it.date }
+                            appState.api.allOverlaps().filter { it.occupancyId1 == ids.first && it.occupancyId2 == ids.second }.sortedBy { it.date }
                         }
                         val a = rules[ids.first]
                         val b = rules[ids.second]
@@ -208,7 +211,6 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
     val date = first.date
     var reason by remember(p.ids) { mutableStateOf("") }
     val room = rooms.firstOrNull { it.id == first.classroomId }
-    val busy = remember(appState.revision, date) { appState.db.effectiveOccupanciesBetween(date, date) }
     val overlapMinutes = (minOf(first.endTime1, first.endTime2).toSecondOfDay() - maxOf(first.startTime1, first.startTime2).toSecondOfDay()) / 60
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) {
@@ -244,22 +246,23 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                         DlRow("연락처", phone(u.userContact))
                         DlRow("인원", "${u.headcount}명")
                         Txt("${date.label()} · ${timeRange(side.start, side.end)}", MSType.tableStrong)
-                        if (u.usageType != UsageType.BLOCK) key(rule.id, first) {
-                            val fits = fitRooms(rooms.filter { it.id != first.classroomId }, u.headcount, u.usingPrograms.map { it.id }, busy, side.start..<side.end)
-                                .filter { it.isFree }
-                            val free = fits.map { it.room }
-                            val suitable = fits.filter { it.isSuitable }.map { it.room }
-                            val candidates = suitable + (free - suitable.toSet())
+                        val options = remember(appState.revision, rule.id, date) {
+                            try { appState.api.moveOptions(rule.id, date) } catch (e: ApiException) { MoveOptionsDTO(emptyList(), emptySet(), MoveBlock.NO_FREE_ROOM) }
+                        }
+                        if (options.blocked != MoveBlock.BLOCK_USAGE) key(rule.id, first) {
+                            val free = options.free
+                            val candidates = options.free
+                            val suitable = options.free.filter { it.id in options.suitable }
                             Txt("이 일정 시간에 빈 강의실 ${free.size}곳 · 정원과 프로그램 충족 ${suitable.size}곳", MSType.caption, c.textSecondary)
                             if (free.isNotEmpty()) {
                                 var destination by remember { mutableStateOf<ClassroomId?>(null) }
                                 var note by remember { mutableStateOf("") }
                                 val target = candidates.find { it.id == destination }
-                                val changedTime = side.start != rule.startTime || side.end != rule.endTime
+                                val changedTime = options.blocked == MoveBlock.TIME_CHANGED
                                 fun applyMove() {
                                     val r = target ?: return
                                     val errors = appState.save("${date.label()} · ${u.usageName} → ${r.name}") {
-                                        editOccupancy(rule.id, EditScope.Only(date), ScheduleChange(classroomId = r.id, reason = note.trim()))
+                                        moveOccurrence(rule.id, date, r.id, note)
                                     }
                                     if (errors != null && errors.isEmpty()) {
                                         appState.day = date
@@ -280,7 +283,7 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                                             "${it.name} · ${it.campus.label} · ${it.capacity}석" + if (it in suitable) " · 추천" else ""
                                         }, { destination = candidates[it].id }, Modifier.weight(1f))
                                         MSButton("적용", {
-                                            if (u.usageType == UsageType.REGULAR_CLASS && target != null) {
+                                            if (options.needsConfirm && target != null) {
                                                 appState.sheet = com.example.pclectmng.occupy.ui.Sheet.Confirm(
                                                     "정규수업을 이동하시겠습니까?",
                                                     "${u.usageName} · ${date.label()} · ${timeRange(side.start, side.end)} → ${target.name}",
@@ -313,7 +316,7 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                 Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
                     MSInput(reason, { reason = it }, Modifier.weight(1f), placeholder = "사유 (예: 기말고사 대체로 이날 자료구조 수업 없음)")
                     MSButton("무시 확인", {
-                        appState.write("두 일정의 중복이 무시됨") { ignoreOverlap(SuppressDuplicateOccupancyDTO.of(p.ids.first, p.ids.second, reason.trim())) }
+                        appState.write("두 일정의 중복이 무시됨") { ignoreOverlap(p.ids.first, p.ids.second, reason) }
                             ?.let { appState.conflictPair = null }
                     }, kind = Btn.Primary, enabled = reason.isNotBlank())
                 }
@@ -360,7 +363,7 @@ private fun IgnoredDetail(appState: AppState, ig: SuppressDuplicateOccupancyDTO,
         var reason by remember(ig) { mutableStateOf(ig.reason) }
         MSInput(reason, { reason = it }, Modifier.fillMaxWidth(), placeholder = "중복 무시 사유")
         MSButton("사유 변경 확인", {
-            appState.write("무시 사유 변경 완료") { ignoreOverlap(ig.copy(reason = reason.trim())) }
+            appState.write("무시 사유 변경 완료") { ignoreOverlap(ig.occupancyId1, ig.occupancyId2, reason) }
         }, kind = Btn.Primary, enabled = reason.isNotBlank() && reason.trim() != ig.reason)
         Row {
             Spacer(Modifier.weight(1f))

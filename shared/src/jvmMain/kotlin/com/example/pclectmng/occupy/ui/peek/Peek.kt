@@ -1,5 +1,9 @@
 package com.example.pclectmng.occupy.ui.peek
 
+import com.example.pclectmng.occupy.ui.common.tnum
+
+import com.example.pclectmng.occupy.ui.common.ruleLabel
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,9 +31,7 @@ import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.model.UsageType
-import com.example.pclectmng.occupy.DTO.SuppressDuplicateOccupancyDTO
 import com.example.pclectmng.occupy.ui.common.MSInput
-import com.example.pclectmng.occupy.ui.common.MSField
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.Sheet
 import com.example.pclectmng.occupy.ui.View
@@ -56,10 +58,8 @@ import com.example.pclectmng.occupy.format.label
 import com.example.pclectmng.occupy.format.period
 import com.example.pclectmng.occupy.ui.common.phone
 import com.example.pclectmng.occupy.ui.common.quoted
-import com.example.pclectmng.occupy.ui.common.ruleLabel
 import com.example.pclectmng.occupy.ui.common.termKind
 import com.example.pclectmng.occupy.ui.common.timeRange
-import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.ui.common.MSSpace
 
 /** 블록·행을 고르면 오른쪽에 열리는 상세. Esc 로 닫는다. */
@@ -116,7 +116,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                     Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                         MSButton("무시 확인", {
                             appState.write("중복 무시 사유 저장 완료") {
-                                ignoreOverlap(SuppressDuplicateOccupancyDTO.of(conflict.occupancyId1, conflict.occupancyId2, reason.trim()))
+                                ignoreOverlap(conflict.occupancyId1, conflict.occupancyId2, reason)
                             }
                         }, size = BtnSize.Sm, enabled = reason.isNotBlank())
                         MSButton("중복 상세", {
@@ -186,7 +186,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
             if (u.isPending && !u.isCanceled) {
                 MSButton("확정", {
                     appState.sheet = Sheet.Confirm("예약 확정", "‘${u.usageName}’ 예약을 확정하시겠습니까?") {
-                        appState.write("예약 확정 완료") { confirmUsage(u.id) }
+                        appState.write("예약 확정 완료") { confirmUsages(listOf(u.id)) }
                     }
                 }, Modifier.weight(1f), kind = Btn.Primary)
             }
@@ -227,7 +227,7 @@ private class PeekData(
 
 
 private fun loadPeek(s: AppState, t: PeekTarget, rooms: List<ClassroomDTO>): PeekData? {
-    val db = s.db
+    val db = s.api
     val usage = db.findUsage(t.usageId) ?: return null
     val rules = usage.roomOccupancies
     val rule = rules.firstOrNull { it.id == t.occupancyId }

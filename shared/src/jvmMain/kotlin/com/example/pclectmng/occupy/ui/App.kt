@@ -1,5 +1,9 @@
 package com.example.pclectmng.occupy.ui
 
+import com.example.pclectmng.occupy.ui.common.interactive
+
+import com.example.pclectmng.occupy.format.hm
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -70,8 +74,6 @@ import com.example.pclectmng.occupy.ui.common.ScreenPalette
 import com.example.pclectmng.occupy.ui.common.SidebarWidth
 import com.example.pclectmng.occupy.ui.common.TopbarHeight
 import com.example.pclectmng.occupy.ui.common.Txt
-import com.example.pclectmng.occupy.format.hm
-import com.example.pclectmng.occupy.ui.common.interactive
 import com.example.pclectmng.occupy.ui.conflicts.ConflictsScreen
 import com.example.pclectmng.occupy.ui.edit.BulkCancelDialog
 import com.example.pclectmng.occupy.ui.edit.CancelDialog
@@ -109,8 +111,8 @@ fun App(state: AppState?, onOpen: (Path) -> Unit, openError: String? = null) {
 @Composable
 fun MainWindow(appState: AppState, onOpen: (Path) -> Unit) {
     val c = LocalPalette.current
-    val rooms = remember(appState.revision) { appState.db.classrooms() }
-    val conflicts = remember(appState.revision) { appState.db.conflicts() }
+    val rooms = remember(appState.revision) { appState.api.classrooms() }
+    val conflicts = remember(appState.revision) { appState.api.conflicts() }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
         val wide = maxWidth >= 1280.dp
@@ -316,7 +318,7 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
 @Composable
 private fun SemesterButton(appState: AppState, modifier: Modifier) {
     val c = LocalPalette.current
-    val semesters = remember(appState.revision) { appState.db.semesters() }
+    val semesters = remember(appState.revision) { appState.api.semesters() }
     val current = semesters.firstOrNull { it.id == appState.semesterId }
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
@@ -416,7 +418,7 @@ private fun FileButton(appState: AppState, onOpen: (Path) -> Unit) {
 /** 시간표·전체 현황 툴바의 날짜 이동 묶음 + 달력 버튼 팝업 */
 @Composable
 fun TimetableNav(appState: AppState) {
-    val semesters = remember(appState.revision) { appState.db.semesters() }
+    val semesters = remember(appState.revision) { appState.api.semesters() }
     DateNav(
         unit = appState.navUnit,
         onStep = { forward, big -> appState.step(forward, big) },

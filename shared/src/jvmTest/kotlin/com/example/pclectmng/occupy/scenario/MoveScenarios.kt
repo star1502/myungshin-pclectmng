@@ -1,10 +1,11 @@
 package com.example.pclectmng.occupy.scenario
 
+import com.example.pclectmng.occupy.ui.common.input
+
 import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.domain.RuleDraft
 import com.example.pclectmng.occupy.domain.fitRooms
 import com.example.pclectmng.occupy.format.hm
-import com.example.pclectmng.occupy.ui.common.input
 import kotlinx.datetime.DayOfWeek.FRIDAY
 import kotlinx.datetime.DayOfWeek.MONDAY
 import kotlinx.datetime.DayOfWeek.THURSDAY

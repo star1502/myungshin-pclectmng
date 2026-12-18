@@ -1,5 +1,9 @@
 package com.example.pclectmng.occupy.ui.settings
 
+import com.example.pclectmng.occupy.ui.common.tnum
+
+import com.example.pclectmng.occupy.ui.common.interactive
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -23,8 +27,6 @@ import com.example.pclectmng.occupy.ui.common.HelpText
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.Txt
-import com.example.pclectmng.occupy.ui.common.interactive
-import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.ui.common.MSSpace
 import com.example.pclectmng.occupy.ui.common.TableRowHeight
 import com.example.pclectmng.occupy.ui.common.TableHeadHeight

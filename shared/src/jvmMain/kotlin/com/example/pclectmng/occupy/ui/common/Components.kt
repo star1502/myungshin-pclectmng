@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.ui.common
 
+import com.example.pclectmng.occupy.format.hm
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.TooltipArea
@@ -64,7 +66,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.example.pclectmng.occupy.format.dayName
-import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.format.parseTime
 import kotlinx.datetime.DayOfWeek
 

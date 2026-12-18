@@ -1,6 +1,5 @@
 package com.example.pclectmng.occupy.DTO
 
-import com.example.pclectmng.occupy.model.ProgramId
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.SemesterId
 import com.example.pclectmng.occupy.model.UsageType

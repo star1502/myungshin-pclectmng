@@ -1,5 +1,22 @@
 package com.example.pclectmng.occupy.ui.booking
 
+import com.example.pclectmng.occupy.ui.common.tnum
+
+import com.example.pclectmng.occupy.format.label
+
+import com.example.pclectmng.occupy.ui.common.interactive
+
+import com.example.pclectmng.occupy.ui.common.input
+
+import com.example.pclectmng.occupy.format.hm
+
+
+import com.example.pclectmng.occupy.api.BookingRequest
+
+import com.example.pclectmng.occupy.api.BookingDate
+
+import com.example.pclectmng.occupy.api.BookingRule
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -39,12 +56,6 @@ import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
-import com.example.pclectmng.occupy.domain.BookingForm
-import com.example.pclectmng.occupy.domain.DateDraft
-import com.example.pclectmng.occupy.domain.RuleDraft
-import com.example.pclectmng.occupy.domain.check
-import com.example.pclectmng.occupy.domain.fitRooms
-import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.model.firstOnOrAfter
 import com.example.pclectmng.occupy.ui.AppState
@@ -77,19 +88,13 @@ import com.example.pclectmng.occupy.ui.common.TimeInput
 import com.example.pclectmng.occupy.ui.common.Tone
 import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.format.dayName
-import com.example.pclectmng.occupy.format.hm
-import com.example.pclectmng.occupy.ui.common.input
-import com.example.pclectmng.occupy.ui.common.interactive
 import com.example.pclectmng.occupy.model.kindOf
-import com.example.pclectmng.occupy.format.label
 import com.example.pclectmng.occupy.format.parseDate
 import com.example.pclectmng.occupy.format.parseTime
 import com.example.pclectmng.occupy.format.period
 import com.example.pclectmng.occupy.ui.common.quoted
 import com.example.pclectmng.occupy.DTO.semesterOf
-import com.example.pclectmng.occupy.ui.common.termLabel
 import com.example.pclectmng.occupy.ui.common.timeRange
-import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.format.today
 import com.example.pclectmng.occupy.ui.onForeignKey
 import kotlinx.datetime.DateTimeUnit
@@ -107,8 +112,8 @@ import com.example.pclectmng.occupy.ui.common.MSShape
 @Composable
 fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsageDTO? = null) {
     val c = LocalPalette.current
-    val semesters = remember { appState.db.semesters() }
-    val programs = remember { appState.db.programs() }
+    val semesters = remember { appState.api.semesters() }
+    val programs = remember { appState.api.programs() }
     val current = semesters.find { it.id == editing?.semesterId } ?: semesterOf(semesters, appState.day) ?: semesters.firstOrNull()
     var termId by remember { mutableStateOf(current?.id) }
     var type by remember { mutableStateOf(editing?.usageType ?: UsageType.REGULAR_CLASS) }
@@ -127,13 +132,13 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
     var to by remember { mutableStateOf((editing?.endDate ?: current?.regularEndDate ?: today()).input()) }
     var rules by remember {
         mutableStateOf(originals.map {
-            RuleDraft(it.days, it.startTime.hm(), it.endTime.hm(), listOf(it.classroomId), it, it.startDate.input(), it.endDate.input())
-        }.ifEmpty { listOf(RuleDraft(rooms = listOfNotNull(appState.roomId))) })
+            BookingRule(it.days, it.startTime.hm(), it.endTime.hm(), listOf(it.classroomId), it.id, it.startDate.input(), it.endDate.input())
+        }.ifEmpty { listOf(BookingRule(rooms = listOfNotNull(appState.roomId))) })
     }
-    var defaults by remember { mutableStateOf(DateDraft("10:00", "12:00", appState.roomId)) }
+    var defaults by remember { mutableStateOf(BookingDate("10:00", "12:00", appState.roomId)) }
     var perDate by remember {
         mutableStateOf(if (!byDate) emptyMap() else originals.groupBy({ it.startDate }, {
-            DateDraft(it.startTime.hm(), it.endTime.hm(), it.classroomId, it.id)
+            BookingDate(it.startTime.hm(), it.endTime.hm(), it.classroomId, it.id)
         }))
     }
     val picked = perDate.keys
@@ -143,10 +148,15 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
     }
     var required by remember { mutableStateOf(editing?.usingPrograms.orEmpty().map { it.id }.toSet()) }
     var choosingPrograms by remember { mutableStateOf(false) }
-    // ---- 입력 → 일정 목록 + 고칠 곳 (domain/BookingForm.kt) ----
+    // ---- 입력 → 일정 목록 + 고칠 곳. 해석과 검사는 받는 쪽이 하고, 화면은 적힌 글자를 그대로 보낸다. ----
     val semester = semesters.find { it.id == termId }
-    val form = BookingForm(type, semester, name, headcount, user, weekly = mode == 0, from, to, rules, perDate, required, editing)
-    val review = form.check(rooms, programs)
+    val request = BookingRequest(
+        editingId = editing?.id, type = type, pending = pending, semesterId = termId, name = name, headcount = headcount, user = user,
+        applicant = applicant, department = dept, contact = contact, memo = memo,
+        weekly = mode == 0, from = from, to = to, rules = rules, dates = perDate, requiredPrograms = required,
+    )
+    // 기본 정보의 글자만 바뀐 때에는 일정과 중복을 다시 묻지 않도록, 확인에 쓰이는 값만 열쇠로 삼는다.
+    val review = remember(request.copy(applicant = "", department = "", contact = "", memo = ""), appState.revision) { appState.api.reviewBooking(request) }
     val occupancies = review.occupancies
     val occupancyLabels = review.labels
     val start = review.start
@@ -154,28 +164,15 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
     var reason by remember(occupancies, termId, type) { mutableStateOf("") }
 
     val total = review.total
-    val preview = remember(occupancies, semester?.id, type, pending, appState.revision) {
-        runCatching {
-            if (semester == null || start == null || end == null) emptyList()
-            else {
-                val draft = RoomUsageDTO(
-                    id = editing?.id ?: RoomUsageId(0), usageType = type, isPending = pending && type != UsageType.BLOCK, semesterId = semester.id,
-                    appliedOn = editing?.appliedOn ?: today(), headcount = 1, usageName = "미리보기", userName = "미리보기",
-                    startDate = start, endDate = end, roomOccupancies = occupancies, usingPrograms = emptyList(),
-                )
-                if (editing == null) appState.db.previewUsageConflicts(draft) else appState.db.previewReplacement(draft)
-            }
-        }
-    }
-    val problems = review.problems + listOfNotNull(preview.exceptionOrNull()?.let { "중복 확인 실패 · ${it.message}" })
-    var detected by remember(preview, occupancies) { mutableStateOf<List<ConflictDTO>?>(null) }
-    val conflicts = detected ?: preview.getOrDefault(emptyList())
+    val problems = review.problems
+    var detected by remember(review.conflicts, occupancies) { mutableStateOf<List<ConflictDTO>?>(null) }
+    val conflicts = detected ?: review.conflicts
     val conflictOthers = remember(conflicts) {
         val names = conflicts.flatMap { listOf(it.usageId1,it.usageId2) }.distinct().filter { it != editing?.id }
-            .associateWith { appState.db.findUsage(it) }
+            .associateWith { appState.api.findUsage(it) }
         conflicts.groupBy { cf -> names[cf.usageId1] ?: names[cf.usageId2] }
     }
-    val people = form.people
+    val people = review.people
     val usedRooms = review.usedRooms
     val notes = review.notes
     // 입력 오류는 등록 버튼을 끄고, 중복은 등록을 누를 때 '처리하지 않은 중복' 경고 창으로 사유를 받는다.
@@ -196,17 +193,9 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
     fun register() {
         if (!canSave || semester == null || start == null || end == null) return
         if (conflicts.isNotEmpty() && reason.isBlank()) return
-        val usage = RoomUsageDTO(
-            id = editing?.id ?: RoomUsageId(0), memo = memo.trim().ifEmpty { null },
-            usageType = type, isPending = pending && type != UsageType.BLOCK, semesterId = semester.id, appliedOn = editing?.appliedOn ?: today(),
-            headcount = people, usageName = name.trim(), userName = user.trim(), applicantName = applicant.trim().ifEmpty { null },
-            department = dept.trim().ifEmpty { null }, userContact = contact.trim().ifEmpty { null },
-            startDate = start, endDate = end,
-            roomOccupancies = occupancies, usingPrograms = programs.filter { it.id in required },
-        )
-        val result = appState.save("‘${usage.usageName}’ ${total}회 저장 완료", onError = onForeignKey("다른 인스턴스에서 이 학기/강의실/프로그램을 삭제하여 사용 등록할 수 없습니다.")) {
-            val approval = reason.trim().takeIf { conflicts.isNotEmpty() && it.isNotEmpty() }
-            if (editing == null) createUsage(usage, approval) else replaceUsage(usage, approval)
+        val approval = reason.trim().takeIf { conflicts.isNotEmpty() && it.isNotEmpty() }
+        val result = appState.save("‘${name.trim()}’ ${total}회 저장 완료", onError = onForeignKey("다른 인스턴스에서 이 학기/강의실/프로그램을 삭제하여 사용 등록할 수 없습니다.")) {
+            saveBooking(request, approval)
         }
         if (!result.isNullOrEmpty()) {
             detected = result
@@ -288,13 +277,13 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
                     }
                     rules.forEachIndexed { i, r ->
                         if (editing != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-                            fun periodChange(v: RuleDraft) { rules = rules.toMutableList().also { it[i] = v } }
+                            fun periodChange(v: BookingRule) { rules = rules.toMutableList().also { it[i] = v } }
                             DateField(r.from ?: from, { periodChange(r.copy(from = it)) })
                             DateField(r.to ?: to, { periodChange(r.copy(to = it)) })
                         }
                         RuleRow(i, r, rooms, parseDate(r.from ?: from), parseDate(r.to ?: to), onChange = { nr -> rules = rules.toMutableList().also { it[i] = nr } }, onRemove = if (rules.size > 1) ({ rules = rules.filterIndexed { j, _ -> j != i } }) else null)
                     }
-                    MSButton("일정 추가", { rules = rules + RuleDraft(rooms = rules.last().rooms) }, size = BtnSize.Sm, icon = Lucide.plus)
+                    MSButton("일정 추가", { rules = rules + BookingRule(rooms = rules.last().rooms) }, size = BtnSize.Sm, icon = Lucide.plus)
                 } else {
                     fun pick(d: LocalDate) {
                         perDate = if (d in picked) perDate - d else perDate + (d to listOf(defaults))
@@ -317,7 +306,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
                         val items = perDate.getValue(d)
                         MSButton("${d.label()} 일정 추가", { perDate = perDate + (d to (items + defaults)) }, size = BtnSize.Sm, icon = Lucide.plus)
                         items.forEachIndexed { i, dd ->
-                            fun set(v: DateDraft) { perDate = perDate + (d to items.toMutableList().also { it[i] = v }) }
+                            fun set(v: BookingDate) { perDate = perDate + (d to items.toMutableList().also { it[i] = v }) }
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                                 TimeInput(dd.start, { set(dd.copy(start = it)) }, parseTime(dd.start)==null)
                                 TimeInput(dd.end, { set(dd.copy(end = it)) }, parseTime(dd.end).let { end -> end == null || parseTime(dd.start)?.let { it >= end } == true })
@@ -337,7 +326,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
                     MSButton("프로그램 선택", { choosingPrograms = true }, size = BtnSize.Sm, enabled = programs.isNotEmpty())
                 }
                 if (required.isNotEmpty()) {
-                    val candidates = fitRooms(rooms, people, required).filter { it.isSuitable }.map { it.room }
+                    val candidates = review.suitableRooms
                     Txt("프로그램·정원 기준 추천 강의실  " + candidates.joinToString { it.name }.ifEmpty { "없음" }, MSType.table)
                 }
             }
@@ -368,7 +357,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
                             MSButton("사유 입력 후 무시", { if (canSave) warn = true }, kind = Btn.Plain, size = BtnSize.Sm, enabled = canSave)
                         }
                     }
-                } else if (occupancies.isEmpty() || preview.isFailure) {
+                } else if (occupancies.isEmpty() || review.conflictCheckFailed) {
                     Txt("일정 입력 후 중복 확인", MSType.table, c.textSecondary)
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -485,7 +474,7 @@ internal fun UnresolvedConflictsDialog(
 }
 
 @Composable
-private fun RuleRow(index: Int, r: RuleDraft, rooms: List<ClassroomDTO>, from: LocalDate?, to: LocalDate?, onChange: (RuleDraft) -> Unit, onRemove: (() -> Unit)?) {
+private fun RuleRow(index: Int, r: BookingRule, rooms: List<ClassroomDTO>, from: LocalDate?, to: LocalDate?, onChange: (BookingRule) -> Unit, onRemove: (() -> Unit)?) {
     val c = LocalPalette.current
     var picking by remember { mutableStateOf(false) }
     val count = if (from != null && to != null && from <= to) r.days.sumOf { d ->

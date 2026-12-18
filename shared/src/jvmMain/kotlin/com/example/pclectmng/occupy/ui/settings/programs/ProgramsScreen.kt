@@ -1,5 +1,11 @@
 package com.example.pclectmng.occupy.ui.settings.programs
 
+import com.example.pclectmng.occupy.ui.settings.leftLine
+
+import com.example.pclectmng.occupy.ui.common.tnum
+
+import com.example.pclectmng.occupy.ui.common.input
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,7 +29,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.model.InstallType
-import com.example.pclectmng.occupy.DTO.ProgramDTO
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.MSButton
@@ -38,26 +43,23 @@ import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.PeekWidth
 import com.example.pclectmng.occupy.ui.common.Txt
-import com.example.pclectmng.occupy.ui.common.input
 import com.example.pclectmng.occupy.ui.common.quoted
-import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.ui.common.withRo
 import com.example.pclectmng.occupy.ui.onUnique
 import com.example.pclectmng.occupy.ui.settings.Cell
 import com.example.pclectmng.occupy.ui.settings.HeadRow
 import com.example.pclectmng.occupy.ui.settings.ListRow
 import com.example.pclectmng.occupy.ui.settings.SettingsHeader
-import com.example.pclectmng.occupy.ui.settings.leftLine
 import com.example.pclectmng.occupy.ui.common.MSSpace
 import com.example.pclectmng.occupy.ui.common.SearchFieldWidth
 
 @Composable
 fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
-    val programs = remember(appState.revision) { appState.db.programs() }
-    val installs = remember(appState.revision) { appState.db.classroomPrograms() }
+    val programs = remember(appState.revision) { appState.api.programs() }
+    val installs = remember(appState.revision) { appState.api.classroomPrograms() }
     /** 프로그램이 하나라도 필요한 사용 (취소된 것 포함) */
-    val needing = remember(appState.revision) { appState.db.allUsages().filter { it.usingPrograms.isNotEmpty() } }
+    val needing = remember(appState.revision) { appState.api.allUsages().filter { it.usingPrograms.isNotEmpty() } }
     var selected by remember { mutableStateOf(programs.firstOrNull()?.id) }
     var query by remember { mutableStateOf("") }
     var newName by remember { mutableStateOf<String?>(null) }
@@ -131,7 +133,7 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                         Column(Modifier.padding(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                                 MSInput(rename, { rename = it }, Modifier.weight(1f))
-                                MSButton("변경 확인", { appState.write("프로그램 이름이 ‘${rename.trim()}’${withRo(rename.trim()).removePrefix(rename.trim())} 변경됨", onError = onUnique("같은 이름의 프로그램이 이미 존재합니다.")) { renameProgram(p.id, rename.trim()) } }, enabled = rename.isNotBlank() && rename.trim() != p.name)
+                                MSButton("변경 확인", { appState.write("프로그램 이름이 ‘${rename.trim()}’${withRo(rename.trim()).removePrefix(rename.trim())} 변경됨", onError = onUnique("같은 이름의 프로그램이 이미 존재합니다.")) { renameProgram(p.id, rename) } }, enabled = rename.isNotBlank() && rename.trim() != p.name)
                                 MSButton("삭제…", {
                                     appState.sheet = com.example.pclectmng.occupy.ui.Sheet.Confirm("프로그램 삭제", "‘${p.name}’ 프로그램을 삭제하시겠습니까?") {
                                         appState.write("프로그램 삭제 완료") { deleteProgram(p.id) }?.let { selected = null }
@@ -152,7 +154,7 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
             Spacer(Modifier.weight(1f))
             MSButton("닫기", { newName = null })
             MSButton("추가 확인", {
-                appState.write("${quoted(value.trim(), "이", "가")} 프로그램 목록에 추가됨", onError = onUnique("같은 이름의 프로그램이 이미 존재합니다.")) { insertProgram(ProgramDTO(name = value.trim())) }?.let {
+                appState.write("${quoted(value.trim(), "이", "가")} 프로그램 목록에 추가됨", onError = onUnique("같은 이름의 프로그램이 이미 존재합니다.")) { addProgram(value) }?.let {
                     selected = it.id
                     newName = null
                 }

@@ -18,7 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.Btn
@@ -60,16 +59,17 @@ private val OpenSource = listOf(
 @Composable
 fun AboutScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
-    val usageCount = remember(appState.revision) { appState.db.semesters().sumOf { appState.db.usagesOf(it.id, includeCanceled = true).size } }
+    val about = remember(appState.revision) { appState.api.about() }
+    val usageCount = about.usageCount
     val size = Files.size(appState.file)
     val env = "${System.getProperty("os.name")} · Java ${System.getProperty("java.version")}"
-    val version = "강의실 사용관리 $AppVersion · 파일 형식 v${OccupyService.SCHEMA_VERSION} · $env"
+    val version = "강의실 사용관리 $AppVersion · 파일 형식 v${about.schemaVersion} · $env"
     Box(Modifier.fillMaxSize().background(c.surfaceWindow).verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.width(960.dp).padding(vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Txt("강의실 사용관리", MSType.title1)
-                    Txt("버전 $AppVersion · 파일 형식 v${OccupyService.SCHEMA_VERSION}", MSType.table, c.textSecondary)
+                    Txt("버전 $AppVersion · 파일 형식 v${about.schemaVersion}", MSType.table, c.textSecondary)
                 }
                 MSButton("버전 정보 복사", {
                     Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(version), null)

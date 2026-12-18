@@ -1,5 +1,11 @@
 package com.example.pclectmng.occupy.ui.settings.rooms
 
+import com.example.pclectmng.occupy.ui.settings.leftLine
+
+import com.example.pclectmng.occupy.ui.isForeignKey
+
+import com.example.pclectmng.occupy.ui.common.input
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,20 +58,15 @@ import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.SectionTitle
 import com.example.pclectmng.occupy.ui.common.Tone
 import com.example.pclectmng.occupy.ui.common.Txt
-import com.example.pclectmng.occupy.ui.common.input
 import com.example.pclectmng.occupy.format.parseDate
 import com.example.pclectmng.occupy.ui.common.quoted
 import com.example.pclectmng.occupy.format.today
-import com.example.pclectmng.occupy.format.withJosa
-import com.example.pclectmng.occupy.ui.isForeignKey
-import com.example.pclectmng.occupy.ui.onForeignKey
 import com.example.pclectmng.occupy.ui.onUnique
 import com.example.pclectmng.occupy.ui.settings.Cell
 import com.example.pclectmng.occupy.ui.settings.DetailFooter
 import com.example.pclectmng.occupy.ui.settings.HeadRow
 import com.example.pclectmng.occupy.ui.settings.ListRow
 import com.example.pclectmng.occupy.ui.settings.SettingsHeader
-import com.example.pclectmng.occupy.ui.settings.leftLine
 import com.example.pclectmng.occupy.ui.common.DateField
 import androidx.compose.foundation.layout.FlowRow
 import kotlinx.datetime.DateTimeUnit
@@ -76,15 +77,10 @@ import com.example.pclectmng.occupy.ui.common.SearchFieldWidth
 @Composable
 fun RoomsScreen(appState: AppState) {
     val c = LocalPalette.current
-    val rooms = remember(appState.revision) { appState.db.classrooms() }
-    val programs = remember(appState.revision) { appState.db.programs() }
-    val installs = remember(appState.revision) { appState.db.classroomPrograms() }
-    val upcoming = remember(appState.revision, today()) {
-        val end = appState.db.allOccupancies().maxOfOrNull { it.endDate }
-        if (end == null || end < today()) emptyList()
-        else appState.db.effectiveOccupanciesBetween(today(), end)
-            .filter { it.date > today() || it.endTime > com.example.pclectmng.occupy.ui.common.nowTime() }
-    }
+    val rooms = remember(appState.revision) { appState.api.classrooms() }
+    val programs = remember(appState.revision) { appState.api.programs() }
+    val installs = remember(appState.revision) { appState.api.classroomPrograms() }
+    val upcoming = remember(appState.revision, today()) { appState.api.upcomingOccupancies() }
     var selected by remember { mutableStateOf(rooms.firstOrNull()?.id) }
     var query by remember { mutableStateOf("") }
     val shown = rooms.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
@@ -203,13 +199,11 @@ private fun RoomDetail(
             onRevert = { installs = original; addProgram = null; name = room?.name ?: ""; campus = room?.campus ?: Campus.CAMPUS_1; capacity = room?.capacity?.toString() ?: "" },
             onSave = {
                 appState.write("강의실 저장 완료", onError = onUnique("같은 이름의 강의실이 이미 존재합니다.")) {
-                    val saved = if (room == null) {
-                        insertClassroom(ClassroomDTO(campus = campus, name = name.trim(), capacity = cap!!, programs = emptyList()))
-                    } else room.copy(name = name.trim(), campus = campus, capacity = cap!!).also { updateClassroom(it) }
-                    original.filter { old -> installs.none { it.programId == old.programId } }
-                        .forEach { uninstallProgram(saved.id, it.programId) }
-                    (installs - original.toSet()).forEach { installProgram(it.copy(classroomId = saved.id)) }
-                    saved
+                    saveClassroom(
+                        room?.copy(name = name.trim(), campus = campus, capacity = cap!!)
+                            ?: ClassroomDTO(campus = campus, name = name.trim(), capacity = cap!!, programs = emptyList()),
+                        installs,
+                    )
                 }?.let {
                     if (appState.roomId == null) appState.roomId = it.id
                     onSelect(it.id)
@@ -232,10 +226,10 @@ private fun RoomDetail(
                 if (usageCount == 0) MSButton("삭제 확인", {
                     confirmDelete = false
                     // 지난 사용도 외래 키로 보호된다.
-                    val blocked = { e: Throwable ->
+                    val blocked = { e: com.example.pclectmng.occupy.api.ApiException ->
                         when {
                             !e.isForeignKey -> null
-                            appState.db.effectiveOccupanciesBetween(today(), today().plus(2, DateTimeUnit.YEAR)).any { it.classroomId == room.id } ->
+                            appState.api.upcomingOccupancies().any { it.classroomId == room.id } ->
                                 "다른 인스턴스에서 이 강의실에 먼저 사용을 등록했습니다."
                             else -> "참조하는 대여/수업 기록이 있어 강의실을 삭제할 수 없습니다."
                         }
