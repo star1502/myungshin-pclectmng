@@ -687,7 +687,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
 
     /** [classroomId] 강의실의 [from]~[to] 실제 사용분(예외 적용, 취소 제외). 사용현황표의 원본 데이터. */
     fun effectiveOccupancies(classroomId: ClassroomId, from: LocalDate, to: LocalDate): List<EffectiveOccupancyView> =
-        schedules.effective(from, to).filter { it.classroomId == classroomId }
+        schedules.effective(from, to, classroomId)
 
     /** [anyDayInWeek]가 속한 주(월~일)의 사용분(주간 사용현황표). */
     fun weekEffectiveOccupancies(classroomId: ClassroomId, anyDayInWeek: LocalDate): List<EffectiveOccupancyView> {
