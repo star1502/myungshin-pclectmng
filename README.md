@@ -38,6 +38,9 @@ powershell -ExecutionPolicy Bypass -File scripts\package-windows.ps1 -CertThumbp
 - 스크립트는 빌드 → 서명이 없는 exe/dll 에 서명·타임스탬프 → 서명 확인 → zip 순서로 진행한다.
 - 버전은 `desktopApp/build.gradle.kts` 의 `packageVersion`, exe 아이콘은 `desktopApp/icons/app.ico` 를 쓴다.
 - 최근 파일 목록은 PC 의 레지스트리(`HKCU\Software\JavaSoft\Prefs\pclectmng`)에 남아서 폴더를 옮겨도 따라가지 않는다.
+- 같은 사용자 계정에서는 한 번에 하나만 실행된다. 이미 실행 중이면 알림 창만 띄우고 끝난다. 잠금 파일은 임시 폴더의
+  `pclectmng-<사용자 이름>.lock`(Windows는 `%TEMP%` 아래)이다. 프로그램이 강제로 끝나도 운영체제가 잠금을 풀므로
+  이 파일을 지울 필요는 없다.
 
 Windows PC 가 없으면 GitHub Actions 의 **Windows Portable** 워크플로(`.github/workflows/windows-portable.yml`)로
 서명 없는 zip 을 만들 수 있다.
