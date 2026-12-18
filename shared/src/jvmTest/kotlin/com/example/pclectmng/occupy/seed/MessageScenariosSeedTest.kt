@@ -78,7 +78,7 @@ class MessageScenariosSeedTest {
 
     /** 화면의 ‘신청 수정’ 양식이 처음 열렸을 때 전송되는 요청. */
     private fun editForm(u: RoomUsageDTO) = BookingRequest(
-        editingId = u.id, type = u.usageType, pending = u.isPending, semesterId = u.semesterId, name = u.usageName,
+        editingId = u.id, editingSeen = u, type = u.usageType, pending = u.isPending, semesterId = u.semesterId, name = u.usageName,
         headcount = u.headcount.toString(), user = u.userName, weekly = true, from = u.startDate.toString(), to = u.endDate.toString(),
         rules = u.roomOccupancies.map {
             BookingRule(it.days, it.startTime.hm(), it.endTime.hm(), listOf(it.classroomId), it.id, it.startDate.toString(), it.endDate.toString())
@@ -453,7 +453,10 @@ class MessageScenariosSeedTest {
         assertEquals(ApiError.INVALID to "이미 등록된 신청은 대여불가로 바꿀 수 없습니다.", rejected { api.saveBooking(form) })
         val rule = occ(MessageScenarios.T09).id
         secondWindow { it.deleteOccupancy(rule, EditScope.Only(date("2026-11-06"))) }
-        assertEquals(ApiError.INVALID to "취소 기록이 있는 신청은 대여불가로 바꿀 수 없습니다.", rejected { api.saveBooking(form, null) })
+        // 양식을 연 뒤 신청이 바뀌었으므로 먼저 거절된다. 다시 연 양식에서는 취소 기록 때문에 대여불가로 바꿀 수 없다.
+        assertEquals(ApiError.INVALID to "신청이 변경되었습니다. 다시 열어 주세요.", rejected { api.saveBooking(form, null) })
+        val reopened = editForm(usage(MessageScenarios.T09)).copy(type = UsageType.BLOCK)
+        assertEquals(ApiError.INVALID to "취소 기록이 있는 신청은 대여불가로 바꿀 수 없습니다.", rejected { api.saveBooking(reopened, null) })
     }
 
     @Test

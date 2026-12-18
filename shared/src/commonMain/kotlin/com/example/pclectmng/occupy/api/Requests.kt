@@ -3,6 +3,7 @@ package com.example.pclectmng.occupy.api
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
+import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.model.Campus
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.model.Kind
@@ -65,9 +66,13 @@ interface BookingInput {
  * 화면에서 보내는 양식 전체. 글자는 입력란 그대로 보내고 해석과 검사는 받는 쪽에서 한다.
  * [editingId]가 있으면 그 신청을 수정한다. 학기·수정하는 신청·원래 일정은 번호로 가리키고,
  * 일정을 만드는 데 쓰이지 않는 기본 정보(작성자·부서·연락처·메모·예약 여부)도 함께 싣는다.
+ *
+ * 수정할 때는 양식을 열 때 읽은 신청을 [editingSeen]에 그대로 싣는다. 저장소의 지금 값과 다르면(양식을 연 뒤 다른 곳에서
+ * 고쳤으면) 확인과 저장이 모두 거절된다. 낡은 양식의 값으로 다른 곳의 변경이 덮어쓰이지 않게 한다.
  */
 data class BookingRequest(
     val editingId: RoomUsageId? = null,
+    val editingSeen: RoomUsageDTO? = null,
     override val type: UsageType,
     val pending: Boolean = false,
     val semesterId: SemesterId?,
