@@ -87,6 +87,23 @@ class DialogReadTest {
     }
 
     @Test
+    fun bulkDialogRejectsPartialOrEmptySelections() {
+        val state = AppState(api, Path.of("test.db"))
+        val missing = RoomUsageId(9999)
+        for (ids in listOf(emptyList(), listOf(missing), listOf(usage.id, missing), listOf(usage.id, usage.id))) {
+            val scene = ImageComposeScene(800, 600, Density(1f)) { BulkCancelDialog(state, ids) }
+            try {
+                scene.render().close()
+                val error = assertFailsWith<ApiException> { api.selectedUsages(ids) }
+                assertEquals(if (missing in ids) ApiError.NOT_FOUND else ApiError.INVALID, error.error)
+            } finally {
+                scene.close()
+            }
+        }
+        assertEquals(usage, api.findUsage(usage.id))
+    }
+
+    @Test
     fun editTargetMustStillBelongToThisUsageAndOccurOnTheSelectedDay() {
         val other = ids.getValue(MessageScenarios.T01)
         assertEquals(TargetKind.OCCUPANCY, assertFailsWith<ApiException> { api.scheduleEditTarget(other, rule.id, day) }.target)

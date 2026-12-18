@@ -402,9 +402,9 @@ fun Env.usageAction(usage: RoomUsageId, option: Int? = null): Pair<CancelDriver,
     return d to d.confirm()
 }
 
-/** 선택한 신청 처리(EditDialogs.kt:203-227) */
+/** 선택한 신청 처리 */
 class BulkCancelDriver(val env: Env, ids: List<RoomUsageId>) {
-    val usages = ids.mapNotNull { env.db.findUsage(it) }
+    val usages = env.api.selectedUsages(ids)
     val onlyDelete = usages.any { it.onlyDeletable }
     var delete = onlyDelete
     val status = usages.cancelLabel

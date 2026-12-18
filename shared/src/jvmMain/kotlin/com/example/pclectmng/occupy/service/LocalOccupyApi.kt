@@ -174,6 +174,18 @@ class LocalOccupyApi(
 
     override fun findUsage(id: RoomUsageId): RoomUsageDTO? = call { findUsage(id) }
 
+    private fun checkSelection(ids: List<RoomUsageId>) {
+        if (ids.isEmpty()) invalid("처리할 신청을 선택하세요.")
+        if (ids.distinct().size != ids.size) invalid("같은 신청이 여러 번 선택되었습니다. 다시 선택하세요.")
+    }
+
+    private fun OccupyService.requireSelection(ids: List<RoomUsageId>): List<RoomUsageDTO> {
+        checkSelection(ids)
+        return ids.map { findUsage(it) ?: notFound(TargetKind.USAGE) }
+    }
+
+    override fun selectedUsages(ids: List<RoomUsageId>): List<RoomUsageDTO> = call { requireSelection(ids) }
+
     override fun usagesOf(semesterId: SemesterId, includeCanceled: Boolean): List<RoomUsageDTO> = call { usagesOf(semesterId, includeCanceled) }
 
     override fun allUsages(): List<RoomUsageDTO> = call { allUsages() }
@@ -309,9 +321,15 @@ class LocalOccupyApi(
 
     override fun confirmUsages(ids: List<RoomUsageId>) = call { ids.forEach { confirmUsage(it) } }
 
-    override fun cancelUsages(ids: List<RoomUsageId>) = call { ids.forEach { cancelUsage(it) } }
+    override fun cancelUsages(ids: List<RoomUsageId>) = call {
+        checkSelection(ids)
+        ids.forEach { cancelUsage(it) }
+    }
 
-    override fun deleteUsages(ids: List<RoomUsageId>) = call { ids.forEach { deleteUsage(it) } }
+    override fun deleteUsages(ids: List<RoomUsageId>) = call {
+        checkSelection(ids)
+        ids.forEach { deleteUsage(it) }
+    }
 
     // =====================================================================
     //  일정 수정·삭제

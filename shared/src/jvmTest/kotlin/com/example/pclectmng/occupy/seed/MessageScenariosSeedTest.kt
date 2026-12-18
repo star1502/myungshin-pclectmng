@@ -303,6 +303,23 @@ class MessageScenariosSeedTest {
     }
 
     @Test
+    fun bulkSelectionIsAllOrNothingEvenIfTheLastItemDisappearsAfterReview() {
+        val first = usage(MessageScenarios.H04)
+        val other = usage(MessageScenarios.H01)
+        val selection = listOf(first.id, other.id)
+        assertEquals(listOf(first, other), api.selectedUsages(selection))
+        secondWindow { it.deleteUsages(listOf(other.id)) }
+
+        assertEquals(ApiError.NOT_FOUND, rejected { api.selectedUsages(selection) }.first)
+        assertEquals(ApiError.NOT_FOUND, rejected { api.cancelUsages(selection) }.first)
+        assertEquals(first, api.findUsage(first.id))
+        assertEquals(ApiError.NOT_FOUND, rejected { api.deleteUsages(selection) }.first)
+        assertEquals(first, api.findUsage(first.id))
+        assertEquals(ApiError.INVALID, rejected { api.cancelUsages(emptyList()) }.first)
+        assertEquals(ApiError.INVALID, rejected { api.deleteUsages(emptyList()) }.first)
+    }
+
+    @Test
     fun deletionBecomingPermanentRequiresAnotherReview() {
         val usage = usage(MessageScenarios.T01)
         val (first, other) = usage.roomOccupancies
