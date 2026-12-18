@@ -87,8 +87,13 @@ fun legendLabel(kind: Kind) = if (kind == Kind.NonRegular || kind == Kind.Extern
 /** 하루 열 안에서 자리 잡은 블록 */
 class Placed(val o: EffectiveOccupancyDTO, val lane: Int, val lanes: Int, val conflict: Boolean, val ignored: Boolean)
 
-fun layoutDay(items: List<EffectiveOccupancyDTO>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>): List<Placed> {
-    val sorted = items.sortedWith(compareBy({ it.startTime }, { it.endTime }))
+fun layoutDay(
+    items: List<EffectiveOccupancyDTO>,
+    ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>,
+    hidden: Set<Kind> = emptySet(),
+): List<Placed> {
+    // 숨긴 일정도 중복 판정에 포함하고, 화면의 칸만 보이는 일정끼리 나눈다.
+    val sorted = items.filter { kindOf(it.usageType, it.isPending) !in hidden }.sortedWith(compareBy({ it.startTime }, { it.endTime }))
     val conflict = mutableSetOf<RoomOccupancyId>()
     val ignoredIds = mutableSetOf<RoomOccupancyId>()
     items.forEachOverlap { a, b ->
@@ -138,10 +143,11 @@ fun WeekGrid(
     modifier: Modifier = Modifier,
     hourHeight: Dp = GridHour,
     print: Boolean = false,
+    hidden: Set<Kind> = emptySet(),
 ) {
     val c = LocalPalette.current
-    val hours = hourRange(occurrences)
-    val byDay = occurrences.groupBy { it.date }
+    val byDay = occurrences.groupBy { it.date }.mapValues { (_, items) -> layoutDay(items, ignored, hidden) }
+    val hours = hourRange(byDay.values.flatten().map { it.o })
     val now = if (print) null else rememberNow()
     val todayDate = today()
     // 오늘이 화면에 있고 지금이 격자 시간 안이면 빨간 선과 알약을 그린다.
@@ -186,7 +192,7 @@ fun WeekGrid(
                     }
                 }
                 days.forEach { d ->
-                    DayColumn(d, layoutDay(byDay[d].orEmpty(), ignored), hours.first, hourHeight, selected, onSelect, print, now.takeIf { d == todayDate && nowMinute != null }, Modifier.weight(1f))
+                    DayColumn(d, byDay[d].orEmpty(), hours.first, hourHeight, selected, onSelect, print, now.takeIf { d == todayDate && nowMinute != null }, Modifier.weight(1f))
                 }
             }
         }

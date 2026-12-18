@@ -93,8 +93,7 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
     }
     val month = if (appState.monthView) remember(appState.revision, room.id, appState.day.year, appState.day.month) { loadMonth(appState, room, appState.day) } else null
     var hidden by remember { mutableStateOf(setOf<Kind>()) }
-    val visible = data.occurrences.filter { kindOf(it.usageType, it.isPending) !in hidden }
-    val hasSunday = visible.any { it.date.dayOfWeek == DayOfWeek.SUNDAY }
+    val hasSunday = data.occurrences.any { it.date.dayOfWeek == DayOfWeek.SUNDAY && kindOf(it.usageType, it.isPending) !in hidden }
     val days = (0 until if (hasSunday) 7 else 6).map { monday.plus(it, DateTimeUnit.DAY) }
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
@@ -133,10 +132,11 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
         MSDivider(color = c.line)
         when {
             month != null -> MonthGrid(appState, month, Modifier.weight(1f))
-            compact -> DayList(appState, days, visible, data.ignored)
+            compact -> DayList(appState, days, data, hidden)
             else -> WeekGrid(
                 days = days,
-                occurrences = visible,
+                occurrences = data.occurrences,
+                hidden = hidden,
                 ignored = data.ignored,
                 selected = appState.peekWhat,
                 onSelect = { appState.peekWhat = PeekTarget(it.usageId, it.occupancyId, it.date) },
@@ -158,10 +158,10 @@ private class WeekData(
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun DayList(appState: AppState, days: List<LocalDate>, occurrences: List<EffectiveOccupancyDTO>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>) {
+private fun DayList(appState: AppState, days: List<LocalDate>, data: WeekData, hidden: Set<Kind>) {
     val c = LocalPalette.current
     val day = appState.day
-    val items = layoutDay(occurrences.filter { it.date == day }, ignored).sortedBy { it.o.startTime }
+    val items = layoutDay(data.occurrences.filter { it.date == day }, data.ignored, hidden).sortedBy { it.o.startTime }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = MSSpace.xl, vertical = MSSpace.lg), verticalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
         Row(
             Modifier.fillMaxWidth().background(c.surfaceWindow, MSShape.md).border(MSStroke.thin, c.line, MSShape.md).padding(MSSpace.xxs),
