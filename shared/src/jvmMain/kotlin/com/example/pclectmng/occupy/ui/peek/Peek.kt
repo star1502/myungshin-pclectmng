@@ -153,14 +153,16 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                             MSButton("원래대로", {
                                 appState.sheet = Sheet.Confirm(
                                     "원래대로 되돌리기",
-                                    "‘${u.usageName}’ ${date.label()} 일정을 원래 강의실과 시간($original)으로 되돌리시겠습니까?" +
-                                        if (delta.reason != null) " 변경 사유도 함께 삭제됩니다." else "",
+                                    "‘${u.usageName}’ ${date.label()} 일정을 되돌리시겠습니까?\n" +
+                                        "현재  ${updatedRoom?.name} · ${timeRange(delta.newStartTime ?: rule.startTime, delta.newEndTime ?: rule.endTime)}\n" +
+                                        "복원 후  $original" +
+                                        if (delta.reason != null) "\n변경 사유도 함께 삭제됩니다." else "",
                                 ) {
                                     val conflicts = appState.save("${date.label()} 일정이 원래대로 복원됨") { restoreOccurrence(rule.id, date) }
                                     // 보고 있던 블록을 되돌렸으면 시간표를 원래 강의실로 바꾼다.
                                     if (conflicts != null && conflicts.isEmpty() && t.occupancyId == rule.id && t.date == date) appState.roomId = rule.classroomId
                                     if (!conflicts.isNullOrEmpty()) appState.error = appState.read {
-                                        "원래 일정과 겹치는 일정이 있어 되돌릴 수 없습니다.\n" + conflicts.joinToString("\n") { cf ->
+                                        "원래 강의실에 같은 시간대의 다른 대여나 수업이 있어 되돌릴 수 없습니다. 현재 변경 내역은 유지됩니다.\n" + conflicts.joinToString("\n") { cf ->
                                             val mine = cf.occupancyId1 == rule.id
                                             val other = findUsage(if (mine) cf.usageId2 else cf.usageId1)?.usageName.orEmpty()
                                             val (os, oe) = if (mine) cf.startTime2 to cf.endTime2 else cf.startTime1 to cf.endTime1
