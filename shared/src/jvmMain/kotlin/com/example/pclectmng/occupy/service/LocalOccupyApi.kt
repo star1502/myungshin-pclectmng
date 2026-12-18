@@ -293,7 +293,7 @@ class LocalOccupyApi(
         )
     }
 
-    override fun saveBooking(request: BookingRequest, overlapReason: String?): SaveResult<RoomUsageId> = call(ApiError.IN_USE to GONE_WHILE_BOOKING) {
+    override fun saveBooking(request: BookingRequest, approval: OverlapApproval?): SaveResult<RoomUsageId> = call(ApiError.IN_USE to GONE_WHILE_BOOKING) {
         val form = formOf(request)
         val programs = programs()
         // 양식을 여는 동안 다른 곳에서 지운 학기·프로그램을 가리키면, 빼고 저장하지 않고 거절한다.
@@ -317,8 +317,15 @@ class LocalOccupyApi(
             userContact = request.contact.trim().ifEmpty { null }, startDate = start, endDate = end,
             roomOccupancies = check.occupancies, usingPrograms = programs.filter { it.id in form.requiredPrograms },
         )
-        val reason = overlapReason?.trim()?.ifEmpty { null }
-        if (editing == null) createUsage(usage, reason) else replaceUsage(usage, reason)
+        fun save(reason: String?) = if (editing == null) createUsage(usage, reason) else replaceUsage(usage, reason)
+        val result = save(null)
+        val reason = approval?.reason?.trim()?.ifEmpty { null }
+        if (result !is SaveResult.Conflicted || reason == null) return@call result
+        // 첫 시도는 중복이 있어 되돌려졌다. 화면에서 확인한 중복과 같을 때만 사유를 붙여 저장한다.
+        // 확인한 뒤 다른 곳에서 등록한 일정과의 중복까지 같은 사유로 무시되지 않게 한다.
+        val own: (RoomUsageId) -> Boolean = { if (editing != null) it == editing.id else findUsage(it) == null }
+        if (result.conflicts.map { it.apartFrom(own) }.toSet() != approval.conflicts.map { it.apartFrom(own) }.toSet()) return@call result
+        save(reason)
     }
 
     override fun confirmUsages(ids: List<RoomUsageId>) = call { ids.forEach { confirmUsage(it) } }
@@ -433,6 +440,18 @@ class LocalOccupyApi(
         usageWorkbookBytes(requireSelection(usageIds), classrooms(), semesters(), month, holidays().map { it.date }.toSet(), today())
     }
 }
+
+/**
+ * 중복에서 저장하려는 신청([own]) 쪽 일정의 번호를 뺀 값. 화면에서 확인한 중복과 저장할 때 생기는 중복을 견주는 데 쓴다.
+ * 새 일정의 번호는 저장될 때 정해지므로 확인할 때와 다를 수 있다. 상대 일정의 번호와 강의실·날짜·두 시간은 그대로 견준다.
+ */
+private fun ConflictDTO.apartFrom(own: (RoomUsageId) -> Boolean): Any = Triple(
+    classroomId, date,
+    setOf(
+        Triple(occupancyId1.takeUnless { own(usageId1) }, startTime1, endTime1),
+        Triple(occupancyId2.takeUnless { own(usageId2) }, startTime2, endTime2),
+    ),
+)
 
 /** 삭제를 확인한 뒤 다른 곳에서 그 일정이나 신청의 다른 일정을 고쳤다. */
 private const val DELETE_RANGE_CHANGED = "신청의 일정이 변경되었습니다. 삭제 범위를 다시 확인하세요."

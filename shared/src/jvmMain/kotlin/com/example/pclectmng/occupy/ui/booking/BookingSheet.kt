@@ -39,6 +39,7 @@ import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.ProgramDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.api.BookingReview
+import com.example.pclectmng.occupy.api.OverlapApproval
 import com.example.pclectmng.occupy.format.label
 import com.example.pclectmng.occupy.format.period
 import com.example.pclectmng.occupy.model.kindOf
@@ -111,7 +112,8 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
     fun register() {
         if (!canSave || semester == null || start == null || end == null) return
         if (conflicts.isNotEmpty() && reason.isBlank()) return
-        val approval = reason.trim().takeIf { conflicts.isNotEmpty() && it.isNotEmpty() }
+        // 화면에 보인 중복만 이 사유로 무시된다. 그 사이 다른 중복이 생겼으면 저장되지 않고 새 목록이 다시 뜬다.
+        val approval = reason.trim().takeIf { conflicts.isNotEmpty() && it.isNotEmpty() }?.let { OverlapApproval(conflicts, it) }
         val result = appState.save("‘${name.trim()}’ ${total}회 저장 완료") {
             saveBooking(request, approval)
         }

@@ -134,9 +134,11 @@ interface OccupyApi {
 
     /**
      * 양식대로 신청을 등록하거나 수정한다. 입력 오류가 있으면 [ApiError.INVALID].
-     * 새 중복이 생기면 [overlapReason]이 없을 때 저장하지 않고 [SaveResult.Conflicted]를, 있으면 그 사유로 무시하고 저장한다.
+     * 새 중복이 생기면 저장하지 않고 [SaveResult.Conflicted]를 돌려준다. [approval]에 화면에서 확인한 중복과 사유를 실으면,
+     * 지금 생기는 중복이 확인한 것과 같을 때만 그 사유로 무시하고 저장한다. 확인한 뒤 다른 곳에서 등록한 일정과의 중복이
+     * 더 있으면 저장하지 않고 다시 [SaveResult.Conflicted]를 돌려준다.
      */
-    fun saveBooking(request: BookingRequest, overlapReason: String? = null): SaveResult<RoomUsageId>
+    fun saveBooking(request: BookingRequest, approval: OverlapApproval? = null): SaveResult<RoomUsageId>
 
     /** 확정 전 예약을 확정한다. 이미 확정된 건은 그대로 둔다. 취소된 건이 섞여 있으면 [ApiError.INVALID]. */
     fun confirmUsages(ids: List<RoomUsageId>)
