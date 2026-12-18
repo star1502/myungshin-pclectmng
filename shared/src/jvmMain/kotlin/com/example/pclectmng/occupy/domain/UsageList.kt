@@ -8,6 +8,7 @@ import com.example.pclectmng.occupy.DTO.UsageListDTO
 import com.example.pclectmng.occupy.DTO.UsageRowDTO
 import com.example.pclectmng.occupy.DTO.UsageRowStatus
 import com.example.pclectmng.occupy.api.UsageListQuery
+import com.example.pclectmng.occupy.api.filterRows
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.model.kindOf
@@ -53,15 +54,5 @@ fun usageList(
             },
         )
     }
-    val q = query.text.trim()
-    val shown = all.filter { r ->
-        (query.withCanceled || !r.usage.isCanceled) &&
-            (!query.onlyMoved || r.changes.isNotEmpty()) &&
-            (query.kinds.isEmpty() || r.kind in query.kinds) &&
-            (!query.onlyConflicts || r.conflictCount > 0) &&
-            (q.isEmpty() || listOfNotNull(r.usage.usageName, r.usage.userName, r.usage.applicantName, r.usage.department).any { it.contains(q, ignoreCase = true) } ||
-                r.rules.any { roomName[it.classroomId].orEmpty().contains(q, ignoreCase = true) } ||
-                r.changes.any { roomName[it.newClassroomId].orEmpty().contains(q, ignoreCase = true) })
-    }
-    return UsageListDTO(all, shown)
+    return UsageListDTO(all, query.filterRows(all, roomName))
 }
