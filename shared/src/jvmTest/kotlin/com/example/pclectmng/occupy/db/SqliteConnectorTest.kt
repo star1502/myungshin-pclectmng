@@ -92,6 +92,24 @@ class SqliteConnectorTest {
     }
 
     @Test
+    fun replacementChecksTheNewRulesEvenOutsideTheOriginalPeriod() {
+        createDbClass()
+        val first = "2026-03-02"
+        val last = "2026-06-15"
+        val original = rule(DayOfWeek.MONDAY, room302, "10:00", "11:00", first, first)
+        val saved = db.createUsage(usage("옮길 신청", first, first), listOf(original))
+        val id = assertIs<SaveResult.Saved<RoomUsageId>>(saved).value
+        val old = db.findUsage(id)!!
+        val oldRule = db.occupanciesOf(id).single()
+        val moved = listOf(oldRule.copy(classroomId = room301.id, startDate = d(last), endDate = d(last)))
+        val preview = db.previewReplacement(old, moved, emptySet())
+        assertEquals(listOf(d(last)), preview.map { it.date })
+        val result = db.replaceUsage(old, moved, emptySet())
+        assertEquals(preview, assertIs<SaveResult.Conflicted>(result).conflicts)
+        assertEquals(oldRule, db.occupanciesOf(id).single())
+    }
+
+    @Test
     fun classroomCandidatesByProgramAndCapacity() {
         assertEquals(listOf(room301), db.classroomsHavingAll(setOf(python.id), minCapacity = 35))
         assertEquals(emptyList(), db.classroomsHavingAll(setOf(python.id), minCapacity = 41))
