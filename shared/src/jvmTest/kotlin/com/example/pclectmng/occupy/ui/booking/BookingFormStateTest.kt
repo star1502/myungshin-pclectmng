@@ -4,6 +4,7 @@ import com.example.pclectmng.occupy.model.ClassroomId
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.fail
 
@@ -38,6 +39,26 @@ class BookingFormStateTest {
         form.confirmMove(true, hasConflicts = false) { saves++ }
         form.confirmMove(true, hasConflicts = false) { saves++ }
         assertEquals(1, saves)
+    }
+
+    @Test
+    fun reviewTracksBlankFieldsAndScheduleChangesButKeepsTypedValuesForSaving() {
+        form.name = "수업"
+        form.user = "담당자"
+        val first = form.request().reviewKey()
+        form.name = "수업 2"
+        form.user = "다른 담당자"
+        form.memo = "변경"
+        val request = form.request()
+        assertEquals(first, request.reviewKey())
+        assertEquals("수업 2", request.name)
+        assertEquals("다른 담당자", request.user)
+        assertEquals("변경", request.memo)
+        assertNotEquals(first, request.copy(name = "  ").reviewKey())
+        assertNotEquals(first, request.copy(user = "").reviewKey())
+        assertNotEquals(first, request.copy(headcount = "20").reviewKey())
+        form.updateRule(0, form.rules.single().copy(start = "11:00"))
+        assertNotEquals(first, form.request().reviewKey())
     }
 
     @Test

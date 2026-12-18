@@ -18,6 +18,19 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 
+/** 이름과 사용자는 비어 있는지만 검사한다. 실제 저장에는 입력한 원문을 그대로 보낸다. */
+internal data class BookingReviewKey(
+    val schedule: BookingRequest,
+    val missingName: Boolean,
+    val missingUser: Boolean,
+)
+
+internal fun BookingRequest.reviewKey() = BookingReviewKey(
+    schedule = copy(name = "", user = "", applicant = "", department = "", contact = "", memo = ""),
+    missingName = name.isBlank(),
+    missingUser = user.isBlank(),
+)
+
 internal enum class BookingDialog { Programs, Move, Conflicts }
 
 /** 등록과 신청 수정에 쓰는 입력값. 저장 전 검사와 저장에 동일한 요청을 보낸다. */
