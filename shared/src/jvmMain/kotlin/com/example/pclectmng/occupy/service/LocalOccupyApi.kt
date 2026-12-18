@@ -345,7 +345,13 @@ class LocalOccupyApi(
     override fun reviewDeleteOccupancy(occupancyId: RoomOccupancyId, scope: EditScope): DeleteOccupancyReview =
         call { DeleteOccupancyReview(deleteOccupancyRemovesUsage(occupancyId, scope)) }
 
-    override fun deleteOccupancy(occupancyId: RoomOccupancyId, scope: EditScope) = call { deleteOccupancy(occupancyId, scope) }
+    override fun deleteOccupancy(occupancyId: RoomOccupancyId, scope: EditScope, review: DeleteOccupancyReview?) = call {
+        // 다른 창에서 나머지 일정을 지웠다면 확인하지 않은 신청 삭제까지 진행하지 않는다.
+        if (review != null && review.removesUsage != deleteOccupancyRemovesUsage(occupancyId, scope)) {
+            invalid("신청의 일정이 변경되었습니다. 삭제 범위를 다시 확인하세요.")
+        }
+        deleteOccupancy(occupancyId, scope)
+    }
 
     // =====================================================================
     //  중복 무시

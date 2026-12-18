@@ -185,8 +185,12 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
         if (prepared is CancelAction.Blocked) MSButton("다시 확인", { attempt++ })
         MSButton("$action 확인", {
             if (prepared !is CancelAction.Ready) return@MSButton
-            appState.write("${usage.usageName} · $action 완료", prepared.submit)
-                ?.let { appState.sheet = null; appState.peekWhat = null }
+            if (appState.write("${usage.usageName} · $action 완료", prepared.submit) != null) {
+                appState.sheet = null
+                appState.peekWhat = null
+            } else {
+                attempt++
+            }
         }, kind = Btn.Danger, enabled = prepared is CancelAction.Ready)
     }) {
         if (tile) {

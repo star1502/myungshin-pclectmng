@@ -44,7 +44,7 @@ internal fun OccupyApi.prepareCancel(target: PeekTarget, option: Int): CancelAct
     }
     return try {
         val review = reviewDeleteOccupancy(id, scope)
-        CancelAction.Ready(review.removesUsage) { deleteOccupancy(id, scope) }
+        CancelAction.Ready(review.removesUsage) { deleteOccupancy(id, scope, review) }
     } catch (e: ApiException) {
         CancelAction.Blocked(e.message)
     }

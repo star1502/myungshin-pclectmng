@@ -303,6 +303,24 @@ class MessageScenariosSeedTest {
     }
 
     @Test
+    fun deletionBecomingPermanentRequiresAnotherReview() {
+        val usage = usage(MessageScenarios.T01)
+        val (first, other) = usage.roomOccupancies
+        val review = api.reviewDeleteOccupancy(first.id, EditScope.All)
+        assertEquals(false, review.removesUsage)
+        secondWindow { it.deleteOccupancy(other.id, EditScope.All) }
+        assertEquals(
+            ApiError.INVALID to "신청의 일정이 변경되었습니다. 삭제 범위를 다시 확인하세요.",
+            rejected { api.deleteOccupancy(first.id, EditScope.All, review) },
+        )
+        assertEquals(first, api.findUsage(usage.id)!!.roomOccupancies.single())
+        val fresh = api.reviewDeleteOccupancy(first.id, EditScope.All)
+        assertTrue(fresh.removesUsage)
+        api.deleteOccupancy(first.id, EditScope.All, fresh)
+        assertNull(api.findUsage(usage.id))
+    }
+
+    @Test
     fun t05_aUsageWasRegisteredInTheRoomBeingDeleted() {
         val annex = room(MessageScenarios.ANNEX_203)
         val soon = BookingRequest(
