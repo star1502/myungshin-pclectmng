@@ -7,6 +7,7 @@ import com.example.pclectmng.occupy.ui.common.ruleLabel
 import com.example.pclectmng.occupy.ui.common.interactive
 
 import com.example.pclectmng.occupy.api.UsageListQuery
+import com.example.pclectmng.occupy.api.filterRows
 
 import com.example.pclectmng.occupy.DTO.UsageRowStatus
 
@@ -100,13 +101,13 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     var withCanceled by remember(classes, semesterId) { mutableStateOf(false) }
     var checked by remember(classes, semesterId, month, appState.revision) { mutableStateOf(setOf<RoomUsageId>()) }
 
-    // 행마다의 횟수·상태·중복 수 계산과 필터 적용은 받는 쪽에서 한다.
-    val list = remember(appState.revision, semesterId, classes, month, query, kinds, onlyConflicts, onlyMoved, withCanceled) {
-        appState.api.usageList(UsageListQuery(semesterId, classes, month, query, kinds, onlyConflicts, onlyMoved, withCanceled))
+    // 횟수·상태·중복 수는 목록 범위나 데이터가 바뀔 때만 읽고, 입력 중에는 같은 행을 다시 거른다.
+    val all = remember(appState.api, appState.revision, semesterId, classes, month) {
+        appState.api.usageList(UsageListQuery(semesterId, classes, month)).all
     }
-    val all = list.all
-    val rows = list.shown
-    val roomName = rooms.associate { it.id to it.name }
+    val roomName = remember(rooms) { rooms.associate { it.id to it.name } }
+    val filters = UsageListQuery(semesterId, classes, month, query, kinds, onlyConflicts, onlyMoved, withCanceled)
+    val rows = remember(all, roomName, filters) { filters.filterRows(all, roomName) }
     val visibleIds = rows.map { it.usage.id }.toSet()
     val outside = checked - visibleIds
     val selectedRows = all.filter { it.usage.id in checked }
