@@ -170,6 +170,13 @@ interface OccupyApi {
      */
     fun restoreOccurrence(occupancyId: RoomOccupancyId, date: LocalDate): SaveResult<Unit>
 
+    /**
+     * 일정 삭제·신청 처리 대화상자에서 다룰 신청. 일정 하나를 지울 때는 [occupancyId]와 [date]를 함께 주고, 신청 전체를 처리할 때는 둘 다 뺀다.
+     * 신청이나 그 일정이 없으면 [ApiError.NOT_FOUND], 둘 중 하나만 주면 [ApiError.INVALID].
+     * 다른 곳에서 일정을 먼저 지웠을 때 신청 전체 처리로 넘어가지 않게 한다.
+     */
+    fun cancelTarget(usageId: RoomUsageId, occupancyId: RoomOccupancyId? = null, date: LocalDate? = null): RoomUsageDTO
+
     /** 일정 삭제가 신청 자체를 없애는지 미리 본다. 저장하지 않는다. */
     fun reviewDeleteOccupancy(occupancyId: RoomOccupancyId, scope: EditScope): DeleteOccupancyReview
 

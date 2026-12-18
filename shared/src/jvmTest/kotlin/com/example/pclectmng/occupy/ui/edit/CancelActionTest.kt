@@ -66,9 +66,20 @@ class CancelActionTest {
         val two = api.findUsage(ids.getValue(MessageScenarios.T01))!!
         val id = two.roomOccupancies.first().id
         api.deleteOccupancy(id, EditScope.All)
-        assertTrue(api.loadCancelTarget(PeekTarget(two.id, id, day)).isFailure)
-        assertIs<CancelAction.Blocked>(api.prepareCancel(PeekTarget(two.id, id, day), 1))
+        val gone = "일정이 없습니다. 다른 곳에서 먼저 지웠을 수 있습니다."
+        assertEquals(ApiError.NOT_FOUND to gone, failure(api.loadCancelTarget(PeekTarget(two.id, id, day))))
+        assertEquals(gone, assertIs<CancelAction.Blocked>(api.prepareCancel(PeekTarget(two.id, id, day), 1)).message)
         assertEquals(1, api.findUsage(two.id)!!.roomOccupancies.size)
+    }
+
+    @Test
+    fun targetWithOnlyRuleOrOnlyDateIsRejectedByTheApi() {
+        val reselect = ApiError.INVALID to "삭제할 일정을 다시 선택하세요."
+        for (half in listOf(target.copy(date = null), target.copy(occupancyId = null))) {
+            assertEquals(reselect, failure(api.loadCancelTarget(half)))
+            for (option in 0..2) assertEquals(reselect.second, assertIs<CancelAction.Blocked>(api.prepareCancel(half, option)).message)
+        }
+        assertEquals(usage, api.findUsage(usage.id))
     }
 
     @Test
@@ -77,6 +88,11 @@ class CancelActionTest {
         assertIs<CancelAction.Ready>(api.prepareCancel(whole, 0)).submit(api)
         assertTrue(api.findUsage(usage.id)!!.isCanceled)
         assertIs<CancelAction.Ready>(api.prepareCancel(whole, 1)).submit(api)
-        assertTrue(api.loadCancelTarget(whole).isFailure)
+        val gone = "신청이 없습니다. 다른 곳에서 먼저 지웠을 수 있습니다."
+        assertEquals(ApiError.NOT_FOUND to gone, failure(api.loadCancelTarget(whole)))
+        assertEquals(gone, assertIs<CancelAction.Blocked>(api.prepareCancel(whole, 1)).message)
     }
+
+    private fun failure(result: Result<*>): Pair<ApiError, String> =
+        assertIs<ApiException>(result.exceptionOrNull()).let { it.error to it.message }
 }

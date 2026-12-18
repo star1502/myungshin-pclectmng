@@ -354,6 +354,13 @@ class LocalOccupyApi(
         restoreOccurrence(occupancyId, date)
     }
 
+    override fun cancelTarget(usageId: RoomUsageId, occupancyId: RoomOccupancyId?, date: LocalDate?): RoomUsageDTO = call {
+        val usage = findUsage(usageId) ?: notFound(TargetKind.USAGE)
+        if ((occupancyId == null) != (date == null)) invalid("삭제할 일정을 다시 선택하세요.")
+        if (occupancyId != null && usage.roomOccupancies.none { it.id == occupancyId }) notFound(TargetKind.OCCUPANCY)
+        usage
+    }
+
     override fun reviewDeleteOccupancy(occupancyId: RoomOccupancyId, scope: EditScope): DeleteOccupancyReview =
         call { DeleteOccupancyReview(deleteOccupancyRemovesUsage(occupancyId, scope)) }
 
