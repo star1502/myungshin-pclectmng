@@ -35,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.pclectmng.occupy.model.EditScope
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.model.ExceptionType
@@ -159,29 +158,36 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
 
 @Composable
 fun CancelDialog(appState: AppState, t: PeekTarget) {
-    val usage = remember(t) { appState.api.findUsage(t.usageId) } ?: return
+    var attempt by remember(t) { mutableStateOf(0) }
+    val result = remember(t, appState.revision, attempt) { appState.api.loadCancelTarget(t) }
+    val usage = result.getOrNull()
+    if (usage == null) {
+        MSDialog(if (t.occupancyId != null) "일정 삭제" else "신청 처리", footer = {
+            MSButton("닫기", { appState.sheet = null })
+            MSButton("다시 확인", { attempt++ })
+        }) {
+            HelpText(result.exceptionOrNull()?.message.orEmpty(), LocalPalette.current.danger, Lucide.circleAlert)
+        }
+        return
+    }
     val rule = usage.roomOccupancies.firstOrNull { it.id == t.occupancyId }
     val date = t.date
     val tile = rule != null && date != null
     val repeated = rule != null && rule.occurrenceDates().take(2).count() > 1
     val permanent = usage.onlyDeletable
     val status = usage.cancelLabel
-    var option by remember { mutableStateOf(if (tile && !repeated) 2 else if (!tile && permanent) 1 else 0) }
+    var option by remember(t, repeated, permanent) { mutableStateOf(if (tile && !repeated) 2 else if (!tile && permanent) 1 else 0) }
     val action = if (tile || option == 1) "삭제" else status
+    val prepared = remember(t, option, appState.revision, attempt) { appState.api.prepareCancel(t, option) }
     MSDialog(if (tile) "일정 삭제" else "신청 처리", "‘${usage.usageName}’", width = 540.dp, footer = {
         Spacer(Modifier.weight(1f))
         MSButton("닫기", { appState.sheet = null })
+        if (prepared is CancelAction.Blocked) MSButton("다시 확인", { attempt++ })
         MSButton("$action 확인", {
-            appState.write("${usage.usageName} · $action 완료") {
-                if (tile) {
-                    deleteOccupancy(rule.id, when (option) {
-                        0 -> EditScope.Only(date)
-                        1 -> EditScope.From(date)
-                        else -> EditScope.All
-                    })
-                } else if (option == 1) deleteUsages(listOf(usage.id)) else cancelUsages(listOf(usage.id))
-            }?.let { appState.sheet = null; appState.peekWhat = null }
-        }, kind = Btn.Danger)
+            if (prepared !is CancelAction.Ready) return@MSButton
+            appState.write("${usage.usageName} · $action 완료", prepared.submit)
+                ?.let { appState.sheet = null; appState.peekWhat = null }
+        }, kind = Btn.Danger, enabled = prepared is CancelAction.Ready)
     }) {
         if (tile) {
             if (repeated) {
@@ -190,22 +196,18 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
             }
             MSOption(option == 2, if (repeated) "이 반복 일정 전체 삭제" else "이 일정 삭제",
                 "${rule.ruleLabel()} · 다른 강의실과 별도 일정은 유지", { option = 2 })
-            val scope = when (option) {
-                0 -> EditScope.Only(date)
-                1 -> EditScope.From(date)
-                else -> EditScope.All
-            }
-            val removesUsage = remember(rule.id, scope, appState.revision) {
-                try { appState.api.reviewDeleteOccupancy(rule.id, scope).removesUsage } catch (e: ApiException) { false }
-            }
-            if (removesUsage)
-                Txt("마지막 일정이므로 신청 정보와 연결된 기록도 영구 삭제됩니다.", MSType.table, LocalPalette.current.danger)
         } else {
             if (!permanent) {
                 val filter = if (usage.usageType == UsageType.REGULAR_CLASS) "수업 목록의 ‘폐강 포함’" else "사용 목록의 ‘취소된 사용 포함’"
                 MSOption(option == 0, status, "모든 날짜의 시간표에서 빠지고 중복 무시 기록은 삭제됩니다. ${filter}을 선택하면 기록을 볼 수 있습니다.", { option = 0 })
             }
             MSOption(option == 1, "신청 전체 영구 삭제", "신청과 모든 일정, 날짜별 변경 및 중복 무시 기록을 삭제합니다. 복구할 수 없습니다.", { option = 1 })
+        }
+        when (prepared) {
+            is CancelAction.Blocked -> HelpText(prepared.message, LocalPalette.current.danger, Lucide.circleAlert)
+            is CancelAction.Ready -> if (prepared.removesUsage) {
+                Txt("마지막 일정이므로 신청 정보와 연결된 기록도 영구 삭제됩니다.", MSType.table, LocalPalette.current.danger)
+            }
         }
     }
 }

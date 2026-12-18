@@ -4,7 +4,9 @@ import com.example.pclectmng.occupy.ui.common.input
 
 import com.example.pclectmng.occupy.DTO.cancelLabel
 
-import com.example.pclectmng.occupy.api.ApiException
+import com.example.pclectmng.occupy.ui.edit.CancelAction
+import com.example.pclectmng.occupy.ui.edit.loadCancelTarget
+import com.example.pclectmng.occupy.ui.edit.prepareCancel
 
 import com.example.pclectmng.occupy.api.EditRange
 
@@ -22,7 +24,6 @@ import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
-import com.example.pclectmng.occupy.model.EditScope
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.model.ExceptionType
 import com.example.pclectmng.occupy.model.ProgramId
@@ -388,7 +389,7 @@ fun Env.edit(usage: RoomUsageId, date: LocalDate, roomName: String? = null, star
 // =====================================================================
 
 class CancelDriver(val env: Env, val t: PeekTarget) {
-    val usage = env.db.findUsage(t.usageId)!!
+    val usage = env.api.loadCancelTarget(t).getOrThrow()
     val rule = usage.roomOccupancies.firstOrNull { it.id == t.occupancyId }
     val date = t.date
     val tile = rule != null && date != null
@@ -404,19 +405,11 @@ class CancelDriver(val env: Env, val t: PeekTarget) {
             if (repeated) "이 반복 일정 전체 삭제" else "이 일정 삭제",
         ) else listOfNotNull(status.takeIf { !permanent }, "신청 전체 영구 삭제")
 
-    /** ‘마지막 일정이므로 … 영구 삭제됩니다.’ 경고(EditDialogs.kt:191-192) */
-    private val warnings = mutableMapOf<Int, Boolean>()
+    private val prepared = mutableMapOf<Int, CancelAction>()
+    private val selected get() = prepared.getOrPut(option) { env.api.prepareCancel(t, option) }
 
     /** 고른 선택지에서 대화상자에 표시된 경고. 삭제한 뒤에도 그때 보였던 값이 반환된다. */
-    val lastWarning: Boolean get() = warnings.getOrPut(option) {
-        tile && try {
-            env.api.reviewDeleteOccupancy(rule!!.id, when (option) {
-                0 -> EditScope.Only(date!!)
-                1 -> EditScope.From(date!!)
-                else -> EditScope.All
-            }).removesUsage
-        } catch (e: ApiException) { false }
-    }
+    val lastWarning: Boolean get() = (selected as? CancelAction.Ready)?.removesUsage == true
 
     val action get() = if (tile || option == 1) "삭제" else status
 
@@ -424,17 +417,9 @@ class CancelDriver(val env: Env, val t: PeekTarget) {
     fun confirm(): Boolean {
         if (tile) check(option in (if (repeated) 0..2 else 2..2)) { "보이지 않는 선택지 $option" }
         else check(option == 1 || !permanent) { "영구 삭제만 가능" }
-        lastWarning // 확인을 누르기 전에 보인 경고를 남겨 둔다.
         env.state.error = null
-        return env.state.write("${usage.usageName} · $action 완료") {
-            if (tile) {
-                deleteOccupancy(rule!!.id, when (option) {
-                    0 -> EditScope.Only(date!!)
-                    1 -> EditScope.From(date!!)
-                    else -> EditScope.All
-                })
-            } else if (option == 1) deleteUsages(listOf(usage.id)) else cancelUsages(listOf(usage.id))
-        } != null
+        val ready = selected as? CancelAction.Ready ?: return false
+        return env.state.write("${usage.usageName} · $action 완료", ready.submit) != null
     }
 
     fun callText(): String = if (tile) "deleteOccupancy(#${rule!!.id.value}, ${when (option) { 0 -> "Only ${date!!.s()}"; 1 -> "From ${date!!.s()}"; else -> "All" }})"
