@@ -271,12 +271,20 @@ class DatabaseErrorSentencesTest {
     @Test
     fun filesThatCannotBeOpened() {
         val dir = Files.createTempDirectory("pclectmng-open").also(temporary::add)
-        fun opening(path: Path) = assertFailsWith<ApiException> { openLocalApp(path) }.message.also(::noRawText)
+        fun opening(path: Path, create: Boolean = false) = assertFailsWith<ApiException> { openLocalApp(path, create) }.message.also(::noRawText)
 
         val text = dir.resolve("memo.sqlite").also { Files.writeString(it, "메모\n") }.also { temporary.add(0, it) }
         assertEquals("ERR_NOT_SQLITE: 형식이 데이터베이스가 아닙니다.", opening(text))
 
-        assertEquals("ERR_NO_PERMISSION: 데이터베이스 파일을 열 권한이 없거나 그런 폴더가 없습니다.", opening(dir.resolve("없는 폴더/a.sqlite")))
+        assertEquals("ERR_NO_PERMISSION: 데이터베이스 파일을 열 권한이 없거나 그런 폴더가 없습니다.", opening(dir.resolve("없는 폴더/a.sqlite"), create = true))
+
+        // 그냥 열 때는 없는 파일과 빈 파일로 새 데이터베이스를 만들지 않는다. 파일은 생기지도 바뀌지도 않는다.
+        val missing = dir.resolve("오타.sqlite")
+        assertEquals("ERR_NO_FILE: 데이터베이스 파일이 없습니다. 파일이 옮겨졌거나 이름이 바뀌었는지 확인하세요. 데이터베이스 파일 경로: ${missing.toAbsolutePath()}", opening(missing))
+        assertTrue(Files.notExists(missing))
+        val empty = Files.createFile(dir.resolve("회의록.docx")).also { temporary.add(0, it) }
+        assertEquals("ERR_EMPTY_FILE: 내용이 없는 빈 파일이어서 열지 않았습니다. 데이터베이스 파일이 맞는지 확인하세요. 데이터베이스 파일 경로: ${empty.toAbsolutePath()}", opening(empty))
+        assertEquals(0L, Files.size(empty))
 
         // 버전 번호는 3인데 구조가 그 버전의 것이 아니다.
         val odd = dir.resolve("odd.sqlite").also { temporary.add(0, it) }

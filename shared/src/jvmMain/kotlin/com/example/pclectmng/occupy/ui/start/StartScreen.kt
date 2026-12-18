@@ -42,7 +42,7 @@ import com.example.pclectmng.occupy.ui.common.MSSpace
 
 /** 시작: 파일 열기. 기록은 .sqlite 파일 하나에 저장된다. */
 @Composable
-fun StartScreen(onOpen: (Path) -> Unit, error: String?) {
+fun StartScreen(onOpen: (Path) -> Unit, onCreate: (Path) -> Unit, error: String?) {
     val c = LocalPalette.current
     var recent by remember { mutableStateOf(Recent.list()) }
     Box(Modifier.fillMaxSize().background(c.surfaceWindow).verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
@@ -65,7 +65,7 @@ fun StartScreen(onOpen: (Path) -> Unit, error: String?) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
                 MSButton("다른 파일 열기…", { chooseFile(save = false)?.let(onOpen) }, Modifier.weight(1f), icon = Lucide.folderOpen)
-                MSButton("새 데이터베이스 만들기", { chooseFile(save = true)?.let(onOpen) }, Modifier.weight(1f), icon = Lucide.plus)
+                MSButton("새 데이터베이스 만들기", { chooseFile(save = true)?.let(onCreate) }, Modifier.weight(1f), icon = Lucide.plus)
             }
             Column(verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {

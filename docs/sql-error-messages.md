@@ -114,6 +114,8 @@ SQLite에서 난 영어 원문이 고쳐지지 않고 화면에 나오던 경우
 | O4 | `i`의 내용이 손상됐다. | `[SQLITE_CORRUPT] The database disk image is malformed (database disk image is malformed)` | i | ERR_DBCORRUPTED: 데이터베이스가 손상되어 사용할 수 없습니다.| 실행 |
 | O5 | O4와 같되 손상된 곳이 처음 읽는 목록에 걸린다. | `변경 내용 저장 안 됨. ([SQLITE_CORRUPT] …)`가 괄호 안에 한 번 더 들어간다. | i | ERR_DBCORRUPTED_CANTREAD: 데이터베이스가 손상되어 데이터를 불러올 수 없습니다.| 코드 |
 | O6 | `m` < `n`인데 `i`의 구조가 버전 `m`의 것이 아니다. | `[SQLITE_ERROR] SQL error or missing database (no such table: {테이블 이름})` | i, m, n | ERR_VERSION_MISMATCHING: 이 데이터베이스 파일 구조의 버전은 m이지만 실제 구조가 다릅니다. | 실행 |
+| O7 | `i`가 없다(실행 인자의 경로가 틀렸거나, 목록을 본 뒤 파일이 옮겨졌다). | 없음. SQLite를 부르기 전에 앱에서 확인한다. 새로 만들기로 열 때는 확인하지 않는다. | i | ERR_NO_FILE: 데이터베이스 파일이 없습니다. 파일이 옮겨졌거나 이름이 바뀌었는지 확인하세요. 데이터베이스 파일 경로: i | 실행 |
+| O8 | `i`의 크기가 0이다(복사하다 만 파일, 다른 종류의 빈 파일). | 없음. O7과 같이 앱에서 확인한다. | i | ERR_EMPTY_FILE: 내용이 없는 빈 파일이어서 열지 않았습니다. 데이터베이스 파일이 맞는지 확인하세요. 데이터베이스 파일 경로: i | 실행 |
 
 열기 실패의 괄호 안이 한국어인 경우도 있다. 다른 프로그램의 SQLite 파일이면 `이 데이터베이스는 다른 프로그램이 생성했습니다.`, `m` > `n`이면 `지원되지 않는 데이터베이스 스키마 버전입니다.`가 나온다.
 
