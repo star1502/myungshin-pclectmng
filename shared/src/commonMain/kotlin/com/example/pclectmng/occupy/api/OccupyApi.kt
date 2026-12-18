@@ -205,6 +205,9 @@ interface OccupyApi {
     //  내보내기
     // =====================================================================
 
-    /** 신청 [usageIds]의 실습실 사용신청서 목록 Excel(xlsx) 내용. [month]가 있으면 그 달의 날짜만 싣는다. */
+    /**
+     * [usageIds] 전부를 담은 신청서 목록 Excel(xlsx). 누락·중복 또는 빈 선택이면 파일 생성을 거부한다.
+     * [month]가 있으면 날짜별 일정에 그 달의 날짜만 싣는다.
+     */
     fun usageWorkbook(usageIds: List<RoomUsageId>, month: LocalDate?): ByteArray
 }

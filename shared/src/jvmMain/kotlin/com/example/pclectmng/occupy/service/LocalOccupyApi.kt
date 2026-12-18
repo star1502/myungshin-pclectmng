@@ -418,7 +418,7 @@ class LocalOccupyApi(
     // =====================================================================
 
     override fun usageWorkbook(usageIds: List<RoomUsageId>, month: LocalDate?): ByteArray = call {
-        usageWorkbookBytes(usageIds.mapNotNull { findUsage(it) }, classrooms(), semesters(), month, holidays().map { it.date }.toSet(), today())
+        usageWorkbookBytes(requireSelection(usageIds), classrooms(), semesters(), month, holidays().map { it.date }.toSet(), today())
     }
 }
 
