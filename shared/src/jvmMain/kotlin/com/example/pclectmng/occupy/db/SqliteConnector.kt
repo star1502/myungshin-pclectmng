@@ -95,8 +95,8 @@ sealed interface SaveResult<out T> {
  * }
  * ```
  */
-class SqliteConnector private constructor(private val connection: Connection, file: Path?) : AutoCloseable {
-    private val sql = SqliteSession(connection, file)
+class SqliteConnector private constructor(private val connection: Connection, file: Path?, busyWaitSeconds: Int) : AutoCloseable {
+    private val sql = SqliteSession(connection, file, busyWaitSeconds)
     private val schedules = OccupancyQueries(sql)
 
     /** 프로그램이 [close] 없이 끝날 때 연결을 닫는다. 메모리 DB는 파일이 없으므로 null. */
@@ -114,23 +114,27 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         const val BUSY_WAIT_SECONDS = 5
 
         /** 파일 DB를 연다. 파일이 없으면 만들고 스키마를 생성한다. */
-        fun open(file: Path): SqliteConnector = connect("jdbc:sqlite:${file.toAbsolutePath()}", file)
+        fun open(file: Path): SqliteConnector = connect(file, BUSY_WAIT_SECONDS)
+
+        /** 화면 스레드에서는 잠금이 풀릴 때까지 멈추지 않고 즉시 사용자에게 알린다. */
+        internal fun openInteractive(file: Path): SqliteConnector = connect(file, 0)
 
         /** 테스트용 메모리 DB. 연결을 닫으면 사라진다. */
-        fun openInMemory(): SqliteConnector = connect("jdbc:sqlite::memory:", null)
+        fun openInMemory(): SqliteConnector = connect(null, BUSY_WAIT_SECONDS)
 
-        private fun connect(url: String, file: Path?): SqliteConnector {
+        private fun connect(file: Path?, busyWaitSeconds: Int): SqliteConnector {
+            val url = if (file == null) "jdbc:sqlite::memory:" else "jdbc:sqlite:${file.toAbsolutePath()}"
             val config = SQLiteConfig().apply {
                 enforceForeignKeys(true)
-                setBusyTimeout(BUSY_WAIT_SECONDS * 1_000)
+                setBusyTimeout(busyWaitSeconds * 1_000)
             }
             val connection = try {
                 DriverManager.getConnection(url, config.toProperties())
             } catch (e: SQLException) {
-                throw e.typed(file, BUSY_WAIT_SECONDS)
+                throw e.typed(file, busyWaitSeconds)
             }
             val db = try {
-                SqliteConnector(connection, file)
+                SqliteConnector(connection, file, busyWaitSeconds)
             } catch (e: Throwable) {
                 connection.close()
                 throw e

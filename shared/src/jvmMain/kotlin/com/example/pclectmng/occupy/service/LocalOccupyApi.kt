@@ -463,9 +463,11 @@ internal fun Exception.toApiException(): ApiException = when (this) {
     // 어느 날짜인지는 저장 전 확인(domain의 invertedDaysSentence)에서 알린다. 여기는 그 확인을 지나온 경우의 안전망이다.
     is ConstraintViolation.ExceptionTimeInverted -> ApiException(ApiError.INVALID, "일시 변경된 날짜의 시작, 종료 시간이 잘못되었습니다.", this)
     is StorageFailure.ReadOnly -> ApiException(ApiError.FAILED, "ERR_RDONLY: 데이터베이스에 저장을 시도했지만 파일이 읽기 전용 상태입니다. 데이터베이스 파일 경로: ${path()}", this)
-    is StorageFailure.Busy -> ApiException(
-        ApiError.FAILED, "ERR_DBISBUSY: 데이터베이스에 저장하기 위해 ${waitedSeconds}초 동안 기다렸지만 아직도 사용 중입니다.\n데이터베이스 파일 경로: ${path()}", this,
-    )
+    is StorageFailure.Busy -> {
+        val reason = if (waitedSeconds == 0) "다른 프로그램이 데이터베이스를 사용 중입니다. 잠시 후 다시 시도하세요."
+        else "데이터베이스에 저장하기 위해 ${waitedSeconds}초 동안 기다렸지만 아직도 사용 중입니다."
+        ApiException(ApiError.FAILED, "ERR_DBISBUSY: $reason\n데이터베이스 파일 경로: ${path()}", this)
+    }
     is StorageFailure.Corrupt -> ApiException(ApiError.FAILED, "ERR_DBCORRUPTED: 데이터베이스가 손상되어 사용할 수 없습니다.", this)
     is StorageFailure.FullOrDisconnected -> ApiException(ApiError.FAILED, "ERR_FULL_OR_DISCONNECT: 데이터베이스가 가득 찼거나 데이터베이스에 연결할 수 없습니다.", this)
     is StorageFailure.NotDatabase -> ApiException(ApiError.FAILED, "ERR_NOT_SQLITE: 형식이 데이터베이스가 아닙니다.", this)

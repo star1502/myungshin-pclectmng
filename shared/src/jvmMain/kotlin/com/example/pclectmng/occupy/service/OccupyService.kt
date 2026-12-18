@@ -42,6 +42,8 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
 
         fun open(file: Path): OccupyService = OccupyService(SqliteConnector.open(file))
 
+        internal fun openInteractive(file: Path): OccupyService = OccupyService(SqliteConnector.openInteractive(file))
+
         fun openInMemory(): OccupyService = OccupyService(SqliteConnector.openInMemory())
     }
 

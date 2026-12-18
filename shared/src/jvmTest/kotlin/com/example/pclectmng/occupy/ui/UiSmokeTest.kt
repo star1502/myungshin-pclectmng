@@ -48,6 +48,7 @@ import kotlinx.datetime.LocalTime
 import org.jetbrains.skia.EncodedImageFormat
 import java.nio.file.Files
 import java.nio.file.Path
+import java.sql.DriverManager
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -69,7 +70,7 @@ class UiSmokeTest {
         file = Files.createTempFile("pclectmng-ui", ".sqlite")
         Files.delete(file)
         SqliteConnector.open(file).use { seed(it) }
-        service = OccupyService.open(file)
+        service = OccupyService.openInteractive(file)
         state = AppState(LocalOccupyApi(service), file, onClose = service::close) // AppState.open을 쓰면 최근 파일 목록(사용자 설정)에 기록이 남으므로 쓰지 않는다.
     }
 
@@ -176,6 +177,51 @@ class UiSmokeTest {
             }
         } finally {
             Files.deleteIfExists(target)
+        }
+    }
+
+    @Test
+    @OptIn(ExperimentalComposeUiApi::class)
+    fun lockedFileDoesNotCloseTheWindowWhenSwitchingViewsOrOpeningDialogs() {
+        state.day = d("2026-12-16")
+        state.go(View.Week, room301.id)
+        val usage = state.api.allUsages().first { it.usageName == "자료구조 (02분반)" }
+        val rule = usage.roomOccupancies.first { DayOfWeek.WEDNESDAY in it.days }
+        val target = PeekTarget(usage.id, rule.id, state.day)
+        val scene = ImageComposeScene(1440, 900, Density(1f)) { App(state, {}) }
+        try {
+            scene.render().close()
+            DriverManager.getConnection("jdbc:sqlite:$file").use { other ->
+                other.createStatement().use { sql ->
+                    sql.execute("BEGIN EXCLUSIVE")
+                    try {
+                        // 처음 여는 창과 이미 열린 창에서 새로 읽는 화면을 모두 확인한다.
+                        render("locked-main")
+                        for (view in View.entries) {
+                            state.go(view)
+                            scene.render().close()
+                        }
+                        state.go(View.List)
+                        state.peekWhat = target
+                        scene.render().close()
+                        for (sheet in listOf(Sheet.Edit(target), Sheet.EditInfo(usage.id), Sheet.Cancel(target),
+                            Sheet.BulkCancel(listOf(usage.id)), Sheet.NewBooking, Sheet.Export)) {
+                            state.sheet = sheet
+                            scene.render().close()
+                            assertEquals(sheet, state.sheet)
+                        }
+                        assertEquals(0, state.revision)
+                    } finally {
+                        sql.execute("ROLLBACK")
+                    }
+                }
+            }
+            state.sheet = null
+            state.go(View.Week)
+            scene.render().close()
+            assertEquals(usage, state.api.findUsage(usage.id))
+        } finally {
+            scene.close()
         }
     }
 

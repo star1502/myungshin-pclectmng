@@ -7,7 +7,11 @@ import java.sql.ResultSet
 import java.sql.SQLException
 
 /** 하나의 연결에서 스키마 준비, 트랜잭션과 SQL 실행을 담당한다. 연결의 수명은 [SqliteConnector]가 관리한다. */
-internal class SqliteSession(private val connection: Connection, private val file: Path?) {
+internal class SqliteSession(
+    private val connection: Connection,
+    private val file: Path?,
+    private val busyWaitSeconds: Int,
+) {
     fun migrate() {
         val version = query("PRAGMA user_version") { it.getInt(1) }.single()
         when {
@@ -70,7 +74,7 @@ internal class SqliteSession(private val connection: Connection, private val fil
             } catch (e: Throwable) {
                 connection.rollback()
                 // 커밋에서 난 잠금·입출력 오류도 갈래를 붙여 던진다.
-                throw (e as? SQLException)?.typed(file, SqliteConnector.BUSY_WAIT_SECONDS) ?: e
+                throw (e as? SQLException)?.typed(file, busyWaitSeconds) ?: e
             } finally {
                 connection.autoCommit = true
             }
@@ -104,7 +108,7 @@ internal class SqliteSession(private val connection: Connection, private val fil
         try {
             block()
         } catch (e: SQLException) {
-            throw e.typed(file, SqliteConnector.BUSY_WAIT_SECONDS)
+            throw e.typed(file, busyWaitSeconds)
         }
 
     /** INSERT … RETURNING id를 실행하고, 새 행 id를 [id]로 감싸 돌려준다. */

@@ -24,6 +24,7 @@ import com.example.pclectmng.occupy.seed.Semester2026_2.time
 import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.DriverManager
+import kotlin.system.measureTimeMillis
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -202,10 +203,38 @@ class DatabaseErrorSentencesTest {
         whileLocked("IMMEDIATE") {
             assertEquals(ApiError.FAILED to sentence, rejected { api.addProgram("R") })
         }
-        // 통째로 잠기면 읽기와 열기도 같은 문장이다.
+        // 일반 연결은 읽기도 같은 시간 동안 기다린다.
         whileLocked("EXCLUSIVE") {
             assertEquals(ApiError.FAILED to sentence, rejected { api.reviewScheduleEdit(edit(MessageScenarios.H07, "2026-11-13", EditRange.ONLY, "10:00-13:00")) })
-            assertEquals(sentence, assertFailsWith<ApiException> { openLocalApp(file) }.message)
+        }
+    }
+
+    @Test
+    fun interactiveConnectionReportsLocksImmediatelyAndRecovers() {
+        val sentence = "ERR_DBISBUSY: 다른 프로그램이 데이터베이스를 사용 중입니다. 잠시 후 다시 시도하세요.\n" +
+            "데이터베이스 파일 경로: ${file.toAbsolutePath()}"
+        val form = newForm()
+        OccupyService.openInteractive(file).use { service ->
+            val desktop = LocalOccupyApi(service)
+            val before = desktop.programs()
+            fun busy(block: () -> Unit) {
+                val elapsed = measureTimeMillis {
+                    val error = assertFailsWith<ApiException> { block() }
+                    assertEquals(sentence, error.message)
+                    assertEquals(0, assertIs<StorageFailure.Busy>(error.cause).waitedSeconds)
+                }
+                assertTrue(elapsed < 2_000, "잠금 응답 시간 ${elapsed}ms")
+            }
+            whileLocked("IMMEDIATE") {
+                busy { desktop.addProgram("잠금 테스트") }
+                assertEquals(listOf("중복 확인 실패 · $sentence"), desktop.reviewBooking(form).problems)
+            }
+            whileLocked("EXCLUSIVE") {
+                busy { desktop.programs() }
+                busy { openLocalApp(file) }
+            }
+            assertEquals(before, desktop.programs())
+            assertEquals("잠금 테스트", desktop.addProgram("잠금 테스트").name)
         }
     }
 

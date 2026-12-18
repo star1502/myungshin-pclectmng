@@ -17,7 +17,7 @@ import java.nio.file.Path
 fun openLocalApp(path: Path): AppState {
     // 파일의 상태 때문에 열지 못하면 사용자에게 보여 줄 문장을 붙여 던진다.
     val service = try {
-        OccupyService.open(path)
+        OccupyService.openInteractive(path)
     } catch (e: StorageFailure) {
         throw e.toApiException()
     }
