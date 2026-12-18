@@ -153,9 +153,7 @@ class LocalOccupyApi(
     override fun upcomingOccupancies(): List<EffectiveOccupancyDTO> = call {
         val day = today()
         val time = now()
-        val end = allOccupancies().maxOfOrNull { it.endDate }
-        if (end == null || end < day) emptyList()
-        else effectiveOccupanciesBetween(day, end).filter { it.date > day || it.endTime > time }
+        effectiveOccupanciesFrom(day).filter { it.date > day || it.endTime > time }
     }
 
     // =====================================================================
@@ -208,7 +206,11 @@ class LocalOccupyApi(
     }
 
     override fun findRooms(query: RoomSearchQuery): List<RoomFitDTO> = call {
-        val occupancies = query.dates.distinct().sorted().flatMap { effectiveOccupanciesBetween(it, it) }
+        // 멀리 떨어진 두 날짜 사이의 학기까지 펼치지 않도록 같은 달 안에서만 묶는다.
+        val dates = query.dates.toSet()
+        val occupancies = dates.sorted().groupBy { it.year to it.month }.values.flatMap { days ->
+            effectiveOccupanciesBetween(days.first(), days.last()).filter { it.date in dates }
+        }
         fitRooms(classrooms(query.campus), query.minCapacity, query.programs, occupancies, query.start..<query.end)
     }
 
@@ -219,8 +221,7 @@ class LocalOccupyApi(
 
     /** 일정 [id]와 그 신청을 저장소에서 다시 읽는다(날짜별 변경 포함). */
     private fun OccupyService.load(id: RoomOccupancyId): Pair<RoomUsageDTO, RoomOccupancyDTO> {
-        val usage = allOccupancies().firstOrNull { it.id == id }?.let { findUsage(it.usageId) }
-            ?: notFound(TargetKind.OCCUPANCY)
+        val usage = usageOfOccupancy(id) ?: notFound(TargetKind.OCCUPANCY)
         return usage to usage.roomOccupancies.first { it.id == id }
     }
 
