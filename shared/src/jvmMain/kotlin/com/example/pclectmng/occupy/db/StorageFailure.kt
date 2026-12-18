@@ -11,7 +11,7 @@ sealed class StorageFailure(cause: SQLException, val file: Path?) : SQLException
     /** 읽기 전용 파일에 쓰려 했다. */
     class ReadOnly(cause: SQLException, file: Path?) : StorageFailure(cause, file)
 
-    /** 다른 프로그램이 파일을 쓰고 있어 [waitedSeconds]초를 기다렸지만 잠금이 풀리지 않았다. */
+    /** 잠금이 풀리지 않았다. 대기 설정 [waitedSeconds]가 0이면 기다리지 않는다. */
     class Busy(cause: SQLException, file: Path?, val waitedSeconds: Int) : StorageFailure(cause, file)
 
     /** 파일의 내용이 손상됐다. */
