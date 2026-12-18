@@ -849,7 +849,9 @@ class SqliteConnectorTest {
         val scopes = listOf(EditScope.All, EditScope.Only(d("2026-03-16"))) + froms.map { EditScope.From(it) }
         var checked = 0
         for (scope in scopes) for (align in listOf(false, true)) for (reset in listOf(false, true)) {
-            val plan = ruleEditOf(scope, r.firstOccurrence, r::occursOn, align, reset)
+            // 저장할 때와 같이 휴강한 날은 걷을 변경이 있는 사용일로 보지 않는다.
+            val held = { day: LocalDate -> r.occursOn(day) && deltas.none { it.type == ExceptionType.CANCEL && day >= it.startDate && day <= it.endDate } }
+            val plan = ruleEditOf(scope, r.firstOccurrence, held, align, reset)
             val predicted = deltas.flatMap { x ->
                 plan.followingParts(x.startDate..x.endDate, x.type).map { Triple(x.type, it.start, it.endInclusive) }
             }.toSet()

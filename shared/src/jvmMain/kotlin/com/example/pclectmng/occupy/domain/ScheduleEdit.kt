@@ -9,6 +9,7 @@ import com.example.pclectmng.occupy.api.EditRange
 import com.example.pclectmng.occupy.api.ScheduleEditRequest
 import com.example.pclectmng.occupy.api.ScheduleEditReview
 import com.example.pclectmng.occupy.model.EditScope
+import com.example.pclectmng.occupy.model.ExceptionType
 import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.model.ruleEditOf
 
@@ -61,7 +62,11 @@ fun ScheduleEditRequest.dropsModified(occ: RoomOccupancyDTO): Boolean =
  */
 private fun changesKeptBy(occ: RoomOccupancyDTO, edit: ScheduleEditRequest): List<RoomOccupancyDeltaDTO> {
     val scope = edit.scope() ?: return emptyList()
-    val plan = ruleEditOf(scope, occ.firstOccurrence, occ::occursOn, alignModified = edit.dropsModified(occ), resetFirst = true)
+    // 휴강한 날의 휴강은 걷지 않는다(저장할 때와 같다).
+    val held: (kotlinx.datetime.LocalDate) -> Boolean = { day ->
+        occ.occursOn(day) && occ.deltas.none { it.type == ExceptionType.CANCEL && day in it.startDate..it.endDate }
+    }
+    val plan = ruleEditOf(scope, occ.firstOccurrence, held, alignModified = edit.dropsModified(occ), resetFirst = true)
     return occ.deltas.flatMap { x ->
         plan.followingParts(x.startDate..x.endDate, x.type).map { x.copy(startDate = it.start, endDate = it.endInclusive) }
     }

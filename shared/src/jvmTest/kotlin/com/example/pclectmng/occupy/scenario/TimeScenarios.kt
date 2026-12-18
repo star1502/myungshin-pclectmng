@@ -221,12 +221,13 @@ fun timeScenarios(r: MutableList<Sc>) {
         }
     }
 
-    r.scenario("T13", "직접 입력한 적용 시작일이 휴강일", "주의. 지정일이 원래 사용일이면 그날의 취소도 제거되어 수업이 다시 생긴다. 휴강을 유지하려면 다음 사용일부터 적용한다.") {
+    r.scenario("T13", "직접 입력한 적용 시작일이 휴강일", "유지. 지정일이 휴강한 날이면 그날의 휴강은 그대로 남고, 다음 사용일부터 새 시간이 적용된다.") {
         Env.common("T13").use { env ->
             val u = common(env)
             env.deleteBlock(u, md("9/8"), 0).let { (d, ok) -> step("9/8 이 날만 삭제: ${d.callText()} → $ok") }
             editSave("9/10 블록 → 지정한 날부터 → 적용 시작일 직접 입력 9/8 → 13:00–14:30", env.edit(u, md("9/10")).set(scope = 1, effective = md("9/8"), start = "13:00", end = "14:30"))
-            eq("9/8 취소가 걷혀 수업이 다시 생김", listOf("A 13:00–14:30"), env.on(u, "9/8"))
+            eq("9/8 휴강 유지", emptyList<String>(), env.on(u, "9/8"))
+            eq("9/10부터 새 시간", listOf("A 13:00–14:30"), env.on(u, "9/10"))
         }
         Env.common("T13b").use { env ->
             val u = common(env)
