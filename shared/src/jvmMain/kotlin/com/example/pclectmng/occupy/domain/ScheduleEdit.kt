@@ -8,7 +8,9 @@ import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.api.EditRange
 import com.example.pclectmng.occupy.api.ScheduleEditRequest
 import com.example.pclectmng.occupy.api.ScheduleEditReview
+import com.example.pclectmng.occupy.model.EditScope
 import com.example.pclectmng.occupy.model.UsageType
+import com.example.pclectmng.occupy.model.ruleEditOf
 
 /**
  * 시간표 블록의 일정 수정([edit])이 [occ]에 할 수 있는 변경인지 본다. [usage]는 그 일정의 신청이다.
@@ -41,21 +43,28 @@ fun reviewScheduleEdit(usage: RoomUsageDTO, occ: RoomOccupancyDTO, edit: Schedul
     )
 }
 
+/** 요청의 수정 범위. 지정한 날부터인데 적용 시작일이 없으면 null이다. */
+fun ScheduleEditRequest.scope(): EditScope? = when (range) {
+    EditRange.ONLY -> EditScope.Only(date)
+    EditRange.FROM -> effectiveFrom?.let { EditScope.From(it) }
+    EditRange.ALL -> EditScope.All
+}
+
 /**
- * [edit]를 저장한 뒤에도 남아서 새 시간을 따르게 되는 날짜별 변경.
- *  - 하루만 수정은 일정의 시간을 바꾸지 않으므로 없다.
- *  - 전체 수정은 모두 남는다. 새 값으로 통일하거나 한 번뿐인 일정이면 저장할 때 지워지므로 없다.
- *  - 지정한 날부터 수정은 적용 시작일 하루의 변경이 먼저 지워지고, 그 뒤 날짜의 변경이 새 시간을 따른다.
- *    적용 시작일이 첫 사용일이거나 그보다 앞이면 일정이 나뉘지 않고 통째로 바뀌므로 앞 날짜의 변경도 포함된다.
+ * 전체 수정에서 일시 변경을 지우는지: 새 값으로 통일하기를 골랐거나, 한 번뿐인 일정일 때다.
+ * 한 번뿐인 일정은 날짜별 변경을 남기지 않고 일정 자체를 바꾼다.
  */
-private fun changesKeptBy(occ: RoomOccupancyDTO, edit: ScheduleEditRequest): List<RoomOccupancyDeltaDTO> = when (edit.range) {
-    EditRange.ONLY -> emptyList()
-    EditRange.ALL -> if (edit.alignModified || occ.occurrenceDates().take(2).count() == 1) emptyList() else occ.deltas
-    EditRange.FROM -> edit.effectiveFrom?.let { from ->
-        val cleared = occ.occursOn(from)
-        occ.deltas.filter { x ->
-            val onOrAfter = x.endDate > from || (x.endDate == from && !cleared)
-            if (from <= occ.firstOccurrence) x.startDate < from || onOrAfter else onOrAfter
-        }
-    }.orEmpty()
+fun ScheduleEditRequest.dropsModified(occ: RoomOccupancyDTO): Boolean =
+    alignModified || occ.occurrenceDates().take(2).count() == 1
+
+/**
+ * [edit]를 저장한 뒤에도 남아서 새 시간을 따르게 되는 날짜별 변경. 기간은 저장한 뒤의 기간이다.
+ * 저장할 때와 같은 [ruleEditOf]로 정한다. 저장(OccupyService.saveScheduleEdit)에서는 적용 시작일 하루의 변경을 늘 먼저 걷는다.
+ */
+private fun changesKeptBy(occ: RoomOccupancyDTO, edit: ScheduleEditRequest): List<RoomOccupancyDeltaDTO> {
+    val scope = edit.scope() ?: return emptyList()
+    val plan = ruleEditOf(scope, occ.firstOccurrence, occ::occursOn, alignModified = edit.dropsModified(occ), resetFirst = true)
+    return occ.deltas.flatMap { x ->
+        plan.followingParts(x.startDate..x.endDate, x.type).map { x.copy(startDate = it.start, endDate = it.endInclusive) }
+    }
 }
