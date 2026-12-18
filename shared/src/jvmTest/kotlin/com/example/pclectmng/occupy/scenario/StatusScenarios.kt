@@ -21,7 +21,7 @@ import kotlinx.datetime.DayOfWeek.TUESDAY
 import kotlinx.datetime.DayOfWeek.WEDNESDAY
 import kotlinx.datetime.LocalDate
 
-/** 상세(Peek) 아래 버튼(Peek.kt:183-211) */
+/** 상세(Peek) 아래 버튼(Peek.kt:207-235) */
 fun peekButtons(env: Env, id: RoomUsageId, fromTimetable: Boolean): List<String> {
     val u = env.usage(id)
     val canEditSchedule = fromTimetable && !u.isCanceled
@@ -48,7 +48,7 @@ fun statusScenarios(r: MutableList<Sc>) {
             val kindBefore = env.usage(u).let { kindOf(it.usageType, it.isPending).tag }
             obs("상세 버튼(시간표에서) ${peekButtons(env, u, true)}")
             env.state.write("예약 확정 완료") { confirmUsages(listOf(u)) }
-            step("상세 → 확정 → 확인 (Peek.kt:187-190: confirmUsage)")
+            step("상세 → 확정 → 확인 (Peek.kt:211-214: confirmUsage)")
             val after = env.usage(u)
             eq("표시 유형 대여 예약 → 정규 외", "대여 예약 → 정규 외", "$kindBefore → ${kindOf(after.usageType, after.isPending).tag}")
             eq("날짜·방·횟수 그대로", before, env.placement(u))

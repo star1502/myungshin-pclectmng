@@ -28,7 +28,7 @@ fun moveScenarios(r: MutableList<Sc>) {
             dates("9/8은 B만", mds("9/8"), env.datesAt(u, "B"))
             dates("나머지 5회는 A만", rest5, env.datesAt(u, "A"))
             eq("총 6회", 6, env.count(u))
-            eq("날짜별 변경 사유(상세 Peek.kt:130-138 이 보여 주는 값)", listOf("PC 점검"), env.rules(u).flatMap { it.deltas }.map { it.reason })
+            eq("날짜별 변경 사유(상세 Peek.kt:130-162 이 보여 주는 값)", listOf("PC 점검"), env.rules(u).flatMap { it.deltas }.map { it.reason })
         }
     }
 

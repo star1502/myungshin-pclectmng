@@ -130,10 +130,34 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
             peekTarget.rules.forEach { rule ->
                 rule.deltas.filter { it.type == com.example.pclectmng.occupy.model.ExceptionType.MODIFY }.forEach { delta ->
                     val updatedRoom = rooms.firstOrNull { it.id == (delta.newClassroomId ?: rule.classroomId) }
-                    Column {
-                        Txt("${period(delta.startDate, delta.endDate)} (일시적으로 변경됨)", MSType.tableStrong, c.textLink)
-                        Txt("${updatedRoom?.name} · ${timeRange(delta.newStartTime ?: rule.startTime, delta.newEndTime ?: rule.endTime)}", MSType.table)
-                        delta.reason?.let { Txt(it, MSType.table, c.textSecondary) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+                        Column(Modifier.weight(1f)) {
+                            Txt("${period(delta.startDate, delta.endDate)} (일시적으로 변경됨)", MSType.tableStrong, c.textLink)
+                            Txt("${updatedRoom?.name} · ${timeRange(delta.newStartTime ?: rule.startTime, delta.newEndTime ?: rule.endTime)}", MSType.table)
+                            delta.reason?.let { Txt(it, MSType.table, c.textSecondary) }
+                        }
+                        // 하루치 변경만 되돌린다. 화면에서 만드는 일시 변경은 모두 하루치다.
+                        if (!u.isCanceled && delta.startDate == delta.endDate) {
+                            val date = delta.startDate
+                            val original = "${rooms.firstOrNull { it.id == rule.classroomId }?.name} · ${timeRange(rule.startTime, rule.endTime)}"
+                            MSButton("원래대로", {
+                                appState.sheet = Sheet.Confirm(
+                                    "원래대로 되돌리기",
+                                    "‘${u.usageName}’ ${date.label()} 일정을 원래 강의실과 시간($original)으로 되돌리시겠습니까?" +
+                                        if (delta.reason != null) " 변경 사유도 함께 삭제됩니다." else "",
+                                ) {
+                                    val conflicts = appState.save("${date.label()} 일정이 원래대로 복원됨") { restoreOccurrence(rule.id, date) }
+                                    // 보고 있던 블록을 되돌렸으면 시간표를 원래 강의실로 바꾼다.
+                                    if (conflicts != null && conflicts.isEmpty() && t.occupancyId == rule.id && t.date == date) appState.roomId = rule.classroomId
+                                    if (!conflicts.isNullOrEmpty()) appState.error = "원래 일정과 겹치는 일정이 있어 되돌릴 수 없습니다.\n" + conflicts.joinToString("\n") { cf ->
+                                        val mine = cf.occupancyId1 == rule.id
+                                        val other = appState.api.findUsage(if (mine) cf.usageId2 else cf.usageId1)?.usageName.orEmpty()
+                                        val (os, oe) = if (mine) cf.startTime2 to cf.endTime2 else cf.startTime1 to cf.endTime1
+                                        "${cf.date.label()} · ${rooms.firstOrNull { it.id == cf.classroomId }?.name} · $other · ${timeRange(os, oe)}"
+                                    }
+                                }
+                            }, size = BtnSize.Sm)
+                        }
                     }
                 }
             }

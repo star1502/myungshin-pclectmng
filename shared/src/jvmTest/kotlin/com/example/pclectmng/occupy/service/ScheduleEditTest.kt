@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.service
 
+import com.example.pclectmng.occupy.api.ApiError
+import com.example.pclectmng.occupy.api.ApiException
 import com.example.pclectmng.occupy.api.SaveResult
 
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
@@ -19,6 +21,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 
 /**
@@ -174,6 +177,59 @@ class ScheduleEditTest {
         assertEquals(emptyList(), service.conflicts())
 
         assertIs<SaveResult.Conflicted>(restore("2026-04-06"))
+        assertEquals(listOf(ExceptionType.MODIFY), rules().single().deltas.map { it.type })
+    }
+
+    // ---- 상세의 ‘원래대로’ 버튼([LocalOccupyApi.restoreOccurrence]) ----
+
+    private fun restoreFromPeek(date: String) = LocalOccupyApi(service).restoreOccurrence(rules().single().id, d(date))
+
+    private fun rejected(date: String) = assertFailsWith<ApiException> { restoreFromPeek(date) }.let { it.error to it.message }
+
+    @Test
+    fun restoreButtonRemovesTheDayChangeAndItsReason() {
+        service.editOccupancy(rules().single().id, EditScope.Only(d("2026-04-06")), ScheduleChange(classroomId = room302.id, reason = "PC 점검"))
+        service.editOccupancy(rules().single().id, EditScope.Only(d("2026-04-20")), ScheduleChange(startTime = t("13:00"), endTime = t("14:30")))
+
+        assertIs<SaveResult.Saved<Unit>>(restoreFromPeek("2026-04-06"))
+
+        assertEquals(listOf(Triple("301", t("09:00"), t("10:30"))), on("2026-04-06"))
+        // 다른 날짜의 일시 변경은 남는다.
+        assertEquals(listOf(d("2026-04-20")), rules().single().deltas.map { it.startDate })
+        assertEquals(listOf(Triple("301", t("13:00"), t("14:30"))), on("2026-04-20"))
+    }
+
+    @Test
+    fun restoreButtonIsBlockedWhenTheOriginalPlaceIsTaken() {
+        service.editOccupancy(rules().single().id, EditScope.Only(d("2026-04-06")), ScheduleChange(classroomId = room302.id, reason = "PC 점검"))
+        otherOn(room301, "09:30", "10:00")
+
+        val blocked = assertIs<SaveResult.Conflicted>(restoreFromPeek("2026-04-06"))
+
+        assertEquals(listOf(d("2026-04-06")), blocked.conflicts.map { it.date })
+        // 옮겨 둔 강의실과 사유는 그대로다.
+        assertEquals(listOf(Triple("301", t("09:30"), t("10:00")), Triple("302", t("09:00"), t("10:30"))), on("2026-04-06").sortedBy { it.first })
+        assertEquals(listOf("PC 점검"), rules().single().deltas.map { it.reason })
+    }
+
+    @Test
+    fun restoreButtonLeavesDatesWithoutADayChangeAlone() {
+        val occ = rules().single()
+        assertEquals(ApiError.INVALID to "이 날짜에는 일시 변경이 없습니다.", rejected("2026-04-06"))
+        // 사용일이 아닌 날짜
+        assertEquals(ApiError.INVALID to "이 날짜에는 일시 변경이 없습니다.", rejected("2026-04-07"))
+        // 휴강한 날짜는 되살아나지 않는다.
+        service.deleteOccupancy(occ.id, EditScope.Only(d("2026-04-13")))
+        assertEquals(ApiError.INVALID to "이 날짜에는 일시 변경이 없습니다.", rejected("2026-04-13"))
+        assertEquals(emptyList(), on("2026-04-13"))
+    }
+
+    @Test
+    fun restoreButtonIsRejectedOnACanceledUsage() {
+        service.editOccupancy(rules().single().id, EditScope.Only(d("2026-04-06")), ScheduleChange(classroomId = room302.id))
+        service.cancelUsage(usageId)
+
+        assertEquals(ApiError.INVALID to "취소된 신청의 일정은 수정할 수 없습니다.", rejected("2026-04-06"))
         assertEquals(listOf(ExceptionType.MODIFY), rules().single().deltas.map { it.type })
     }
 

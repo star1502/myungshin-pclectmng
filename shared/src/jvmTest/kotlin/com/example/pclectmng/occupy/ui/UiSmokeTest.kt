@@ -40,6 +40,8 @@ import com.example.pclectmng.occupy.export.cellText
 import com.example.pclectmng.occupy.export.writeUsageWorkbook
 import org.apache.poi.xssf.usermodel.XSSFWorkbook
 import com.example.pclectmng.occupy.ui.export.renderPng
+import com.example.pclectmng.occupy.api.EditRange
+import com.example.pclectmng.occupy.api.ScheduleEditRequest
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -185,6 +187,13 @@ class UiSmokeTest {
         val wed = dataStructure.roomOccupancies.first { DayOfWeek.WEDNESDAY in it.days }
         state.peekWhat = PeekTarget(dataStructure.id, wed.id, d("2026-12-16"))
         render("01-week-peek")
+        // 하루만 시간을 바꾸면 상세에 일시 변경과 ‘원래대로’ 버튼이 나온다. 되돌리면 그 날짜의 변경이 없어진다.
+        // 12/16은 원래 시간이 시험 대여와 겹쳐 되돌릴 때 막히므로, 같은 일정의 12/14를 바꾼다.
+        val early = ScheduleEditRequest(wed.id, d("2026-12-14"), EditRange.ONLY, LocalTime(7, 0), LocalTime(8, 0), wed.classroomId, reason = "보강")
+        assertEquals(emptyList(), state.save("일정 변경 완료") { saveScheduleEdit(early) })
+        render("24-peek-day-change")
+        assertEquals(emptyList(), state.save("원래대로 복원됨") { restoreOccurrence(wed.id, d("2026-12-14")) })
+        assertEquals(emptyList(), state.api.findUsage(dataStructure.id)!!.roomOccupancies.first { it.id == wed.id }.deltas)
         // 월 보기: 정규수업은 빼고 대여만
         state.monthView = true
         render("18-month")
