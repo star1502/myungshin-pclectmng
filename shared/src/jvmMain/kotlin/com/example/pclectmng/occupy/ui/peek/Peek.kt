@@ -133,6 +133,14 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                 }
             }
 
+            val changeCount = u.roomOccupancies.sumOf { r ->
+                r.deltas.count { it.type == com.example.pclectmng.occupy.model.ExceptionType.MODIFY }
+            }
+            if (changeCount > 0) {
+                MSButton("일시 변경 내역 전체 보기 (${changeCount}건)", {
+                    appState.sheet = Sheet.Changes(listOf(u.id))
+                }, Modifier.fillMaxWidth())
+            }
             peekTarget.rules.forEach { rule ->
                 rule.deltas.filter { it.type == com.example.pclectmng.occupy.model.ExceptionType.MODIFY }.forEach { delta ->
                     val updatedRoom = rooms.firstOrNull { it.id == (delta.newClassroomId ?: rule.classroomId) }
