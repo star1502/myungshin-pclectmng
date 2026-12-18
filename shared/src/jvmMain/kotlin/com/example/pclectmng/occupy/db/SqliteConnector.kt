@@ -474,7 +474,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
                     val date = scope.date
                     if (date < last) {
                         // 일정은 그대로이고 하루만 빠지므로, 뒤쪽 규칙에도 무시 기록을 이어 둔다.
-                        splitOccupancy(old, date.plus(1, DateTimeUnit.DAY), ScheduleChange(days = old.days))?.let { carryIgnores(id, it) }
+                        splitOccupancy(old, date.plus(1, DateTimeUnit.DAY), ScheduleChange(days = old.days))?.let { divideOverlapIgnores(id, it) }
                     }
                     if (date == old.firstOccurrence) removeRule(id)
                     else shorten(id, date.minus(1, DateTimeUnit.DAY))
@@ -735,7 +735,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     /** [from]의 중복 무시 기록 가운데 [to]와 실제로 겹치는 상대의 것만 같은 사유로 [to]에도 남긴다. */
-    private fun carryIgnores(from: RoomOccupancyId, to: RoomOccupancyId) {
+    private fun divideOverlapIgnores(from: RoomOccupancyId, to: RoomOccupancyId) {
         val overlapping = overlaps().mapNotNull {
             when (to) {
                 it.occupancyId1 -> it.occupancyId2
