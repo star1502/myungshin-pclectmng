@@ -1,9 +1,10 @@
 package com.example.pclectmng.occupy.scenario
 
+import com.example.pclectmng.occupy.api.BookingRule
+
 import com.example.pclectmng.occupy.ui.common.input
 
 import com.example.pclectmng.occupy.model.UsageType
-import com.example.pclectmng.occupy.domain.RuleDraft
 import com.example.pclectmng.occupy.domain.fitRooms
 import com.example.pclectmng.occupy.format.hm
 import kotlinx.datetime.DayOfWeek.FRIDAY
@@ -496,7 +497,7 @@ fun winterScenarios(r: MutableList<Sc>) {
         val f = env.editForm(u.id)
         f.setRule(0) { it.copy(to = md("12/21").input()) }
         val i = f.addRule()
-        f.setRule(i) { RuleDraft(setOf(MONDAY, TUESDAY, WEDNESDAY, THURSDAY), "09:00", "18:00", listOf(env.room("순헌관 217").id), null, md("12/22").input(), md("2/3").input()) }
+        f.setRule(i) { BookingRule(setOf(MONDAY, TUESDAY, WEDNESDAY, THURSDAY), "09:00", "18:00", listOf(env.room("순헌관 217").id), null, md("12/22").input(), md("2/3").input()) }
         formSave("#27 신청 수정: " + f.rules.joinToString(" / ") { it.text(env) }, f)
     }
 
@@ -505,7 +506,7 @@ fun winterScenarios(r: MutableList<Sc>) {
         val f = env.editForm(u.id)
         f.setRule(0) { it.copy(to = md("12/21").input()) }
         val i = f.addRule()
-        f.setRule(i) { RuleDraft(setOf(MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY), "09:00", "18:00", listOf(env.room("명신관 104").id), null, md("12/22").input(), md("2/3").input()) }
+        f.setRule(i) { BookingRule(setOf(MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY), "09:00", "18:00", listOf(env.room("명신관 104").id), null, md("12/22").input(), md("2/3").input()) }
         formSave("#28 신청 수정: " + f.rules.joinToString(" / ") { it.text(env) }, f)
     }
 
@@ -514,7 +515,7 @@ fun winterScenarios(r: MutableList<Sc>) {
         val f = env.editForm(u.id)
         f.rules.indices.forEach { k -> f.setRule(k) { it.copy(to = md("12/21").input()) } }
         val i = f.addRule()
-        f.setRule(i) { RuleDraft(setOf(MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY), "09:00", "18:00", listOf(env.room("명신관 105").id), null, md("12/22").input(), md("2/3").input()) }
+        f.setRule(i) { BookingRule(setOf(MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY), "09:00", "18:00", listOf(env.room("명신관 105").id), null, md("12/22").input(), md("2/3").input()) }
         formSave("#29 신청 수정: " + f.rules.joinToString(" / ") { it.text(env) }, f)
     }
 
@@ -569,16 +570,16 @@ fun winterScenarios(r: MutableList<Sc>) {
         Env.exampleCopy("W04").use { env ->
             w01(env); w02(env); w03(env)
             val outs = mutableListOf<String>()
-            fun add(no: Int, vararg lines: RuleDraft) {
+            fun add(no: Int, vararg lines: BookingRule) {
                 val f = env.editForm(env.app(no).id)
                 lines.forEach { l -> val i = f.addRule(); f.setRule(i) { l } }
                 outs += "#$no " + formSave("#$no 신청 수정: 2/4~2/25 원래 줄 추가 " + lines.joinToString(" / ") { it.text(env) }, f).kind()
             }
             val feb4 = md("2/4").input(); val feb25 = md("2/25").input()
-            add(27, RuleDraft(setOf(MONDAY, WEDNESDAY, THURSDAY), "09:00", "18:00", listOf(env.room("순헌관 217").id), null, feb4, feb25))
-            add(28, RuleDraft(setOf(WEDNESDAY, THURSDAY, FRIDAY), "09:00", "18:00", listOf(env.room("백주년 504").id), null, feb4, feb25))
-            add(29, RuleDraft(setOf(WEDNESDAY), "09:00", "18:00", listOf(env.room("창학 B112").id), null, feb4, feb25),
-                RuleDraft(setOf(TUESDAY, THURSDAY), "09:00", "18:00", listOf(env.room("창학 B113-A").id), null, feb4, feb25))
+            add(27, BookingRule(setOf(MONDAY, WEDNESDAY, THURSDAY), "09:00", "18:00", listOf(env.room("순헌관 217").id), null, feb4, feb25))
+            add(28, BookingRule(setOf(WEDNESDAY, THURSDAY, FRIDAY), "09:00", "18:00", listOf(env.room("백주년 504").id), null, feb4, feb25))
+            add(29, BookingRule(setOf(WEDNESDAY), "09:00", "18:00", listOf(env.room("창학 B112").id), null, feb4, feb25),
+                BookingRule(setOf(TUESDAY, THURSDAY), "09:00", "18:00", listOf(env.room("창학 B113-A").id), null, feb4, feb25))
             val ids = mapOf(27 to env.app(27).id, 28 to env.app(28).id, 29 to env.app(29).id)
             fun where(no: Int, d: LocalDate) = env.eff(ids.getValue(no), d, d).map { env.roomName(it.classroomId) }
             val expected = mapOf(

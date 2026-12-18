@@ -1,5 +1,11 @@
 package com.example.pclectmng.occupy.domain
 
+import com.example.pclectmng.occupy.api.BookingRequest
+
+import com.example.pclectmng.occupy.api.BookingDate
+
+import com.example.pclectmng.occupy.api.BookingRule
+
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ProgramDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
@@ -45,11 +51,20 @@ class BookingFormTest {
         vacationStartDate = d("2026-07-16"), vacationEndDate = d("2026-08-31"),
     )
 
-    private fun weekly(vararg rules: RuleDraft, from: String = "2026-03-02", to: String = "2026-06-19", editing: RoomUsageDTO? = null) =
-        BookingForm(UsageType.REGULAR_CLASS, semester, "자료구조", "30", "김교수", weekly = true, from, to, rules.toList(), editing = editing)
+    private fun weekly(vararg rules: BookingRule, from: String = "2026-03-02", to: String = "2026-06-19", editing: RoomUsageDTO? = null) =
+        BookingForm(
+            BookingRequest(
+                editingId = editing?.id, type = UsageType.REGULAR_CLASS, semesterId = semester.id, name = "자료구조", headcount = "30", user = "김교수",
+                weekly = true, from = from, to = to, rules = rules.toList(),
+            ),
+            semester, editing,
+        )
 
-    private fun dated(perDate: Map<LocalDate, List<DateDraft>>) =
-        BookingForm(UsageType.EXAM_RENTAL, semester, "중간고사", "30", "김교수", weekly = false, perDate = perDate)
+    private fun dated(perDate: Map<LocalDate, List<BookingDate>>) =
+        BookingForm(
+            BookingRequest(type = UsageType.EXAM_RENTAL, semesterId = semester.id, name = "중간고사", headcount = "30", user = "김교수", weekly = false, dates = perDate),
+            semester,
+        )
 
     /** 정규수업 1건: 월 09:00–10:30, 301호, id 7 */
     private val original = RoomOccupancyDTO(
@@ -62,11 +77,11 @@ class BookingFormTest {
     )
 
     private fun editRule(vararg rooms: ClassroomDTO, original: RoomOccupancyDTO? = this.original) =
-        RuleDraft(setOf(MONDAY), "09:00", "10:30", rooms.map { it.id }, original, "2026-03-02", "2026-06-19")
+        BookingRule(setOf(MONDAY), "09:00", "10:30", rooms.map { it.id }, original?.id, "2026-03-02", "2026-06-19")
 
     @Test
     fun weeklyRulePutsAllChosenDaysIntoOneOccupancyPerRoom() {
-        val check = weekly(RuleDraft(setOf(TUESDAY, THURSDAY), "12", "1315", listOf(room301.id, room302.id))).check(rooms, programs)
+        val check = weekly(BookingRule(setOf(TUESDAY, THURSDAY), "12", "1315", listOf(room301.id, room302.id))).check(rooms, programs)
 
         assertEquals(emptyList(), check.problems)
         assertEquals(listOf(room301.id, room302.id), check.occupancies.map { it.classroomId })
@@ -83,12 +98,12 @@ class BookingFormTest {
     @Test
     fun weeklyProblemsComeInRuleOrderThenBasicInfo() {
         val form = weekly(
-            RuleDraft(emptySet(), rooms = listOf(room301.id)),
-            RuleDraft(setOf(MONDAY), "25", "10", listOf(room301.id)),
-            RuleDraft(setOf(MONDAY), "10", "0930", listOf(room301.id)),
-            RuleDraft(setOf(MONDAY), "09", "10"),
-            RuleDraft(setOf(MONDAY), "09", "10", listOf(room301.id), from = "2026-04-01", to = "2026-03-01"),
-        ).copy(semester = null, name = " ", headcount = "0", user = "")
+            BookingRule(emptySet(), rooms = listOf(room301.id)),
+            BookingRule(setOf(MONDAY), "25", "10", listOf(room301.id)),
+            BookingRule(setOf(MONDAY), "10", "0930", listOf(room301.id)),
+            BookingRule(setOf(MONDAY), "09", "10"),
+            BookingRule(setOf(MONDAY), "09", "10", listOf(room301.id), from = "2026-04-01", to = "2026-03-01"),
+        ).let { it.copy(request = it.request.copy(name = " ", headcount = "0", user = ""), semester = null) }
         assertEquals(
             listOf(
                 "일정 1의 요일을 선택하세요.",
@@ -107,7 +122,7 @@ class BookingFormTest {
 
     @Test
     fun newRegistrationChecksTheFormPeriod() {
-        val rule = RuleDraft(setOf(MONDAY), rooms = listOf(room301.id))
+        val rule = BookingRule(setOf(MONDAY), rooms = listOf(room301.id))
         assertEquals(
             listOf("시작일과 종료일을 입력하세요.", "일정 1의 시작일과 종료일을 확인하세요."),
             weekly(rule, from = "", to = "2026-06-19").check(rooms, programs).problems,
@@ -121,7 +136,7 @@ class BookingFormTest {
     @Test
     fun missingWeekdayIsAnErrorWhenRegisteringButOnlyWhenAllAreMissingWhenEditing() {
         // 3/2(월)~3/3(화): 수요일이 없다
-        val monWed = RuleDraft(setOf(MONDAY, WEDNESDAY), rooms = listOf(room301.id))
+        val monWed = BookingRule(setOf(MONDAY, WEDNESDAY), rooms = listOf(room301.id))
         val missing = "${period(d("2026-03-02"), d("2026-03-03"))}에 수요일 없음. 기간을 늘리거나 요일 변경 필요."
         val created = weekly(monWed, from = "2026-03-02", to = "2026-03-03").check(rooms, programs)
         assertEquals(listOf(missing), created.problems)
@@ -131,7 +146,7 @@ class BookingFormTest {
         assertEquals(emptyList(), edited.problems)
         assertEquals(listOf(setOf(MONDAY, WEDNESDAY)), edited.occupancies.map { it.days })
 
-        val wedThu = RuleDraft(setOf(THURSDAY, WEDNESDAY), rooms = listOf(room301.id), from = "2026-03-02", to = "2026-03-03")
+        val wedThu = BookingRule(setOf(THURSDAY, WEDNESDAY), rooms = listOf(room301.id), from = "2026-03-02", to = "2026-03-03")
         assertEquals(
             listOf("${period(d("2026-03-02"), d("2026-03-03"))}에 수·목요일 없음. 기간을 늘리거나 요일 변경 필요."),
             weekly(wedThu, editing = editing).check(rooms, programs).problems,
@@ -168,8 +183,8 @@ class BookingFormTest {
     fun byDateMakesOneOccupancyPerLineInDateOrder() {
         val check = dated(
             mapOf(
-                d("2026-03-04") to listOf(DateDraft("10", "12", room301.id), DateDraft("13:00", "1400", room302.id)),
-                d("2026-03-02") to listOf(DateDraft("09", "10", room301.id, RoomOccupancyId(5))),
+                d("2026-03-04") to listOf(BookingDate("10", "12", room301.id), BookingDate("13:00", "1400", room302.id)),
+                d("2026-03-02") to listOf(BookingDate("09", "10", room301.id, RoomOccupancyId(5))),
             ),
         ).check(rooms, programs)
 
@@ -192,15 +207,15 @@ class BookingFormTest {
                 "${day.label()}의 종료 시간은 시작 시간(12:00) 이후여야 합니다.",
                 "${day.label()}의 강의실을 선택하세요.",
             ),
-            dated(mapOf(day to listOf(DateDraft("", "12", room301.id), DateDraft("12", "11", room301.id), DateDraft("10", "12", null))))
+            dated(mapOf(day to listOf(BookingDate("", "12", room301.id), BookingDate("12", "11", room301.id), BookingDate("10", "12", null))))
                 .check(rooms, programs).problems,
         )
     }
 
     @Test
     fun notesWarnAboutCapacityProgramsAndTermPeriod() {
-        val both = RuleDraft(setOf(MONDAY), rooms = listOf(room301.id, room302.id))
-        val form = weekly(both, from = "2026-03-02", to = "2026-07-20").copy(required = setOf(python.id, office.id))
+        val both = BookingRule(setOf(MONDAY), rooms = listOf(room301.id, room302.id))
+        val form = weekly(both, from = "2026-03-02", to = "2026-07-20").let { it.copy(request = it.request.copy(requiredPrograms = setOf(python.id, office.id))) }
         assertEquals(
             listOf(
                 "사용 인원이 302 정원 (20)명을 초과합니다.",
@@ -214,11 +229,11 @@ class BookingFormTest {
         // 확인 사항은 저장을 막지 않는다
         assertEquals(emptyList(), form.check(rooms, programs).problems)
 
-        val in301 = RuleDraft(setOf(MONDAY), rooms = listOf(room301.id))
+        val in301 = BookingRule(setOf(MONDAY), rooms = listOf(room301.id))
         // 정규학기 안, 계절학기 안이면 학기 기간 경고가 없다
         assertEquals(emptyList(), weekly(in301).check(rooms, programs).notes)
         assertEquals(emptyList(), weekly(in301, from = "2026-06-25", to = "2026-07-15").check(rooms, programs).notes)
         // 정규수업이 아니면 학기 기간을 보지 않는다
-        assertEquals(emptyList(), weekly(in301, to = "2026-07-20").copy(type = UsageType.EXTERNAL_RENTAL).check(rooms, programs).notes)
+        assertEquals(emptyList(), weekly(in301, to = "2026-07-20").let { it.copy(request = it.request.copy(type = UsageType.EXTERNAL_RENTAL)) }.check(rooms, programs).notes)
     }
 }

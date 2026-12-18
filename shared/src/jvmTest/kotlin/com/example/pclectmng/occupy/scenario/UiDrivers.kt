@@ -29,8 +29,6 @@ import com.example.pclectmng.occupy.model.ProgramId
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.SemesterId
 import com.example.pclectmng.occupy.model.UsageType
-import com.example.pclectmng.occupy.domain.DateDraft
-import com.example.pclectmng.occupy.domain.RuleDraft
 import com.example.pclectmng.occupy.domain.check
 import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.format.parseDate
@@ -97,12 +95,12 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
     var mode: Int = if (byDate) 1 else 0
     var from: String = (editing?.startDate ?: current?.regularStartDate ?: today()).input()
     var to: String = (editing?.endDate ?: current?.regularEndDate ?: today()).input()
-    var rules: List<RuleDraft> = originals.map {
-        RuleDraft(it.days, it.startTime.hm(), it.endTime.hm(), listOf(it.classroomId), it, it.startDate.input(), it.endDate.input())
-    }.ifEmpty { listOf(RuleDraft(rooms = listOfNotNull(state.roomId))) }
-    var defaults: DateDraft = DateDraft("10:00", "12:00", state.roomId)
-    var perDate: Map<LocalDate, List<DateDraft>> =
-        if (!byDate) emptyMap() else originals.groupBy({ it.startDate }, { DateDraft(it.startTime.hm(), it.endTime.hm(), it.classroomId, it.id) })
+    var rules: List<BookingRule> = originals.map {
+        BookingRule(it.days, it.startTime.hm(), it.endTime.hm(), listOf(it.classroomId), it.id, it.startDate.input(), it.endDate.input())
+    }.ifEmpty { listOf(BookingRule(rooms = listOfNotNull(state.roomId))) }
+    var defaults: BookingDate = BookingDate("10:00", "12:00", state.roomId)
+    var perDate: Map<LocalDate, List<BookingDate>> =
+        if (!byDate) emptyMap() else originals.groupBy({ it.startDate }, { BookingDate(it.startTime.hm(), it.endTime.hm(), it.classroomId, it.id) })
     var required: Set<ProgramId> = editing?.usingPrograms.orEmpty().map { it.id }.toSet()
     var reason: String = ""
 
@@ -127,12 +125,12 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
     fun applySeasonal() = semester!!.let { applyPeriod(it.seasonalStartDate, it.seasonalEndDate) }
 
     /** 일정 추가 (BookingSheet.kt:297) */
-    fun addRule(): Int { rules = rules + RuleDraft(rooms = rules.last().rooms); return rules.lastIndex }
+    fun addRule(): Int { rules = rules + BookingRule(rooms = rules.last().rooms); return rules.lastIndex }
 
     /** 이 일정 빼기 — 두 줄 이상일 때만 (BookingSheet.kt:295) */
     fun removeRule(i: Int) { check(rules.size > 1) { "한 줄뿐이면 빼기 버튼이 없음" }; rules = rules.filterIndexed { j, _ -> j != i } }
 
-    fun setRule(i: Int, f: (RuleDraft) -> RuleDraft) { rules = rules.toMutableList().also { it[i] = f(it[i]) } }
+    fun setRule(i: Int, f: (BookingRule) -> BookingRule) { rules = rules.toMutableList().also { it[i] = f(it[i]) } }
 
     /** 강의실 칩 빼기·더하기 (BookingSheet.kt:509, 514) */
     fun removeRoom(i: Int, room: ClassroomId) = setRule(i) { it.copy(rooms = it.rooms - room) }
@@ -150,15 +148,15 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
         perDate = if (items.size == 1) perDate - d else perDate + (d to items.filterIndexed { n, _ -> n != i })
     }
 
-    fun setLine(d: LocalDate, i: Int, f: (DateDraft) -> DateDraft) {
+    fun setLine(d: LocalDate, i: Int, f: (BookingDate) -> BookingDate) {
         val items = perDate.getValue(d)
         perDate = perDate + (d to items.toMutableList().also { it[i] = f(it[i]) })
     }
 
     /** 날짜를 고르고 그 줄의 값을 바로 적는다 */
     fun dated(d: LocalDate, start: String, end: String, room: ClassroomId?) {
-        if (d !in perDate.keys) { pick(d); setLine(d, 0) { DateDraft(start, end, room) } }
-        else { addLine(d); setLine(d, perDate.getValue(d).lastIndex) { DateDraft(start, end, room) } }
+        if (d !in perDate.keys) { pick(d); setLine(d, 0) { BookingDate(start, end, room) } }
+        else { addLine(d); setLine(d, perDate.getValue(d).lastIndex) { BookingDate(start, end, room) } }
     }
 
     // ---- 계산: 화면과 같이 적힌 글자를 그대로 보내고, 확인과 저장은 OccupyApi 가 한다 (BookingSheet.kt) ----
@@ -166,8 +164,8 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
         editingId = editing?.id, type = type, pending = pending, semesterId = termId, name = name, headcount = headcount, user = user,
         applicant = applicant, department = dept, contact = contact, memo = memo,
         weekly = mode == 0, from = from, to = to,
-        rules = rules.map { BookingRule(it.days, it.start, it.end, it.rooms, it.original?.id, it.from, it.to) },
-        dates = perDate.mapValues { (_, lines) -> lines.map { BookingDate(it.start, it.end, it.room, it.id.takeIf { id -> id.value != 0L }) } },
+        rules = rules,
+        dates = perDate,
         requiredPrograms = required,
     )
 
@@ -253,7 +251,7 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
         ) = FormDriver(env).apply {
             this.type = type; this.name = name; headcount = "$people"; this.user = user
             mode = 0; this.from = from.input(); this.to = to.input()
-            rules = listOf(RuleDraft(days, start, end, rooms))
+            rules = listOf(BookingRule(days, start, end, rooms))
         }
 
         /** 새 사용 등록: 날짜 지정 (날짜마다 한 줄씩) */
