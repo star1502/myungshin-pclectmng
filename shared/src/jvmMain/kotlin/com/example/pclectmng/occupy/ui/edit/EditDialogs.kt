@@ -21,6 +21,7 @@ import com.example.pclectmng.occupy.ui.common.rememberApiRead
 import com.example.pclectmng.occupy.api.ScheduleEditRequest
 
 import com.example.pclectmng.occupy.api.EditRange
+import com.example.pclectmng.occupy.api.OverlapApproval
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -93,9 +94,9 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
     var confirmMove by remember { mutableStateOf(false) }
     val movingClass = review.needsMoveConfirm
-    fun saveChanges() {
-        if (issue != null || !review.changed || conflicts.isNotEmpty()) return
-        val result = appState.save("일정 변경 완료") { saveScheduleEdit(request) }
+    fun saveChanges(approval: OverlapApproval? = null) {
+        if (issue != null || !review.changed || (conflicts.isNotEmpty() && approval == null)) return
+        val result = appState.save("일정 변경 완료") { saveScheduleEdit(request, approval) }
         if (result != null) {
             conflicts = result
             if (result.isEmpty()) {
@@ -142,11 +143,13 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
         }
         issue?.let { HelpText(it, c.danger, Lucide.circleAlert) }
         if (conflicts.isNotEmpty()) {
-            Txt("겹치는 일정이 있습니다. 시간 또는 강의실을 변경하세요.", MSType.tableStrong, c.danger)
+            Txt("겹치는 일정이 있습니다.", MSType.tableStrong, c.danger)
             fun otherId(item: ConflictDTO) =
                 if (item.occupancyId1 == occ.id || item.usageId1 == t.usageId) item.usageId2 else item.usageId1
             val names = appState.rememberApiRead(conflicts) {
-                conflicts.map(::otherId).distinct().associateWith { findUsage(it)?.usageName }
+                val ignored = overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet()
+                val previous = conflicts.all { (it.occupancyId1 to it.occupancyId2) in ignored }
+                conflicts.map(::otherId).distinct().associateWith { findUsage(it)?.usageName } to previous
             }
             names.result.exceptionOrNull()?.let {
                 HelpText(it.message.orEmpty(), c.danger, Lucide.circleAlert)
@@ -154,8 +157,15 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
             }
             conflicts.forEach { item ->
                 val other = otherId(item)
-                Txt("${item.date.label()} · ${rooms.find { it.id == item.classroomId }?.name} · ${names.result.getOrNull()?.get(other).orEmpty()} · " +
+                Txt("${item.date.label()} · ${rooms.find { it.id == item.classroomId }?.name} · ${names.result.getOrNull()?.first?.get(other).orEmpty()} · " +
                     "${timeRange(item.startTime1, item.endTime1)} / ${timeRange(item.startTime2, item.endTime2)}", MSType.table)
+            }
+            if (names.result.getOrNull()?.second == true) {
+                var reason by remember(conflicts) { mutableStateOf("") }
+                Txt("이미 무시한 중복입니다. 다시 무시하면 기존 사유가 바뀝니다.", MSType.table)
+                MSInput(reason, { reason = it }, Modifier.fillMaxWidth(), placeholder = "새 중복 무시 사유")
+                MSButton("다시 무시하고 저장", { saveChanges(OverlapApproval(conflicts, reason)) },
+                    enabled = reason.isNotBlank() && issue == null && review.changed)
             }
         }
     }

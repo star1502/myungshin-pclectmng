@@ -159,9 +159,9 @@ interface OccupyApi {
 
     /**
      * 일정 수정을 저장한다. [reviewScheduleEdit]에서 막히는 요청이면 [ApiError.INVALID].
-     * 새 중복이 생기면 저장하지 않고 [SaveResult.Conflicted]를 돌려준다.
+     * 새 중복은 [SaveResult.Conflicted]로 돌려준다. 이미 무시한 쌍의 변경은 [approval]로 다시 확인할 수 있다.
      */
-    fun saveScheduleEdit(edit: ScheduleEditRequest): SaveResult<Unit>
+    fun saveScheduleEdit(edit: ScheduleEditRequest, approval: OverlapApproval? = null): SaveResult<Unit>
 
     /**
      * 겹친 일정 [occupancyId]의 [date] 하루만 [classroomId]로 옮긴다. [reason]은 필수다.
