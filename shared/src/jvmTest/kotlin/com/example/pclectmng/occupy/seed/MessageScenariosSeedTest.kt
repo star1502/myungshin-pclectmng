@@ -402,6 +402,17 @@ class MessageScenariosSeedTest {
         assertEquals(ApiError.IN_USE to "다른 인스턴스에서 이 강의실에 먼저 사용을 등록했습니다.", rejected { api.deleteClassroom(annex.id) })
     }
 
+    @Test
+    fun cancelNeverDeletesBlockedSlotsEvenInABatch() {
+        val course = usage(MessageScenarios.H01)
+        val block = usage(MessageScenarios.H13_BLOCK)
+        assertEquals(ApiError.INVALID, rejected { api.cancelUsages(listOf(course.id, block.id)) }.first)
+        assertEquals(course, usage(MessageScenarios.H01))
+        assertEquals(block, usage(MessageScenarios.H13_BLOCK))
+        api.deleteUsages(listOf(block.id))
+        assertNull(api.findUsage(block.id))
+    }
+
     /** 다른 사용과 겹치지 않는 하루짜리 대여 양식. */
     private fun freeSlotForm(name: String) = BookingRequest(
         type = UsageType.NON_REGULAR_CLASS, semesterId = api.semesters().single().id, name = name, headcount = "10", user = "담당자",
