@@ -53,8 +53,6 @@ import com.example.pclectmng.occupy.format.parseDate
 import com.example.pclectmng.occupy.DTO.semesterOf
 import com.example.pclectmng.occupy.ui.common.termLabel
 import com.example.pclectmng.occupy.format.today
-import com.example.pclectmng.occupy.ui.onForeignKey
-import com.example.pclectmng.occupy.ui.onUnique
 import com.example.pclectmng.occupy.ui.settings.DetailFooter
 import com.example.pclectmng.occupy.ui.settings.SettingsHeader
 import kotlinx.datetime.DateTimeUnit
@@ -173,7 +171,7 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDone: (Semest
             saveLabel = "저장 확인",
             onSave = {
                 val sm = candidate.getOrThrow()
-                appState.write("학기 저장 완료", onError = onUnique("이미 존재하는 학기입니다.")) {
+                appState.write("학기 저장 완료") {
                     saveSemester(sm)
                 }?.let {
                     appState.selectSemester(it)
@@ -189,7 +187,7 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDone: (Semest
     if (deleting) MSDialog("‘${sem.name}’ 학기를 삭제하시겠습니까?", footer = {
         MSButton("닫기", { deleting = false })
         MSButton("삭제 확인", {
-            appState.write("학기 삭제 완료", onError = onForeignKey("신청 내역이 있는 학기는 삭제할 수 없습니다.")) {
+            appState.write("학기 삭제 완료") {
                 deleteSemester(sem.id)
             }?.let {
                 if (appState.semesterId == sem.id) appState.semesterId = appState.api.semesters().firstOrNull()?.id

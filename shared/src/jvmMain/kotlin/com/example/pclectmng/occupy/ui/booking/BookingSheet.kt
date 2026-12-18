@@ -96,7 +96,6 @@ import com.example.pclectmng.occupy.ui.common.quoted
 import com.example.pclectmng.occupy.DTO.semesterOf
 import com.example.pclectmng.occupy.ui.common.timeRange
 import com.example.pclectmng.occupy.format.today
-import com.example.pclectmng.occupy.ui.onForeignKey
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -194,7 +193,7 @@ fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsa
         if (!canSave || semester == null || start == null || end == null) return
         if (conflicts.isNotEmpty() && reason.isBlank()) return
         val approval = reason.trim().takeIf { conflicts.isNotEmpty() && it.isNotEmpty() }
-        val result = appState.save("‘${name.trim()}’ ${total}회 저장 완료", onError = onForeignKey("다른 인스턴스에서 이 학기/강의실/프로그램을 삭제하여 사용 등록할 수 없습니다.")) {
+        val result = appState.save("‘${name.trim()}’ ${total}회 저장 완료") {
             saveBooking(request, approval)
         }
         if (!result.isNullOrEmpty()) {

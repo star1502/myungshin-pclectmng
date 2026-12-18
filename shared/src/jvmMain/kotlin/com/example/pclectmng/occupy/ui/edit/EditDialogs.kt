@@ -1,6 +1,5 @@
 package com.example.pclectmng.occupy.ui.edit
 
-import com.example.pclectmng.occupy.ui.friendly
 
 import com.example.pclectmng.occupy.ui.common.input
 
@@ -89,7 +88,7 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
     )
     val review = remember(request, appState.revision) {
         // 다른 곳에서 먼저 지운 일정이면 그 까닭을 그대로 보여 주고 저장을 막는다.
-        try { appState.api.reviewScheduleEdit(request) } catch (e: ApiException) { ScheduleEditReview(friendly(e), false, false, null) }
+        try { appState.api.reviewScheduleEdit(request) } catch (e: ApiException) { ScheduleEditReview(e.message, false, false, null) }
     }
     val issue = review.issue
     var conflicts by remember(scope, st, et, roomId, effective, align) { mutableStateOf<List<ConflictDTO>>(emptyList()) }
