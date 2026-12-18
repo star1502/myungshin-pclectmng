@@ -21,7 +21,7 @@ import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.format.parseDate
 import com.example.pclectmng.occupy.format.parseTime
 import com.example.pclectmng.occupy.format.today
-import com.example.pclectmng.occupy.service.SaveResult
+import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.common.input
 import com.example.pclectmng.occupy.DTO.semesterOf

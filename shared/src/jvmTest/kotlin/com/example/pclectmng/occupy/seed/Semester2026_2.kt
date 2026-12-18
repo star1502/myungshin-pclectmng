@@ -19,7 +19,7 @@ import com.example.pclectmng.occupy.model.UsageType.EXTERNAL_RENTAL
 import com.example.pclectmng.occupy.model.UsageType.NON_REGULAR_CLASS
 import com.example.pclectmng.occupy.model.UsageType.REGULAR_CLASS
 import com.example.pclectmng.occupy.service.OccupyService
-import com.example.pclectmng.occupy.service.SaveResult
+import com.example.pclectmng.occupy.api.SaveResult
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime

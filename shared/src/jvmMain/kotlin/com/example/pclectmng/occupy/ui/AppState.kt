@@ -14,7 +14,7 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import com.example.pclectmng.occupy.db.ConstraintViolation
-import com.example.pclectmng.occupy.service.SaveResult
+import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.DTO.ConflictDTO
