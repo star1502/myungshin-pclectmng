@@ -86,7 +86,7 @@ fun statusScenarios(r: MutableList<Sc>) {
             check("대여불가는 체크 상자가 없다(BookingSheet.kt:251)", true, "if (type != UsageType.BLOCK)", CODE)
             val past = common(env, room = "B", pending = true, name = "지난 예약")
             val lv = ListView(env, false)
-            obs("오늘 ${com.example.pclectmng.occupy.format.today()}, ‘지난 예약’ 종료 ${env.usage(past).endDate}")
+            obs("오늘 ${env.today}, ‘지난 예약’ 종료 ${env.usage(past).endDate}")
             eq("지난 예약은 자동 확정·취소 안 됨", "pending=true 취소=false", env.usage(past).let { "pending=${it.isPending} 취소=${it.isCanceled}" })
             eq("상태 칸 ‘확정 안 됨’", "확정 안 됨", lv.status(lv.row(past)!!), CODE)
             addDated(env, "겹침", listOf(listOf("9/8", "09:00", "10:00", "B")), reason = "확인")

@@ -2,8 +2,6 @@ package com.example.pclectmng.occupy.scenario
 
 import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.seed.Semester2026_2
-import com.example.pclectmng.occupy.service.OccupyService
-import java.nio.file.Files
 
 /** 9. 신청서별 찾아보기 79행의 ‘회’ 값. null은 표의 ‘—’(별도 신청 없음) */
 val INDEX: List<Pair<Int, Int?>> = listOf(
@@ -70,13 +68,13 @@ fun indexScenarios(r: MutableList<Sc>) {
         }
 
         val classes = ListView(env, true).all
-        r.scenario("TOT-54", "수업 목록 건수", "수업 목록은 이 파일에서 54건, 테스트용 초기 데이터에서 53건이다.") {
+        r.scenario("TOT-54", "수업 목록 건수", "문서 작성 당시 예시 파일은 54건, 테스트용 초기 데이터는 53건이다.") {
             obs("예시 DB 정규수업: ${classes.size}건 — 시드에 없는 이름 ${classes.map { it.usage.usageName }.filter { n -> Semester2026_2.REGULAR.none { it.name == n } }}")
-            eq("이 파일(data/2026-2-예시.db) 수업 목록 54건", 54, classes.size, CODE)
-            val file = Files.createTempFile(Example.tempDir, "seed-", ".db").also(Files::delete)
-            val seeded = OccupyService.open(file).use { db -> Semester2026_2.load(db); db.allUsages().count { it.usageType == UsageType.REGULAR_CLASS } }
-            step("테스트용 초기 데이터: Semester2026_2.load(빈 DB) 후 정규수업 수")
-            eq("테스트용 초기 데이터 53건", 53, seeded)
+            if (Example.external == null) {
+                eq("테스트용 초기 데이터 수업 목록", 53, classes.size)
+            } else {
+                eq("문서 작성 당시 예시 DB 수업 목록", 54, classes.size)
+            }
         }
     }
 }
