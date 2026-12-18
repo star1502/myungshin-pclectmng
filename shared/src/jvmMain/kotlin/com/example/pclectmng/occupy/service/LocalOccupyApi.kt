@@ -406,11 +406,11 @@ class LocalOccupyApi(
     override fun reviewDeleteOccupancy(occupancyId: RoomOccupancyId, scope: EditScope): DeleteOccupancyReview =
         call { DeleteOccupancyReview(deleteOccupancyRemovesUsage(occupancyId, scope)) }
 
-    override fun deleteOccupancy(occupancyId: RoomOccupancyId, scope: EditScope, review: DeleteOccupancyReview?) = call {
+    override fun deleteOccupancy(occupancyId: RoomOccupancyId, scope: EditScope, review: DeleteOccupancyReview?, seen: RoomOccupancyDTO?) = call {
+        // 삭제 창을 연 뒤 다른 곳에서 고친 일정(기간 연장, 요일 추가 등)은 확인한 것보다 많이 지워질 수 있으므로 지우지 않는다.
+        if (seen != null && load(occupancyId).second != seen) invalid(DELETE_RANGE_CHANGED)
         // 다른 창에서 나머지 일정을 지웠다면 확인하지 않은 신청 삭제까지 진행하지 않는다.
-        if (review != null && review.removesUsage != deleteOccupancyRemovesUsage(occupancyId, scope)) {
-            invalid("신청의 일정이 변경되었습니다. 삭제 범위를 다시 확인하세요.")
-        }
+        if (review != null && review.removesUsage != deleteOccupancyRemovesUsage(occupancyId, scope)) invalid(DELETE_RANGE_CHANGED)
         deleteOccupancy(occupancyId, scope)
     }
 
@@ -433,6 +433,9 @@ class LocalOccupyApi(
         usageWorkbookBytes(requireSelection(usageIds), classrooms(), semesters(), month, holidays().map { it.date }.toSet(), today())
     }
 }
+
+/** 삭제를 확인한 뒤 다른 곳에서 그 일정이나 신청의 다른 일정을 고쳤다. */
+private const val DELETE_RANGE_CHANGED = "신청의 일정이 변경되었습니다. 삭제 범위를 다시 확인하세요."
 
 private const val ROOM_IN_USE = "이 강의실을 대여하는 사용이 있거나, 이 강의실에 설치된 프로그램이 있으므로 삭제할 수 없습니다. 이 강의실을 대여하는 사용을 모두 삭제하고, 강의실 관리에서 설치된 프로그램을 모두 삭제하세요."
 
