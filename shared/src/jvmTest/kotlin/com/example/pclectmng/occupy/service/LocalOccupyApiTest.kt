@@ -10,6 +10,16 @@ import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.api.ApiError
 import com.example.pclectmng.occupy.api.ApiException
+import com.example.pclectmng.occupy.api.BookingRequest
+import com.example.pclectmng.occupy.api.BookingRule
+import com.example.pclectmng.occupy.api.EditRange
+import com.example.pclectmng.occupy.api.SaveResult
+import com.example.pclectmng.occupy.api.ScheduleEditRequest
+import com.example.pclectmng.occupy.DTO.RoomUsageDTO
+import com.example.pclectmng.occupy.model.UsageType
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalTime
+import kotlin.test.assertIs
 import com.example.pclectmng.occupy.model.Campus
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.model.EditScope
@@ -153,5 +163,100 @@ class LocalOccupyApiTest {
         val r = api.addProgram("R")
         assertEquals(ApiError.DUPLICATE to "같은 이름의 프로그램이 이미 존재합니다.", rejected { api.addProgram("SPSS") })
         assertEquals(ApiError.DUPLICATE to "같은 이름의 프로그램이 이미 존재합니다.", rejected { api.renameProgram(r.id, "SPSS") })
+    }
+
+    // ---------------------------------------------------------------------
+    //  낡은 화면에서 보낸 요청
+    // ---------------------------------------------------------------------
+
+    private fun rental(semester: SemesterDTO, room: ClassroomDTO, name: String, to: String = "2026-12-21") = BookingRequest(
+        type = UsageType.EXTERNAL_RENTAL, semesterId = semester.id, name = name, headcount = "10", user = "담당자",
+        weekly = true, from = "2026-09-01", to = to, rules = listOf(BookingRule(days = setOf(DayOfWeek.TUESDAY), rooms = listOf(room.id))),
+    )
+
+    private fun saved(request: BookingRequest) = assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(request, null)).value
+
+    /** 화면의 ‘신청 수정’ 양식이 [u]를 읽어 열렸을 때 보내는 요청 */
+    private fun editForm(u: RoomUsageDTO) = BookingRequest(
+        editingId = u.id, editingSeen = u, type = u.usageType, semesterId = u.semesterId, name = u.usageName,
+        headcount = u.headcount.toString(), user = u.userName, weekly = true, from = u.startDate.toString(), to = u.endDate.toString(),
+        rules = u.roomOccupancies.map {
+            BookingRule(it.days, it.startTime.toString(), it.endTime.toString(), listOf(it.classroomId), it.id, it.startDate.toString(), it.endDate.toString())
+        },
+    )
+
+    private fun setUpRental(): Triple<SemesterDTO, ClassroomDTO, RoomUsageId> {
+        val sem = api.saveSemester(semester)
+        val room = api.saveClassroom(ClassroomDTO(campus = Campus.CAMPUS_1, name = "A", capacity = 40, programs = emptyList()), emptyList())
+        return Triple(sem, room, saved(rental(sem, room, "대여")))
+    }
+
+    @Test
+    fun aFormOpenedBeforeAnotherChangeDoesNotOverwriteIt() {
+        val (_, room, id) = setUpRental()
+        // 양식을 연다. 그 뒤 다른 곳에서 같은 일정의 시간을 옮긴다.
+        val opened = api.findUsage(id)!!
+        val rule = opened.roomOccupancies.single()
+        val moved = ScheduleEditRequest(rule.id, d("2026-09-01"), EditRange.ALL, LocalTime(13, 0), LocalTime(14, 15), room.id, seen = rule)
+        assertIs<SaveResult.Saved<Unit>>(api.saveScheduleEdit(moved))
+
+        val stale = editForm(opened).copy(memo = "메모만 고침")
+        val e = assertFailsWith<ApiException> { api.saveBooking(stale, null) }
+        assertEquals(ApiError.INVALID to "신청이 변경되었습니다. 다시 열어 주세요.", e.error to e.message)
+        assertEquals(listOf("중복 확인 실패 · 신청이 변경되었습니다. 다시 열어 주세요."), api.reviewBooking(stale).problems)
+        // 읽은 값 없이 번호만 보낸 수정도 받지 않는다.
+        assertFailsWith<ApiException> { api.saveBooking(stale.copy(editingSeen = null), null) }
+        val now = api.findUsage(id)!!
+        assertEquals(LocalTime(13, 0) to null, now.roomOccupancies.single().startTime to now.memo, "다른 곳의 변경이 그대로 남아 있다")
+
+        // 다시 연 양식은 저장된다.
+        saved(editForm(now).copy(memo = "메모만 고침"))
+        assertEquals(LocalTime(13, 0) to "메모만 고침", api.findUsage(id)!!.let { it.roomOccupancies.single().startTime to it.memo })
+    }
+
+    @Test
+    fun aScheduleDialogOpenedBeforeAnotherChangeDoesNotRevertIt() {
+        val (_, room, id) = setUpRental()
+        val other = api.saveClassroom(ClassroomDTO(campus = Campus.CAMPUS_1, name = "B", capacity = 40, programs = emptyList()), emptyList())
+        // 수정 창을 연다(09:00이 채워진다). 그 뒤 다른 곳에서 시간을 13:00으로 옮긴다.
+        val seen = api.findUsage(id)!!.roomOccupancies.single()
+        assertIs<SaveResult.Saved<Unit>>(api.saveScheduleEdit(ScheduleEditRequest(seen.id, d("2026-09-01"), EditRange.ALL, LocalTime(13, 0), LocalTime(14, 15), room.id, seen = seen)))
+
+        // 창에서는 강의실만 바꿨지만, 채워져 있던 옛 시간이 함께 간다.
+        val stale = ScheduleEditRequest(seen.id, d("2026-09-01"), EditRange.ALL, seen.startTime, seen.endTime, other.id, seen = seen)
+        assertEquals("일정이 변경되었습니다. 다시 열어 주세요.", api.reviewScheduleEdit(stale).issue)
+        val e = assertFailsWith<ApiException> { api.saveScheduleEdit(stale) }
+        assertEquals(ApiError.INVALID to "일정이 변경되었습니다. 다시 열어 주세요.", e.error to e.message)
+        assertFailsWith<ApiException> { api.saveScheduleEdit(stale.copy(seen = null)) }
+        val now = api.findUsage(id)!!.roomOccupancies.single()
+        assertEquals(LocalTime(13, 0) to room.id, now.startTime to now.classroomId)
+    }
+
+    @Test
+    fun theNumberOfADeletedUsageIsNotGivenToANewOne() {
+        val (sem, room, first) = setUpRental()
+        api.deleteUsages(listOf(first))
+        val second = saved(rental(sem, room, "다른 사람의 새 신청"))
+        assertTrue(second.value > first.value, "지운 번호 $first 를 $second 가 이어받지 않는다")
+        // 낡은 화면에서 보낸 ‘처음 신청 삭제’는 새 신청에 닿지 않는다.
+        assertNotFound(TargetKind.USAGE) { api.deleteUsages(listOf(first)) }
+        assertEquals(listOf("다른 사람의 새 신청"), api.allUsages().map { it.usageName })
+    }
+
+    @Test
+    fun aPeriodOutsideTheSemesterIsPointedOut() {
+        val sem = api.saveSemester(semester)
+        val room = api.saveClassroom(ClassroomDTO(campus = Campus.CAMPUS_1, name = "A", capacity = 40, programs = emptyList()), emptyList())
+        assertEquals(emptyList(), api.reviewBooking(rental(sem, room, "학기 안", to = "2027-02-28")).notes)
+        // 종료일의 연도를 2026 대신 2062로 적었다. 저장은 막지 않는다.
+        val typo = api.reviewBooking(rental(sem, room, "연도 오타", to = "2062-12-21"))
+        assertEquals(emptyList(), typo.problems)
+        assertEquals(1, typo.notes.size)
+        assertTrue(typo.notes.single().startsWith("사용 기간이 지정한 학기 기간(") && typo.notes.single().endsWith(")을 벗어납니다."), typo.notes.single())
+        // 정규수업은 정규학기·계절학기를 기준으로 하는 원래 안내만 나온다.
+        assertEquals(
+            listOf("정규수업이 지정한 학기 기간을 벗어납니다."),
+            api.reviewBooking(rental(sem, room, "수업", to = "2062-12-21").copy(type = UsageType.REGULAR_CLASS)).notes,
+        )
     }
 }
