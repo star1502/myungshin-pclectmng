@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.week
 
+import com.example.pclectmng.occupy.ui.common.screenData
 import com.example.pclectmng.occupy.ui.common.tnum
 
 import com.example.pclectmng.occupy.format.short
@@ -83,15 +84,17 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
         return
     }
     val monday = appState.day.mondayOfWeek()
-    val data = remember(appState.revision, room.id, monday) {
+    val data = appState.screenData(room.id, monday) {
         WeekData(
-            occurrences = appState.api.effectiveOccupancies(room.id, monday, monday.plus(6, DateTimeUnit.DAY)),
-            ignored = appState.api.overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet(),
-            semesters = appState.api.semesters(),
+            occurrences = effectiveOccupancies(room.id, monday, monday.plus(6, DateTimeUnit.DAY)),
+            ignored = overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet(),
+            semesters = semesters(),
             programCount = room.programs.size,
         )
-    }
-    val month = if (appState.monthView) remember(appState.revision, room.id, appState.day.year, appState.day.month) { loadMonth(appState, room, appState.day) } else null
+    } ?: return
+    val month = if (appState.monthView) {
+        appState.screenData(room.id, appState.day.year, appState.day.month) { loadMonth(appState, room, appState.day) } ?: return
+    } else null
     var hidden by remember { mutableStateOf(setOf<Kind>()) }
     val hasSunday = data.occurrences.any { it.date.dayOfWeek == DayOfWeek.SUNDAY && kindOf(it.usageType, it.isPending) !in hidden }
     val days = (0 until if (hasSunday) 7 else 6).map { monday.plus(it, DateTimeUnit.DAY) }

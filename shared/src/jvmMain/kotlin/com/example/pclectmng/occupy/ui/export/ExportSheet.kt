@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.export
 
+import com.example.pclectmng.occupy.ui.common.dialogData
 import com.example.pclectmng.occupy.ui.common.tnum
 
 import com.example.pclectmng.occupy.ui.common.mondayOfWeek
@@ -116,10 +117,12 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     val start = parseDate(from)
     val end = parseDate(to)
     val valid = start != null && end != null && start <= end
-    val ignored = remember(appState.revision) { appState.api.overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet() }
-    val bookings = remember(appState.revision, start, end) {
-        if (valid) appState.api.effectiveOccupanciesBetween(start, end).groupBy { it.classroomId } else emptyMap()
-    }
+    val ignored = appState.dialogData("시간표 내보내기") {
+        overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet()
+    } ?: return
+    val bookings = appState.dialogData("시간표 내보내기", start, end) {
+        if (valid) effectiveOccupanciesBetween(start, end).groupBy { it.classroomId } else emptyMap()
+    } ?: return
     val selected = rooms.filter { it.id in chosen }
     val empty = selected.filter { bookings[it.id].isNullOrEmpty() }
     val pages = remember(start, end, chosen, rooms) {

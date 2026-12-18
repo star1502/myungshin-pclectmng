@@ -2,6 +2,7 @@ package com.example.pclectmng.occupy.ui.overview
 
 import com.example.pclectmng.occupy.format.short
 
+import com.example.pclectmng.occupy.ui.common.screenData
 import com.example.pclectmng.occupy.ui.common.input
 
 import com.example.pclectmng.occupy.ui.common.tnum
@@ -94,10 +95,9 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
     val day = appState.day
     val monday = day.mondayOfWeek()
-    val data = remember(appState.revision, day) {
-        appState.api.effectiveOccupanciesBetween(day, day) to appState.api.programs()
-    }
-    val (occurrences, programs) = data
+    val (occurrences, programs) = appState.screenData(day) {
+        effectiveOccupanciesBetween(day, day) to programs()
+    } ?: return
     var campus by remember { mutableStateOf(0) }
     var from by remember { mutableStateOf("") }
     var to by remember { mutableStateOf("") }
@@ -116,11 +116,11 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val byRoom = occurrences.groupBy { it.classroomId }
 
     // 조건에 맞는지는 받는 쪽에서 강의실마다 판단하고, 어떤 까닭을 보여 줄지만 화면에서 고른다.
-    val fits = remember(appState.revision, days, campus, f, t, minPeople, program?.id) {
+    val fits = appState.screenData(days, campus, f, t, minPeople, program?.id) {
         if (f == null || t == null || !searching) emptyMap()
-        else appState.api.findRooms(RoomSearchQuery(days.sorted(), f, t, minPeople, listOfNotNull(program?.id), Campus.entries.getOrNull(campus - 1)))
+        else findRooms(RoomSearchQuery(days.sorted(), f, t, minPeople, listOfNotNull(program?.id), Campus.entries.getOrNull(campus - 1)))
             .associateBy { it.room.id }
-    }
+    } ?: return
 
     fun why(room: ClassroomDTO): String? {
         val fit = fits[room.id] ?: return null
