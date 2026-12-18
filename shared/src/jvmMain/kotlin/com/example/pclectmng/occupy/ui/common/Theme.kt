@@ -5,7 +5,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -180,11 +182,30 @@ val PrintPalette = ScreenPalette.copy(
 
 val LocalPalette = staticCompositionLocalOf { ScreenPalette }
 
+/** 앱에 넣은 Pretendard Variable 1.3.9. 라이선스(SIL OFL 1.1)는 같은 폴더의 LICENSE-Pretendard.txt. */
+const val PretendardResource = "/fonts/PretendardVariable.ttf"
+
+/** 굵기마다 한 번씩 호출된다. 파일이 6.7MB라 바이트를 메모리에 남기지 않고 호출될 때마다 리소스에서 읽는다. */
+private fun pretendardBytes(): ByteArray =
+    MSType::class.java.getResourceAsStream(PretendardResource)?.use { it.readAllBytes() }
+        ?: error("글꼴 리소스 없음: $PretendardResource")
+
 /**
- * 글자 스타일. 디자인 시스템에서는 Pretendard를 쓰지만 글꼴 파일이 아직 앱에 없어서 시스템 글꼴(맑은 고딕 등)로 그린다.
- * Pretendard 정적 굵기 4개를 리소스에 넣으면 [MSFont]만 바꾸면 된다.
+ * 글자 스타일의 글꼴. 디자인 시스템과 같은 Pretendard를 앱에 넣어서 PC마다 글꼴이 달라지지 않는다.
+ * 가변 글꼴 한 파일에서 굵기 축(wght, 45~930)을 100~900으로 고정해 굵기 9개로 등록한다.
+ * 굵기마다 처음 쓰일 때 불러오므로 쓰지 않는 굵기는 메모리에 올라가지 않는다.
+ * 기울임꼴은 Pretendard에 없어서 기울임을 요청하면 보통 글자를 비스듬히 기울여 그린다. 없는 글자(이모지 등)는 시스템 글꼴로 그려진다.
  */
-val MSFont: FontFamily = FontFamily.Default
+val MSFont: FontFamily = FontFamily(
+    (100..900 step 100).map { w ->
+        Font(
+            identity = "PretendardVariable",
+            getData = ::pretendardBytes,
+            weight = FontWeight(w),
+            variationSettings = FontVariation.Settings(FontVariation.weight(w)),
+        )
+    },
+)
 
 object MSType {
     private fun style(size: Int, line: Int, weight: FontWeight, spacing: Double = 0.0) = TextStyle(
