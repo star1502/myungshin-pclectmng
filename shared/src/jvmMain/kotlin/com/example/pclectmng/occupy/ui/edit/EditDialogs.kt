@@ -85,7 +85,7 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
     // 바꿀 수 있는지, 한 번 더 물어야 하는지는 받는 쪽에서 판단한다.
     val request = ScheduleEditRequest(
         occ.id, date, EditRange.entries[scope], st, et, roomId, effectiveFrom = from.takeIf { scope == 1 },
-        alignModified = align, reason = note.takeIf { scope == 0 },
+        alignModified = align, reason = note.takeIf { scope == 0 }, seen = occ,
     )
     val check = appState.rememberApiRead(request) { reviewScheduleEdit(request) }
     val review = check.result.getOrElse { ScheduleEditReview(it.message, false, false, null) }

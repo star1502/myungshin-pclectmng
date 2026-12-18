@@ -91,7 +91,7 @@ class MessageScenariosSeedTest {
     private fun edit(name: String, day: String, range: EditRange, time: String, roomName: String? = null, from: String? = null): ScheduleEditRequest {
         val o = occ(name)
         val (st, et) = time.split("-").let { (a, b) -> time(a) to time(b) }
-        return ScheduleEditRequest(o.id, date(day), range, st, et, roomName?.let { room(it).id } ?: o.classroomId, from?.let(::date))
+        return ScheduleEditRequest(o.id, date(day), range, st, et, roomName?.let { room(it).id } ?: o.classroomId, from?.let(::date), seen = o)
     }
 
     // ---------------------------------------------------------------------
@@ -310,7 +310,7 @@ class MessageScenariosSeedTest {
     fun h14_theFirstHalfOfASplitScheduleEndsBeforeTheSplit() {
         val firstHalf = usage(MessageScenarios.H14).roomOccupancies.first { it.classroomId == room(MessageScenarios.R103).id }
         val request = ScheduleEditRequest(
-            firstHalf.id, date("2026-10-28"), EditRange.FROM, time("13:00"), time("14:30"), firstHalf.classroomId, effectiveFrom = date("2026-11-04"),
+            firstHalf.id, date("2026-10-28"), EditRange.FROM, time("13:00"), time("14:30"), firstHalf.classroomId, effectiveFrom = date("2026-11-04"), seen = firstHalf,
         )
         assertEquals("적용 시작일이 일정 기간을 벗어났습니다.", api.reviewScheduleEdit(request).issue)
     }
@@ -333,7 +333,9 @@ class MessageScenariosSeedTest {
         val request = edit(MessageScenarios.T02, "2026-11-05", EditRange.ONLY, "16:00-19:00")
         val toFriday = editForm(usage(MessageScenarios.T02)).withRule(0) { it.copy(days = setOf(DayOfWeek.FRIDAY)) }
         secondWindow { assertIs<SaveResult.Saved<*>>(it.saveBooking(toFriday, null)) }
-        assertEquals(ApiError.INVALID to "선택한 날짜에 일정이 없습니다.", rejected { api.saveScheduleEdit(request) })
+        // 수정 창을 연 뒤 일정이 바뀌었으므로, 창에 채워져 있던 값으로 저장하지 않는다.
+        assertEquals(ApiError.INVALID to "일정이 변경되었습니다. 다시 열어 주세요.", rejected { api.saveScheduleEdit(request) })
+        assertEquals("일정이 변경되었습니다. 다시 열어 주세요.", api.reviewScheduleEdit(request).issue)
     }
 
     @Test

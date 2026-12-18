@@ -286,7 +286,7 @@ class EditDriver(val env: Env, val t: PeekTarget) {
     /** 대화상자에서 보내는 요청(EditDialogs.kt) */
     fun request() = ScheduleEditRequest(
         occ.id, date, EditRange.entries[scope], st, et, roomId, effectiveFrom = from.takeIf { scope == 1 },
-        alignModified = align, reason = note.takeIf { scope == 0 },
+        alignModified = align, reason = note.takeIf { scope == 0 }, seen = occ,
     )
 
     /** 바꿀 수 있는지, 한 번 더 물어야 하는지는 OccupyApi에서 판단한다. */
