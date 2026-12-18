@@ -307,6 +307,10 @@ class SqliteConnector private constructor(private val connection: Connection, fi
             semesterId, includeCanceled,
         ) { it.toRoomUsage() }
 
+    internal fun usages(period: ClosedRange<LocalDate>?): List<RoomUsageEntity> = schedules.usages(period)
+
+    internal fun usageParts(ids: List<RoomUsageId>): UsageParts = schedules.parts(ids)
+
     fun requiredProgramIds(usageId: RoomUsageId): Set<ProgramId> =
         sql.query("SELECT program_id FROM room_usage_program WHERE usage_id = ?", usageId) { ProgramId(it.getLong(1)) }.toSet()
 

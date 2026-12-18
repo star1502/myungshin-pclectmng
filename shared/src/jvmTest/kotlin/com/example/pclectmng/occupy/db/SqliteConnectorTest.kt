@@ -110,6 +110,20 @@ class SqliteConnectorTest {
     }
 
     @Test
+    fun batchedPartsReadOnlySelectedUsagesWithTheirExceptionsAndPrograms() {
+        val id = createDbClass()
+        val rules = db.occupanciesOf(id)
+        db.cancelOccurrence(rules.first().id, rules.first().firstOccurrence)
+        db.createUsage(usage("다른 신청"), listOf(rule(DayOfWeek.FRIDAY, room302, "13:00", "15:00")), setOf(python.id))
+        val parts = db.usageParts((1000L..2000L).map(::RoomUsageId) + id)
+        assertEquals(rules.toSet(), parts.rules.toSet())
+        assertEquals(db.exceptionsOfUsage(id), parts.deltas)
+        assertEquals(listOf(id to python.id), parts.programs.map { it.usageId to it.programId })
+        assertEquals(emptyList(), db.usages(d("2026-07-01")..d("2026-07-31")))
+        assertEquals(2, db.usages(d("2026-06-19")..d("2026-07-01")).size)
+    }
+
+    @Test
     fun classroomCandidatesByProgramAndCapacity() {
         assertEquals(listOf(room301), db.classroomsHavingAll(setOf(python.id), minCapacity = 35))
         assertEquals(emptyList(), db.classroomsHavingAll(setOf(python.id), minCapacity = 41))

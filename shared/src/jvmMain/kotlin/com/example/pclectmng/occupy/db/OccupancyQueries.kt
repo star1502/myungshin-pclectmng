@@ -4,17 +4,59 @@ import com.example.pclectmng.occupy.db.entity.ConflictView
 import com.example.pclectmng.occupy.db.entity.EffectiveOccupancyView
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyDeltaEntity
 import com.example.pclectmng.occupy.db.entity.RoomOccupancyEntity
+import com.example.pclectmng.occupy.db.entity.RoomUsageEntity
+import com.example.pclectmng.occupy.db.entity.RoomUsageProgramEntity
 import com.example.pclectmng.occupy.db.entity.SuppressDuplicateOccupancyEntity
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.model.ExceptionType
+import com.example.pclectmng.occupy.model.ProgramId
 import com.example.pclectmng.occupy.model.RoomOccupancyId
+import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.effectiveDates
 import com.example.pclectmng.occupy.model.forEachOverlap
 import com.example.pclectmng.occupy.model.ruleDates
 import kotlinx.datetime.LocalDate
 
+internal class UsageParts(
+    val rules: List<RoomOccupancyEntity>,
+    val deltas: List<RoomOccupancyDeltaEntity>,
+    val programs: List<RoomUsageProgramEntity>,
+)
+
 /** 일정과 날짜별 변경을 읽고 실제 사용 및 중복을 계산한다. 저장 중에도 같은 세션의 변경을 읽는다. */
 internal class OccupancyQueries(private val sql: SqliteSession) {
+    /** 학기 순서와 각 학기 안에서의 신청 순서를 유지한다. 월별 목록은 그 달과 기간이 겹치는 신청만 읽는다. */
+    fun usages(period: ClosedRange<LocalDate>?): List<RoomUsageEntity> {
+        val filter = if (period == null) "" else "WHERE u.end_date >= ? AND u.start_date <= ?"
+        val dates = if (period == null) emptyArray() else arrayOf(period.start, period.endInclusive)
+        return sql.query(
+            """SELECT u.* FROM room_usage u JOIN semester s ON s.id = u.semester_id
+               $filter ORDER BY s.regular_start_date DESC, s.id, u.start_date, u.id""",
+            *dates,
+        ) { it.toRoomUsage() }
+    }
+
+    /** 선택한 신청의 일정·예외·프로그램만 읽는다. SQL 매개변수 수를 제한하기 위해 신청 번호를 나눈다. */
+    fun parts(ids: List<RoomUsageId>): UsageParts {
+        val rules = mutableListOf<RoomOccupancyEntity>()
+        val deltas = mutableListOf<RoomOccupancyDeltaEntity>()
+        val programs = mutableListOf<RoomUsageProgramEntity>()
+        for (batch in ids.chunked(500)) {
+            val args = batch.toTypedArray()
+            val placeholders = batch.joinToString { "?" }
+            rules += sql.query("SELECT * FROM room_occupancy WHERE usage_id IN ($placeholders)", *args) { it.toRoomOccupancy() }
+            deltas += sql.query(
+                """SELECT x.* FROM room_occupancy_delta x JOIN room_occupancy o ON o.id = x.occupancy_id
+                   WHERE o.usage_id IN ($placeholders) ORDER BY x.start_date, x.id""",
+                *args,
+            ) { it.toOccupancyException() }
+            programs += sql.query("SELECT * FROM room_usage_program WHERE usage_id IN ($placeholders)", *args) {
+                RoomUsageProgramEntity(RoomUsageId(it.getLong("usage_id")), ProgramId(it.getLong("program_id")))
+            }
+        }
+        return UsageParts(rules, deltas, programs)
+    }
+
     fun allOccupancies(): List<RoomOccupancyEntity> = sql.query("SELECT * FROM room_occupancy ORDER BY id") { it.toRoomOccupancy() }
 
     fun allExceptions(): List<RoomOccupancyDeltaEntity> =
