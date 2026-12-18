@@ -102,17 +102,18 @@ import com.example.pclectmng.occupy.ui.common.ControlHeight
 /**
  * 앱 화면의 뿌리. 파일이 열려 있지 않으면 시작 화면, 열려 있으면 사이드바 + 본문 + 사이드 피크.
  * [onOpen]은 파일을 열어 달라는 요청이다(main에서 [AppState]를 바꿔 끼운다).
+ * [onCreate]는 새 파일을 만들어 열어 달라는 요청이다. 없는 파일은 이 요청으로만 만들어진다.
  */
 @Composable
-fun App(state: AppState?, onOpen: (Path) -> Unit, openError: String? = null) {
+fun App(state: AppState?, onOpen: (Path) -> Unit, openError: String? = null, onCreate: (Path) -> Unit = onOpen) {
     CompositionLocalProvider(LocalPalette provides ScreenPalette) {
-        if (state == null) StartScreen(onOpen, openError) else androidx.compose.runtime.key(state) { MainWindow(state, onOpen) }
+        if (state == null) StartScreen(onOpen, onCreate, openError) else androidx.compose.runtime.key(state) { MainWindow(state, onOpen, onCreate) }
     }
 }
 
 /** 창 폭에 따른 구조. 1280 이상: 사이드바 펼침·피크가 본문을 밀어냄 / 960~1279: 접힘·피크 겹침 / 720~959: 하루 보기 */
 @Composable
-fun MainWindow(appState: AppState, onOpen: (Path) -> Unit) {
+fun MainWindow(appState: AppState, onOpen: (Path) -> Unit, onCreate: (Path) -> Unit = onOpen) {
     val c = LocalPalette.current
     val (rooms, conflicts) = appState.screenData { classrooms() to conflicts() } ?: return
 
@@ -122,7 +123,7 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit) {
         val pinned = wide && !appState.sidebarCollapsed
         SideEffect { appState.compact = compact }
         Row(Modifier.fillMaxSize()) {
-            if (pinned) Sidebar(appState, rooms, conflicts, onOpen) { appState.toggleSidebar(true) }
+            if (pinned) Sidebar(appState, rooms, conflicts, onOpen, onCreate) { appState.toggleSidebar(true) }
             else NavigationRail(appState, wide)
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 TopBar(appState, rooms, showMenu = false, onMenu = { appState.toggleSidebar(wide) })
@@ -141,7 +142,7 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit) {
             Box(
                 Modifier.fillMaxSize().background(c.scrim)
                     .clickable(remember { MutableInteractionSource() }, null) { appState.sidebarOverlay = false },
-            ) { Sidebar(appState, rooms, conflicts, onOpen) { appState.sidebarOverlay = false } }
+            ) { Sidebar(appState, rooms, conflicts, onOpen, onCreate) { appState.sidebarOverlay = false } }
         }
 
         // 여기가 앱 메인 화면 나오는 곳
@@ -254,7 +255,7 @@ private fun TopBar(appState: AppState, rooms: List<ClassroomDTO>, showMenu: Bool
  * 가운데 목록만 스크롤되고, 미니 달력과 파일 칸은 아래에 고정된다. 창 높이가 680보다 낮으면 미니 달력을 숨긴다.
  */
 @Composable
-private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>, onOpen: (Path) -> Unit, onCollapse: () -> Unit) {
+private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>, onOpen: (Path) -> Unit, onCreate: (Path) -> Unit, onCollapse: () -> Unit) {
     val c = LocalPalette.current
     val pairs = conflicts.map { it.occupancyId1 to it.occupancyId2 }.distinct().size
     val roomPairs = conflicts.groupBy { it.classroomId }.mapValues { (_, list) -> list.map { it.occupancyId1 to it.occupancyId2 }.distinct().size }
@@ -314,7 +315,7 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                 verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 if (!short) MiniCalendar(appState.day, appState.viewRange, { appState.jumpTo(it) })
-                FileButton(appState, onOpen)
+                FileButton(appState, onOpen, onCreate)
             }
         }
     }
@@ -393,7 +394,7 @@ private fun SemesterItem(label: String, selected: Boolean, now: Boolean, upcomin
 
 /** 열린 파일(cr-file): 파일 이름 + 저장 상태. 누르면 파일 메뉴가 위로 열린다. */
 @Composable
-private fun FileButton(appState: AppState, onOpen: (Path) -> Unit) {
+private fun FileButton(appState: AppState, onOpen: (Path) -> Unit, onCreate: (Path) -> Unit) {
     val c = LocalPalette.current
     var open by remember { mutableStateOf(false) }
     Box {
@@ -416,7 +417,7 @@ private fun FileButton(appState: AppState, onOpen: (Path) -> Unit) {
                 MSDivider(Modifier.padding(vertical = MSSpace.xs))
             }
             MSMenuItem("다른 파일 열기…", { open = false; chooseFile(save = false)?.let(onOpen) })
-            MSMenuItem("새 파일 만들기…", { open = false; chooseFile(save = true)?.let(onOpen) })
+            MSMenuItem("새 파일 만들기…", { open = false; chooseFile(save = true)?.let(onCreate) })
         }
     }
 }

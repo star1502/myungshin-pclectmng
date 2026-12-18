@@ -28,6 +28,7 @@ import kotlin.system.exitProcess
 
 /**
  * 실행 인자로 .sqlite 파일 경로를 주면 그 파일을 바로 연다. 없으면 시작 화면.
+ * 실행 인자의 파일이 없으면 새로 만들지 않고 시작 화면에서 알린다(새 파일은 ‘새 데이터베이스 만들기’로만 만든다).
  * 같은 사용자 계정에서 이미 실행 중이면 알림만 띄우고 끝낸다([singleInstanceOrExit]).
  *
  * 화면에서 처리되지 않은 예외로 앱이 끝나면 프로세스도 끝내서, DB 커넥터의 종료 훅이 열린 파일을 닫게 한다.
@@ -89,8 +90,8 @@ private fun runApp(args: Array<String>) = application {
     var openError by remember { mutableStateOf<String?>(null) }
     val windowState = rememberWindowState(size = DpSize(1600.dp, 900.dp))
 
-    fun open(path: Path) {
-        runCatching { openLocalApp(path) }
+    fun open(path: Path, create: Boolean = false) {
+        runCatching { openLocalApp(path, create) }
             .onSuccess {
                 app?.close()
                 app = it
@@ -115,6 +116,6 @@ private fun runApp(args: Array<String>) = application {
         onKeyEvent = { e -> app?.onKey(e, wide = windowState.size.width >= 1280.dp) ?: false },
     ) {
         LaunchedEffect(Unit) { window.minimumSize = Dimension(720, 560) }
-        App(app, ::open, openError)
+        App(app, { open(it) }, openError, onCreate = { open(it, create = true) })
     }
 }
