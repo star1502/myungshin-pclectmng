@@ -159,11 +159,13 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                                     val conflicts = appState.save("${date.label()} 일정이 원래대로 복원됨") { restoreOccurrence(rule.id, date) }
                                     // 보고 있던 블록을 되돌렸으면 시간표를 원래 강의실로 바꾼다.
                                     if (conflicts != null && conflicts.isEmpty() && t.occupancyId == rule.id && t.date == date) appState.roomId = rule.classroomId
-                                    if (!conflicts.isNullOrEmpty()) appState.error = "원래 일정과 겹치는 일정이 있어 되돌릴 수 없습니다.\n" + conflicts.joinToString("\n") { cf ->
-                                        val mine = cf.occupancyId1 == rule.id
-                                        val other = appState.api.findUsage(if (mine) cf.usageId2 else cf.usageId1)?.usageName.orEmpty()
-                                        val (os, oe) = if (mine) cf.startTime2 to cf.endTime2 else cf.startTime1 to cf.endTime1
-                                        "${cf.date.label()} · ${rooms.firstOrNull { it.id == cf.classroomId }?.name} · $other · ${timeRange(os, oe)}"
+                                    if (!conflicts.isNullOrEmpty()) appState.error = appState.read {
+                                        "원래 일정과 겹치는 일정이 있어 되돌릴 수 없습니다.\n" + conflicts.joinToString("\n") { cf ->
+                                            val mine = cf.occupancyId1 == rule.id
+                                            val other = findUsage(if (mine) cf.usageId2 else cf.usageId1)?.usageName.orEmpty()
+                                            val (os, oe) = if (mine) cf.startTime2 to cf.endTime2 else cf.startTime1 to cf.endTime1
+                                            "${cf.date.label()} · ${rooms.firstOrNull { it.id == cf.classroomId }?.name} · $other · ${timeRange(os, oe)}"
+                                        }
                                     }
                                 }
                             }, size = BtnSize.Sm)

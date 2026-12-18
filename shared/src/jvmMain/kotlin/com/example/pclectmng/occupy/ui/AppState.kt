@@ -90,10 +90,14 @@ class AppState(val api: OccupyApi, val file: Path, private val onClose: () -> Un
     /** 시간표·전체 현황이 보여 주는 날. 주간 보기는 이 날이 속한 주, 월 보기는 이 날이 속한 달. */
     var day: LocalDate
         get() = shownDay
-        set(value) {
-            shownDay = value
-            semesterOf(api.semesters(), value)?.let { semesterId = it.id }
-        }
+        set(value) { changeDay(value) }
+
+    private fun changeDay(value: LocalDate): Boolean {
+        val semesters = read { semesters() } ?: return false
+        shownDay = value
+        semesterOf(semesters, value)?.let { semesterId = it.id }
+        return true
+    }
     var peekWhat by mutableStateOf<PeekTarget?>(null)
     var sheet by mutableStateOf<Sheet?>(null)
     var sidebarCollapsed by mutableStateOf(false)
@@ -106,6 +110,7 @@ class AppState(val api: OccupyApi, val file: Path, private val onClose: () -> Un
     var conflictPair by mutableStateOf<Pair<RoomOccupancyId, RoomOccupancyId>?>(null)
     var toast by mutableStateOf<String?>(null)
     var error by mutableStateOf<String?>(null)
+    internal var readError by mutableStateOf<String?>(null)
     var savedAt by mutableStateOf(nowTime())
 
     init {
@@ -117,7 +122,7 @@ class AppState(val api: OccupyApi, val file: Path, private val onClose: () -> Un
 
     /** 학기를 고르면 모든 화면이 그 학기 기준으로 바뀐다: 오늘이 그 학기 안이면 오늘, 아니면 개강일로 옮긴다. */
     fun selectSemester(s: SemesterDTO) {
-        day = if (today() in s.regularStartDate..s.vacationEndDate) today() else s.regularStartDate
+        shownDay = if (today() in s.regularStartDate..s.vacationEndDate) today() else s.regularStartDate
         semesterId = s.id
     }
 
@@ -154,7 +159,7 @@ class AppState(val api: OccupyApi, val file: Path, private val onClose: () -> Un
 
     /** 미니 달력에서 날짜를 골랐을 때: 목록에서는 월별 조회, 전체 현황에서는 해당 날짜, 그 외에는 시간표 */
     fun jumpTo(date: LocalDate) {
-        day = date
+        if (!changeDay(date)) return
         datePicker = false
         peekWhat = null
         if (view == View.List || view == View.Classes) monthlyList = true
@@ -168,6 +173,14 @@ class AppState(val api: OccupyApi, val file: Path, private val onClose: () -> Un
         roomId = room
         peekWhat = null
         sidebarOverlay = false
+    }
+
+    /** 클릭 등의 이벤트에서 조회 실패를 알린다. 저장 상태와 화면의 변경 번호는 그대로 둔다. */
+    internal fun <T : Any> read(call: OccupyApi.() -> T): T? = try {
+        api.call()
+    } catch (e: ApiException) {
+        readError = e.message
+        null
     }
 
     /**
