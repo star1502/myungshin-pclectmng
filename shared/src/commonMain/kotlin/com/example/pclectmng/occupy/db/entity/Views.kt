@@ -12,12 +12,12 @@ import kotlinx.datetime.LocalTime
  * 주간/전체 사용현황표는 이 목록으로 그린다.
  */
 data class EffectiveOccupancyView(
-    val occupancyId: RoomOccupancyId,
+    override val occupancyId: RoomOccupancyId,
     val usageId: RoomUsageId,
-    val date: LocalDate,
-    val classroomId: ClassroomId,
-    val startTime: LocalTime,
-    val endTime: LocalTime,
+    override val date: LocalDate,
+    override val classroomId: ClassroomId,
+    override val startTime: LocalTime,
+    override val endTime: LocalTime,
     /** 이 날짜에 적용된 MODIFY 예외. 없으면 null. */
     val exceptionId: RoomOccupancyDeltaId?,
     val usageType: UsageType,
@@ -26,7 +26,7 @@ data class EffectiveOccupancyView(
     val department: String?,
     val headcount: Int,
     val isPending: Boolean,
-) {
+) : OccupancySlot {
     val dayOfWeek: DayOfWeek get() = date.dayOfWeek
     val isModified: Boolean get() = exceptionId != null
 }

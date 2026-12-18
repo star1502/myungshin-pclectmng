@@ -5,6 +5,7 @@ import com.example.pclectmng.occupy.DTO.RoomFitDTO
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
 import com.example.pclectmng.occupy.model.ProgramId
+import com.example.pclectmng.occupy.model.overlapsTime
 import kotlinx.datetime.LocalTime
 
 /**
@@ -21,7 +22,7 @@ fun fitRooms(
     time: OpenEndRange<LocalTime>? = null,
 ): List<RoomFitDTO> {
     val overlapping = if (time == null) emptyMap() else occupancies
-        .filter { it.startTime < time.endExclusive && time.start < it.endTime }
+        .filter { it.overlapsTime(time.start, time.endExclusive) }
         .groupBy { it.classroomId }
     return rooms.map { room ->
         RoomFitDTO(

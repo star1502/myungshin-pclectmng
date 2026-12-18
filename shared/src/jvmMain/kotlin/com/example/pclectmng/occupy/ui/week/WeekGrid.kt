@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
 import com.example.pclectmng.occupy.model.RoomOccupancyId
+import com.example.pclectmng.occupy.model.forEachOverlap
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.common.MSDivider
 import com.example.pclectmng.occupy.ui.common.MSTag
@@ -90,11 +91,8 @@ fun layoutDay(items: List<EffectiveOccupancyDTO>, ignored: Set<Pair<RoomOccupanc
     val sorted = items.sortedWith(compareBy({ it.startTime }, { it.endTime }))
     val conflict = mutableSetOf<RoomOccupancyId>()
     val ignoredIds = mutableSetOf<RoomOccupancyId>()
-    for (i in sorted.indices) for (j in i + 1 until sorted.size) {
-        val a = sorted[i]
-        val b = sorted[j]
-        if (a.occupancyId == b.occupancyId || !(b.startTime < a.endTime && a.startTime < b.endTime)) continue
-        val pair = minOf(a.occupancyId, b.occupancyId) to maxOf(a.occupancyId, b.occupancyId)
+    items.forEachOverlap { a, b ->
+        val pair = a.occupancyId to b.occupancyId
         val target = if (pair in ignored) ignoredIds else conflict
         target += a.occupancyId
         target += b.occupancyId
