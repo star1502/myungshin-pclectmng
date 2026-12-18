@@ -89,7 +89,7 @@ internal fun BookingFields(
         Txt("(선택)", MSType.table, LocalPalette.current.textSecondary)
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalArrangement = Arrangement.spacedBy(MSSpace.sm), itemVerticalAlignment = Alignment.CenterVertically) {
-        required.forEach { pid -> MSChip(programs.first { it.id == pid }.name, true, {}, onRemove = { required = required - pid }) }
+        required.forEach { pid -> MSChip(programs.firstOrNull { it.id == pid }?.name ?: "삭제된 프로그램", true, {}, onRemove = { required = required - pid }) }
         MSButton("프로그램 선택", onChoosePrograms, size = BtnSize.Sm, enabled = programs.isNotEmpty())
     }
     if (required.isNotEmpty()) {
