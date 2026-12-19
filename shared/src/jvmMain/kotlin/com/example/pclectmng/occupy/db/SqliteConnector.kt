@@ -904,7 +904,12 @@ class SqliteConnector private constructor(private val connection: Connection, fi
                 val introduced = schedules.overlaps(from, to).filterNot { it in before || it.pairOnDate() in unresolved }
                 if (introduced.isNotEmpty() && overlapReason == null) {
                     if (!allowOverlaps) throw OverlapDetected(introduced)
-                    // 사유 없이 그대로 둔 중복은 무시 처리되지 않으므로 무시한 중복으로 알리지 않는다.
+                    // 기존에 무시한 쌍에 새 겹침이 생겨 다시 확인한 경우에도 이번 선택을 따른다.
+                    // 일부에만 사유를 남기는 요청은 이 트랜잭션 안에서 고른 쌍의 사유를 다시 기록한다.
+                    val reopened = introduced.map { it.occupancyId1 to it.occupancyId2 }.toSet()
+                    for (ig in overlapIgnores()) {
+                        if (ig.occupancyId1 to ig.occupancyId2 in reopened) unignoreOverlap(ig.occupancyId1, ig.occupancyId2)
+                    }
                     return@transaction SaveResult.Saved(value, emptyList())
                 }
                 if (overlapReason != null && introduced.isNotEmpty()) {

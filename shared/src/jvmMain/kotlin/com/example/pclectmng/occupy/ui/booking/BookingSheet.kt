@@ -306,7 +306,7 @@ private fun BookingPreview(
         if (notes.isNotEmpty()) {
             Txt("확인 사항 · ${notes.size}", MSType.caption, c.textSecondary)
             notes.forEach { MSBannerText(Tone.Warning, it) }
-            Txt("확인 사항이 있어도 저장할 수 있습니다. 중복 일정은 사유 입력이 필요합니다.", MSType.caption, c.textSecondary)
+            Txt("중복은 사유 없이 저장하면 ‘처리할 중복’에 남습니다.", MSType.caption, c.textSecondary)
         }
     }
 }
@@ -373,7 +373,7 @@ internal fun UnresolvedConflictsDialog(
         },
         footer = {
             MSButton("취소", onBack)
-            MSButton(if (editing) "중복을 무시하고 그냥 저장" else "중복을 무시하고 그냥 등록", onLeave, kind = Btn.Danger)
+            MSButton(if (editing) "처리할 중복으로 남기고 저장" else "처리할 중복으로 남기고 등록", onLeave, kind = Btn.Danger)
             MSButton(
                 if (chosen == pairs.size) "중복 사유를 입력하고 저장" else "체크한 ${chosen}건에 사유를 입력하고 저장",
                 onRegister, kind = Btn.Primary, enabled = canRegister,
