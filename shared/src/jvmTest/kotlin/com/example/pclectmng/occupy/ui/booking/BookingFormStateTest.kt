@@ -73,12 +73,15 @@ class BookingFormStateTest {
         assertEquals("20", weekly.headcount)
         assertEquals(2, weekly.rules.size)
         form.mode = 1
-        form.pick(day)
+        // 보고 있던 날짜는 처음부터 골라져 있다.
+        assertEquals(setOf(day), form.picked)
         form.addLine(day)
         form.updateLine(day, 1, form.defaults.copy(room = ClassroomId(2)))
         form.removeLine(day, 0)
         assertEquals(ClassroomId(2), form.request().dates.getValue(day).single().room)
         form.removeLine(day, 0)
+        assertEquals(emptySet(), form.picked)
+        form.pick(day)
         form.mode = 0
         assertEquals(weekly, form.request())
     }
