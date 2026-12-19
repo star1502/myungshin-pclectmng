@@ -104,6 +104,9 @@ class AppState(
 
     /** 강의실 시간표를 월 단위로 보는지(월 보기는 정규수업을 빼고 대여 일정만) */
     var monthView by mutableStateOf(false)
+    /** 강의실 시간표의 학기 보기(한 학기 사용을 요일 열에 모아 보기)와 거기서 고른 기간. 월 보기보다 먼저 적용된다. */
+    var termView by mutableStateOf(false)
+    var termPart by mutableStateOf(com.example.pclectmng.occupy.ui.week.TermPart.Regular)
 
     /** 창 폭 720~959에서 강의실 시간표가 하루 보기인지. 창 크기에 따라 MainWindow가 맞춘다. */
     var compact by mutableStateOf(false)
@@ -191,7 +194,7 @@ class AppState(
             (view == View.List || view == View.Classes) && monthlyList -> LocalDate(day.year, day.month, 1).let {
                 it..it.plus(1, DateTimeUnit.MONTH).plus(-1, DateTimeUnit.DAY)
             }
-            view == View.Week && monthView -> null
+            view == View.Week && (monthView || termView) -> null
             view == View.Week && !compact -> day.mondayOfWeek().let { it..it.plus(6, DateTimeUnit.DAY) }
             view == View.Week || view == View.Overview -> day..day
             else -> null
@@ -208,7 +211,10 @@ class AppState(
 
     fun go(to: View, room: ClassroomId? = roomId) {
         returnToOverview = if (view == View.Overview && to == View.Week) day else null
-        if (returnToOverview != null) monthView = false
+        if (returnToOverview != null) {
+            monthView = false
+            termView = false
+        }
         view = to
         roomId = room
         peekWhat = null

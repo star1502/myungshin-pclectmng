@@ -247,6 +247,14 @@ class UiSmokeTest {
         state.monthView = true
         render("18-month")
         state.monthView = false
+        // 학기 보기: 한 학기 사용을 요일 열에 모아 보고, 기간 네 가지를 모두 그려 본다.
+        state.termView = true
+        com.example.pclectmng.occupy.ui.week.TermPart.entries.forEach { part ->
+            state.termPart = part
+            render("27-term-${part.name.lowercase()}")
+        }
+        state.termPart = com.example.pclectmng.occupy.ui.week.TermPart.Regular
+        state.termView = false
         // 달력 버튼 팝업(Ctrl+G)
         state.datePicker = true
         render("19-date-picker")

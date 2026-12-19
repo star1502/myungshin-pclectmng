@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.week
 
+import com.example.pclectmng.occupy.format.period
 import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
 import com.example.pclectmng.occupy.ui.Sheet
 import kotlinx.datetime.LocalTime
@@ -101,7 +102,8 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
             programCount = room.programs.size,
         )
     } ?: return
-    val month = if (appState.monthView) {
+    val term = data.semesters.firstOrNull { it.id == appState.semesterId }.takeIf { appState.termView }
+    val month = if (appState.monthView && !appState.termView) {
         appState.screenData(room.id, appState.day.year, appState.day.month) { loadMonth(appState, room, appState.day) } ?: return
     } else null
     var hidden by remember { mutableStateOf(setOf<Kind>()) }
@@ -122,8 +124,15 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
                 Txt("${room.seatsLabel} · 프로그램 ${data.programCount}개", MSType.caption, c.textSecondary, maxLines = 1)
             }
             Spacer(Modifier.width(MSSpace.xs))
-            TimetableNav(appState)
+            if (appState.termView) MSSegmented(TermPart.entries.map { it.label }, appState.termPart.ordinal, { appState.termPart = TermPart.entries[it]; appState.peekWhat = null })
+            else TimetableNav(appState)
             when {
+                term != null -> Column {
+                    val range = appState.termPart.of(term)
+                    Txt(period(range.start, range.endInclusive), MSType.title3.tnum(), maxLines = 1)
+                    Txt(termSubtitle(term, appState.termPart), MSType.caption, c.textSecondary, maxLines = 1)
+                }
+                appState.termView -> Unit
                 month != null -> Column {
                     Txt(monthTitle(month.first), MSType.title3.tnum(), maxLines = 1)
                     Txt("대여 ${month.countInMonth}회 · 정규수업 제외", MSType.caption, c.textSecondary, maxLines = 1)
@@ -135,7 +144,11 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
             }
             Spacer(Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg), verticalAlignment = Alignment.CenterVertically) {
-                MSSegmented(listOf("주", "월"), if (appState.monthView) 1 else 0, { appState.monthView = it == 1; appState.peekWhat = null })
+                MSSegmented(listOf("주", "월", "학기"), if (appState.termView) 2 else if (appState.monthView) 1 else 0, {
+                    appState.monthView = it == 1
+                    appState.termView = it == 2
+                    appState.peekWhat = null
+                })
                 if (!compact) {
                     if (month != null) MonthLegend() else Legend(hidden) { k -> hidden = if (k in hidden) hidden - k else hidden + k }
                 }
@@ -143,6 +156,8 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
         }
         MSDivider(color = c.line)
         when {
+            term != null -> TermView(appState, room, term, appState.termPart, hidden, Modifier.weight(1f))
+            appState.termView -> MSEmpty("학기를 먼저 골라 주세요", "사이드바 위의 학기 선택에서 학기를 고르면 그 학기의 사용이 모두 보여요.", Modifier.fillMaxSize())
             month != null -> MonthGrid(appState, month, Modifier.weight(1f))
             compact -> DayList(appState, days, data, hidden)
             else -> WeekGrid(
