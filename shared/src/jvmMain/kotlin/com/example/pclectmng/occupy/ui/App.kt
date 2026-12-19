@@ -46,6 +46,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -282,7 +285,18 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
             }
             NavItem("검색", Lucide.search, false, { appState.go(View.List) }, trailing = { Kbd("Ctrl F") })
             val scroll = rememberScrollState()
-            Column(Modifier.weight(1f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            // 위아래로 가려진 항목이 있으면 그쪽 끝을 배경색으로 흐리게 덮는다
+            val fade = 32.dp
+            Column(
+                Modifier.weight(1f).drawWithContent {
+                    drawContent()
+                    val clear = c.surfaceWindow.copy(alpha = 0f)
+                    val h = fade.toPx()
+                    if (scroll.canScrollBackward) drawRect(Brush.verticalGradient(listOf(c.surfaceWindow, clear), 0f, h), size = Size(size.width, h))
+                    if (scroll.canScrollForward) drawRect(Brush.verticalGradient(listOf(clear, c.surfaceWindow), size.height - h, size.height), Offset(0f, size.height - h), Size(size.width, h))
+                }.verticalScroll(scroll),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
                 NavSection("보기")
                 NavItem("전체 현황", Lucide.table, appState.view == View.Overview, { appState.go(View.Overview) })
                 NavItem("수업 목록", Lucide.calendarRange, appState.view == View.Classes, { appState.go(View.Classes) })
@@ -316,13 +330,8 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                 NavItem("공휴일", Lucide.calendarX, appState.view == View.Holidays, { appState.go(View.Holidays) })
                 NavItem("프로그램 정보", Lucide.info, appState.view == View.About, { appState.go(View.About) })
             }
-            // 아래 고정: 미니 달력 → 열린 파일. 목록이 더 내려갈 수 있으면 위에 1px 구분선
-            Column(
-                Modifier.fillMaxWidth().drawBehind {
-                    if (scroll.canScrollForward) drawLine(c.line, Offset(-8.dp.toPx(), 0f), Offset(size.width + 8.dp.toPx(), 0f), 1f)
-                },
-                verticalArrangement = Arrangement.spacedBy(1.dp),
-            ) {
+            // 아래 고정: 미니 달력 → 열린 파일
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 if (!short) MiniCalendar(appState.day, appState.viewRange, { appState.jumpTo(it) })
                 FileButton(appState, onOpen, onCreate)
             }
