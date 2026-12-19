@@ -83,7 +83,14 @@ fun HolidaysScreen(appState: AppState) {
                 }
             }
             if (holidays.isEmpty()) {
-                MSEmpty("등록된 공휴일이 없음", "‘공휴일 추가’로 대체공휴일을 포함한 그해의 공휴일을 등록해 주세요.", Modifier.fillMaxWidth())
+                MSEmpty(
+                    "등록된 공휴일이 없음",
+                    "‘공휴일 추가’로 대체공휴일을 포함한 그해의 공휴일을 등록해 주세요.",
+                    Modifier.fillMaxWidth(),
+                    icon = Lucide.calendarX,
+                    actionLabel = "공휴일 추가",
+                    onAction = { adding = true },
+                )
             }
         }
     }

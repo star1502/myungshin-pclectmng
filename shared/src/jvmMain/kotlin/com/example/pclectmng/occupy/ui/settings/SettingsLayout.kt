@@ -74,7 +74,7 @@ internal fun ListRow(index: Int, selected: Boolean, onClick: (() -> Unit)?, cont
         Modifier.fillMaxWidth().height(TableRowHeight)
             .interactive(onClick, RectangleShape, if (selected) c.surfaceSelectedMuted else if (index % 2 == 1) c.surfaceRowAlt else c.surface)
             .drawBehind { drawLine(c.lineSubtle, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }
-            .padding(horizontal = MSSpace.xl),
+            .padding(horizontal = MSSpace.xxxl),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(MSSpace.lg),
         content = content,
@@ -86,7 +86,7 @@ internal fun HeadRow(content: @Composable RowScope.() -> Unit) {
     val c = LocalPalette.current
     Row(
         Modifier.fillMaxWidth().height(TableHeadHeight).drawBehind { drawLine(c.line, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }
-            .padding(horizontal = MSSpace.xl),
+            .padding(horizontal = MSSpace.xxxl),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(MSSpace.lg),
         content = content,

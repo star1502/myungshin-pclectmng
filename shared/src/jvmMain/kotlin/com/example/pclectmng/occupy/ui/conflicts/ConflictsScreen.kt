@@ -128,7 +128,7 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
             ) {
                 if (tab == 0) {
                     Txt("가까운 날짜순으로 정렬됨/정원 초과 및 프로그램 없음 안내는 등록 시 표출됨", MSType.caption, c.textSecondary)
-                    if (open.isEmpty()) MSEmpty("처리할 중복이 없음", "겹치는 일정이 생기면 여기에 표시됩니다.")
+                    if (open.isEmpty()) MSEmpty("처리할 중복이 없음", "겹치는 일정이 생기면 여기에 표시됩니다.", icon = com.example.pclectmng.occupy.ui.common.Lucide.circleCheck)
                     open.forEach { p ->
                         val first = p.dates.first()
                         PairCard(
@@ -141,7 +141,7 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                         ) { appState.conflictPair = p.ids }
                     }
                 } else {
-                    if (ignores.isEmpty()) MSEmpty("무시한 중복이 없음", "사유를 쓰고 무시한 중복이 표시됩니다.")
+                    if (ignores.isEmpty()) MSEmpty("무시한 중복이 없음", "사유를 쓰고 무시한 중복이 표시됩니다.", icon = com.example.pclectmng.occupy.ui.common.Lucide.eyeOff)
                     ignores.forEach { ig ->
                         val ids = ig.occupancyId1 to ig.occupancyId2
                         PairCard(

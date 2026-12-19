@@ -97,7 +97,7 @@ fun DateNav(
     val c = LocalPalette.current
     Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.height(28.dp).clip(MSShape.md).background(c.surface)
+            Modifier.height(ControlHeight).clip(MSShape.md).background(c.surface)
                 .border(MSStroke.thin, c.lineStrong, MSShape.md),
         ) {
             NavCell(Lucide.chevronsLeft, null, "이전 ${unit.big} (Shift+←)") { onStep(false, true) }
@@ -113,14 +113,14 @@ fun DateNav(
         Box {
             WithTooltip("날짜 고르기 (Ctrl+G)") {
                 Box(
-                    Modifier.size(28.dp)
+                    Modifier.size(ControlHeight)
                         .interactive({ onPickerOpen(!pickerOpen) }, MSShape.md, if (pickerOpen) c.surfacePressed else c.surface)
                         .border(MSStroke.thin, c.lineStrong, MSShape.md),
                     contentAlignment = Alignment.Center,
                 ) { Ic(Lucide.calendarDays, c.text) }
             }
             if (pickerOpen) {
-                val y = with(LocalDensity.current) { 34.dp.roundToPx() }
+                val y = with(LocalDensity.current) { (ControlHeight + 6.dp).roundToPx() }
                 Popup(
                     alignment = Alignment.TopStart,
                     offset = IntOffset(0, y),
@@ -426,10 +426,10 @@ private fun CalendarGrid(
 
 /** 직접 입력과 달력 선택을 함께 제공한다. */
 @Composable
-fun DateField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier.width(158.dp), placeholder: String = "2026. 3. 2.") {
+fun DateField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier.width(162.dp), placeholder: String = "2026. 3. 2.") {
     var open by remember { mutableStateOf(false) }
     val date = parseDate(value)
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
         MSInput(value, onChange, Modifier.weight(1f), invalid = date == null, placeholder = placeholder)
         Box {
             MSButton(null, { open = true }, icon = Lucide.calendarDays, kind = Btn.Quiet, size = BtnSize.Sm, tooltip = "날짜 선택")

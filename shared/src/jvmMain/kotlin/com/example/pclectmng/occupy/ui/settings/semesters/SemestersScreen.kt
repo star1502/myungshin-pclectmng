@@ -95,7 +95,13 @@ fun SemestersScreen(appState: AppState) {
                         Txt(status, MSType.caption, if (on) c.textOnAccent else c.textSecondary, maxLines = 1)
                     }
                 }
-                if (semesters.isEmpty()) MSEmpty("학기가 없어요", "‘학기 추가’로 첫 학기를 만들어 주세요.")
+                if (semesters.isEmpty()) MSEmpty(
+                    "학기가 없어요",
+                    "‘학기 추가’로 첫 학기를 만들어 주세요.",
+                    icon = Lucide.calendarRange,
+                    actionLabel = "학기 추가",
+                    onAction = { appState.read({ suggestNextSemester() }) { draft = it } },
+                )
             }
             Box(Modifier.weight(1f).fillMaxHeight().leftLine(c.line)) {
                 (draft ?: semesters.firstOrNull { it.id == selected })?.let { sem ->

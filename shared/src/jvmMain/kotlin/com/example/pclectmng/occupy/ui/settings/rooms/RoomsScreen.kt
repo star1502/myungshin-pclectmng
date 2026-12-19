@@ -104,7 +104,14 @@ fun RoomsScreen(appState: AppState) {
                             Cell("${upcoming.filter { it.classroomId == r.id }.map { it.usageId }.distinct().size}", Modifier.width(88.dp), align = TextAlign.End)
                         }
                     }
-                    if (rooms.isEmpty()) MSEmpty("강의실이 없어요", "오른쪽에서 첫 강의실을 추가해 주세요.", Modifier.fillMaxWidth())
+                    if (rooms.isEmpty()) MSEmpty(
+                        "강의실이 없어요",
+                        "오른쪽에서 첫 강의실을 추가해 주세요.",
+                        Modifier.fillMaxWidth(),
+                        icon = Lucide.building,
+                        actionLabel = "강의실 추가",
+                        onAction = { selected = null },
+                    )
                 }
             }
             Box(Modifier.width(600.dp).fillMaxHeight().leftLine(c.line)) {
@@ -176,9 +183,9 @@ private fun RoomDetail(
                 SectionTitle("설치된 프로그램", "${installs.size}개 · 기본 제공 ${installs.count { it.installType == InstallType.DEFAULT }} · 사용자 설치 ${installs.count { it.installType == InstallType.USER_INSTALLED }}")
                 FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
                     val candidates = programs.filter { p -> installs.none { it.programId == p.id } }
-                    MSSelect(addProgram?.name ?: "프로그램 고르기", candidates.map { it.name }, { addProgram = candidates[it] }, Modifier.width(200.dp), enabled = candidates.isNotEmpty())
+                    MSSelect(addProgram?.name ?: "프로그램 고르기", candidates.map { it.name }, { addProgram = candidates[it] }, Modifier.width(164.dp), enabled = candidates.isNotEmpty())
                     MSSegmented(listOf("기본 제공", "사용자 설치"), InstallType.entries.indexOf(addType), { addType = InstallType.entries[it] })
-                    DateField(addDate, { addDate = it })
+                    DateField(addDate, { addDate = it }, Modifier.width(148.dp))
                     if (addType == InstallType.USER_INSTALLED) MSInput(addBy, { addBy = it }, Modifier.width(100.dp), placeholder = "설치한 사람")
                     MSButton("추가", {
                         val p = addProgram ?: return@MSButton

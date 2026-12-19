@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -31,6 +32,8 @@ import com.example.pclectmng.occupy.ui.common.Head
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.SectionTitle
+import com.example.pclectmng.occupy.ui.common.TableHeadHeight
+import com.example.pclectmng.occupy.ui.common.TableRowHeight
 import com.example.pclectmng.occupy.ui.common.Tone
 import com.example.pclectmng.occupy.ui.common.Txt
 import java.awt.Desktop
@@ -113,12 +116,15 @@ fun AboutScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                 }
             }
             MSPanel(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+                Column(Modifier.padding(MSSpace.xl)) {
                     SectionTitle("이 프로그램에 쓰인 오픈소스")
-                    Row { Head("이름", Modifier.weight(1f)); Head("쓰인 곳", Modifier.weight(1f)); Head("라이선스", Modifier.weight(1f)) }
+                    Spacer(Modifier.height(MSSpace.sm))
+                    Row(Modifier.fillMaxWidth().height(TableHeadHeight), verticalAlignment = Alignment.CenterVertically) {
+                        Head("이름", Modifier.weight(1f)); Head("쓰인 곳", Modifier.weight(1f)); Head("라이선스", Modifier.weight(1f))
+                    }
                     OpenSource.forEach { (name, use, license) ->
                         MSDivider()
-                        Row {
+                        Row(Modifier.fillMaxWidth().height(TableRowHeight), verticalAlignment = Alignment.CenterVertically) {
                             Txt(name, MSType.tableStrong, modifier = Modifier.weight(1f))
                             Txt(use, MSType.table, modifier = Modifier.weight(1f))
                             Txt(license, MSType.table, modifier = Modifier.weight(1f))

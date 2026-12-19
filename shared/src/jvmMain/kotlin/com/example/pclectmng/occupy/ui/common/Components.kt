@@ -286,10 +286,13 @@ fun MSField(
     content: @Composable () -> Unit,
 ) {
     val c = LocalPalette.current
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(MSSpace.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Txt(label, MSType.tableStrong.copy(lineHeight = 18.sp))
-            if (optional) Txt("(선택)", MSType.table.copy(lineHeight = 18.sp), c.textSecondary)
+            if (optional) Txt("(선택)", MSType.caption.copy(lineHeight = 18.sp), c.textSecondary)
         }
         content()
         when {
@@ -301,8 +304,8 @@ fun MSField(
 
 @Composable
 fun HelpText(text: String, color: Color, icon: ImageVector? = null) {
-    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
-        if (icon != null) Ic(icon, color, Modifier.padding(top = 1.dp), 14.dp)
+    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xs), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) Ic(icon, color, size = 14.dp)
         Txt(text, MSType.caption.copy(fontWeight = FontWeight.Normal), color)
     }
 }
@@ -364,10 +367,10 @@ fun MSOption(
         horizontalArrangement = Arrangement.spacedBy(MSSpace.lg),
     ) {
         Box(Modifier.padding(top = 3.dp)) { MSRadio(selected) }
-        Column(verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
             Txt(title, MSType.bodyStrong, if (enabled) c.text else c.textDisabled)
             if (description != null) Txt(description, MSType.table, if (enabled) c.textSecondary else c.textDisabled)
-            extra?.invoke()
+            if (extra != null) Box(Modifier.padding(top = MSSpace.xs)) { extra() }
         }
     }
 }
@@ -379,11 +382,12 @@ fun MSSegmented(items: List<String>, selected: Int, onSelect: (Int) -> Unit, lar
         Modifier.clip(MSShape.md).background(c.surfaceWindow)
             .border(MSStroke.thin, c.line, MSShape.md).padding(MSSpace.xxs),
         horizontalArrangement = Arrangement.spacedBy(MSSpace.xxs),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEachIndexed { i, item ->
             val on = i == selected
             Box(
-                Modifier.height(if (large) 30.dp else 26.dp)
+                Modifier.height(if (large) 32.dp else 28.dp)
                     .interactive({ onSelect(i) }, MSShape.sm, if (on) c.surface else Color.Transparent)
                     .border(MSStroke.thin, if (on) c.lineStrong else Color.Transparent, MSShape.sm)
                     .padding(horizontal = if (large) MSSpace.xl else MSSpace.lg),
@@ -500,7 +504,7 @@ fun MSBanner(tone: Tone, modifier: Modifier = Modifier, content: @Composable Row
         horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Ic(if (tone == Tone.Info) Lucide.info else Lucide.triangleAlert, icon, Modifier.padding(top = MSSpace.xxs))
+        Ic(if (tone == Tone.Info) Lucide.info else Lucide.triangleAlert, icon, size = 16.dp)
         content()
     }
 }
@@ -518,8 +522,8 @@ fun DlRow(label: String, value: String, valueColor: Color = Color.Unspecified) {
 
 @Composable
 fun DlRow(label: String, content: @Composable () -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
-        Txt(label, MSType.table, LocalPalette.current.textSecondary, Modifier.width(72.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg), verticalAlignment = Alignment.Top) {
+        Txt(label, MSType.table.copy(lineHeight = 20.sp), LocalPalette.current.textSecondary, Modifier.width(84.dp))
         Box(Modifier.weight(1f)) { content() }
     }
 }
@@ -542,15 +546,35 @@ fun SectionTitle(text: String, trailing: String? = null) {
 }
 
 @Composable
-fun MSEmpty(title: String, description: String, modifier: Modifier = Modifier) {
+fun MSEmpty(
+    title: String,
+    description: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = Lucide.calendarRange,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
     val c = LocalPalette.current
     Column(
         modifier.padding(horizontal = MSSpace.xxxl, vertical = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(MSSpace.md),
     ) {
-        Txt(title, MSType.title3)
-        Txt(description, MSType.table, c.textSecondary, Modifier.widthIn(max = 360.dp), align = TextAlign.Center)
+        if (icon != null) {
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).background(c.surfaceWindow).border(MSStroke.thin, c.line, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { Ic(icon, c.textSecondary, size = 20.dp) }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
+            Txt(title, MSType.title3, align = TextAlign.Center)
+            Txt(description, MSType.table, c.textSecondary, Modifier.widthIn(max = 360.dp), align = TextAlign.Center)
+        }
+        if (actionLabel != null && onAction != null) {
+            Box(Modifier.padding(top = MSSpace.xs)) {
+                MSButton(actionLabel, onAction, kind = Btn.Primary, icon = Lucide.plus)
+            }
+        }
     }
 }
 

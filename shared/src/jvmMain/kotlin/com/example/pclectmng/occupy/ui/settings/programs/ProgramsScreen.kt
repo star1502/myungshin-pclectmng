@@ -95,7 +95,14 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                             Cell(ins.mapNotNull { it.installedOn }.maxOrNull()?.input() ?: "—", Modifier.width(100.dp))
                         }
                     }
-                    if (programs.isEmpty()) MSEmpty("프로그램이 없어요", "‘프로그램 추가’로 강의실에 설치된 프로그램을 등록해 주세요.", Modifier.fillMaxWidth())
+                    if (programs.isEmpty()) MSEmpty(
+                        "프로그램이 없어요",
+                        "‘프로그램 추가’로 강의실에 설치된 프로그램을 등록해 주세요.",
+                        Modifier.fillMaxWidth(),
+                        icon = Lucide.monitor,
+                        actionLabel = "프로그램 추가",
+                        onAction = { newName = "" },
+                    )
                 }
             }
             val p = programs.firstOrNull { it.id == selected }
