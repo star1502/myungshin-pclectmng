@@ -139,8 +139,14 @@ private fun BasicFields(form: BookingFormState, people: Int) = with(form) {
                 MSInput(headcount, form::typeHeadcount, Modifier.fillMaxWidth(), suffix = "명", invalid = headcount.isNotBlank() && people <= 0)
             }
         }
-        MSField("사용자") {
-            MSInput(user, { user = it }, Modifier.fillMaxWidth(), invalid = attempted && user.isBlank(), placeholder = "담당 교수 등 실제 사용자")
+        Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
+            MSField("사용자", Modifier.weight(1f)) {
+                MSInput(user, { user = it }, Modifier.fillMaxWidth(), invalid = attempted && user.isBlank(), placeholder = "담당 교수 등 실제 사용자")
+            }
+            // 지난 신청서를 옮겨 적을 때 받은 날짜를 적는다. 비워 두면 저장한 날이 신청일이 된다.
+            MSField("신청일", Modifier.width(200.dp), optional = editing == null) {
+                DateField(applied, { applied = it }, Modifier.fillMaxWidth(), placeholder = "비우면 오늘", invalid = applied.isNotBlank() && parseDate(applied) == null)
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
             MSButton("추가 정보", { moreInfo = !moreInfo }, kind = Btn.Plain, size = BtnSize.Sm, icon = if (moreInfo) Lucide.chevronDown else Lucide.chevronRight)

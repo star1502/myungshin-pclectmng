@@ -89,6 +89,8 @@ data class BookingRequest(
     val department: String = "",
     val contact: String = "",
     val memo: String = "",
+    /** 신청서를 받은 날짜(입력란 그대로). 비우면 새 신청은 받는 쪽의 오늘, 수정하는 신청은 원래 날짜다. 지난 날짜도 받는다. */
+    val appliedOn: String = "",
     override val weekly: Boolean,
     override val from: String = "",
     override val to: String = "",

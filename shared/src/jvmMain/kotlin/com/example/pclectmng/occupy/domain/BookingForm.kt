@@ -39,13 +39,19 @@ import kotlinx.datetime.LocalTime
 /**
  * 화면에서 보낸 양식([request])에 저장소에서 읽은 자료를 덧붙인 것. 양식의 값은 [request]의 것을 그대로 쓴다.
  * [semester]는 요청이 번호로 가리킨 학기, [editing]은 수정하는 원래 신청(새로 등록하면 null)이다.
+ * [today]는 받는 쪽의 오늘로, 신청일이 오늘 뒤인지 볼 때 쓴다(null이면 보지 않는다).
  * 일정 구성과 검사([check])는 여기서 한다.
  */
 data class BookingForm(
     val request: BookingRequest,
     val semester: SemesterDTO?,
     val editing: RoomUsageDTO? = null,
-) : BookingInput by request
+    val today: LocalDate? = null,
+) : BookingInput by request {
+    /** 적은 신청일. 비웠으면 새 신청은 [today], 수정하는 신청은 원래 날짜다. 읽지 못하면 null */
+    val appliedOn: LocalDate?
+        get() = if (request.appliedOn.isBlank()) editing?.appliedOn ?: today else parseDate(request.appliedOn)
+}
 
 /**
  * [BookingForm]을 확인한 결과.
@@ -127,6 +133,12 @@ private fun BookingForm.infoProblems(): List<String> = buildList {
     if (name.isBlank()) add("사용 이름을 입력하세요.")
     if (!peopleBlank && people <= 0) add("사용 인원은 1명 이상이어야 합니다.")
     if (user.isBlank()) add("사용자를 입력하세요.")
+    val applied = appliedOn
+    when {
+        request.appliedOn.isNotBlank() && applied == null -> add("신청일을 확인하세요. 예: 2026. 3. 18.")
+        // 원래 날짜를 그대로 두었으면 다시 막지 않는다.
+        applied != null && today != null && applied > today && applied != editing?.appliedOn -> add("신청일은 오늘(${today.short()}) 뒤일 수 없습니다.")
+    }
 }
 
 /**

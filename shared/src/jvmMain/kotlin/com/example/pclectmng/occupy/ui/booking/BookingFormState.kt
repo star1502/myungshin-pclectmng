@@ -60,6 +60,8 @@ internal class BookingFormState(
     var dept by mutableStateOf(editing?.department.orEmpty())
     var contact by mutableStateOf(editing?.userContact.orEmpty())
     var memo by mutableStateOf(editing?.memo.orEmpty())
+    /** 신청서를 받은 날짜. 새 신청은 비워 두면 오늘로 저장된다. 지난 신청서를 옮겨 적을 때 그 날짜를 적는다. */
+    var applied by mutableStateOf(editing?.appliedOn?.input().orEmpty())
     /** 사용 부서·신청서 작성자·연락처·메모 입력란이 펼쳐져 있는지. 적힌 값이 있으면 펼쳐서 연다. */
     var moreInfo by mutableStateOf(listOf(dept, applicant, contact, memo).any { it.isNotBlank() })
     /** 등록을 한 번 눌렀는지. 누르기 전에는 비어 있는 필수 입력란을 빨갛게 표시하지 않는다. */
@@ -289,7 +291,7 @@ internal class BookingFormState(
 
     fun request() = BookingRequest(
         editingId = editing?.id, editingSeen = editing, type = type, pending = pending, semesterId = termId, name = name, headcount = headcount, user = user,
-        applicant = applicant, department = dept, contact = contact, memo = memo,
+        applicant = applicant, department = dept, contact = contact, memo = memo, appliedOn = applied,
         weekly = mode == 0, from = from, to = to, rules = rules, dates = perDate, requiredPrograms = required,
     )
 }

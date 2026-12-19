@@ -281,7 +281,7 @@ class LocalOccupyApi(
         val known = editing?.roomOccupancies.orEmpty().map { it.id }.toSet()
         val referenced = request.rules.mapNotNull { it.originalId } + request.dates.values.flatten().mapNotNull { it.originalId }
         if (referenced.any { it !in known }) invalid(USAGE_CHANGED)
-        return BookingForm(request, semesters().find { it.id == request.semesterId }, editing)
+        return BookingForm(request, semesters().find { it.id == request.semesterId }, editing, today())
     }
 
     override fun reviewBooking(request: BookingRequest): BookingReview = call {
@@ -343,7 +343,7 @@ class LocalOccupyApi(
         val usage = RoomUsageDTO(
             id = editing?.id ?: RoomUsageId(0), memo = request.memo.trim().ifEmpty { null },
             usageType = form.type, isPending = request.pending && form.type != UsageType.BLOCK, semesterId = semester.id,
-            appliedOn = editing?.appliedOn ?: today(), headcount = form.people.takeIf { it > 0 }, usageName = form.name.trim(), userName = form.user.trim(),
+            appliedOn = form.appliedOn ?: today(), headcount = form.people.takeIf { it > 0 }, usageName = form.name.trim(), userName = form.user.trim(),
             applicantName = request.applicant.trim().ifEmpty { null }, department = request.department.trim().ifEmpty { null },
             userContact = request.contact.trim().ifEmpty { null }, startDate = start, endDate = end,
             roomOccupancies = check.occupancies, usingPrograms = programs.filter { it.id in form.requiredPrograms },
