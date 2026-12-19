@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +66,9 @@ import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
+
+/** 열린 파일에 등록된 공휴일(날짜 → 이름). 달력과 시간표 머리글에서 공휴일을 표시할 때 쓴다. */
+val LocalHolidays = compositionLocalOf<Map<LocalDate, String>> { emptyMap() }
 
 /** 날짜 이동 단위: ‹ ›는 [small], « »는 [big]만큼 움직인다. 툴팁 글자에도 쓴다. */
 enum class NavUnit(val small: String, val big: String) {
@@ -172,7 +176,13 @@ fun monthTitle(d: LocalDate) = "${d.year}년 ${d.month.number}월"
  * 보여 주는 달은 [anchor]가 바뀌면 그 달로 돌아가고, ‹ ›로 따로 넘길 수 있다.
  */
 @Composable
-fun MiniCalendar(anchor: LocalDate, range: ClosedRange<LocalDate>?, onPick: (LocalDate) -> Unit, modifier: Modifier = Modifier) {
+fun MiniCalendar(
+    anchor: LocalDate,
+    range: ClosedRange<LocalDate>?,
+    onPick: (LocalDate) -> Unit,
+    modifier: Modifier = Modifier,
+    holidays: Map<LocalDate, String> = LocalHolidays.current,
+) {
     var month by remember(anchor.year, anchor.month) { mutableStateOf(anchor.firstOfMonth()) }
     Column(modifier.fillMaxWidth().padding(start = MSSpace.xs, end = MSSpace.xs, top = MSSpace.md, bottom = MSSpace.xs), verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
         Row(Modifier.fillMaxWidth().height(26.dp).padding(start = MSSpace.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
@@ -180,7 +190,7 @@ fun MiniCalendar(anchor: LocalDate, range: ClosedRange<LocalDate>?, onPick: (Loc
             SmallIconButton(Lucide.chevronLeft, "이전 달") { month = month.minus(1, DateTimeUnit.MONTH) }
             SmallIconButton(Lucide.chevronRight, "다음 달") { month = month.plus(1, DateTimeUnit.MONTH) }
         }
-        CalendarGrid(month, range, cell = 22.dp, onPick = onPick)
+        CalendarGrid(month, range, cell = 22.dp, onPick = onPick, holidays = holidays)
     }
 }
 
@@ -198,6 +208,7 @@ fun DatePickerPopup(
     hoverRows: Boolean,
     onPick: (LocalDate) -> Unit,
     onClose: () -> Unit,
+    holidays: Map<LocalDate, String> = LocalHolidays.current,
 ) {
     val c = LocalPalette.current
     var focus by remember { mutableStateOf(anchor) }
@@ -254,13 +265,24 @@ fun DatePickerPopup(
             SmallIconButton(Lucide.chevronLeft, "이전 달") { month = month.minus(1, DateTimeUnit.MONTH) }
             SmallIconButton(Lucide.chevronRight, "다음 달") { month = month.plus(1, DateTimeUnit.MONTH) }
         }
-        CalendarGrid(month, range, cell = 32.dp, onPick = onPick, weekLabels = labels.takeIf { semesters.isNotEmpty() }, hoverRows = hoverRows, focus = focus.takeIf { keyboard })
+        CalendarGrid(month, range, cell = 32.dp, onPick = onPick, weekLabels = labels.takeIf { semesters.isNotEmpty() }, hoverRows = hoverRows, focus = focus.takeIf { keyboard }, holidays = holidays)
+        val monthHolidays = remember(month, holidays) {
+            holidays.entries.filter { it.key.year == month.year && it.key.month == month.month }.sortedBy { it.key }
+        }
         Column(
             Modifier.fillMaxWidth().padding(top = MSSpace.xs)
                 .drawBehind { drawLine(c.lineSubtle, Offset(-12.dp.toPx(), 0f), Offset(size.width + 12.dp.toPx(), 0f), 1f) }
                 .padding(top = MSSpace.md, bottom = MSSpace.ml),
             verticalArrangement = Arrangement.spacedBy(MSSpace.sm),
         ) {
+            if (monthHolidays.isNotEmpty()) {
+                Txt(
+                    "공휴일 · " + monthHolidays.joinToString(", ") { "${it.key.day}일 ${it.value}" },
+                    MSType.caption.copy(fontWeight = FontWeight.Medium).tnum(),
+                    c.danger,
+                    maxLines = 2,
+                )
+            }
             val seasonal = labels.any { it.startsWith("계절") }
             Txt(
                 "날짜를 누르면 $target 이동해요." + if (seasonal) " 계절1·계절2는 계절학기 주차예요." else "",
@@ -314,6 +336,7 @@ private fun CalendarGrid(
     weekLabels: List<String>? = null,
     hoverRows: Boolean = false,
     focus: LocalDate? = null,
+    holidays: Map<LocalDate, String> = emptyMap(),
 ) {
     val c = LocalPalette.current
     val todayDate = today()
@@ -360,12 +383,8 @@ private fun CalendarGrid(
                     val hovered by source.collectIsHoveredAsState()
                     val isToday = d == todayDate
                     val out = d.month != month.month
-                    Box(
-                        Modifier.weight(1f).height(dot).background(band, bandShape)
-                            .hoverable(source).pointerHoverIcon(PointerIcon.Hand)
-                            .clickable(source, indication = null) { onPick(d) },
-                        contentAlignment = Alignment.Center,
-                    ) {
+                    val holiday = holidays[d]
+                    val dayBox: @Composable () -> Unit = {
                         Box(
                             Modifier.widthIn(min = dot).height(dot).clip(CircleShape)
                                 .background(
@@ -384,12 +403,20 @@ private fun CalendarGrid(
                                 when {
                                     isToday -> c.textOnAccent
                                     out -> c.textDisabled
-                                    d.dayOfWeek == DayOfWeek.SUNDAY -> c.danger
+                                    holiday != null || d.dayOfWeek == DayOfWeek.SUNDAY -> c.danger
                                     else -> c.text
                                 },
                                 maxLines = 1,
                             )
                         }
+                    }
+                    Box(
+                        Modifier.weight(1f).height(dot).background(band, bandShape)
+                            .hoverable(source).pointerHoverIcon(PointerIcon.Hand)
+                            .clickable(source, indication = null) { onPick(d) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (holiday != null) WithTooltip("공휴일 · $holiday") { dayBox() } else dayBox()
                     }
                 }
             }

@@ -52,6 +52,7 @@ import com.example.pclectmng.occupy.ui.common.MSTag
 import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.GridHour
 import com.example.pclectmng.occupy.model.Kind
+import com.example.pclectmng.occupy.ui.common.LocalHolidays
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.NowPill
 import com.example.pclectmng.occupy.ui.common.Txt
@@ -62,6 +63,7 @@ import com.example.pclectmng.occupy.ui.common.tilePaddingStart
 import com.example.pclectmng.occupy.ui.common.tileText
 import com.example.pclectmng.occupy.ui.common.timeRange
 import com.example.pclectmng.occupy.format.today
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import com.example.pclectmng.occupy.ui.common.MSStroke
@@ -144,6 +146,7 @@ fun WeekGrid(
     hourHeight: Dp = GridHour,
     print: Boolean = false,
     hidden: Set<Kind> = emptySet(),
+    holidays: Map<LocalDate, String> = LocalHolidays.current,
 ) {
     val c = LocalPalette.current
     val byDay = occurrences.groupBy { it.date }.mapValues { (_, items) -> layoutDay(items, ignored, hidden) }
@@ -156,6 +159,8 @@ fun WeekGrid(
         Row(Modifier.fillMaxWidth().background(c.surface)) {
             Spacer(Modifier.width(Gutter))
             days.forEach { d ->
+                val holiday = holidays[d]
+                val isRed = holiday != null || d.dayOfWeek == DayOfWeek.SUNDAY
                 Row(
                     Modifier.weight(1f).drawBehind { drawLine(c.lineSubtle, Offset(0f, 0f), Offset(0f, size.height), 1f) }
                         .padding(horizontal = MSSpace.md, vertical = MSSpace.sm),
@@ -167,9 +172,29 @@ fun WeekGrid(
                         Modifier.background(if (isToday) c.gridNow else Color.Transparent, MSShape.sm)
                             .padding(horizontal = if (isToday) MSSpace.sm else 0.dp),
                     ) {
-                        Txt("${d.day}", (if (print) MSType.printBlock.copy(fontSize = 12.sp) else MSType.title3).tnum(), if (isToday) c.textOnAccent else c.text)
+                        Txt(
+                            "${d.day}",
+                            (if (print) MSType.printBlock.copy(fontSize = 12.sp) else MSType.title3).tnum(),
+                            when {
+                                isToday -> c.textOnAccent
+                                isRed && !print -> c.danger
+                                else -> c.text
+                            },
+                        )
                     }
-                    Txt(if (print) "(${dayName(d.dayOfWeek)})" else dayName(d.dayOfWeek), if (print) MSType.printMeta else MSType.caption, c.textSecondary)
+                    Txt(
+                        if (print) "(${dayName(d.dayOfWeek)})" else dayName(d.dayOfWeek),
+                        if (print) MSType.printMeta else MSType.caption,
+                        if (isRed && !print) c.danger else c.textSecondary,
+                    )
+                    if (holiday != null) {
+                        Txt(
+                            "공휴일 · $holiday",
+                            if (print) MSType.printMeta else MSType.caption,
+                            if (print) c.text else c.danger,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }

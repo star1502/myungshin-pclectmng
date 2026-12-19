@@ -68,6 +68,7 @@ import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.Ic
 import com.example.pclectmng.occupy.model.Kind
+import com.example.pclectmng.occupy.ui.common.LocalHolidays
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.Tooltip
@@ -103,6 +104,7 @@ class MonthData(
     /** 중복인 (일정, 날짜). 정규수업과 겹친 대여도 여기 든다. */
     val conflicts: Set<Pair<RoomOccupancyId, LocalDate>>,
     val semesters: List<SemesterDTO>,
+    val holidays: Map<LocalDate, String> = emptyMap(),
 ) {
     /** 그 달 안의 대여 횟수(툴바 ‘대여 n회’) */
     val countInMonth: Int get() = items.count { it.date.year == first.year && it.date.month == first.month }
@@ -116,7 +118,8 @@ fun loadMonth(s: AppState, room: ClassroomDTO, day: LocalDate): MonthData {
     val rows = (0..start.daysUntil(end) / 7).map { w -> (0 until 7).map { start.plus(w * 7 + it, DateTimeUnit.DAY) } }
     val items = s.api.effectiveOccupancies(room.id, start, end).filter { kindOf(it.usageType, it.isPending).isRental }
     val conflicts = s.api.conflicts(room.id, start, end).flatMap { listOf(it.occupancyId1 to it.date, it.occupancyId2 to it.date) }.toSet()
-    return MonthData(first, rows, items, conflicts, s.api.semesters())
+    val holidays = s.api.holidays().associate { it.date to it.name }
+    return MonthData(first, rows, items, conflicts, s.api.semesters(), holidays)
 }
 
 /** 여러 날 이어지는 대여 하나: 같은 사용·같은 시간이 하루도 빠지지 않고 이어진 날짜들 */
@@ -159,6 +162,8 @@ fun MonthGrid(appState: AppState, data: MonthData, modifier: Modifier = Modifier
     val (spans, singles) = remember(data) { splitSpans(data.items) }
     val byDate = remember(singles) { singles.groupBy { it.date } }
     val notes = remember(data) { semesterNotes(data.semesters) }
+    val ambientHolidays = LocalHolidays.current
+    val holidays = if (data.holidays.isNotEmpty()) data.holidays else ambientHolidays
     Column(modifier.fillMaxSize().background(c.surface)) {
         Row(Modifier.fillMaxWidth().height(28.dp).drawBehind { drawLine(c.line, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }) {
             listOf("일", "월", "화", "수", "목", "금", "토").forEachIndexed { i, w ->
@@ -184,7 +189,7 @@ fun MonthGrid(appState: AppState, data: MonthData, modifier: Modifier = Modifier
                         val reserve = (covering.filter { it.lane < lanesShown }.maxOfOrNull { it.lane } ?: -1) + 1
                         val hiddenSpans = covering.count { it.lane >= lanesShown }
                         DayCell(
-                            appState, d, col, data.first, notes[d], byDate[d].orEmpty(), covering.map { it.span },
+                            appState, d, col, data.first, notes[d], holidays[d], byDate[d].orEmpty(), covering.map { it.span },
                             reserve, hiddenSpans, slots - reserve, data.conflicts,
                             Modifier.weight(1f).fillMaxHeight(),
                         )
@@ -236,6 +241,7 @@ private fun DayCell(
     col: Int,
     first: LocalDate,
     note: String?,
+    holiday: String?,
     events: List<EffectiveOccupancyDTO>,
     spansHere: List<Span>,
     reserve: Int,
@@ -246,13 +252,14 @@ private fun DayCell(
 ) {
     val c = LocalPalette.current
     val out = d.month != first.month
-    val weekend = d.dayOfWeek == DayOfWeek.SATURDAY || d.dayOfWeek == DayOfWeek.SUNDAY
+    val restDay = d.dayOfWeek == DayOfWeek.SATURDAY || d.dayOfWeek == DayOfWeek.SUNDAY || holiday != null
     val total = events.size + hiddenSpans
     // 다 들어가면 모두, 넘치면 앞의 몇 건 + ‘+n개 더’
     val shown = if (total <= room) events.size else (room - 1).coerceAtLeast(0).coerceAtMost(events.size)
     val more = total - shown
+    val label = listOfNotNull(holiday?.let { "공휴일 · $it" }, note).joinToString(" · ").ifEmpty { null }
     Column(
-        modifier.background(if (weekend) c.surfaceRowAlt else c.surface)
+        modifier.background(if (restDay) c.surfaceRowAlt else c.surface)
             .drawBehind {
                 if (col > 0) drawLine(c.lineSubtle, Offset(0.5f, 0f), Offset(0.5f, size.height), 1f)
                 drawLine(c.lineSubtle, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f)
@@ -261,8 +268,16 @@ private fun DayCell(
         verticalArrangement = Arrangement.spacedBy(MSSpace.xxs),
     ) {
         Box(Modifier.fillMaxWidth().height(NumberRow)) {
-            if (note != null) Txt(note, MSType.micro, c.textSecondary, Modifier.align(Alignment.TopStart).padding(start = MSSpace.xs, top = MSSpace.xs), maxLines = 1)
-            DayNumber(d, out, Modifier.align(Alignment.CenterEnd)) {
+            if (label != null) {
+                Txt(
+                    label,
+                    MSType.micro,
+                    if (holiday != null && !out) c.danger else c.textSecondary,
+                    Modifier.align(Alignment.TopStart).padding(start = MSSpace.xs, top = MSSpace.xs, end = 48.dp),
+                    maxLines = 1,
+                )
+            }
+            DayNumber(d, out, isHoliday = holiday != null, Modifier.align(Alignment.CenterEnd)) {
                 // 날짜 숫자를 누르면 그 주의 주간 시간표로
                 appState.day = d
                 appState.monthView = false
@@ -270,18 +285,18 @@ private fun DayCell(
         }
         repeat(reserve) { Spacer(Modifier.height(MSSpace.xxl)) }
         events.take(shown).forEach { o -> MonthEvent(appState, o, (o.occupancyId to o.date) in conflicts) }
-        if (more > 0) MoreButton(appState, d, more, events, spansHere, conflicts)
+        if (more > 0) MoreButton(appState, d, holiday, more, events, spansHere, conflicts)
     }
 }
 
 @Composable
-private fun DayNumber(d: LocalDate, out: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun DayNumber(d: LocalDate, out: Boolean, isHoliday: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = LocalPalette.current
     val isToday = d == today()
     val style = MSType.title3.copy(lineHeight = 20.sp, fontWeight = if (out && !isToday) FontWeight.Medium else FontWeight.SemiBold).tnum()
     val color = when {
         out -> c.textDisabled
-        d.dayOfWeek == DayOfWeek.SUNDAY -> c.danger
+        isHoliday || d.dayOfWeek == DayOfWeek.SUNDAY -> c.danger
         else -> c.text
     }
     // 오늘은 숫자에만 빨간 동그라미(Apple 캘린더처럼). ‘일’과 ‘12월’은 동그라미 밖에 둔다.
@@ -382,6 +397,7 @@ private fun WarnMark() {
 private fun MoreButton(
     appState: AppState,
     d: LocalDate,
+    holiday: String?,
     more: Int,
     events: List<EffectiveOccupancyDTO>,
     spans: List<Span>,
@@ -403,7 +419,8 @@ private fun MoreButton(
                         .verticalScroll(rememberScrollState()).padding(MSSpace.lg),
                     verticalArrangement = Arrangement.spacedBy(MSSpace.xs),
                 ) {
-                    Txt(d.label(), MSType.title3, modifier = Modifier.padding(bottom = MSSpace.xs))
+                    Txt(d.label(), MSType.title3, modifier = Modifier.padding(bottom = if (holiday == null) MSSpace.xs else 0.dp))
+                    if (holiday != null) Txt("공휴일 · $holiday", MSType.caption, c.danger, Modifier.padding(bottom = MSSpace.xs))
                     val all = (spans.mapNotNull { sp -> sp.items.firstOrNull { it.date == d } } + events).sortedBy { it.startTime }
                     all.forEach { o -> MonthEvent(appState, o, (o.occupancyId to o.date) in conflicts, withRange = true) { open = false } }
                 }

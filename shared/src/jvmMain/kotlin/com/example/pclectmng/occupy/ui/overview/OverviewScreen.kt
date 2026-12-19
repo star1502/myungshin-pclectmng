@@ -66,6 +66,7 @@ import com.example.pclectmng.occupy.ui.common.MSInput
 import com.example.pclectmng.occupy.ui.common.MSSegmented
 import com.example.pclectmng.occupy.ui.common.MSSelect
 import com.example.pclectmng.occupy.ui.common.MSType
+import com.example.pclectmng.occupy.ui.common.LocalHolidays
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.TimeInput
@@ -93,6 +94,7 @@ private val RoomColumn = 220.dp
 @Composable
 fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
+    val holidays = LocalHolidays.current
     val day = appState.day
     val monday = day.mondayOfWeek()
     val (occurrences, programs) = appState.screenData(day) {
@@ -150,6 +152,7 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
         ) {
             Txt("전체 현황", MSType.title1)
             TimetableNav(appState)
+            holidays[day]?.let { MSBadge("공휴일 · $it", Badge.Danger) }
             val week = (0..6).map { monday.plus(it, DateTimeUnit.DAY) }
             MSSegmented(week.map { "${it.day} ${dayName(it.dayOfWeek)}" }, week.indexOf(day), { appState.day = week[it] })
             MSSegmented(listOf("전체", "1캠퍼스", "2캠퍼스"), campus, { campus = it })
