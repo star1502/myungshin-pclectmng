@@ -216,7 +216,7 @@ class Semester2026_2SeedTest {
         val rooms = db.classrooms().associateBy { it.id }
         val active = db.allUsages().filterNot { it.isCanceled }
         // 정원보다 많은 인원: #11(진리관 201 41석에 50명), #45(창학 B112 41석·B113-B 42석에 50명, 절반씩)
-        val over = active.filter { u -> u.roomOccupancies.any { u.headcount > rooms.getValue(it.classroomId).capacity } }.map { it.usageName }.toSet()
+        val over = active.filter { u -> u.roomOccupancies.any { (u.headcount ?: 0) > rooms.getValue(it.classroomId).capacity } }.map { it.usageName }.toSet()
         assertEquals(setOf("교직이수자 교직 적성 및 인성 검사", "신흥안보와국제개발 중간고사"), over)
         // 필요한 프로그램이 없는 실습실: #54 AMOS, #56 R(둘 다 진리관 201)
         val missing = active.flatMap { u ->

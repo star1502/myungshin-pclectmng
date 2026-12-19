@@ -10,7 +10,7 @@ import kotlinx.datetime.LocalTime
 
 /**
  * 빈 강의실 찾기·강의실 추천의 공통 판단. [rooms]를 순서대로 조건과 맞춰 본다.
- *  - 정원이 [minCapacity]보다 작으면 [RoomFitDTO.tooSmall].
+ *  - 쓸 수 있는 자리(정원에서 고장 PC 수를 뺀 값)가 [minCapacity]보다 적으면 [RoomFitDTO.tooSmall].
  *  - [programs] 중 그 강의실에 설치되지 않은 것이 [RoomFitDTO.missingPrograms].
  *  - [time] (끝 시각은 포함하지 않음)과 겹치는 [occupancies] 중 그 강의실의 것이 [RoomFitDTO.busy]. [time]이 없으면 사용은 보지 않는다.
  */
@@ -28,7 +28,7 @@ fun fitRooms(
         RoomFitDTO(
             room = room,
             busy = overlapping[room.id].orEmpty(),
-            tooSmall = room.capacity < minCapacity,
+            tooSmall = room.usableSeats < minCapacity,
             missingPrograms = programs.filter { pid -> room.programs.none { it.id == pid } },
         )
     }

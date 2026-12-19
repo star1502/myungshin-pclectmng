@@ -258,7 +258,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
                     Txt(roomLabels.distinct().joinToString(", "), MSType.table, text, Modifier.weight(1.2f), 1)
                     Txt((if (moved.isEmpty()) "" else "(일시적으로 변경됨) ") + scheduleLabel(r.rules), MSType.table.tnum(), text, Modifier.weight(1.6f), 1)
                     Txt(period(u.startDate, u.endDate), MSType.table.tnum(), text, Modifier.width(150.dp), 1)
-                    Txt("${u.headcount}", MSType.table.tnum(), text, Modifier.width(56.dp), 1, align = TextAlign.End)
+                    Txt("${u.headcount ?: "—"}", MSType.table.tnum(), text, Modifier.width(56.dp), 1, align = TextAlign.End)
                     Box(Modifier.width(96.dp).padding(start = MSSpace.lg)) {
                         when (r.status) {
                             UsageRowStatus.CANCELED -> MSBadge(if (classes) "폐강" else "취소됨", Badge.Danger)

@@ -108,7 +108,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     companion object {
-        const val SCHEMA_VERSION = 8
+        const val SCHEMA_VERSION = 9
 
         /** 다른 프로그램이 파일을 쓰는 동안 잠금이 풀리기를 기다리는 시간(초) */
         const val BUSY_WAIT_SECONDS = 5
@@ -214,7 +214,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
 
     fun insertClassroom(c: ClassroomEntity): ClassroomEntity {
         require(c.id.value == 0L) { "이미 저장된 강의실입니다: ${c.id}" }
-        val id = sql.insert("INSERT INTO classroom (campus, name, capacity) VALUES (?, ?, ?)", c.campus, c.name, c.capacity) { ClassroomId(it) }
+        val id = sql.insert("INSERT INTO classroom (campus, name, capacity, note, broken_seats) VALUES (?, ?, ?, ?, ?)", c.campus, c.name, c.capacity, c.note, c.brokenSeats) { ClassroomId(it) }
         return c.copy(id = id)
     }
 
@@ -761,17 +761,17 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     private fun insertOccupancy(o: RoomOccupancyEntity): RoomOccupancyId = sql.insert(
-        """INSERT INTO room_occupancy (usage_id, days, start_date, end_date, classroom_id, start_time, end_time)
-           VALUES (?, ?, ?, ?, ?, ?, ?)""",
-        o.usageId, o.days.toDayBits(), o.startDate, o.endDate, o.classroomId, o.startTime, o.endTime,
+        """INSERT INTO room_occupancy (usage_id, days, start_date, end_date, classroom_id, start_time, end_time, headcount)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+        o.usageId, o.days.toDayBits(), o.startDate, o.endDate, o.classroomId, o.startTime, o.endTime, o.headcount,
     ) { RoomOccupancyId(it) }
 
     private fun updateOccupancy(o: RoomOccupancyEntity) {
         sql.execute(
             """UPDATE room_occupancy
-                  SET usage_id = ?, days = ?, start_date = ?, end_date = ?, classroom_id = ?, start_time = ?, end_time = ?
+                  SET usage_id = ?, days = ?, start_date = ?, end_date = ?, classroom_id = ?, start_time = ?, end_time = ?, headcount = ?
                 WHERE id = ?""",
-            o.usageId, o.days.toDayBits(), o.startDate, o.endDate, o.classroomId, o.startTime, o.endTime, o.id,
+            o.usageId, o.days.toDayBits(), o.startDate, o.endDate, o.classroomId, o.startTime, o.endTime, o.headcount, o.id,
         )
     }
 
@@ -882,7 +882,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     fun updateClassroom(c: ClassroomEntity) {
-        found(sql.execute("UPDATE classroom SET campus = ?, name = ?, capacity = ? WHERE id = ?", c.campus, c.name, c.capacity, c.id), TargetKind.CLASSROOM)
+        found(sql.execute("UPDATE classroom SET campus = ?, name = ?, capacity = ?, note = ?, broken_seats = ? WHERE id = ?", c.campus, c.name, c.capacity, c.note, c.brokenSeats, c.id), TargetKind.CLASSROOM)
     }
 
     /** 일정이 남아 있으면 FK(RESTRICT) 때문에 실패한다. */

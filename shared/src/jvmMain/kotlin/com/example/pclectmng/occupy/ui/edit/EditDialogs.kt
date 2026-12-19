@@ -130,7 +130,7 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
             MSField("시작") { TimeInput(start, { start = it }, st == null) }
             MSField("종료") { TimeInput(end, { end = it }, et == null || st != null && et <= st) }
             MSField("강의실", Modifier.weight(1f)) {
-                val labels = rooms.map { "${it.name} · ${it.campus.label} · ${it.capacity}석" }
+                val labels = rooms.map { "${it.name} · ${it.campus.label} · ${it.seatsLabel}" }
                 MSSelect(labels.getOrNull(rooms.indexOfFirst { it.id == roomId }).orEmpty(), labels, { roomId = rooms[it].id })
             }
         }

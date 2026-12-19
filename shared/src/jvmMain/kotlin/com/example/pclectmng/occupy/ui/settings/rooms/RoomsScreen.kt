@@ -92,7 +92,7 @@ fun RoomsScreen(appState: AppState) {
         Row(Modifier.weight(1f)) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 HeadRow {
-                    Head("캠퍼스", Modifier.width(64.dp)); Head("강의실", Modifier.weight(1f)); Head("정원", Modifier.width(56.dp), TextAlign.End)
+                    Head("캠퍼스", Modifier.width(64.dp)); Head("강의실", Modifier.weight(1f)); Head("정원", Modifier.width(72.dp), TextAlign.End)
                     Head("프로그램", Modifier.width(64.dp), TextAlign.End); Head("미완료 사용", Modifier.width(88.dp), TextAlign.End)
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -100,7 +100,7 @@ fun RoomsScreen(appState: AppState) {
                         ListRow(i, r.id == selected, { selected = r.id }) {
                             Cell(r.campus.label.take(2), Modifier.width(64.dp))
                             Cell(r.name, Modifier.weight(1f), strong = true)
-                            Cell("${r.capacity}", Modifier.width(56.dp), align = TextAlign.End)
+                            Cell(if (r.brokenSeats > 0) "${r.capacity}(-${r.brokenSeats})" else "${r.capacity}", Modifier.width(72.dp), align = TextAlign.End)
                             Cell("${installs.count { it.classroomId == r.id }}", Modifier.width(64.dp), align = TextAlign.End)
                             Cell("${upcoming.filter { it.classroomId == r.id }.map { it.usageId }.distinct().size}", Modifier.width(88.dp), align = TextAlign.End)
                         }
@@ -131,6 +131,8 @@ private fun RoomDetail(
     var name by remember { mutableStateOf(room?.name ?: "") }
     var campus by remember { mutableStateOf(room?.campus ?: Campus.CAMPUS_1) }
     var capacity by remember { mutableStateOf(room?.capacity?.toString() ?: "") }
+    var broken by remember { mutableStateOf(room?.brokenSeats?.takeIf { it > 0 }?.toString() ?: "") }
+    var note by remember { mutableStateOf(room?.note.orEmpty()) }
     var confirmDelete by remember { mutableStateOf(false) }
     var installs by remember { mutableStateOf(original) }
     var addProgram by remember { mutableStateOf<ProgramDTO?>(null) }
@@ -139,11 +141,13 @@ private fun RoomDetail(
     var addBy by remember { mutableStateOf("") }
 
     val cap = capacity.toIntOrNull()
-    val dirty = (if (room == null) 0 else listOf(name != room.name, campus != room.campus, capacity != room.capacity.toString()).count { it }) +
+    val brokenCount = broken.toIntOrNull() ?: 0
+    val usable = cap?.let { it - brokenCount }
+    val dirty = (if (room == null) 0 else listOf(name != room.name, campus != room.campus, capacity != room.capacity.toString(), brokenCount != room.brokenSeats, note.trim() != room.note.orEmpty()).count { it }) +
         (installs - original.toSet()).size + (original - installs.toSet()).size
-    val valid = name.isNotBlank() && cap != null && cap >= 0
+    val valid = name.isNotBlank() && cap != null && cap >= 0 && brokenCount <= cap
     val usageCount = upcoming.map { it.usageId }.distinct().size
-    val over = if (cap != null) upcoming.filter { it.headcount > cap }.map { it.usageId }.distinct().size else 0
+    val over = if (usable != null) upcoming.filter { o -> o.headcount?.let { it > usable } == true }.map { it.usageId }.distinct().size else 0
 
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) {
@@ -156,8 +160,17 @@ private fun RoomDetail(
                 MSField("캠퍼스") { MSSegmented(listOf("1캠퍼스", "2캠퍼스"), Campus.entries.indexOf(campus), { campus = Campus.entries[it] }) }
                 MSField("정원", Modifier.width(100.dp)) { MSInput(capacity, { capacity = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), suffix = "석", invalid = cap == null) }
             }
-            if (room != null && cap != null && cap < room.capacity && over > 0) {
-                MSBannerText(Tone.Warning, "이렇게 강의실 정원을 수정하면 사용 인원이 초과되는 대여가 ${over}건 발생합니다. 이대로 저장하면 해당 대여에는 ‘정원 초과’ 경고가 표시됩니다.")
+            Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
+                MSField("운영 메모", Modifier.weight(1f), optional = true, help = "이 강의실을 배정할 때 표시됩니다.") {
+                    MSInput(note, { note = it }, Modifier.fillMaxWidth(), placeholder = "예: 최후순위 배정 · 순헌칼리지 통보 필수")
+                }
+                MSField("고장 PC", Modifier.width(100.dp), optional = true, error = "정원 이하로 입력하세요.".takeIf { cap != null && brokenCount > cap }) {
+                    MSInput(broken, { broken = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), suffix = "대", invalid = cap != null && brokenCount > cap)
+                }
+            }
+            if (brokenCount > 0 && usable != null && usable >= 0) HelpText("인원은 고장 PC를 뺀 ${usable}석과 비교합니다.", c.textSecondary)
+            if (room != null && usable != null && usable < room.usableSeats && over > 0) {
+                MSBannerText(Tone.Warning, "이렇게 강의실 정원이나 고장 PC 수를 수정하면 사용 인원이 초과되는 대여가 ${over}건 발생합니다. 이대로 저장하면 해당 대여에는 ‘정원 초과’ 경고가 표시됩니다.")
             }
             Column(verticalArrangement = Arrangement.spacedBy(MSSpace.ml)) {
                 MSDivider()
@@ -195,12 +208,12 @@ private fun RoomDetail(
         }
         DetailFooter(
             dirty = dirty,
-            onRevert = { installs = original; addProgram = null; name = room?.name ?: ""; campus = room?.campus ?: Campus.CAMPUS_1; capacity = room?.capacity?.toString() ?: "" },
+            onRevert = { installs = original; addProgram = null; name = room?.name ?: ""; campus = room?.campus ?: Campus.CAMPUS_1; capacity = room?.capacity?.toString() ?: ""; broken = room?.brokenSeats?.takeIf { it > 0 }?.toString() ?: ""; note = room?.note.orEmpty() },
             onSave = {
                 appState.write("강의실 저장 완료") {
                     saveClassroom(
-                        room?.copy(name = name.trim(), campus = campus, capacity = cap!!)
-                            ?: ClassroomDTO(campus = campus, name = name.trim(), capacity = cap!!, programs = emptyList()),
+                        room?.copy(name = name.trim(), campus = campus, capacity = cap!!, note = note.trim().ifEmpty { null }, brokenSeats = brokenCount)
+                            ?: ClassroomDTO(campus = campus, name = name.trim(), capacity = cap!!, programs = emptyList(), note = note.trim().ifEmpty { null }, brokenSeats = brokenCount),
                         installs,
                     )
                 }?.let {

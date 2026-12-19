@@ -55,6 +55,8 @@ CREATE TABLE classroom (
     campus   TEXT    NOT NULL CHECK (campus IN ('CAMPUS_1', 'CAMPUS_2')),   -- 1캠/2캠
     name     TEXT    NOT NULL CHECK (length(trim(name)) > 0),
     capacity INTEGER NOT NULL CHECK (capacity >= 0),                       -- 수용정원
+    note         TEXT             CHECK (note IS NULL OR length(trim(note)) > 0),   -- 운영 메모(배정할 때 알릴 주의 사항)
+    broken_seats INTEGER NOT NULL DEFAULT 0 CHECK (broken_seats >= 0),             -- 고장 PC 수(정원에서 빼고 인원과 비교한다)
 
     UNIQUE (campus, name)
 ) STRICT;
@@ -103,7 +105,7 @@ CREATE TABLE room_usage (
     is_pending   INTEGER NOT NULL DEFAULT 0 CHECK (is_pending IN (0, 1)),
     semester_id  INTEGER NOT NULL REFERENCES semester (id) ON DELETE RESTRICT,
     applied_on   TEXT    NOT NULL CHECK (applied_on IS date(applied_on)),              -- 신청날짜
-    headcount    INTEGER NOT NULL CHECK (headcount > 0),                               -- 사용인원
+    headcount    INTEGER          CHECK (headcount IS NULL OR headcount > 0),          -- 사용인원(적지 않았으면 NULL)
     usage_name   TEXT    NOT NULL CHECK (length(trim(usage_name)) > 0),                -- 사용이름(과목명/행사명)
     user_name    TEXT    NOT NULL CHECK (length(trim(user_name)) > 0),                 -- 사용자명
     department   TEXT             CHECK (department   IS NULL OR length(trim(department))   > 0),  -- 사용부서
@@ -150,6 +152,7 @@ CREATE TABLE room_occupancy (
     classroom_id INTEGER NOT NULL REFERENCES classroom (id) ON DELETE RESTRICT,
     start_time   TEXT    NOT NULL CHECK (start_time IS strftime('%H:%M', start_time) AND start_time < '24:00'),
     end_time     TEXT    NOT NULL CHECK (end_time   IS strftime('%H:%M', end_time)   AND end_time   < '24:00'),
+    headcount    INTEGER          CHECK (headcount IS NULL OR headcount > 0),   -- 이 강의실에 배정한 인원(NULL이면 신청의 사용인원)
 
     CHECK (start_date <= end_date),
     CHECK (start_time <  end_time),
@@ -363,7 +366,7 @@ SELECT e.occupancy_id,
        u.usage_name,
        u.user_name,
        u.department,
-       u.headcount,
+       COALESCE(o.headcount, u.headcount) AS headcount,   -- 강의실에 배정한 인원. 없으면 신청의 사용인원
        u.is_pending
   FROM expanded e
   JOIN room_occupancy o ON o.id = e.occupancy_id
@@ -401,4 +404,4 @@ SELECT o.* FROM v_overlap o
                     WHERE i.occupancy_id_1 = o.occupancy_id_1
                       AND i.occupancy_id_2 = o.occupancy_id_2);
 
-PRAGMA user_version = 8;
+PRAGMA user_version = 9;

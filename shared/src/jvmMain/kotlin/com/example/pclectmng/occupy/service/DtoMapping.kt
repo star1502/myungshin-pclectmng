@@ -54,10 +54,10 @@ internal fun HolidayDTO.toEntity() = HolidayEntity(holidayDate = date, name = na
 // ---- 강의실·프로그램 ----
 
 internal fun ClassroomEntity.toDTO(programs: List<ProgramDTO>) =
-    ClassroomDTO(id = id, campus = campus, name = name, capacity = capacity, programs = programs)
+    ClassroomDTO(id = id, campus = campus, name = name, capacity = capacity, programs = programs, note = note, brokenSeats = brokenSeats)
 
 /** [ClassroomDTO.programs]는 버린다. 설치는 [OccupyService.installProgram]으로 한다. */
-internal fun ClassroomDTO.toEntity() = ClassroomEntity(id = id, campus = campus, name = name, capacity = capacity)
+internal fun ClassroomDTO.toEntity() = ClassroomEntity(id = id, campus = campus, name = name, capacity = capacity, note = note, brokenSeats = brokenSeats)
 
 internal fun ProgramEntity.toDTO() = ProgramDTO(id = id, name = name)
 
@@ -91,13 +91,13 @@ internal fun RoomUsageDTO.toEntity() = RoomUsageEntity(
 
 internal fun RoomOccupancyEntity.toDTO(deltas: List<RoomOccupancyDeltaDTO>) = RoomOccupancyDTO(
     id = id, usageId = usageId, days = days, startDate = startDate, endDate = endDate,
-    classroomId = classroomId, startTime = startTime, endTime = endTime, deltas = deltas,
+    classroomId = classroomId, startTime = startTime, endTime = endTime, deltas = deltas, headcount = headcount,
 )
 
 /** [RoomOccupancyDTO.deltas]는 버린다. */
 internal fun RoomOccupancyDTO.toEntity() = RoomOccupancyEntity(
     id = id, usageId = usageId, days = days, startDate = startDate, endDate = endDate,
-    classroomId = classroomId, startTime = startTime, endTime = endTime,
+    classroomId = classroomId, startTime = startTime, endTime = endTime, headcount = headcount,
 )
 
 internal fun RoomOccupancyDeltaEntity.toDTO() = RoomOccupancyDeltaDTO(

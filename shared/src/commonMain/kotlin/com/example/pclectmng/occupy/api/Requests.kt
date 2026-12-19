@@ -23,6 +23,7 @@ import kotlinx.datetime.LocalTime
 /**
  * 매주 반복 일정 한 줄. 시간·날짜는 입력란 글자 그대로 보낸다.
  * 신청을 수정할 때 [originalId]는 이 줄이 잇는 원래 일정이고, [from]·[to]는 이 줄만의 기간이다(null이면 양식의 기간).
+ * [people]은 강의실별로 배정한 인원이다. 적지 않은 강의실은 신청의 사용 인원을 쓴다.
  */
 data class BookingRule(
     val days: Set<DayOfWeek> = emptySet(),
@@ -32,10 +33,11 @@ data class BookingRule(
     val originalId: RoomOccupancyId? = null,
     val from: String? = null,
     val to: String? = null,
+    val people: Map<ClassroomId, String> = emptyMap(),
 )
 
-/** 날짜 지정 일정 한 줄. 신청을 수정할 때 [originalId]는 원래 일정이다. */
-data class BookingDate(val start: String, val end: String, val room: ClassroomId?, val originalId: RoomOccupancyId? = null)
+/** 날짜 지정 일정 한 줄. 신청을 수정할 때 [originalId]는 원래 일정이다. [people]은 이 강의실에 배정한 인원(비우면 신청의 사용 인원)이다. */
+data class BookingDate(val start: String, val end: String, val room: ClassroomId?, val originalId: RoomOccupancyId? = null, val people: String = "")
 
 /**
  * 사용 등록·신청 수정 양식에 적힌 값. 글자는 입력란 그대로다.
@@ -58,8 +60,11 @@ interface BookingInput {
     /** 필요한 프로그램 */
     val requiredPrograms: Set<ProgramId>
 
-    /** 사용 인원. 숫자가 아니면 0 */
-    val people: Int get() = headcount.toIntOrNull() ?: 0
+    /** 사용 인원. 적지 않았거나 숫자가 아니면 0 */
+    val people: Int get() = headcount.trim().toIntOrNull() ?: 0
+
+    /** 사용 인원을 적지 않았는지. 인원이 정해지지 않은 신청은 비워 둔다. */
+    val peopleBlank: Boolean get() = headcount.isBlank()
 }
 
 /**

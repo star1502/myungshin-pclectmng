@@ -20,7 +20,7 @@ fun moveOptions(usage: RoomUsageDTO, rule: RoomOccupancyDTO, date: LocalDate, ro
     val start = delta?.newStartTime ?: rule.startTime
     val end = delta?.newEndTime ?: rule.endTime
     val here = delta?.newClassroomId ?: rule.classroomId
-    val fits = fitRooms(rooms.filter { it.id != here }, usage.headcount, usage.usingPrograms.map { it.id }, busy, start..<end).filter { it.isFree }
+    val fits = fitRooms(rooms.filter { it.id != here }, rule.headcount ?: usage.headcount ?: 0, usage.usingPrograms.map { it.id }, busy, start..<end).filter { it.isFree }
     val free = fits.map { it.room }
     val suitable = fits.filter { it.isSuitable }.map { it.room }
     return MoveOptionsDTO(

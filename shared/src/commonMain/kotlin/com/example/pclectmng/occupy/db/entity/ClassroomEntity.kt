@@ -14,9 +14,15 @@ data class ClassroomEntity(
     val name: String,
     /** 수용정원 */
     val capacity: Int,
+    /** 운영 메모 */
+    val note: String? = null,
+    /** 고장 PC 수 */
+    val brokenSeats: Int = 0,
 ) {
     init {
         requireNotBlank(name, "name")
         require(capacity >= 0) { "capacity 는 0 이상이어야 합니다: $capacity" }
+        requireNotBlank(note, "note")
+        require(brokenSeats >= 0) { "brokenSeats 는 0 이상이어야 합니다: $brokenSeats" }
     }
 }

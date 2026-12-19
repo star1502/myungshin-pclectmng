@@ -34,7 +34,8 @@ data class EffectiveOccupancyDTO(
     val usageName: String,
     val userName: String,
     val department: String?,
-    val headcount: Int,
+    /** 이 강의실에 배정한 인원. 없으면 신청의 사용인원, 그것도 적지 않았으면 null */
+    val headcount: Int?,
     val isPending: Boolean,
 ) : OccupancySlot {
     val dayOfWeek: DayOfWeek get() = date.dayOfWeek
@@ -71,7 +72,7 @@ fun RoomUsageDTO.effectiveOccupancies(rule: RoomOccupancyDTO, month: LocalDate? 
             occupancyId = rule.id, usageId = id, date = date,
             classroomId = x?.newClassroomId ?: rule.classroomId, startTime = x?.newStartTime ?: rule.startTime, endTime = x?.newEndTime ?: rule.endTime,
             exceptionId = x?.id, usageType = usageType, usageName = usageName, userName = userName,
-            department = department, headcount = headcount, isPending = isPending,
+            department = department, headcount = rule.headcount ?: headcount, isPending = isPending,
         )
     }
 
