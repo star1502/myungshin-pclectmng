@@ -2,7 +2,9 @@ package com.example.pclectmng.occupy.service
 
 import com.example.pclectmng.occupy.api.ApiError
 import com.example.pclectmng.occupy.api.ApiException
+import com.example.pclectmng.occupy.api.EditRange
 import com.example.pclectmng.occupy.api.SaveResult
+import com.example.pclectmng.occupy.api.ScheduleEditRequest
 
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
@@ -245,5 +247,125 @@ class ScheduleEditTest {
         save(rules().single(), EditScope.All, "11:00", "12:30", room301, alignModified = true)
         assertEquals(listOf(Triple("301", t("11:00"), t("12:30"))), on("2026-04-06"))
         assertEquals(emptyList(), rules().single().deltas)
+    }
+
+    @Test
+    fun movingOneDayOfRepeatingRuleToAnotherDateCancelsOriginalAndCreatesMakeupAtomically() {
+        val api = LocalOccupyApi(service)
+        val initial = rules().single()
+        val req = ScheduleEditRequest(
+            occupancyId = initial.id,
+            date = d("2026-04-06"),
+            range = EditRange.ONLY,
+            startTime = t("13:00"),
+            endTime = t("14:30"),
+            classroomId = room302.id,
+            reason = "보강 이동",
+            seen = initial,
+            targetDate = d("2026-04-08"),
+        )
+        val review = api.reviewScheduleEdit(req)
+        assertEquals(null, review.issue)
+        assertEquals(true, review.changed)
+        assertEquals(true, review.needsMoveConfirm)
+        assertIs<SaveResult.Saved<Unit>>(api.saveScheduleEdit(req))
+
+        // 원래 날짜(4/6)는 휴강 처리되고, 새 날짜(4/8)에 단발 일정이 추가됨
+        assertEquals(emptyList(), on("2026-04-06"))
+        assertEquals(listOf(Triple("302", t("13:00"), t("14:30"))), on("2026-04-08"))
+        val updated = api.findUsage(usageId)!!.roomOccupancies
+        assertEquals(2, updated.size)
+        val cancelDelta = updated.first { it.id == initial.id }.deltas.single()
+        assertEquals(ExceptionType.CANCEL, cancelDelta.type)
+        assertEquals(d("2026-04-06"), cancelDelta.startDate)
+        assertEquals("보강 이동", cancelDelta.reason)
+
+        // 새 날짜에 이미 다른 사용이 있으면 휴강과 보강 모두 롤백됨
+        otherOn(room302, "13:00", "14:00", unresolved = false) // 4/6에 생성됨 — 4/15 충돌 테스트를 위해 별도 생성
+        val semesterId = service.findUsage(usageId)!!.semesterId
+        service.createUsage(
+            RoomUsageDTO(
+                usageType = UsageType.NON_REGULAR_CLASS, semesterId = semesterId, appliedOn = d("2026-02-10"), headcount = 10,
+                usageName = "선점 행사", userName = "최강사", startDate = d("2026-04-15"), endDate = d("2026-04-15"),
+                roomOccupancies = listOf(
+                    RoomOccupancyDTO(
+                        usageId = RoomUsageId(0), days = setOf(DayOfWeek.WEDNESDAY), startDate = d("2026-04-15"), endDate = d("2026-04-15"),
+                        classroomId = room302.id, startTime = t("13:00"), endTime = t("14:30"), deltas = emptyList(),
+                    ),
+                ),
+                usingPrograms = emptyList(),
+            ),
+        )
+        val current = api.findUsage(usageId)!!.roomOccupancies.first { it.id == initial.id }
+        val conflictReq = ScheduleEditRequest(
+            occupancyId = current.id,
+            date = d("2026-04-13"),
+            range = EditRange.ONLY,
+            startTime = t("13:00"),
+            endTime = t("14:30"),
+            classroomId = room302.id,
+            seen = current,
+            targetDate = d("2026-04-15"),
+        )
+        assertIs<SaveResult.Conflicted>(api.saveScheduleEdit(conflictReq))
+        assertEquals(listOf(Triple("301", t("09:00"), t("10:30"))), on("2026-04-13"))
+    }
+
+    @Test
+    fun movingSingleOccurrenceToAnotherDateUpdatesRuleWithoutDelta() {
+        val api = LocalOccupyApi(service)
+        val semesterId = service.findUsage(usageId)!!.semesterId
+        val created = service.createUsage(
+            RoomUsageDTO(
+                usageType = UsageType.EXAM_RENTAL, semesterId = semesterId, appliedOn = d("2026-02-10"), headcount = 20,
+                usageName = "중간고사", userName = "김교수", startDate = d("2026-04-20"), endDate = d("2026-04-20"),
+                roomOccupancies = listOf(
+                    RoomOccupancyDTO(
+                        usageId = RoomUsageId(0), days = setOf(DayOfWeek.MONDAY), startDate = d("2026-04-20"), endDate = d("2026-04-20"),
+                        classroomId = room302.id, startTime = t("18:00"), endTime = t("20:00"), deltas = emptyList(),
+                    ),
+                ),
+                usingPrograms = emptyList(),
+            ),
+        )
+        val singleUsageId = assertIs<SaveResult.Saved<RoomUsageId>>(created).value
+        val occ = api.findUsage(singleUsageId)!!.roomOccupancies.single()
+        val req = ScheduleEditRequest(
+            occupancyId = occ.id,
+            date = d("2026-04-20"),
+            range = EditRange.ALL,
+            startTime = t("19:00"),
+            endTime = t("21:00"),
+            classroomId = room301.id,
+            seen = occ,
+            targetDate = d("2026-04-22"),
+        )
+        assertIs<SaveResult.Saved<Unit>>(api.saveScheduleEdit(req))
+        val moved = api.findUsage(singleUsageId)!!
+        assertEquals(d("2026-04-22"), moved.startDate)
+        assertEquals(d("2026-04-22"), moved.endDate)
+        assertEquals(emptyList(), moved.roomOccupancies.single().deltas)
+        assertEquals(setOf(DayOfWeek.WEDNESDAY), moved.roomOccupancies.single().days)
+        assertEquals(room301.id, moved.roomOccupancies.single().classroomId)
+    }
+
+    @Test
+    fun reviewScheduleEditRoomFitsExcludesOwnOccupancyAndReportsBusyRoom() {
+        val api = LocalOccupyApi(service)
+        otherOn(room302, "09:00", "10:30", unresolved = false)
+        val occ = rules().single()
+        val req = ScheduleEditRequest(
+            occupancyId = occ.id,
+            date = d("2026-04-06"),
+            range = EditRange.ONLY,
+            startTime = t("09:00"),
+            endTime = t("10:30"),
+            classroomId = room301.id,
+            seen = occ,
+        )
+        val fits = api.reviewScheduleEdit(req).roomFits.associateBy { it.room.id }
+        assertEquals(true, fits.getValue(room301.id).isFree)
+        assertEquals(false, fits.getValue(room302.id).isFree)
+        assertEquals("특강", fits.getValue(room302.id).busy.single().usageName)
     }
 }

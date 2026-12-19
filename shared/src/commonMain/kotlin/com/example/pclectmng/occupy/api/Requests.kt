@@ -2,6 +2,7 @@ package com.example.pclectmng.occupy.api
 
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
+import com.example.pclectmng.occupy.DTO.RoomFitDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.model.Campus
@@ -146,14 +147,23 @@ data class ScheduleEditRequest(
     /** 하루·기간 일시 수정의 변경 사유 */
     val reason: String? = null,
     val seen: RoomOccupancyDTO? = null,
+    /** 하루만 수정·단발 일정 수정에서 옮길 날짜. [date]와 같으면 날짜를 바꾸지 않는다. */
+    val targetDate: LocalDate? = date,
 )
 
 /**
  * [ScheduleEditRequest]를 확인한 결과.
  * [issue]가 있으면 저장할 수 없다. [changed]가 false면 바뀌는 것이 없어 저장할 것이 없다.
  * [needsMoveConfirm]은 정규수업의 강의실을 옮기므로 한 번 더 물어야 한다는 뜻이고, [affectedCount]는 지정한 날부터 바뀌는 횟수다.
+ * [roomFits]는 고른 날짜·시간 기준으로 각 강의실이 비어 있는지, 정원과 프로그램을 채우는지다.
  */
-data class ScheduleEditReview(val issue: String?, val changed: Boolean, val needsMoveConfirm: Boolean, val affectedCount: Int?)
+data class ScheduleEditReview(
+    val issue: String?,
+    val changed: Boolean,
+    val needsMoveConfirm: Boolean,
+    val affectedCount: Int?,
+    val roomFits: List<RoomFitDTO> = emptyList(),
+)
 
 /** 사용자가 화면에서 확인한 중복과 해당 중복에만 적용할 사유. */
 data class OverlapApproval(val conflicts: List<ConflictDTO>, val reason: String)

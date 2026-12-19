@@ -240,6 +240,27 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
         return editOccupancy(occ.id, scope, change, overlapReason, alignModified, resetFirst = true)
     }
 
+    /** [occ]의 [sourceDate] 하루를 [targetDate] 날짜([classroomId], [startTime]~[endTime])로 옮긴다. */
+    fun moveOccurrenceToDate(
+        occ: RoomOccupancyDTO,
+        sourceDate: LocalDate,
+        targetDate: LocalDate,
+        startTime: LocalTime,
+        endTime: LocalTime,
+        classroomId: ClassroomId,
+        reason: String? = null,
+        overlapReason: String? = null,
+    ): SaveResult<Unit> = db.moveOccurrenceToDate(
+        occupancyId = occ.id,
+        sourceDate = sourceDate,
+        targetDate = targetDate,
+        startTime = startTime,
+        endTime = endTime,
+        classroomId = classroomId,
+        reason = reason,
+        overlapReason = overlapReason,
+    ).toDTO()
+
     /** 세부내역 [occupancyId]의 [date] 하루 사용분을 취소한다. 그 날짜에 이미 변경이 있으면 취소가 대신한다. */
     fun cancelOccurrence(occupancyId: RoomOccupancyId, date: LocalDate) = db.cancelOccurrence(occupancyId, date)
 

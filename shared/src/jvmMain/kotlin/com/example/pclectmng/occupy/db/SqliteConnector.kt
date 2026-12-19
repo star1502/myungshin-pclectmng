@@ -628,6 +628,67 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         }
     }
 
+    /**
+     * [occupancyId]의 [sourceDate] 하루를 [targetDate] 날짜([classroomId], [startTime]~[endTime])로 옮긴다.
+     * - 단발 일정이면 기존 일정 자체를 새 날짜·강의실·시간으로 옮기고 날짜별 변경은 남기지 않는다.
+     * - 반복 일정이면 원래 날짜를 휴강(대여불가는 제외)하고 [targetDate]에 1회성 보강 일정을 추가한다.
+     *   원래 날짜와 새 날짜의 처리는 하나의 트랜잭션으로 묶여, 새 날짜에 중복이 있으면 둘 다 되돌린다.
+     */
+    fun moveOccurrenceToDate(
+        occupancyId: RoomOccupancyId,
+        sourceDate: LocalDate,
+        targetDate: LocalDate,
+        startTime: LocalTime,
+        endTime: LocalTime,
+        classroomId: ClassroomId,
+        reason: String? = null,
+        overlapReason: String? = null,
+    ): SaveResult<Unit> = saveCheckingOverlaps<Unit>(
+        overlapReason, minOf(sourceDate, targetDate), maxOf(sourceDate, targetDate),
+    ) {
+        val old = findOccupancy(occupancyId) ?: missing(TargetKind.OCCUPANCY)
+        val usage = findUsage(old.usageId) ?: missing(TargetKind.USAGE)
+        rule(old.occursOn(sourceDate)) { "선택한 날짜에 일정이 없습니다." }
+        rule(startTime < endTime) { "종료 시간은 시작 시간보다 늦어야 합니다." }
+        val cleanReason = reason?.trim()?.ifEmpty { null }
+        val single = old.occurrenceDates().take(2).count() == 1
+        setUsagePeriod(usage.id, minOf(usage.startDate, targetDate), maxOf(usage.endDate, targetDate))
+        if (single) {
+            clearExceptionOn(old, sourceDate)
+            updateOccupancy(
+                old.copy(
+                    days = setOf(targetDate.dayOfWeek),
+                    startDate = targetDate,
+                    endDate = targetDate,
+                    classroomId = classroomId,
+                    startTime = startTime,
+                    endTime = endTime,
+                ),
+            )
+        } else {
+            if (usage.usageType == UsageType.BLOCK) {
+                deleteOccupancy(old.id, EditScope.Only(sourceDate))
+            } else {
+                clearExceptionOn(old, sourceDate)
+                insertException(RoomOccupancyDeltaEntity.cancel(old.id, sourceDate).copy(reason = cleanReason))
+            }
+            insertOccupancy(
+                RoomOccupancyEntity(
+                    usageId = usage.id,
+                    days = setOf(targetDate.dayOfWeek),
+                    startDate = targetDate,
+                    endDate = targetDate,
+                    classroomId = classroomId,
+                    startTime = startTime,
+                    endTime = endTime,
+                    headcount = old.headcount,
+                ),
+            )
+        }
+        val remaining = occupanciesOf(usage.id)
+        setUsagePeriod(usage.id, remaining.minOf { it.startDate }, remaining.maxOf { it.endDate })
+    }
+
     /** 세부내역 [occupancyId]의 [date] 하루 사용분을 취소한다. 그 날짜에 이미 예외(변경)가 있으면 취소가 대신한다. */
     fun cancelOccurrence(occupancyId: RoomOccupancyId, date: LocalDate) {
         transaction {

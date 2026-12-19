@@ -15,6 +15,7 @@ import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ClassroomProgramDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
+import com.example.pclectmng.occupy.DTO.effectiveOccupancies
 import com.example.pclectmng.occupy.DTO.HolidayDTO
 import com.example.pclectmng.occupy.DTO.MoveOptionsDTO
 import com.example.pclectmng.occupy.DTO.ProgramDTO
@@ -383,7 +384,36 @@ class LocalOccupyApi(
     override fun reviewScheduleEdit(edit: ScheduleEditRequest): ScheduleEditReview = call {
         val (usage, occ) = load(edit.occupancyId)
         if (occ != edit.seen) return@call ScheduleEditReview(SCHEDULE_CHANGED, changed = false, needsMoveConfirm = false, affectedCount = null)
-        decideScheduleEdit(usage, occ, edit)
+        val review = decideScheduleEdit(usage, occ, edit)
+        val st = edit.startTime
+        val et = edit.endTime
+        if (st == null || et == null || st >= et) return@call review
+        val single = occ.occurrenceDates().take(2).count() == 1
+        val dates: List<LocalDate> = when (edit.range) {
+            EditRange.ONLY -> listOfNotNull(edit.targetDate ?: edit.date)
+            EditRange.PERIOD -> {
+                val f = edit.effectiveFrom
+                val t = edit.effectiveTo
+                if (f != null && t != null && f <= t) usage.effectiveOccupancies(occ).map { it.date }.filter { it in f..t }.toList() else emptyList()
+            }
+            EditRange.FROM -> edit.effectiveFrom?.let { f -> usage.effectiveOccupancies(occ).map { it.date }.filter { it >= f }.toList() }.orEmpty()
+            EditRange.ALL -> if (single) listOfNotNull(edit.targetDate ?: edit.date) else usage.effectiveOccupancies(occ).map { it.date }.toList()
+        }.distinct().sorted()
+        val others = if (dates.isEmpty()) emptyList() else {
+            val dateSet = dates.toSet()
+            dates.groupBy { it.year to it.month }.values.flatMap { monthDays ->
+                effectiveOccupanciesBetween(monthDays.first(), monthDays.last())
+                    .filter { it.date in dateSet && it.occupancyId != occ.id }
+            }
+        }
+        val roomFits = fitRooms(
+            classrooms(),
+            occ.headcount ?: usage.headcount ?: 0,
+            usage.usingPrograms.map { it.id },
+            others,
+            st..<et,
+        )
+        review.copy(roomFits = roomFits)
     }
 
     override fun saveScheduleEdit(edit: ScheduleEditRequest, approval: OverlapApproval?): SaveResult<Unit> = call {
@@ -392,13 +422,29 @@ class LocalOccupyApi(
         if (occ != edit.seen) invalid(SCHEDULE_CHANGED)
         decideScheduleEdit(usage, occ, edit).issue?.let { invalid(it) }
         if (usage.isCanceled) invalid("취소된 신청의 일정은 수정할 수 없습니다.")
+        val single = occ.occurrenceDates().take(2).count() == 1
+        val targetDate = edit.targetDate
+        val movingDate = (edit.range == EditRange.ONLY || single) && targetDate != null && targetDate != edit.date
         // 범위와 일시 변경을 지우는지는 저장 전 검사(decideScheduleEdit)와 같은 함수로 정한다.
-        fun apply(reason: String?) = saveScheduleEdit(
-            occ, checkNotNull(edit.scope()), edit.startTime!!, edit.endTime!!, edit.classroomId,
-            alignModified = edit.dropsModified(occ),
-            moveReason = edit.reason.takeIf { edit.range == EditRange.ONLY || edit.range == EditRange.PERIOD },
-            overlapReason = reason,
-        )
+        fun apply(reason: String?) = if (movingDate) {
+            moveOccurrenceToDate(
+                occ = occ,
+                sourceDate = edit.date,
+                targetDate = targetDate,
+                startTime = edit.startTime!!,
+                endTime = edit.endTime!!,
+                classroomId = edit.classroomId,
+                reason = edit.reason,
+                overlapReason = reason,
+            )
+        } else {
+            saveScheduleEdit(
+                occ, checkNotNull(edit.scope()), edit.startTime!!, edit.endTime!!, edit.classroomId,
+                alignModified = edit.dropsModified(occ),
+                moveReason = edit.reason.takeIf { edit.range == EditRange.ONLY || edit.range == EditRange.PERIOD },
+                overlapReason = reason,
+            )
+        }
         val result = apply(null)
         if (result !is SaveResult.Conflicted || approval == null) return@call result
         val ignored = overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet()

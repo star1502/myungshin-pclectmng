@@ -28,12 +28,16 @@ fun reviewScheduleEdit(usage: RoomUsageDTO, occ: RoomOccupancyDTO, edit: Schedul
     val to = edit.effectiveTo
     val newRoom = edit.classroomId != occ.classroomId
     val newTime = st != occ.startTime || et != occ.endTime
+    val single = occ.occurrenceDates().take(2).count() == 1
+    val canMoveDate = edit.range == EditRange.ONLY || single
+    val movingDate = canMoveDate && edit.targetDate != null && edit.targetDate != edit.date
     val active = rememberActive(usage, occ)
     val periodHasModify = from != null && to != null && from <= to &&
         occ.deltas.any { it.type == ExceptionType.MODIFY && it.startDate <= to && from <= it.endDate }
     val issue = when {
         st == null || et == null -> "시작과 종료 시간을 입력하세요. 예시 09, 0930, 09:30"
         st >= et -> "종료 시간은 시작 시간보다 늦어야 합니다."
+        canMoveDate && edit.targetDate == null -> "변경할 날짜를 확인하세요."
         edit.range == EditRange.ONLY && !occ.occursOn(edit.date) -> "선택한 날짜에 일정이 없습니다."
         edit.range == EditRange.FROM && (from == null || from !in occ.startDate..lastDate) -> "적용 시작일이 일정 기간을 벗어났습니다."
         edit.range == EditRange.PERIOD && (from == null || to == null || from > to) -> "적용 기간의 시작일과 종료일을 확인하세요."
@@ -45,7 +49,7 @@ fun reviewScheduleEdit(usage: RoomUsageDTO, occ: RoomOccupancyDTO, edit: Schedul
         usage.usageType == UsageType.REGULAR_CLASS && from != null && to != null && from <= to &&
             active.any { it.date in from..to && it.classroomId != edit.classroomId }
     } else {
-        usage.usageType == UsageType.REGULAR_CLASS && edit.classroomId != (current?.newClassroomId ?: occ.classroomId)
+        usage.usageType == UsageType.REGULAR_CLASS && (movingDate || edit.classroomId != (current?.newClassroomId ?: occ.classroomId))
     }
     val affectedCount = when (edit.range) {
         EditRange.PERIOD -> if (from != null && to != null && from <= to) active.count { it.date in from..to } else null
@@ -53,7 +57,7 @@ fun reviewScheduleEdit(usage: RoomUsageDTO, occ: RoomOccupancyDTO, edit: Schedul
     }
     return ScheduleEditReview(
         issue = issue,
-        changed = newTime || newRoom || (if (edit.range == EditRange.PERIOD) periodHasModify else current != null) || edit.range == EditRange.ALL && edit.alignModified,
+        changed = movingDate || newTime || newRoom || (if (edit.range == EditRange.PERIOD) periodHasModify else current != null) || edit.range == EditRange.ALL && edit.alignModified,
         needsMoveConfirm = needsMoveConfirm,
         affectedCount = affectedCount,
     )
