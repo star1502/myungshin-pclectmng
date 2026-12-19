@@ -22,7 +22,7 @@ class UnresolvedConflictsDialogTest {
     @OptIn(ExperimentalComposeUiApi::class)
     private fun render(name: String, pairs: List<Pair<String, String>>, reason: String) {
         val scene = ImageComposeScene(1600, 900, Density(1f)) {
-            Box(Modifier.fillMaxSize()) { UnresolvedConflictsDialog(pairs, 19, reason, {}, {}, {}) }
+            Box(Modifier.fillMaxSize()) { UnresolvedConflictsDialog(pairs, false, reason, {}, {}, {}, {}) }
         }
         try {
             val png = scene.render().encodeToData(EncodedImageFormat.PNG)?.bytes

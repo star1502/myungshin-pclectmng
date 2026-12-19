@@ -148,14 +148,16 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
      * 장소사용 1건을 [RoomUsageDTO.roomOccupancies] 세부내역, [RoomUsageDTO.usingPrograms] 필요한 프로그램과 함께 저장한다.
      * 예외는 저장한 뒤에 걸 수 있으므로 각 세부내역의 [RoomOccupancyDTO.deltas]는 비어 있어야 한다.
      * 새 중복이 생기면 [overlapReason]이 없을 때 저장하지 않고 [SaveResult.Conflicted]를 돌려준다.
+     * [allowOverlaps]면 사유 없이도 저장하고 새 중복은 처리되지 않은 채 남는다.
      */
-    fun createUsage(usage: RoomUsageDTO, overlapReason: String? = null): SaveResult<RoomUsageId> {
+    fun createUsage(usage: RoomUsageDTO, overlapReason: String? = null, allowOverlaps: Boolean = false): SaveResult<RoomUsageId> {
         require(usage.roomOccupancies.all { it.deltas.isEmpty() }) { "새 장소사용에는 예외를 넣을 수 없습니다. 저장한 뒤 추가하세요." }
         return db.createUsage(
             usage.toEntity(),
             usage.roomOccupancies.map { it.toEntity() },
             usage.usingPrograms.map { it.id }.toSet(),
             overlapReason,
+            allowOverlaps,
         ).toDTO()
     }
 
@@ -170,9 +172,9 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
     fun updateUsageInfo(usage: RoomUsageDTO) =
         db.updateUsageInfo(usage.toEntity(), usage.usingPrograms.map { it.id }.toSet())
 
-    fun replaceUsage(usage: RoomUsageDTO, overlapReason: String? = null) =
+    fun replaceUsage(usage: RoomUsageDTO, overlapReason: String? = null, allowOverlaps: Boolean = false) =
         db.replaceUsage(usage.toEntity(), usage.roomOccupancies.map { it.toEntity() },
-            usage.usingPrograms.map { it.id }.toSet(), overlapReason).toDTO()
+            usage.usingPrograms.map { it.id }.toSet(), overlapReason, allowOverlaps).toDTO()
 
     fun previewReplacement(usage: RoomUsageDTO) =
         db.previewReplacement(usage.toEntity(), usage.roomOccupancies.map { it.toEntity() },

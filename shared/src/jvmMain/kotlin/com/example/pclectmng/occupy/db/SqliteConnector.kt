@@ -281,11 +281,12 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         occupancies: List<RoomOccupancyEntity>,
         programIds: Set<ProgramId> = emptySet(),
         overlapReason: String? = null,
+        allowOverlaps: Boolean = false,
     ): SaveResult<RoomUsageId> {
         rule(usage.usageType != UsageType.BLOCK || !usage.isCanceled) { "대여불가는 취소로 등록할 수 없습니다." }
         require(usage.id.value == 0L) { "이미 저장된 장소사용입니다: ${usage.id}" }
         rule(occupancies.isNotEmpty()) { "세부내역이 하나 이상 필요합니다." }
-        return saveCheckingOverlaps(overlapReason, usage.startDate, usage.endDate) {
+        return saveCheckingOverlaps(overlapReason, usage.startDate, usage.endDate, allowOverlaps = allowOverlaps) {
             val usageId = sql.insert(
                 """INSERT INTO room_usage (usage_type, is_pending, semester_id, applied_on, headcount, usage_name,
                                            user_name, applicant_name, department, user_contact, start_date, end_date, is_canceled, memo)
@@ -470,8 +471,9 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         rules: List<RoomOccupancyEntity>,
         programs: Set<ProgramId>,
         overlapReason: String? = null,
+        allowOverlaps: Boolean = false,
     ): SaveResult<RoomUsageId> = saveCheckingOverlaps(
-        overlapReason, rules.minOfOrNull { it.startDate }, rules.maxOfOrNull { it.endDate },
+        overlapReason, rules.minOfOrNull { it.startDate }, rules.maxOfOrNull { it.endDate }, allowOverlaps = allowOverlaps,
     ) {
         val old = findUsage(usage.id) ?: missing(TargetKind.USAGE)
         rule(!old.isCanceled || usage.usageType != UsageType.BLOCK) { "취소된 신청을 대여불가로 변경할 수 없습니다." }
@@ -883,12 +885,14 @@ class SqliteConnector private constructor(private val connection: Connection, fi
      * 같은 쌍이 같은 날짜에 겹치더라도 시간이 달라지면 새 중복으로 본다(무시해 둔 쌍도 다시 검토하도록).
      * 새로 겹칠 수 있는 기간을 아는 호출은 [from]~[to] 안에서만 전후를 비교한다.
      * [keepUnresolved]를 켜면 실행 전에 무시되지 않은 중복이던 쌍·날짜는 시간이 달라져도 새 중복으로 보지 않는다.
+     * [allowOverlaps]를 켜면 사유가 없어도 새 중복을 그대로 둔 채 저장한다. 그 중복은 무시 처리되지 않고 남는다.
      */
     private fun <T> saveCheckingOverlaps(
         overlapReason: String?,
         from: LocalDate? = null,
         to: LocalDate? = null,
         keepUnresolved: Boolean = false,
+        allowOverlaps: Boolean = false,
         block: () -> T,
     ): SaveResult<T> {
         rule(overlapReason == null || overlapReason.isNotBlank()) { "무시 사유가 비어 있습니다." }
@@ -898,8 +902,12 @@ class SqliteConnector private constructor(private val connection: Connection, fi
                 val unresolved = if (keepUnresolved) schedules.unignored(before).map { it.pairOnDate() }.toSet() else emptySet()
                 val value = block()
                 val introduced = schedules.overlaps(from, to).filterNot { it in before || it.pairOnDate() in unresolved }
-                if (introduced.isNotEmpty()) {
-                    if (overlapReason == null) throw OverlapDetected(introduced)
+                if (introduced.isNotEmpty() && overlapReason == null) {
+                    if (!allowOverlaps) throw OverlapDetected(introduced)
+                    // 사유 없이 그대로 둔 중복은 무시 처리되지 않으므로 무시한 중복으로 알리지 않는다.
+                    return@transaction SaveResult.Saved(value, emptyList())
+                }
+                if (overlapReason != null && introduced.isNotEmpty()) {
                     introduced.map { it.occupancyId1 to it.occupancyId2 }.distinct().forEach { (a, b) ->
                         ignoreOverlap(SuppressDuplicateOccupancyEntity(a, b, overlapReason))
                     }

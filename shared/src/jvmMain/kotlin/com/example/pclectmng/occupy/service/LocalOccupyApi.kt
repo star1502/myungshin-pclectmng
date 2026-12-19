@@ -332,15 +332,17 @@ class LocalOccupyApi(
             userContact = request.contact.trim().ifEmpty { null }, startDate = start, endDate = end,
             roomOccupancies = check.occupancies, usingPrograms = programs.filter { it.id in form.requiredPrograms },
         )
-        fun save(reason: String?) = if (editing == null) createUsage(usage, reason) else replaceUsage(usage, reason)
+        fun save(reason: String?, leave: Boolean = false) = if (editing == null) createUsage(usage, reason, leave) else replaceUsage(usage, reason, leave)
         val result = save(null)
         val reason = approval?.reason?.trim()?.ifEmpty { null }
-        if (result !is SaveResult.Conflicted || reason == null) return@call result
+        // 사유 없이 그대로 등록하기로 했으면 중복을 처리하지 않은 채 저장한다.
+        val leave = reason == null && approval?.leaveUnresolved == true
+        if (result !is SaveResult.Conflicted || reason == null && !leave) return@call result
         // 첫 시도는 중복이 있어 되돌려졌다. 화면에서 확인한 중복과 같을 때만 사유를 붙여 저장한다.
         // 확인한 뒤 다른 곳에서 등록한 일정과의 중복까지 같은 사유로 무시되지 않게 한다.
         val own: (RoomUsageId) -> Boolean = { if (editing != null) it == editing.id else findUsage(it) == null }
         if (result.conflicts.map { it.apartFrom(own) }.toSet() != approval.conflicts.map { it.apartFrom(own) }.toSet()) return@call result
-        save(reason)
+        save(reason, leave)
     }
 
     override fun confirmUsages(ids: List<RoomUsageId>) = call { ids.forEach { confirmUsage(it) } }

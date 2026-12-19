@@ -210,6 +210,26 @@ class MessageScenariosSeedTest {
     }
 
     @Test
+    fun overlapCanBeLeftUnresolvedWithoutAReason() {
+        val room = room(MessageScenarios.ANNEX_203).id
+        fun form(name: String) = BookingFormState(api.semesters(), today, room, null).apply {
+            this.name = name
+            user = "담당자"
+            applyPeriod(date("2026-12-01"), date("2026-12-08"))
+            updateRule(0, rules.single().copy(days = setOf(DayOfWeek.TUESDAY), start = "20:00", end = "21:00"))
+        }
+        val first = assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(form("먼저 등록").request())).value
+        val request = form("겹치는 등록").request()
+        val conflicts = assertIs<SaveResult.Conflicted>(api.saveBooking(request)).conflicts
+        val ignoresBefore = api.overlapIgnores()
+        // 사유 없이 그대로 등록하면 저장되고, 중복은 무시 처리되지 않은 채 남는다.
+        val second = assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(request, OverlapApproval(conflicts, "", leaveUnresolved = true))).value
+        assertEquals(ignoresBefore, api.overlapIgnores())
+        val left = api.conflicts().filter { setOf(it.usageId1, it.usageId2) == setOf(first, second) }
+        assertEquals(listOf("2026-12-01", "2026-12-08"), left.map { it.date.toString() }.sorted())
+    }
+
+    @Test
     fun differentPeriodsInTheSameRoomCanBeRegisteredTogether() {
         val room = room(MessageScenarios.ANNEX_203).id
         val form = BookingFormState(api.semesters(), today, room, null)

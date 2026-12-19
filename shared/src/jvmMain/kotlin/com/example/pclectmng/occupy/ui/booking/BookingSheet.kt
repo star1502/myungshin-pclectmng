@@ -118,11 +118,16 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
     val canSave = problems.isEmpty() && !review.conflictCheckFailed
     val movingClass = review.movingClass
 
-    fun register() {
+    /** [leave]면 중복을 처리하지 않고 그대로 저장한다. 그 중복은 ‘처리할 중복’에 남는다. */
+    fun register(leave: Boolean = false) {
         if (!canSave || semester == null || start == null || end == null) return
-        if (conflicts.isNotEmpty() && reason.isBlank()) return
-        // 화면에 보인 중복만 이 사유로 무시된다. 그 사이 다른 중복이 생겼으면 저장되지 않고 새 목록이 다시 뜬다.
-        val approval = reason.trim().takeIf { conflicts.isNotEmpty() && it.isNotEmpty() }?.let { OverlapApproval(conflicts, it) }
+        if (conflicts.isNotEmpty() && reason.isBlank() && !leave) return
+        // 화면에 보인 중복만 이 사유로 무시되거나 그대로 남는다. 그 사이 다른 중복이 생겼으면 저장되지 않고 새 목록이 다시 뜬다.
+        val approval = when {
+            conflicts.isEmpty() -> null
+            leave -> OverlapApproval(conflicts, "", leaveUnresolved = true)
+            else -> OverlapApproval(conflicts, reason.trim())
+        }
         appState.save("‘${name.trim()}’ ${total}회 저장 완료", then = { result ->
             if (result.isNotEmpty()) {
                 detected = result
@@ -141,7 +146,7 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
         }
     }
 
-    fun submit() = form.submit(canSave, movingClass, conflicts.isNotEmpty(), ::register)
+    fun submit() = form.submit(canSave, movingClass, conflicts.isNotEmpty()) { register() }
 
     MSModal(
         1120.dp,
@@ -197,7 +202,7 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
                     if (usedRooms.isNotEmpty()) Txt(usedRooms.joinToString { it.name }, MSType.caption, c.textSecondary)
                 }
                 MSButton("돌아가기", { dismiss() }, size = BtnSize.Lg)
-                MSButton("변경 확인", { confirmMove(canSave, conflicts.isNotEmpty(), ::register) }, kind = Btn.Primary, size = BtnSize.Lg)
+                MSButton("변경 확인", { confirmMove(canSave, conflicts.isNotEmpty()) { register() } }, kind = Btn.Primary, size = BtnSize.Lg)
             }
         } else {
             Row(Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.xl), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
@@ -215,7 +220,7 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
 
     if (dialog == BookingDialog.Conflicts && conflicts.isNotEmpty()) {
         val pairs = conflictDescriptions(review, rooms, conflictOthers)
-        UnresolvedConflictsDialog(pairs, total, reason, { reason = it }, onBack = { dismiss() }, onRegister = { register() })
+        UnresolvedConflictsDialog(pairs, editing != null, reason, { reason = it }, onBack = { dismiss() }, onLeave = { register(leave = true) }, onRegister = { register() })
     }
 }
 
@@ -302,15 +307,17 @@ private fun conflictDescriptions(
 
 /**
  * 처리하지 않은 중복 경고(디자인 ‘NewBookingWarn’). 중복이 남은 채 등록을 누르면 시트 위에 뜬다.
- * [pairs]는 중복 쌍마다 (제목 줄, 강의실·날짜·시간 줄). 사유를 입력해야 등록할 수 있고, 그 사유는 남은 중복 모두에 기록된다.
+ * [pairs]는 중복 쌍마다 (제목 줄, 강의실·날짜·시간 줄). 선택지는 셋이다: 취소([onBack]),
+ * 중복을 처리하지 않고 그대로 등록([onLeave], 중복은 ‘처리할 중복’에 남는다), 사유를 입력하고 저장([onRegister], 사유는 남은 중복 모두에 기록된다).
  */
 @Composable
 internal fun UnresolvedConflictsDialog(
     pairs: List<Pair<String, String>>,
-    total: Int,
+    editing: Boolean,
     reason: String,
     onReason: (String) -> Unit,
     onBack: () -> Unit,
+    onLeave: () -> Unit,
     onRegister: () -> Unit,
 ) {
     val c = LocalPalette.current
@@ -319,6 +326,7 @@ internal fun UnresolvedConflictsDialog(
     MSDialog(
         title = "처리되지 않은 중복 ${pairs.size}건",
         subtitle = "이대로 저장하면 아래 ${if (pairs.size == 1) "두 사용이" else "사용들이"} 같은 강의실·같은 시간대에 중복됩니다.",
+        width = 620.dp,
         warning = true,
         modifier = Modifier.onPreviewKeyEvent { e ->
             when {
@@ -329,8 +337,9 @@ internal fun UnresolvedConflictsDialog(
             }
         },
         footer = {
-            MSButton("돌아가기", onBack)
-            MSButton("무시하고 ${total}회 저장", onRegister, kind = Btn.Primary, enabled = reason.isNotBlank())
+            MSButton("취소", onBack)
+            MSButton(if (editing) "중복을 무시하고 그냥 저장" else "중복을 무시하고 그냥 등록", onLeave, kind = Btn.Danger)
+            MSButton("중복 사유를 입력하고 저장", onRegister, kind = Btn.Primary, enabled = reason.isNotBlank())
         },
     ) {
         pairs.forEach { (title, sub) ->
@@ -351,7 +360,7 @@ internal fun UnresolvedConflictsDialog(
                 }
             }
             MSInput(reason, onReason, Modifier.fillMaxWidth().focusRequester(focus), placeholder = "예: 담당 교수 협의 완료 — 1월 8일 수업 휴강")
-            HelpText("중복 처리 시 사유를 반드시 입력해야 합니다.", c.textSecondary)
+            HelpText("사유 없이 등록하면 이 중복은 ‘중복’ 화면의 처리할 중복에 남습니다.", c.textSecondary)
         }
     }
 }
