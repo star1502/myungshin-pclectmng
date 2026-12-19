@@ -102,4 +102,25 @@ class BookingFormStateTest {
         form.splitByDate(false)
         assertEquals(listOf("17:00"), form.request().dates.getValue(slot.date).map { it.end })
     }
+
+    @Test
+    fun selectingSameDateMultipleTimesAppendsScheduleLines() {
+        val otherDay = LocalDate(2026, 11, 10)
+        val noDefaultRoom = BookingFormState(emptyList(), day, null, null)
+        noDefaultRoom.mode = 1
+        noDefaultRoom.selectDate(otherDay)
+        assertEquals(1, noDefaultRoom.request().dates.getValue(otherDay).size)
+        noDefaultRoom.updateLine(otherDay, 0, noDefaultRoom.request().dates.getValue(otherDay).single().copy(room = ClassroomId(3)))
+        noDefaultRoom.selectDate(otherDay)
+        noDefaultRoom.selectDate(otherDay)
+        val lines = noDefaultRoom.request().dates.getValue(otherDay)
+        assertEquals(3, lines.size)
+        assertEquals(listOf(ClassroomId(3), ClassroomId(3), ClassroomId(3)), lines.map { it.room })
+        noDefaultRoom.removeLine(otherDay, 2)
+        assertEquals(2, noDefaultRoom.request().dates.getValue(otherDay).size)
+        noDefaultRoom.removeLine(otherDay, 1)
+        assertEquals(1, noDefaultRoom.request().dates.getValue(otherDay).size)
+        noDefaultRoom.removeLine(otherDay, 0)
+        assertEquals(false, otherDay in noDefaultRoom.picked)
+    }
 }

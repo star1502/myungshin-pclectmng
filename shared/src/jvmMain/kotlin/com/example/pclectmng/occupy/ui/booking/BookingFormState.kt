@@ -227,10 +227,17 @@ internal class BookingFormState(
         perDate = if (day in picked) perDate - day else perDate + (day to listOf(defaults))
     }
 
+    /** 달력에서 날짜를 누른다. 처음 누르면 그 날짜를 추가하고, 이미 고른 날짜를 다시 누르면 그 날의 일정을 한 줄 더 추가한다. */
+    fun selectDate(day: LocalDate) {
+        if (day in picked) addLine(day) else pick(day)
+    }
+
     fun addLine(day: LocalDate) {
         scheduleTouched = true
         separateDates = true
-        perDate = perDate + (day to (perDate.getValue(day) + defaults))
+        val current = perDate.getValue(day)
+        val seed = if (defaults.room != null) defaults else defaults.copy(room = current.lastOrNull()?.room)
+        perDate = perDate + (day to (current + seed))
     }
 
     fun removeLine(day: LocalDate, index: Int) {

@@ -205,12 +205,12 @@ private fun DateFields(form: BookingFormState, rooms: List<ClassroomDTO>, recomm
     Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xs), verticalAlignment = Alignment.CenterVertically) {
         MSButton(null, { month = month.minus(1, DateTimeUnit.MONTH) }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.chevronLeft, tooltip = "이전 달")
         MSButton(null, { month = month.plus(1, DateTimeUnit.MONTH) }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.chevronRight, tooltip = "다음 달")
-        Txt("달력에서 날짜를 눌러 추가하거나 뺄 수 있어요.", MSType.caption, c.textSecondary, Modifier.padding(start = MSSpace.sm))
+        Txt("달력에서 날짜를 눌러 추가하고, 같은 날을 다시 누르면 일정이 더 추가돼요.", MSType.caption, c.textSecondary, Modifier.padding(start = MSSpace.sm))
     }
     FlowRow(Modifier.then(if (attempted && picked.isEmpty()) Modifier.border(MSStroke.thin, c.danger, MSShape.md) else Modifier).padding(MSSpace.xs),
         horizontalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
-        MonthGrid(month, picked, form::pick, holidays)
-        MonthGrid(month.plus(1, DateTimeUnit.MONTH), picked, form::pick, holidays)
+        MonthGrid(month, picked, form::selectDate, holidays)
+        MonthGrid(month.plus(1, DateTimeUnit.MONTH), picked, form::selectDate, holidays)
     }
     val labels = rooms.map { "${it.name} · ${it.campus.label}" + if (it.id in recommended) " · 추천" else "" }
     MSPanel(Modifier.fillMaxWidth()) {
@@ -224,7 +224,7 @@ private fun DateFields(form: BookingFormState, rooms: List<ClassroomDTO>, recomm
             TimeInput(defaults.start, { defaults = defaults.copy(start = it) }, parseTime(defaults.start) == null)
             Txt("–", MSType.table, c.textSecondary)
             TimeInput(defaults.end, { defaults = defaults.copy(end = it) }, parseTime(defaults.end).let { end -> end == null || parseTime(defaults.start)?.let { it >= end } == true })
-            MSSelect(rooms.find { it.id == defaults.room }?.name ?: "강의실", labels, { defaults = defaults.copy(room = rooms[it].id) }, Modifier.width(180.dp), invalid = attempted && defaults.room == null)
+            MSSelect(rooms.find { it.id == defaults.room }?.name ?: "강의실", labels, { defaults = defaults.copy(room = rooms[it].id) }, Modifier.width(180.dp), invalid = attempted && !separateDates && defaults.room == null)
             if (separateDates && picked.isNotEmpty()) {
                 MSButton("선택한 ${picked.size}일에 일괄 적용", { splitByDate(false) }, kind = Btn.Plain, size = BtnSize.Sm)
             }
@@ -334,10 +334,10 @@ private fun RuleRow(
     }
 }
 
-/** 한 달 달력(일요일 시작). 누르면 날짜를 고르거나 뺀다. */
+/** 한 달 달력(일요일 시작). 누르면 날짜를 추가하거나 이미 고른 날짜에 일정을 더 추가한다. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MonthGrid(first: LocalDate, picked: Set<LocalDate>, onToggle: (LocalDate) -> Unit, holidays: Map<LocalDate, String> = emptyMap()) {
+private fun MonthGrid(first: LocalDate, picked: Set<LocalDate>, onSelect: (LocalDate) -> Unit, holidays: Map<LocalDate, String> = emptyMap()) {
     val c = LocalPalette.current
     val start = first.minus(first.dayOfWeek.isoDayNumber % 7, DateTimeUnit.DAY)
     val todayDate = today()
@@ -356,7 +356,7 @@ private fun MonthGrid(first: LocalDate, picked: Set<LocalDate>, onToggle: (Local
                     val cell: @Composable () -> Unit = {
                         Box(
                             Modifier.size(32.dp).padding(1.dp)
-                                .then(if (inMonth) Modifier.interactive({ onToggle(d) }, MSShape.sm, if (on) c.accent else Color.Transparent, if (on) c.accentHover else c.surfaceHover) else Modifier)
+                                .then(if (inMonth) Modifier.interactive({ onSelect(d) }, MSShape.sm, if (on) c.accent else Color.Transparent, if (on) c.accentHover else c.surfaceHover) else Modifier)
                                 .then(if (d == todayDate && !on) Modifier.border(MSStroke.thin, c.accent, MSShape.sm) else Modifier),
                             contentAlignment = Alignment.Center,
                         ) {
