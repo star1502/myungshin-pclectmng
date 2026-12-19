@@ -246,7 +246,7 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                         DlRow("사용자", listOfNotNull(u.userName, u.department).joinToString(" · "))
                         u.applicantName?.let { DlRow("신청서 작성자", it) }
                         DlRow("연락처", phone(u.userContact))
-                        DlRow("인원", "${u.headcount}명")
+                        DlRow("인원", (rule.headcount ?: u.headcount)?.let { "${it}명" } ?: "미기재")
                         Txt("${date.label()} · ${timeRange(side.start, side.end)}", MSType.tableStrong)
                         val options = appState.screenData(rule.id, date) {
                             moveOptions(rule.id, date)
@@ -278,9 +278,9 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                                 MSInput(note, { note = it }, Modifier.fillMaxWidth(), placeholder = "이 날짜만 이동하는 사유")
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                                     MSSelect(target?.name ?: "강의실 옮기기", candidates.map {
-                                        "${it.name} · ${it.campus.label} · ${it.capacity}석" + when {
+                                        "${it.name} · ${it.campus.label} · ${it.seatsLabel}" + when {
                                             it in suitable -> " · 추천"
-                                            it.capacity < u.headcount -> " · 정원 초과"
+                                            it.usableSeats < (rule.headcount ?: u.headcount ?: 0) -> " · 정원 초과"
                                             else -> " · 프로그램 부족"
                                         }
                                     }, { destination = candidates[it].id }, Modifier.weight(1f))
@@ -295,9 +295,12 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                                     }, enabled = target != null && note.isNotBlank(), kind = Btn.Primary, size = BtnSize.Sm)
                                 }
                                 if (target != null && target !in suitable) {
-                                    if (u.headcount > target.capacity) {
-                                        Txt("정원 초과 · 신청 ${u.headcount}명 / 정원 ${target.capacity}명", MSType.tableStrong, c.warningText)
+                                    val need = rule.headcount ?: u.headcount ?: 0
+                                    if (need > target.usableSeats) {
+                                        val broken = if (target.brokenSeats > 0) "(고장 PC ${target.brokenSeats}대 제외 ${target.usableSeats}명)" else ""
+                                        Txt("정원 초과 · 신청 ${need}명 / 정원 ${target.capacity}명$broken", MSType.tableStrong, c.warningText)
                                     }
+                                    target.note?.let { Txt("${target.name} 운영 메모: $it", MSType.table, c.warningText) }
                                     val missing = u.usingPrograms.filter { required -> target.programs.none { it.id == required.id } }
                                     if (missing.isNotEmpty()) {
                                         Txt("미설치 프로그램 · ${missing.joinToString { it.name }}", MSType.table, c.warningText)

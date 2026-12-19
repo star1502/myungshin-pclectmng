@@ -80,7 +80,7 @@ fun BookingForm.check(rooms: List<ClassroomDTO>, programs: List<ProgramDTO>): Bo
         occupancies = occupancies,
         labels = schedule.labels.toList(),
         problems = schedule.problems + changedDayProblems(occupancies) + infoProblems(),
-        notes = notes(usedRooms, programs, occupancies.minOfOrNull { it.startDate }, occupancies.maxOfOrNull { it.endDate }),
+        notes = notes(usedRooms, occupancies, programs, occupancies.minOfOrNull { it.startDate }, occupancies.maxOfOrNull { it.endDate }),
         usedRooms = usedRooms,
         movingClass = editing?.usageType == UsageType.REGULAR_CLASS && originals.any { old ->
             occupancies.none { it.id == old.id && it.classroomId == old.classroomId }
@@ -108,17 +108,35 @@ private fun BookingForm.changedDayProblems(occupancies: List<RoomOccupancyDTO>):
 private fun BookingForm.infoProblems(): List<String> = buildList {
     if (semester == null) add("설정에서 학기를 먼저 추가하세요.")
     if (name.isBlank()) add("사용 이름을 입력하세요.")
-    if (people <= 0) add("사용 인원은 1명 이상이어야 합니다.")
+    if (!peopleBlank && people <= 0) add("사용 인원은 1명 이상이어야 합니다.")
     if (user.isBlank()) add("사용자를 입력하세요.")
 }
 
 /**
- * 저장은 되는 확인 사항: 정원 초과, 강의실에 없는 필요한 프로그램, 학기 기간을 벗어난 사용.
+ * 저장은 되는 확인 사항: 정원 초과, 강의실의 운영 메모, 강의실에 없는 필요한 프로그램, 학기 기간을 벗어난 사용.
+ * 정원은 강의실마다 그 강의실에 배정한 인원(없으면 사용 인원)을 쓸 수 있는 자리(정원에서 고장 PC 수를 뺀 값)와 비교한다. 인원을 적지 않았으면 비교하지 않는다.
  * 정규수업은 정규학기나 계절학기 안에, 그 밖의 사용은 학기 전체(개강일~방학 종료일) 안에 있는지 본다.
  * 여러 학기에 걸친 대여불가처럼 일부러 벗어나는 사용이 있으므로 막지 않고 알리기만 한다(종료일의 연도 오타가 여기서 드러난다).
  */
-private fun BookingForm.notes(usedRooms: List<ClassroomDTO>, programs: List<ProgramDTO>, start: LocalDate?, end: LocalDate?): List<String> = buildList {
-    usedRooms.filter { people > it.capacity }.forEach { add("사용 인원이 ${it.name} 정원 (${it.capacity})명을 초과합니다.") }
+private fun BookingForm.notes(
+    usedRooms: List<ClassroomDTO>, occupancies: List<RoomOccupancyDTO>, programs: List<ProgramDTO>, start: LocalDate?, end: LocalDate?,
+): List<String> = buildList {
+    usedRooms.forEach { r ->
+        val mine = occupancies.filter { it.classroomId == r.id }
+        val assigned = mine.mapNotNull { it.headcount }.maxOrNull()
+        // 배정한 인원이 없는 일정이 하나라도 있으면 그 일정에는 사용 인원 전체가 들어온다.
+        val whole = if (mine.any { it.headcount == null }) people else 0
+        val most = maxOf(assigned ?: 0, whole)
+        if (most > r.usableSeats) {
+            val who = if (most == whole) "사용 인원이" else "${r.name}에 배정한 인원이"
+            val where = if (most == whole) "${r.name} " else ""
+            add(
+                if (r.brokenSeats > 0) "$who ${r.name}에서 쓸 수 있는 ${r.usableSeats}석(정원 ${r.capacity}석, 고장 PC ${r.brokenSeats}대)을 초과합니다."
+                else "$who ${where}정원 (${r.capacity})명을 초과합니다.",
+            )
+        }
+    }
+    usedRooms.forEach { r -> r.note?.let { add("${r.name} 운영 메모: $it") } }
     usedRooms.forEach { r ->
         requiredPrograms.filter { pid -> r.programs.none { it.id == pid } }.forEach { pid ->
             // 다른 곳에서 먼저 지운 프로그램은 이름이 없어 안내하지 않는다. 그런 양식은 저장할 때 거절된다.
@@ -139,9 +157,15 @@ private class Schedule {
     val labels = mutableListOf<String>()
     val problems = mutableListOf<String>()
 
+    /** 강의실별 인원 입력란의 값. 비웠으면 null(신청의 사용 인원을 쓴다), 숫자가 아니면 0 */
+    private fun assigned(text: String?): Int? = text?.trim()?.ifEmpty { null }?.let { it.toIntOrNull() ?: 0 }
+
     /** 세부내역 하나를 더한다. 세부내역 규칙에 어긋나면 그 사유를 입력 오류로 남긴다. */
-    fun add(days: Set<DayOfWeek>, a: LocalDate, b: LocalDate, room: ClassroomId, st: LocalTime, et: LocalTime, label: String, id: RoomOccupancyId = RoomOccupancyId(0)) {
-        runCatching { RoomOccupancyDTO(id = id, usageId = RoomUsageId(0), days = days, startDate = a, endDate = b, classroomId = room, startTime = st, endTime = et, deltas = emptyList()) }
+    fun add(
+        days: Set<DayOfWeek>, a: LocalDate, b: LocalDate, room: ClassroomId, st: LocalTime, et: LocalTime, label: String,
+        id: RoomOccupancyId = RoomOccupancyId(0), people: Int? = null,
+    ) {
+        runCatching { RoomOccupancyDTO(id = id, usageId = RoomUsageId(0), days = days, startDate = a, endDate = b, classroomId = room, startTime = st, endTime = et, deltas = emptyList(), headcount = people) }
             .onSuccess { occupancies += it; labels += label }.onFailure { problems += it.message.orEmpty() }
     }
 
@@ -166,6 +190,7 @@ private class Schedule {
                 st == null || et == null -> problems += "일정 ${i + 1}의 시작·종료 시간을 입력하세요. 예시 09, 0930"
                 st >= et -> problems += "일정 ${i + 1}의 종료 시간은 시작 시간(${st.hm()}) 이후여야 합니다."
                 r.rooms.isEmpty() -> problems += "일정 ${i + 1}의 강의실을 선택하세요."
+                r.rooms.any { assigned(r.people[it]) == 0 } -> problems += "일정 ${i + 1}의 강의실별 인원은 1명 이상이어야 합니다."
                 else -> {
                     // 고른 요일은 강의실마다 한 세부내역(매주 화·목)으로 넣는다.
                     // 기간에 없는 요일은 새로 등록할 때는 오류, 수정할 때는 모든 요일이 없을 때만 오류다.
@@ -175,7 +200,7 @@ private class Schedule {
                         // 원래 세부내역 id는 원래 강의실에 이어 준다. 원래 강의실을 뺐으면 첫 강의실에 이어진다.
                         val original = r.originalId?.let { originals?.get(it) }
                         val keep = original != null && (room == original.classroomId || (original.classroomId !in r.rooms && n == 0))
-                        add(r.days, f, t, room, st, et, "일정 ${i + 1}", if (keep) original.id else RoomOccupancyId(0))
+                        add(r.days, f, t, room, st, et, "일정 ${i + 1}", if (keep) original.id else RoomOccupancyId(0), assigned(r.people[room]))
                     }
                 }
             }
@@ -193,7 +218,8 @@ private class Schedule {
                     st == null || et == null -> problems += "${d.label()}의 시작·종료 시간을 입력하세요. 예시 09, 0930"
                     st >= et -> problems += "${d.label()}의 종료 시간은 시작 시간(${st.hm()}) 이후여야 합니다."
                     dd.room == null -> problems += "${d.label()}의 강의실을 선택하세요."
-                    else -> add(setOf(d.dayOfWeek), d, d, dd.room, st, et, d.label(), dd.originalId ?: RoomOccupancyId(0))
+                    assigned(dd.people) == 0 -> problems += "${d.label()}의 강의실별 인원은 1명 이상이어야 합니다."
+                    else -> add(setOf(d.dayOfWeek), d, d, dd.room, st, et, d.label(), dd.originalId ?: RoomOccupancyId(0), assigned(dd.people))
                 }
             }
         }

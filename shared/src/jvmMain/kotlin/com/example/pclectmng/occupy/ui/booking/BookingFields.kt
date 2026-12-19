@@ -116,7 +116,7 @@ private fun BasicFields(form: BookingFormState, people: Int) = with(form) {
     }
     Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
         MSField("사용 이름", Modifier.weight(1f)) { MSInput(name, { name = it }, Modifier.fillMaxWidth(), invalid = name.isBlank(), placeholder = "예: 데이터베이스설계 (01분반)") }
-        MSField("사용 인원", Modifier.width(120.dp)) { MSInput(headcount, form::typeHeadcount, Modifier.fillMaxWidth(), suffix = "명", invalid = people <= 0) }
+        MSField("사용 인원", Modifier.width(120.dp), optional = true) { MSInput(headcount, form::typeHeadcount, Modifier.fillMaxWidth(), suffix = "명", invalid = headcount.isNotBlank() && people <= 0) }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
         MSField("사용자", Modifier.weight(1f)) { MSInput(user, { user = it }, Modifier.fillMaxWidth(), invalid = user.isBlank(), placeholder = "담당 교수 등 실제 사용자") }
@@ -193,6 +193,7 @@ private fun DateFields(form: BookingFormState, rooms: List<ClassroomDTO>) = with
                 TimeInput(dd.start, { set(dd.copy(start = it)) }, parseTime(dd.start)==null)
                 TimeInput(dd.end, { set(dd.copy(end = it)) }, parseTime(dd.end).let { end -> end == null || parseTime(dd.start)?.let { it >= end } == true })
                 MSSelect(rooms.find { it.id == dd.room }?.name ?: "강의실", labels, { set(dd.copy(room = rooms[it].id)) }, Modifier.width(170.dp), invalid = dd.room == null)
+                MSInput(dd.people, { set(dd.copy(people = it.filter(Char::isDigit))) }, Modifier.width(96.dp), suffix = "명", placeholder = "배정 인원", invalid = dd.people.toIntOrNull() == 0)
                 MSButton("빼기", { removeLine(d, i) }, size = BtnSize.Sm)
             }
         }
@@ -221,17 +222,27 @@ private fun RuleRow(index: Int, r: BookingRule, rooms: List<ClassroomDTO>, from:
                     if (onRemove != null) MSButton(null, onRemove, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.x, tooltip = "이 일정 빼기")
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalArrangement = Arrangement.spacedBy(MSSpace.sm), itemVerticalAlignment = Alignment.CenterVertically) {
-                    chosen.forEach { room -> MSChip(room.name, false, {}, onRemove = { onChange(r.copy(rooms = r.rooms - room.id)) }) }
+                    chosen.forEach { room ->
+                        MSChip(room.name, false, {}, onRemove = { onChange(r.copy(rooms = r.rooms - room.id, people = r.people - room.id)) })
+                        // 여러 강의실에 나눠 쓸 때 강의실마다 배정한 인원을 적는다. 비우면 사용 인원 전체와 정원을 비교한다.
+                        if (chosen.size > 1 || r.people[room.id] != null) {
+                            MSInput(
+                                r.people[room.id].orEmpty(),
+                                { text -> onChange(r.copy(people = text.filter(Char::isDigit).let { if (it.isEmpty()) r.people - room.id else r.people + (room.id to it) })) },
+                                Modifier.width(88.dp), suffix = "명", placeholder = "배정", invalid = r.people[room.id]?.toIntOrNull() == 0,
+                            )
+                        }
+                    }
                     Box {
                         MSButton("강의실", { picking = true }, kind = if (chosen.isEmpty()) Btn.DangerWeak else Btn.Plain, size = BtnSize.Sm, icon = Lucide.plus)
                         MSMenu(picking, { picking = false }, Alignment.TopStart) {
                             rooms.filter { it.id !in r.rooms }.forEach { room ->
-                                MSMenuItem(room.name, { picking = false; onChange(r.copy(rooms = r.rooms + room.id)) }, trailing = "${room.capacity}석")
+                                MSMenuItem(room.name, { picking = false; onChange(r.copy(rooms = r.rooms + room.id)) }, trailing = room.seatsLabel)
                             }
                         }
                     }
                     Spacer(Modifier.weight(1f))
-                    Txt("${count}회 × 강의실 ${chosen.size}곳 · 정원 합계 ${chosen.sumOf { it.capacity }}석", MSType.caption.tnum(), c.textSecondary)
+                    Txt("${count}회 × 강의실 ${chosen.size}곳 · 정원 합계 ${chosen.sumOf { it.usableSeats }}석", MSType.caption.tnum(), c.textSecondary)
                 }
             }
         }

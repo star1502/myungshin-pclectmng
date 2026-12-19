@@ -202,7 +202,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                 DlRow("반복") {
                     Column {
                         peekTarget.rules.forEach { r ->
-                            Txt(r.ruleLabel() + (rooms.firstOrNull { it.id == r.classroomId }?.takeIf { peekTarget.rules.size > 1 }?.let { " · ${it.name}" } ?: ""), MSType.table.tnum())
+                            Txt(r.ruleLabel() + (rooms.firstOrNull { it.id == r.classroomId }?.takeIf { peekTarget.rules.size > 1 }?.let { " · ${it.name}" } ?: "") + (r.headcount?.let { " · ${it}명" } ?: ""), MSType.table.tnum())
                             if (r.startDate != r.endDate) Txt(period(r.startDate, r.endDate), MSType.table.tnum(), c.textSecondary)
                         }
                     }
@@ -212,9 +212,16 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                 u.applicantName?.let { DlRow("신청서 작성자", it) }
                 DlRow("연락처", phone(u.userContact))
                 DlRow("인원") {
-                    val over = room != null && u.headcount > room.capacity
-                    Txt("${u.headcount}명" + (room?.let { " / 정원 ${it.capacity}" } ?: ""), MSType.table.tnum(), if (over) c.warningText else c.text)
+                    // 강의실에 배정한 인원이 있으면 그 인원을, 없으면 신청의 사용 인원을 정원과 비교한다.
+                    val assigned = peekTarget.rules.firstOrNull { it.id == t.occupancyId }?.headcount
+                    val need = assigned ?: u.headcount
+                    val over = room != null && need != null && need > room.usableSeats
+                    Txt(
+                        (u.headcount?.let { "${it}명" } ?: "미기재") + (assigned?.let { " (이 강의실 ${it}명)" } ?: "") + (room?.let { " / 정원 ${it.seatsLabel}" } ?: ""),
+                        MSType.table.tnum(), if (over) c.warningText else c.text,
+                    )
                 }
+                room?.note?.let { DlRow("운영 메모", it) }
                 DlRow("신청일", u.appliedOn.label())
                 u.memo?.let { DlRow("메모", it) }
             }

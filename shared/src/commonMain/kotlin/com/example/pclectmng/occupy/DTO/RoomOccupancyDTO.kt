@@ -30,11 +30,13 @@ data class RoomOccupancyDTO(
     val classroomId: ClassroomId,
     val startTime: LocalTime,
     val endTime: LocalTime,
-
-    val deltas: List<RoomOccupancyDeltaDTO>
+    val deltas: List<RoomOccupancyDeltaDTO>,
+    /** 이 강의실에 배정한 인원. null이면 신청의 사용인원을 쓴다(여러 강의실에 나눠 쓰는 분산 시험 등에서 적는다). */
+    val headcount: Int? = null,
 ) : WeeklyRule {
     init {
         requireRule(days, startDate, endDate, startTime, endTime)
+        require(headcount == null || headcount > 0) { "headcount 는 1 이상이어야 합니다: $headcount" }
     }
 }
 

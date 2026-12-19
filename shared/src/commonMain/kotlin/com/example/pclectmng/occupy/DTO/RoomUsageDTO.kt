@@ -19,8 +19,8 @@ data class RoomUsageDTO(
     val semesterId: SemesterId,
     /** 신청날짜 */
     val appliedOn: LocalDate,
-    /** 사용인원 */
-    val headcount: Int,
+    /** 사용인원. 적지 않았으면 null */
+    val headcount: Int?,
     /** 사용이름(과목명, 행사명 등) */
     val usageName: String,
     /** 사용자명(정규수업·신청서의 담당 교수 등 실제로 쓰는 사람) */
@@ -42,7 +42,7 @@ data class RoomUsageDTO(
     val usingPrograms: List<ProgramDTO>
 ) {
     init {
-        require(headcount > 0) { "headcount 는 1 이상이어야 합니다: $headcount" }
+        require(headcount == null || headcount > 0) { "headcount 는 1 이상이어야 합니다: $headcount" }
         requireNotBlank(usageName, "usageName")
         requireNotBlank(userName, "userName")
         requireNotBlank(applicantName, "applicantName")

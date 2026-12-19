@@ -24,9 +24,12 @@ data class RoomOccupancyEntity(
     val classroomId: ClassroomId,
     val startTime: LocalTime,
     val endTime: LocalTime,
+    /** 이 강의실에 배정한 인원. null이면 신청의 사용인원 */
+    val headcount: Int? = null,
 ) : WeeklyRule {
     init {
         requireRule(days, startDate, endDate, startTime, endTime)
+        require(headcount == null || headcount > 0) { "headcount 는 1 이상이어야 합니다: $headcount" }
     }
 }
 

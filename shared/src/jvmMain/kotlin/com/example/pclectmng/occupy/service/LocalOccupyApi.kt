@@ -129,6 +129,7 @@ class LocalOccupyApi(
     override fun classroomPrograms(): List<ClassroomProgramDTO> = call { classroomPrograms() }
 
     override fun saveClassroom(room: ClassroomDTO, installs: List<ClassroomProgramDTO>): ClassroomDTO = call(ApiError.DUPLICATE to "같은 이름의 강의실이 이미 존재합니다.") {
+        if (room.brokenSeats > room.capacity) invalid("고장 PC 수는 정원 이하로 입력하세요.")
         val saved = if (room.id.value == 0L) insertClassroom(room.copy(programs = emptyList())) else room.also { updateClassroom(it) }
         val wanted = installs.map { it.copy(classroomId = saved.id) }
         val current = classroomPrograms().filter { it.classroomId == saved.id }
@@ -320,7 +321,7 @@ class LocalOccupyApi(
         val usage = RoomUsageDTO(
             id = editing?.id ?: RoomUsageId(0), memo = request.memo.trim().ifEmpty { null },
             usageType = form.type, isPending = request.pending && form.type != UsageType.BLOCK, semesterId = semester.id,
-            appliedOn = editing?.appliedOn ?: today(), headcount = form.people, usageName = form.name.trim(), userName = form.user.trim(),
+            appliedOn = editing?.appliedOn ?: today(), headcount = form.people.takeIf { it > 0 }, usageName = form.name.trim(), userName = form.user.trim(),
             applicantName = request.applicant.trim().ifEmpty { null }, department = request.department.trim().ifEmpty { null },
             userContact = request.contact.trim().ifEmpty { null }, startDate = start, endDate = end,
             roomOccupancies = check.occupancies, usingPrograms = programs.filter { it.id in form.requiredPrograms },

@@ -128,7 +128,7 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
         val fit = fits[room.id] ?: return null
         return when {
             !fit.isFree -> fit.busy.first().date.short() + " 사용 중"
-            fit.tooSmall -> "정원 ${room.capacity}석"
+            fit.tooSmall -> "정원 ${room.seatsLabel}"
             program != null && fit.missingPrograms.isNotEmpty() -> "${program.name} 없음"
             else -> null
         }
@@ -245,7 +245,7 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                         Column(Modifier.width(RoomColumn).padding(end = MSSpace.lg).interactive({ appState.day = day; appState.go(View.Week, room.id) }).padding(MSSpace.xs)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalAlignment = Alignment.CenterVertically) {
                                 Txt(room.name, MSType.tableStrong, maxLines = 1)
-                                Txt("${room.capacity}석", MSType.caption, c.textSecondary)
+                                Txt(room.seatsLabel, MSType.caption, c.textSecondary)
                             }
                             when {
                                 !searching -> Unit

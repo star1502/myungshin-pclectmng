@@ -108,7 +108,7 @@ internal class OccupancyQueries(private val sql: SqliteSession) {
                     occupancyId = o.id, usageId = u.id, date = date,
                     classroomId = actualRoom, startTime = x?.newStartTime ?: o.startTime, endTime = x?.newEndTime ?: o.endTime,
                     exceptionId = x?.id, usageType = u.usageType, usageName = u.usageName, userName = u.userName,
-                    department = u.department, headcount = u.headcount, isPending = u.isPending,
+                    department = u.department, headcount = o.headcount ?: u.headcount, isPending = u.isPending,
                 )
             }.toList()
         }.sortedWith(compareBy({ it.date }, { it.startTime }, { it.occupancyId }))

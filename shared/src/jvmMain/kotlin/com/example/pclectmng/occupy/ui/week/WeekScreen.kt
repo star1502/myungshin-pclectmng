@@ -111,7 +111,7 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
         ) {
             Column {
                 Txt(room.name, MSType.title1, maxLines = 1)
-                Txt("${room.capacity}석 · 프로그램 ${data.programCount}개", MSType.caption, c.textSecondary, maxLines = 1)
+                Txt("${room.seatsLabel} · 프로그램 ${data.programCount}개", MSType.caption, c.textSecondary, maxLines = 1)
             }
             Spacer(Modifier.width(MSSpace.xs))
             TimetableNav(appState)
@@ -217,7 +217,7 @@ private fun DayList(appState: AppState, days: List<LocalDate>, data: WeekData, h
                         if (o.isModified) MSBadge("(일시적으로 변경됨)", Badge.Neutral)
                     }
                     Txt(o.usageName, MSType.bodyStrong.copy(fontWeight = FontWeight.Bold), fg)
-                    Txt("${who(o)} · ${o.headcount}명", MSType.caption, fg)
+                    Txt(listOfNotNull(who(o), o.headcount?.let { "${it}명" }).joinToString(" · "), MSType.caption, fg)
                 }
             }
         }

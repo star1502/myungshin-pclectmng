@@ -297,7 +297,7 @@ class MessageScenariosSeedTest {
         val upcoming = api.upcomingOccupancies().filter { it.classroomId == room(MessageScenarios.ANNEX_202).id }
         assertEquals(2, upcoming.map { it.usageId }.distinct().size)
         // 정원을 20석으로 줄이면 넘치는 사용은 1건이다.
-        assertEquals(1, upcoming.count { it.headcount > 20 })
+        assertEquals(1, upcoming.count { (it.headcount ?: 0) > 20 })
     }
 
     @Test

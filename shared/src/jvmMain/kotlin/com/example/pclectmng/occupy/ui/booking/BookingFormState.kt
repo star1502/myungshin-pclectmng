@@ -57,11 +57,14 @@ internal class BookingFormState(
     var from by mutableStateOf((editing?.startDate ?: current?.regularStartDate ?: today()).input())
     var to by mutableStateOf((editing?.endDate ?: current?.regularEndDate ?: today()).input())
     var rules by mutableStateOf(originals.map {
-        BookingRule(it.days, it.startTime.hm(), it.endTime.hm(), listOf(it.classroomId), it.id, it.startDate.input(), it.endDate.input())
+        BookingRule(
+            it.days, it.startTime.hm(), it.endTime.hm(), listOf(it.classroomId), it.id, it.startDate.input(), it.endDate.input(),
+            people = it.headcount?.let { n -> mapOf(it.classroomId to n.toString()) }.orEmpty(),
+        )
     }.ifEmpty { listOf(BookingRule(rooms = listOfNotNull(roomId))) })
     var defaults by mutableStateOf(BookingDate("10:00", "12:00", roomId))
     var perDate by mutableStateOf(if (!byDate) emptyMap() else originals.groupBy({ it.startDate }, {
-        BookingDate(it.startTime.hm(), it.endTime.hm(), it.classroomId, it.id)
+        BookingDate(it.startTime.hm(), it.endTime.hm(), it.classroomId, it.id, it.headcount?.toString().orEmpty())
     }))
     val picked get() = perDate.keys
     private val anchor = editing?.startDate ?: day
@@ -108,7 +111,7 @@ internal class BookingFormState(
     }
 
     fun addRule(): Int {
-        rules = rules + BookingRule(rooms = rules.last().rooms)
+        rules = rules + BookingRule(rooms = rules.last().rooms, people = rules.last().people)
         return rules.lastIndex
     }
 

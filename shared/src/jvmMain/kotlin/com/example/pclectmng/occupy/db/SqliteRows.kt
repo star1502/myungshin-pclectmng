@@ -45,6 +45,7 @@ private fun ResultSet.dateOrNull(column: String): LocalDate? = getString(column)
 private fun ResultSet.time(column: String): LocalTime = LocalTime.parse(getString(column))
 private fun ResultSet.timeOrNull(column: String): LocalTime? = getString(column)?.let { LocalTime.parse(it) }
 private fun ResultSet.longOrNull(column: String): Long? = getLong(column).takeUnless { wasNull() }
+private fun ResultSet.intOrNull(column: String): Int? = getInt(column).takeUnless { wasNull() }
 private fun ResultSet.bool(column: String): Boolean = getInt(column) != 0
 private inline fun <reified E : Enum<E>> ResultSet.enum(column: String): E = enumValueOf(getString(column))
 
@@ -64,6 +65,8 @@ internal fun ResultSet.toClassroom() = ClassroomEntity(
     campus = enum("campus"),
     name = getString("name"),
     capacity = getInt("capacity"),
+    note = getString("note"),
+    brokenSeats = getInt("broken_seats"),
 )
 
 internal fun ResultSet.toClassroomProgram() = ClassroomProgramEntity(
@@ -80,7 +83,7 @@ internal fun ResultSet.toRoomUsage() = RoomUsageEntity(
     isPending = bool("is_pending"),
     semesterId = SemesterId(getLong("semester_id")),
     appliedOn = date("applied_on"),
-    headcount = getInt("headcount"),
+    headcount = intOrNull("headcount"),
     usageName = getString("usage_name"),
     userName = getString("user_name"),
     applicantName = getString("applicant_name"),
@@ -101,6 +104,7 @@ internal fun ResultSet.toRoomOccupancy() = RoomOccupancyEntity(
     classroomId = ClassroomId(getLong("classroom_id")),
     startTime = time("start_time"),
     endTime = time("end_time"),
+    headcount = intOrNull("headcount"),
 )
 
 internal fun ResultSet.toOccupancyException() = RoomOccupancyDeltaEntity(

@@ -24,7 +24,8 @@ data class EffectiveOccupancyView(
     val usageName: String,
     val userName: String,
     val department: String?,
-    val headcount: Int,
+    /** 이 강의실에 배정한 인원. 없으면 신청의 사용인원, 그것도 적지 않았으면 null */
+    val headcount: Int?,
     val isPending: Boolean,
 ) : OccupancySlot {
     val dayOfWeek: DayOfWeek get() = date.dayOfWeek
