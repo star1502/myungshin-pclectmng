@@ -31,10 +31,10 @@ internal fun OccupyApi.prepareCancel(
 ): CancelAction = try {
     val id = target.occupancyId
     val date = target.date
-    if (id == null || date == null) {
-        // 신청 전체 처리. 일정과 날짜 중 하나만 있는 대상은 받는 쪽에서 거절된다.
+    if (id == null || date == null || option == 4) {
+        // 신청 전체 처리(단발 일정 타일에서 기록을 남기고 취소할 때 option = 4).
         cancelTarget(target.usageId, id, date)
-        CancelAction.Ready {
+        CancelAction.Ready(removesUsage = false) {
             if (option == 1) deleteUsages(listOf(target.usageId)) else cancelUsages(listOf(target.usageId))
         }
     } else {

@@ -93,6 +93,14 @@ class CancelActionTest {
         assertEquals(gone, assertIs<CancelAction.Blocked>(api.prepareCancel(whole, 1)).message)
     }
 
+    @Test
+    fun singleOccurrenceTileSoftCancelPreservesRecord() {
+        val ready = assertIs<CancelAction.Ready>(api.prepareCancel(target, 4, rule))
+        assertFalse(ready.removesUsage)
+        ready.submit(api)
+        assertTrue(api.findUsage(usage.id)!!.isCanceled)
+    }
+
     private fun failure(result: Result<*>): Pair<ApiError, String> =
         assertIs<ApiException>(result.exceptionOrNull()).let { it.error to it.message }
 }

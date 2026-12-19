@@ -200,7 +200,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+            Column(verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
                 DlRow("반복") {
                     Column {
                         peekTarget.rules.forEach { r ->
@@ -259,10 +259,14 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
             val tile = t.occupancyId != null && t.date != null
             if (tile && !u.isCanceled) {
                 val repeated = peekTarget.rules.find { it.id == t.occupancyId }?.occurrenceDates()?.take(2)?.count() == 2
-                val remove = if (repeated && u.usageType != UsageType.BLOCK) "이 날만 휴강" else "이 날만 삭제"
+                val remove = when {
+                    u.usageType == UsageType.BLOCK -> "일정 삭제"
+                    repeated -> "휴강·삭제"
+                    else -> "취소·삭제"
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-                    MSButton("이 날만 수정", { appState.sheet = Sheet.Edit(t) }, Modifier.weight(1f))
-                    MSButton(remove, { appState.sheet = Sheet.Cancel(t) }, Modifier.weight(1f), kind = Btn.DangerWeak)
+                    MSButton("일정 변경", { appState.sheet = Sheet.Edit(t) }, Modifier.weight(1f))
+                    MSButton(remove, { appState.sheet = Sheet.Cancel(t) }, Modifier.weight(1f))
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
