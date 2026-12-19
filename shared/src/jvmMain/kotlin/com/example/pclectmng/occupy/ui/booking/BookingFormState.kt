@@ -35,7 +35,7 @@ internal fun BookingRequest.reviewKey() = BookingReviewKey(
     missingUser = user.isBlank(),
 )
 
-internal enum class BookingDialog { Move, Conflicts }
+internal enum class BookingDialog { DropChanges, Move, Conflicts }
 
 /** 등록과 신청 수정에 쓰는 입력값. 저장 전 검사와 저장에 동일한 요청을 보낸다. */
 internal class BookingFormState(
@@ -154,6 +154,7 @@ internal class BookingFormState(
 
     fun dismiss() { dialog = null }
     fun showConflicts() { dialog = BookingDialog.Conflicts }
+    fun showDroppedChanges() { dialog = BookingDialog.DropChanges }
 
     /** 단축키와 두 확인 버튼에서 같은 순서로 확인한다. 대화상자가 열려 있으면 중복 제출하지 않는다. */
     fun submit(canSave: Boolean, movingClass: Boolean, hasConflicts: Boolean, register: () -> Unit) {
@@ -188,7 +189,7 @@ internal class BookingFormState(
     /** [index]번째 일정과 요일·시간·강의실이 같은 일정을 기간만 비워서 더한다. */
     fun addPeriod(index: Int = rules.lastIndex) {
         scheduleTouched = true
-        rules = rules + rules[index].copy(originalId = null, from = "", to = "")
+        rules = rules + rules[index].copy(originalId = null, splitFromId = null, from = "", to = "")
     }
 
     /** 포커스를 옮길 일정 줄. 줄을 더하면 그 줄의 요일 칸으로 포커스가 옮겨져 키보드로 바로 이어 적을 수 있다. 옮긴 뒤에는 null */
@@ -198,7 +199,7 @@ internal class BookingFormState(
     fun duplicateRule(index: Int) {
         scheduleTouched = true
         val r = rules[index]
-        rules = rules + r.copy(originalId = null, from = r.from ?: from, to = r.to ?: to)
+        rules = rules + r.copy(originalId = null, splitFromId = null, from = r.from ?: from, to = r.to ?: to)
         focusRule = rules.lastIndex
     }
 
@@ -234,7 +235,7 @@ internal class BookingFormState(
             val p = periodOf(r)
             if (p != null && p.first < day && day <= p.second) {
                 before += r.copy(from = p.first.input(), to = day.minus(1, DateTimeUnit.DAY).input())
-                after += r.copy(originalId = null, from = day.input(), to = p.second.input())
+                after += r.copy(originalId = null, splitFromId = r.originalId ?: r.splitFromId, from = day.input(), to = p.second.input())
             } else before += r
         }
         if (after.isEmpty()) return emptyList()

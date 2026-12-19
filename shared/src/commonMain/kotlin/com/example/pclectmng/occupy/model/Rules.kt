@@ -16,6 +16,7 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 
 /** [date] 당일 또는 그 이후에 처음 오는 [dayOfWeek] 날짜. */
@@ -153,3 +154,18 @@ fun keptDeltaPeriod(
     return if (from <= to && newDays.intersect(oldDays).any { firstOnOrAfter(from, it) <= to }) from..to else null
 }
 
+/** 기존 사용일에만 변경을 이어 준다. 새로 추가한 요일에 휴강이나 시간 변경이 번지지 않게 기간을 나눈다. */
+fun WeeklyRule.keptDeltaPeriods(delta: ClosedRange<LocalDate>, oldDays: Set<DayOfWeek>): List<ClosedRange<LocalDate>> {
+    val kept = keptDeltaPeriod(delta, startDate..endDate, oldDays, days) ?: return emptyList()
+    val added = days - oldDays
+    if (added.isEmpty()) return listOf(kept)
+    val shared = days intersect oldDays
+    return buildList {
+        var from = kept.start
+        for (day in ruleDates(added, kept.start, kept.endInclusive)) {
+            if (firstOnOrAfter(from, shared) < day) add(from..day.minus(1, DateTimeUnit.DAY))
+            from = day.plus(1, DateTimeUnit.DAY)
+        }
+        if (firstOnOrAfter(from, shared) <= kept.endInclusive) add(from..kept.endInclusive)
+    }
+}

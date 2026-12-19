@@ -150,9 +150,12 @@ class BookingFormStateTest {
         assertEquals(2, form.focusRule)
         val rules = form.request().rules
         assertEquals(listOf(1L, 2L, null, null), rules.map { it.originalId?.value })
+        assertEquals(listOf(null, null, 1L, 2L), rules.map { it.splitFromId?.value })
         assertEquals(listOf("2026. 11. 1." to "2026. 12. 21.", "2026. 11. 1." to "2026. 12. 21.", "2026. 12. 22." to "2027. 2. 25.", "2026. 12. 22." to "2027. 2. 25."), rules.map { it.from to it.to })
         assertEquals(rules.take(2).map { it.days to it.rooms }, rules.drop(2).map { it.days to it.rooms }, "새 줄은 요일·강의실을 그대로 이어받는다")
         assertEquals(emptyList(), form.splitFrom(LocalDate(2026, 11, 1)))
+        form.duplicateRule(2)
+        assertNull(form.rules.last().splitFromId, "복제한 줄에는 원본 휴강을 이중으로 넣지 않는다")
     }
 
     @Test

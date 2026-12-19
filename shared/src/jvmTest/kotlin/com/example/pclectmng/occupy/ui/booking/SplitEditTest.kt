@@ -6,7 +6,6 @@ import com.example.pclectmng.occupy.DTO.effectiveOccupancies
 import com.example.pclectmng.occupy.api.BookingRequest
 import com.example.pclectmng.occupy.api.BookingRule
 import com.example.pclectmng.occupy.api.SaveResult
-import com.example.pclectmng.occupy.format.short
 import com.example.pclectmng.occupy.model.Campus
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.UsageType
@@ -50,7 +49,7 @@ class SplitEditTest {
                 rules = listOf(BookingRule(days = setOf(WEDNESDAY, THURSDAY, FRIDAY), start = "09:00", end = "18:00", rooms = listOf(p504.id))),
             )
             val id = assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(request)).value
-            // 성탄 다음 날(12/24 목)은 미리 휴강해 두었다.
+            // 12/24 목요일은 미리 휴강해 두었다.
             api.cancelOccurrences(api.findUsage(id)!!.roomOccupancies.single().id, listOf(d("2026-12-24")))
 
             val form = BookingFormState(listOf(sem), d("2026-12-01"), null, api.findUsage(id))
@@ -59,13 +58,12 @@ class SplitEditTest {
 
             val review = api.reviewBooking(form.request())
             assertEquals(emptyList(), review.problems)
-            assertEquals(
-                listOf("일정 1: 바뀐 기간·요일 밖의 날짜별 변경·휴강 1건(${d("2026-12-24").short()})은 저장하면 지워집니다."),
-                review.notes,
-            )
+            assertEquals(emptyList(), review.notes)
             assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(form.request()))
 
             val usage = api.findUsage(id)!!
+            assertEquals(listOf(d("2026-12-24")), usage.roomOccupancies.flatMap { it.deltas }.map { it.startDate })
+            assertEquals(false, usage.effectiveOccupancies().any { it.date == d("2026-12-24") })
             assertEquals(
                 listOf(Triple(setOf(WEDNESDAY, THURSDAY, FRIDAY), p504.id, d("2026-11-01") to d("2026-12-21")), Triple(DayOfWeek.entries.take(5).toSet(), m104.id, d("2026-12-22") to d("2027-02-25"))),
                 usage.roomOccupancies.sortedBy { it.startDate }.map { Triple(it.days, it.classroomId, it.startDate to it.endDate) },

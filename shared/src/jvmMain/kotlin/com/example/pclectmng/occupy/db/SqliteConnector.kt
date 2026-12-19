@@ -24,7 +24,7 @@ import com.example.pclectmng.occupy.model.RuleEdit
 import com.example.pclectmng.occupy.model.SemesterId
 import com.example.pclectmng.occupy.model.TargetKind
 import com.example.pclectmng.occupy.model.UsageType
-import com.example.pclectmng.occupy.model.keptDeltaPeriod
+import com.example.pclectmng.occupy.model.keptDeltaPeriods
 import com.example.pclectmng.occupy.model.rule
 import com.example.pclectmng.occupy.model.ruleEditOf
 import com.example.pclectmng.occupy.model.splitAt
@@ -472,6 +472,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         programs: Set<ProgramId>,
         overlapReason: String? = null,
         allowOverlaps: Boolean = false,
+        splitSources: Map<Int, RoomOccupancyId> = emptyMap(),
     ): SaveResult<RoomUsageId> = saveCheckingOverlaps(
         overlapReason, rules.minOfOrNull { it.startDate }, rules.maxOfOrNull { it.endDate }, allowOverlaps = allowOverlaps,
     ) {
@@ -481,24 +482,38 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         val existing = occupanciesOf(old.id).associateBy { it.id }
         val retained = rules.map { it.id }.filter { it.value != 0L }
         rule(retained.distinct().size == retained.size && existing.keys.containsAll(retained)) { "신청이 변경되었습니다. 다시 열어 주세요." }
+        rule(splitSources.all { (i, source) -> rules.getOrNull(i)?.id?.value == 0L && source in existing }) {
+            "나눌 일정이 변경되었습니다. 다시 열어 주세요."
+        }
+        // 원본을 줄이거나 지우기 전에 읽는다. 같은 원본을 여러 번 나눠도 각 줄은 최초의 변경을 기준으로 한다.
+        val changes = splitSources.values.distinct().associateWith { exceptionsOf(it) }
         val start = rules.minOf { it.startDate }
         val end = rules.maxOf { it.endDate }
         setUsagePeriod(old.id, minOf(start, old.startDate), maxOf(end, old.endDate))
         updateUsageInfo(usage, programs)
         sql.execute("UPDATE room_usage SET semester_id = ? WHERE id = ?", usage.semesterId, old.id)
         (existing.keys - retained.toSet()).forEach(::removeRule)
-        rules.forEach { r ->
+        rules.forEachIndexed { index, r ->
             val rule = r.copy(usageId = old.id)
-            if (rule.id.value == 0L) insertOccupancy(rule)
-            else if (rule != existing.getValue(rule.id)) {
+            if (rule.id.value == 0L) {
+                val id = insertOccupancy(rule)
+                val source = splitSources[index] ?: return@forEachIndexed
+                for (x in changes.getValue(source)) {
+                    for (part in rule.keptDeltaPeriods(x.startDate..x.endDate, existing.getValue(source).days)) {
+                        insertException(x.copy(occupancyId = id, startDate = part.start, endDate = part.endInclusive))
+                    }
+                }
+            } else if (rule != existing.getValue(rule.id)) {
                 val before = existing.getValue(rule.id)
                 for (x in exceptionsOf(rule.id)) {
-                    val kept = keptDeltaPeriod(x.startDate..x.endDate, rule.startDate..rule.endDate, before.days, rule.days)
+                    val parts = rule.keptDeltaPeriods(x.startDate..x.endDate, before.days)
+                    val kept = parts.firstOrNull()
                     if (kept == null) {
                         sql.execute("DELETE FROM room_occupancy_delta WHERE id = ?", x.id)
                     } else if (x.startDate != kept.start || x.endDate != kept.endInclusive) {
                         sql.execute("UPDATE room_occupancy_delta SET start_date = ?, end_date = ? WHERE id = ?", kept.start, kept.endInclusive, x.id)
                     }
+                    for (part in parts.drop(1)) insertException(x.copy(startDate = part.start, endDate = part.endInclusive))
                 }
                 updateOccupancy(rule)
             }
@@ -508,8 +523,11 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     /** 신청을 수정하기 전에 생길 중복을 미리 본다. 아무것도 저장하지 않는다. */
-    fun previewReplacement(usage: RoomUsageEntity, rules: List<RoomOccupancyEntity>, programs: Set<ProgramId>): List<ConflictView> =
-        previewConflicts { replaceUsage(usage, rules, programs) }
+    fun previewReplacement(
+        usage: RoomUsageEntity, rules: List<RoomOccupancyEntity>, programs: Set<ProgramId>,
+        splitSources: Map<Int, RoomOccupancyId> = emptyMap(),
+    ): List<ConflictView> =
+        previewConflicts { replaceUsage(usage, rules, programs, splitSources = splitSources) }
 
     /** 장소사용 [usageId]의 모든 세부내역에 걸린 예외. */
     fun exceptionsOfUsage(usageId: RoomUsageId): List<RoomOccupancyDeltaEntity> =

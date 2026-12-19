@@ -35,6 +35,8 @@ data class BookingRule(
     val from: String? = null,
     val to: String? = null,
     val people: Map<ClassroomId, String> = emptyMap(),
+    /** ‘이날부터 바꾸기’로 나눈 새 줄에서 날짜별 변경을 이어받을 원래 일정. 일반 복제에는 사용하지 않는다. */
+    val splitFromId: RoomOccupancyId? = null,
 )
 
 /** 날짜 지정 일정 한 줄. 신청을 수정할 때 [originalId]는 원래 일정이다. [people]은 이 강의실에 배정한 인원(비우면 신청의 사용 인원)이다. */
@@ -119,6 +121,8 @@ data class BookingReview(
     val conflicts: List<ConflictDTO>,
     /** 중복을 확인하지 못했다([problems]에 까닭이 들어 있다). */
     val conflictCheckFailed: Boolean,
+    /** 이번 수정으로 실제 사용일에서 사라지는 휴강·일시 변경. 저장하기 전에 확인한다. */
+    val droppedChanges: List<String> = emptyList(),
 )
 
 // =====================================================================

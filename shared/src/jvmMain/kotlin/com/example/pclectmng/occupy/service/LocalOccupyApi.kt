@@ -279,7 +279,8 @@ class LocalOccupyApi(
         val editing = request.editingId?.let { findUsage(it) ?: notFound(TargetKind.USAGE) }
         if (editing != null && !editing.unchangedSince(request.editingSeen)) invalid(USAGE_CHANGED)
         val known = editing?.roomOccupancies.orEmpty().map { it.id }.toSet()
-        val referenced = request.rules.mapNotNull { it.originalId } + request.dates.values.flatten().mapNotNull { it.originalId }
+        val referenced = request.rules.flatMap { listOfNotNull(it.originalId, it.splitFromId) } + request.dates.values.flatten().mapNotNull { it.originalId }
+        if (request.rules.any { it.originalId != null && it.splitFromId != null }) invalid(USAGE_CHANGED)
         if (referenced.any { it !in known }) invalid(USAGE_CHANGED)
         return BookingForm(request, semesters().find { it.id == request.semesterId }, editing, today())
     }
@@ -307,7 +308,7 @@ class LocalOccupyApi(
                     semesterId = semester.id, appliedOn = form.editing?.appliedOn ?: today(), headcount = 1, usageName = "미리보기", userName = "미리보기",
                     startDate = start, endDate = end, roomOccupancies = check.occupancies, usingPrograms = emptyList(),
                 )
-                if (form.editing == null) previewUsageConflicts(draft) else previewReplacement(draft)
+                if (form.editing == null) previewUsageConflicts(draft) else previewReplacement(draft, check.splitSources)
             }
         }
         BookingReview(
@@ -321,6 +322,7 @@ class LocalOccupyApi(
             suitableRooms = fitRooms(rooms, form.people, form.requiredPrograms).filter { it.isSuitable }.map { it.room },
             movingClass = check.movingClass, people = form.people, start = start, end = end, total = check.total,
             conflicts = preview.getOrDefault(emptyList()), conflictCheckFailed = preview.isFailure,
+            droppedChanges = check.droppedChanges,
         )
     }
 
@@ -348,7 +350,8 @@ class LocalOccupyApi(
             userContact = request.contact.trim().ifEmpty { null }, startDate = start, endDate = end,
             roomOccupancies = check.occupancies, usingPrograms = programs.filter { it.id in form.requiredPrograms },
         )
-        fun save(reason: String?, leave: Boolean = false) = if (editing == null) createUsage(usage, reason, leave) else replaceUsage(usage, reason, leave)
+        fun save(reason: String?, leave: Boolean = false) = if (editing == null) createUsage(usage, reason, leave)
+            else replaceUsage(usage, reason, leave, check.splitSources)
         val result = save(null)
         val reason = approval?.reason?.trim()?.ifEmpty { null }
         // 사유 없이 그대로 등록하기로 했으면 중복을 처리하지 않은 채 저장한다.

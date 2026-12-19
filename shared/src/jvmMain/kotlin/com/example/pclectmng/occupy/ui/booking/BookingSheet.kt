@@ -183,7 +183,8 @@ private fun BookingContent(
             pendingSubmit = null
         } else if (ready) {
             pendingSubmit = null
-            form.submit(canSave, movingClass, conflicts.isNotEmpty()) { register() }
+            if (canSave && review.droppedChanges.isNotEmpty()) showDroppedChanges()
+            else form.submit(canSave, movingClass, conflicts.isNotEmpty()) { register() }
         }
     }
 
@@ -264,7 +265,25 @@ private fun BookingContent(
         }
     }
 
-    if (dialog == BookingDialog.Conflicts && ready && conflicts.isNotEmpty()) {
+    if (dialog == BookingDialog.DropChanges) {
+        MSDialog(
+            title = "날짜별 변경·휴강 기록을 지우시겠습니까?",
+            subtitle = "새 일정에 포함되지 않는 날짜입니다. 저장하면 아래 기록을 복구할 수 없습니다.",
+            warning = true,
+            modifier = Modifier.onPreviewKeyEvent { e ->
+                if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) { dismiss(); true } else false
+            },
+            footer = {
+                MSButton("돌아가기", { dismiss() })
+                MSButton("기록 삭제에 동의하고 계속", {
+                    dismiss()
+                    form.submit(canSave, movingClass, conflicts.isNotEmpty()) { register() }
+                }, kind = Btn.Danger, enabled = canSave)
+            },
+        ) {
+            review.droppedChanges.forEach { Txt(it, MSType.body) }
+        }
+    } else if (dialog == BookingDialog.Conflicts && ready && conflicts.isNotEmpty()) {
         val pairs = conflictDescriptions(review, rooms, conflictOthers)
         UnresolvedConflictsDialog(
             pairs, editing != null, reason, { reason = it }, onBack = { dismiss() }, onLeave = { register(leave = true) }, onRegister = { register() },

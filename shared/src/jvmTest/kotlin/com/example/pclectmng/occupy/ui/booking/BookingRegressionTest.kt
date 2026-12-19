@@ -12,8 +12,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
+import com.example.pclectmng.occupy.DTO.effectiveOccupancies
 import com.example.pclectmng.occupy.api.OverlapApproval
 import com.example.pclectmng.occupy.api.SaveResult
+import com.example.pclectmng.occupy.model.EditScope
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.seed.Semester2026_2
@@ -22,6 +24,8 @@ import com.example.pclectmng.occupy.service.LocalOccupyApi
 import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.Sheet
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalTime
 import java.nio.file.Path
 import java.util.concurrent.Executor
 import kotlin.test.AfterTest
@@ -40,6 +44,30 @@ class BookingRegressionTest {
     private fun usage(no: Int) = api.findUsage(ids.entries.single { it.key.startsWith("#$no ") }.value)!!
     private fun edit(no: Int) = BookingFormState(api.semesters(), date("2026-12-01"), null, usage(no))
     @AfterTest fun close() = db.close()
+
+    @Test
+    fun aPeriodChangeSurvivesTwoSplitsButDoesNotSpreadToNewWeekdays() {
+        val rule = usage(27).roomOccupancies.single()
+        assertIs<SaveResult.Saved<Unit>>(db.saveScheduleEdit(
+            rule, EditScope.Period(date("2026-12-16"), date("2026-12-31")),
+            LocalTime(10, 0), LocalTime(17, 0), rule.classroomId, moveReason = "한시적 시간 조정",
+        ))
+        val form = edit(27)
+        form.splitFrom(date("2026-12-22"))
+        form.splitFrom(date("2026-12-28"))
+        form.updateRule(1, form.rules[1].copy(days = rule.days + DayOfWeek.TUESDAY))
+        val review = api.reviewBooking(form.request())
+        assertTrue(review.droppedChanges.isEmpty())
+        assertEquals(1, usage(27).roomOccupancies.single().deltas.size, "미리보기는 원본을 보존한다")
+        assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(form.request()))
+        val saved = usage(27)
+        val times = saved.effectiveOccupancies().associate { it.date to (it.startTime to it.endTime) }
+        for (day in listOf("12-16", "12-21", "12-23", "12-28", "12-31")) {
+            assertEquals(LocalTime(10, 0) to LocalTime(17, 0), times[date("2026-$day")], day)
+        }
+        assertEquals(rule.startTime to rule.endTime, times[date("2026-12-22")])
+        assertEquals(setOf("한시적 시간 조정"), saved.roomOccupancies.flatMap { it.deltas }.map { it.reason }.toSet())
+    }
 
     @Test
     fun changedOverlapCanBeReopenedOrGivenANewReasonWithoutChangingUnrelatedPairs() {
@@ -154,6 +182,39 @@ class BookingRegressionTest {
             val saved = db.allUsages().single { it.usageName == "중복 확인 대기" }
             assertEquals(listOf(date("2026-12-06"), date("2026-12-09")), saved.roomOccupancies.map { it.startDate }.sorted())
             assertEquals(2, api.conflicts().count { it.usageId1 == saved.id || it.usageId2 == saved.id })
+        } finally { scene.close() }
+    }
+
+    @Test
+    fun lostChangesNeedExplicitConfirmationEvenWhenOnlyPartOfThePeriodIsRemoved() {
+        val rule = usage(27).roomOccupancies.single()
+        assertIs<SaveResult.Saved<Unit>>(db.saveScheduleEdit(
+            rule, EditScope.Period(date("2026-12-16"), date("2026-12-31")),
+            LocalTime(10, 0), LocalTime(17, 0), rule.classroomId,
+        ))
+        val original = usage(27)
+        val state = AppState(api, Path.of("test.db"))
+        val rooms = api.classrooms()
+        state.sheet = Sheet.EditInfo(original.id)
+        val scene = ImageComposeScene(1440, 900, Density(1f)) {
+            if (state.sheet != null) BookingSheet(state, rooms, editing = original)
+        }
+        try {
+            scene.frame()
+            val fields = scene.nodes().filter { it.config.contains(SemanticsActions.SetText) }
+            val end = fields.indexOfFirst { it.config.getOrNull(SemanticsProperties.EditableText)?.text == "2027. 2. 25." }
+            assertTrue(end >= 0)
+            scene.typeIn(end, "2026-12-21")
+            val submit = scene.nodes().first { it.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == "수정 확인" }
+            assertTrue(submit.config[SemanticsActions.OnClick].action!!.invoke())
+            scene.frame()
+            val texts = scene.nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.map { it.text }
+            assertTrue(texts.any { "12월 23일" in it }, texts.joinToString())
+            assertTrue("날짜별 변경·휴강 기록을 지우시겠습니까?" in texts)
+            assertEquals(original, usage(27))
+            scene.press(Key.Enter)
+            assertEquals(original, usage(27))
+            assertEquals(0, state.revision)
         } finally { scene.close() }
     }
 }
