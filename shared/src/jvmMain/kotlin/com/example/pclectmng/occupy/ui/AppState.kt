@@ -128,6 +128,8 @@ class AppState(
     var sidebarOverlay by mutableStateOf(false)
     var returnToOverview by mutableStateOf<LocalDate?>(null)
     var monthlyList by mutableStateOf(false)
+    /** 다른 목록으로 넘어가면서 가져갈 검색어. 목록 화면에서 한 번 읽고 지운다. */
+    var listSearch = ""
 
     /** 위 막대 ‘내보내기’를 누르면 실행할 사용·수업 목록의 Excel 저장(필터로 보이는 행 전체). 목록 화면이 아니면 비어 있다. */
     var listExport: (() -> Unit)? = null

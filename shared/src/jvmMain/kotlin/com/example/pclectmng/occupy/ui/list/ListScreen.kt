@@ -109,7 +109,8 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     val semesterId = appState.semesterId
     val classes = appState.view == View.Classes
     val month = if (appState.monthlyList) appState.day.let { LocalDate(it.year, it.month, 1) } else null
-    var query by remember(classes, semesterId) { mutableStateOf("") }
+    // 다른 목록의 안내를 눌러 넘어왔으면 그 검색어로 시작한다.
+    var query by remember(classes, semesterId) { mutableStateOf(appState.listSearch.also { appState.listSearch = "" }) }
     var kinds by remember(classes, semesterId) { mutableStateOf(setOf<Kind>()) }
     var onlyConflicts by remember(classes, semesterId) { mutableStateOf(false) }
     var onlyMoved by remember(classes, semesterId) { mutableStateOf(false) }
@@ -237,6 +238,18 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
                 if (all.isEmpty()) "위 막대의 ‘사용 등록’으로 첫 사용을 넣어 주세요." else "필터를 바꾸거나 ‘필터 지우기’를 눌러 주세요.",
                 Modifier.fillMaxWidth(),
             )
+            // 검색어가 다른 목록이나 다른 달에만 있으면 그 건수를 알리고, 누르면 그쪽에서 같은 검색어로 찾는다.
+            if (query.isNotBlank()) {
+                val other = if (classes) View.List else View.Classes
+                val inOther = appState.screenData(semesterId, !classes, month) { usageList(UsageListQuery(semesterId, !classes, month)).all }
+                    ?.let { UsageListQuery(semesterId, !classes, month, query).filterRows(it, roomName).size } ?: 0
+                val inSemester = if (month == null) 0 else appState.screenData(semesterId, classes) { usageList(UsageListQuery(semesterId, classes)).all }
+                    ?.let { filters.copy(month = null).filterRows(it, roomName).size } ?: 0
+                if (inOther > 0 || inSemester > 0) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(MSSpace.sm, Alignment.CenterHorizontally)) {
+                    if (inOther > 0) MSButton("‘${other.title}’에 ${inOther}건 있음", { appState.listSearch = query.trim(); appState.go(other) }, size = BtnSize.Sm)
+                    if (inSemester > 0) MSButton("학기별 보기에 ${inSemester}건 있음", { appState.monthlyList = false; appState.peekWhat = null }, size = BtnSize.Sm)
+                }
+            }
         }
         LazyColumn(Modifier.weight(1f)) {
             itemsIndexed(rows, key = { _, r -> r.usage.id }) { i, r ->
