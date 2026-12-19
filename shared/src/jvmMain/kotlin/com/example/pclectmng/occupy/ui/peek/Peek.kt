@@ -150,21 +150,24 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                             Txt("${updatedRoom?.name} · ${timeRange(delta.newStartTime ?: rule.startTime, delta.newEndTime ?: rule.endTime)}", MSType.table)
                             delta.reason?.let { Txt(it, MSType.table, c.textSecondary) }
                         }
-                        // 하루치 변경만 되돌린다. 화면에서 만드는 일시 변경은 모두 하루치다.
-                        if (!u.isCanceled && delta.startDate == delta.endDate) {
-                            val date = delta.startDate
+                        if (!u.isCanceled) {
+                            val dateText = if (delta.startDate == delta.endDate) delta.startDate.label() else period(delta.startDate, delta.endDate)
                             val original = "${rooms.firstOrNull { it.id == rule.classroomId }?.name} · ${timeRange(rule.startTime, rule.endTime)}"
                             MSButton("원래대로", {
                                 appState.sheet = Sheet.Confirm(
                                     "원래대로 되돌리기",
-                                    "‘${u.usageName}’ ${date.label()} 일정을 되돌리시겠습니까?\n" +
+                                    "‘${u.usageName}’ $dateText 일정을 되돌리시겠습니까?\n" +
                                         "현재  ${updatedRoom?.name} · ${timeRange(delta.newStartTime ?: rule.startTime, delta.newEndTime ?: rule.endTime)}\n" +
                                         "복원 후  $original" +
                                         if (delta.reason != null) "\n변경 사유도 함께 삭제됩니다." else "",
                                 ) {
-                                    val conflicts = appState.save("${date.label()} 일정이 원래대로 복원됨") { restoreOccurrence(rule.id, date, rule) }
+                                    val conflicts = appState.save("$dateText 일정이 원래대로 복원됨") {
+                                        restoreOccurrence(rule.id, delta.startDate, rule, delta.endDate)
+                                    }
                                     // 보고 있던 블록을 되돌렸으면 시간표를 원래 강의실로 바꾼다.
-                                    if (conflicts != null && conflicts.isEmpty() && t.occupancyId == rule.id && t.date == date) appState.roomId = rule.classroomId
+                                    if (conflicts != null && conflicts.isEmpty() && t.occupancyId == rule.id && t.date != null && t.date in delta.startDate..delta.endDate) {
+                                        appState.roomId = rule.classroomId
+                                    }
                                     if (!conflicts.isNullOrEmpty()) appState.error = appState.read {
                                         "원래 강의실에 같은 시간대의 다른 대여나 수업이 있어 되돌릴 수 없습니다. 현재 변경 내역은 유지됩니다.\n" + conflicts.joinToString("\n") { cf ->
                                             val mine = cf.occupancyId1 == rule.id

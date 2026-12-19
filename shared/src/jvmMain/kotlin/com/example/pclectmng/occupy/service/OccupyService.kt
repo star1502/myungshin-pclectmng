@@ -15,6 +15,7 @@ import com.example.pclectmng.occupy.db.ScheduleChange
 import com.example.pclectmng.occupy.db.SqliteConnector
 import com.example.pclectmng.occupy.model.Campus
 import com.example.pclectmng.occupy.model.ClassroomId
+import com.example.pclectmng.occupy.model.ExceptionType
 import com.example.pclectmng.occupy.model.ProgramId
 import com.example.pclectmng.occupy.model.RoomOccupancyDeltaId
 import com.example.pclectmng.occupy.model.RoomOccupancyId
@@ -220,12 +221,16 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
         occ: RoomOccupancyDTO, scope: EditScope, startTime: LocalTime, endTime: LocalTime, classroomId: ClassroomId,
         alignModified: Boolean = false, overlapReason: String? = null, moveReason: String? = null,
     ): SaveResult<Unit> {
-        if (startTime == occ.startTime && endTime == occ.endTime && classroomId == occ.classroomId && scope is EditScope.Only) {
-            return restoreOccurrence(occ.id, scope.date, overlapReason)
+        if (startTime == occ.startTime && endTime == occ.endTime && classroomId == occ.classroomId) {
+            when (scope) {
+                is EditScope.Only -> return restoreOccurrence(occ.id, scope.date, overlapReason)
+                is EditScope.Period -> return restoreExceptionsIn(occ.id, scope.from, scope.to, setOf(ExceptionType.MODIFY), overlapReason)
+                else -> Unit
+            }
         }
         val change = ScheduleChange(
             classroomId = classroomId.takeIf { it != occ.classroomId },
-            startTime = startTime.takeIf { it != occ.startTime || scope !is EditScope.Only },
+            startTime = startTime.takeIf { it != occ.startTime || (scope !is EditScope.Only && scope !is EditScope.Period) },
             endTime = endTime.takeIf { it != occ.endTime },
             reason = moveReason?.trim()?.ifEmpty { null },
         )
@@ -237,6 +242,15 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
 
     /** 세부내역 [occupancyId]의 [date] 하루를 규칙대로 되돌린다. 그 날짜에 걸린 변경·취소를 걷는다. */
     fun restoreOccurrence(occupancyId: RoomOccupancyId, date: LocalDate, overlapReason: String? = null) = db.restoreOccurrence(occupancyId, date, overlapReason).toDTO()
+
+    /** 세부내역 [occupancyId]의 [from]~[to] 기간에서 [types] 예외를 걷어 규칙대로 되돌린다. */
+    fun restoreExceptionsIn(
+        occupancyId: RoomOccupancyId,
+        from: LocalDate,
+        to: LocalDate,
+        types: Set<ExceptionType> = ExceptionType.entries.toSet(),
+        overlapReason: String? = null,
+    ) = db.restoreExceptionsIn(occupancyId, from, to, types, overlapReason).toDTO()
 
     fun deleteException(exceptionId: RoomOccupancyDeltaId) = db.deleteException(exceptionId).toDTO()
 

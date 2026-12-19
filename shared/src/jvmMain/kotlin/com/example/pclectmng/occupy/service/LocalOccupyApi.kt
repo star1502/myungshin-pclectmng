@@ -378,7 +378,8 @@ class LocalOccupyApi(
         // 범위와 일시 변경을 지우는지는 저장 전 검사(decideScheduleEdit)와 같은 함수로 정한다.
         fun apply(reason: String?) = saveScheduleEdit(
             occ, checkNotNull(edit.scope()), edit.startTime!!, edit.endTime!!, edit.classroomId,
-            alignModified = edit.dropsModified(occ), moveReason = edit.reason.takeIf { edit.range == EditRange.ONLY },
+            alignModified = edit.dropsModified(occ),
+            moveReason = edit.reason.takeIf { edit.range == EditRange.ONLY || edit.range == EditRange.PERIOD },
             overlapReason = reason,
         )
         val result = apply(null)
@@ -405,15 +406,24 @@ class LocalOccupyApi(
         )
     }
 
-    override fun restoreOccurrence(occupancyId: RoomOccupancyId, date: LocalDate, seen: RoomOccupancyDTO?): SaveResult<Unit> = call {
+    override fun restoreOccurrence(occupancyId: RoomOccupancyId, date: LocalDate, seen: RoomOccupancyDTO?, endDate: LocalDate): SaveResult<Unit> = call {
+        if (date > endDate) invalid("기간의 시작일과 종료일을 확인하세요.")
         val (usage, rule) = load(occupancyId)
         if (usage.isCanceled) invalid("취소된 신청의 일정은 수정할 수 없습니다.")
         // 확인 창에 보인 변경이 아니라 그 뒤에 다른 곳에서 저장한 변경을 걷게 되면 되돌리지 않는다.
         if (seen != null && rule != seen) invalid("일정이 변경되었습니다. 변경 내역을 다시 확인하세요.")
-        // 휴강한 날짜와 다른 곳에서 먼저 되돌린 날짜는 그대로 둔다.
-        val changed = rule.occursOn(date) && rule.deltas.any { it.type == ExceptionType.MODIFY && date in it.startDate..it.endDate }
-        if (!changed) invalid("이 날짜에는 일시 변경이 없습니다.")
-        restoreOccurrence(occupancyId, date)
+        if (date == endDate) {
+            // 휴강한 날짜와 다른 곳에서 먼저 되돌린 날짜는 그대로 둔다.
+            val changed = rule.occursOn(date) && rule.deltas.any { it.type == ExceptionType.MODIFY && date in it.startDate..it.endDate }
+            if (!changed) invalid("이 날짜에는 일시 변경이 없습니다.")
+            restoreOccurrence(occupancyId, date)
+        } else {
+            val changed = rule.occurrenceDates().any { day ->
+                day in date..endDate && rule.deltas.any { it.type == ExceptionType.MODIFY && day in it.startDate..it.endDate }
+            }
+            if (!changed) invalid("이 기간에는 일시 변경이 없습니다.")
+            restoreExceptionsIn(occupancyId, date, endDate, setOf(ExceptionType.MODIFY))
+        }
     }
 
     override fun cancelTarget(usageId: RoomUsageId, occupancyId: RoomOccupancyId?, date: LocalDate?): RoomUsageDTO = call {
