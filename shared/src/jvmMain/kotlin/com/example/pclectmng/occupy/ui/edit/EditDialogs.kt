@@ -77,20 +77,25 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
     var roomId by remember { mutableStateOf(current?.newClassroomId ?: occ.classroomId) }
     var scope by remember { mutableStateOf(if (single) 2 else 0) }
     var effective by remember { mutableStateOf(date.input()) }
+    var periodFromText by remember { mutableStateOf((current?.startDate ?: date).input()) }
+    var periodToText by remember { mutableStateOf((current?.endDate ?: date).input()) }
     var align by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf(current?.reason.orEmpty()) }
     val st = parseTime(start)
     val et = parseTime(end)
-    val from = parseDate(effective)
+    val from = parseDate(if (scope == 3) periodFromText else effective)
+    val to = parseDate(periodToText)
     // 바꿀 수 있는지, 한 번 더 물어야 하는지는 받는 쪽에서 판단한다.
     val request = ScheduleEditRequest(
-        occ.id, date, EditRange.entries[scope], st, et, roomId, effectiveFrom = from.takeIf { scope == 1 },
-        alignModified = align, reason = note.takeIf { scope == 0 }, seen = occ,
+        occ.id, date, EditRange.entries[scope], st, et, roomId,
+        effectiveFrom = from.takeIf { scope == 1 || scope == 3 },
+        effectiveTo = to.takeIf { scope == 3 },
+        alignModified = align, reason = note.takeIf { scope == 0 || scope == 3 }, seen = occ,
     )
     val check = appState.rememberApiRead(request) { reviewScheduleEdit(request) }
     val review = check.result.getOrElse { ScheduleEditReview(it.message, false, false, null) }
     val issue = review.issue
-    var conflicts by remember(scope, st, et, roomId, effective, align) { mutableStateOf<List<ConflictDTO>>(emptyList()) }
+    var conflicts by remember(scope, st, et, roomId, effective, periodFromText, periodToText, align) { mutableStateOf<List<ConflictDTO>>(emptyList()) }
     val c = LocalPalette.current
     var confirmMove by remember { mutableStateOf(false) }
     val movingClass = review.needsMoveConfirm
@@ -103,7 +108,7 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
                 appState.sheet = null
                 appState.peekWhat = null
                 appState.roomId = roomId
-                if (scope == 1) appState.day = dates.first { it >= from!! }
+                if (scope == 1 || scope == 3) dates.firstOrNull { it >= from!! }?.let { appState.day = it }
             }
         }
     }
@@ -130,6 +135,17 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
         if (!single) {
             MSOption(scope == 0, "${date.label()} 하루만 수정", "다른 날짜의 일정은 유지됩니다.", { scope = 0 })
             if (scope == 0) MSField("변경 사유", optional = true) { MSInput(note, { note = it }, Modifier.fillMaxWidth()) }
+            MSOption(scope == 3, "기간 지정 일시 수정", "지정한 기간의 일정만 일시 변경하고 나머지는 유지합니다.", { scope = 3 })
+            if (scope == 3) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.ml)) {
+                    Txt("적용 기간", MSType.tableStrong)
+                    DateField(periodFromText, { periodFromText = it })
+                    Txt("–", MSType.table)
+                    DateField(periodToText, { periodToText = it })
+                    review.affectedCount?.let { Txt("총 ${it}회", MSType.table, c.textSecondary) }
+                }
+                MSField("변경 사유", optional = true) { MSInput(note, { note = it }, Modifier.fillMaxWidth()) }
+            }
             MSOption(scope == 1, "지정한 날부터 수정", "시작일을 포함해 이 반복 일정의 모든 요일이 바뀝니다.", { scope = 1 })
             if (scope == 1) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.ml)) {
                 Txt("적용 시작일", MSType.tableStrong)
@@ -197,13 +213,19 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
     val permanent = usage.onlyDeletable
     val status = usage.cancelLabel
     var option by remember(t, repeated, permanent) { mutableStateOf(if (tile && !repeated) 2 else if (!tile && permanent) 1 else 0) }
+    var periodFromText by remember(t) { mutableStateOf(date?.input().orEmpty()) }
+    var periodToText by remember(t) { mutableStateOf(date?.input().orEmpty()) }
+    val periodFrom = parseDate(periodFromText)
+    val periodTo = parseDate(periodToText)
     val suspendDay = repeated && usage.usageType != com.example.pclectmng.occupy.model.UsageType.BLOCK
     val action = when {
-        tile && option == 0 && suspendDay -> "휴강"
+        tile && (option == 0 || option == 3) && suspendDay -> "휴강"
         tile || option == 1 -> "삭제"
         else -> status
     }
-    val prepared = remember(t, option, appState.revision, attempt, rule) { appState.api.prepareCancel(t, option, rule) }
+    val prepared = remember(t, option, periodFromText, periodToText, appState.revision, attempt, rule) {
+        appState.api.prepareCancel(t, option, rule, periodFrom, periodTo)
+    }
     MSDialog(if (tile && suspendDay) "일정 휴강·삭제" else if (tile) "일정 삭제" else "신청 처리", "‘${usage.usageName}’", width = 540.dp, footer = {
         Spacer(Modifier.weight(1f))
         MSButton("닫기", { appState.sheet = null })
@@ -221,6 +243,13 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
         if (tile) {
             if (repeated) {
                 MSOption(option == 0, if (suspendDay) "이 날만 휴강" else "이 날만 삭제", date.label(), { option = 0 })
+                MSOption(option == 3, if (suspendDay) "기간 지정 휴강" else "기간 지정 삭제", "지정한 기간 안의 일정만 제외하고 나머지는 유지합니다.", { option = 3 })
+                if (option == 3) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.ml)) {
+                    Txt("기간", MSType.tableStrong)
+                    DateField(periodFromText, { periodFromText = it })
+                    Txt("–", MSType.table)
+                    DateField(periodToText, { periodToText = it })
+                }
                 MSOption(option == 1, "이 날부터 이후 일정 모두 삭제", "${date.short()}부터 같은 반복 일정의 모든 요일 삭제", { option = 1 })
             }
             MSOption(option == 2, if (repeated) "이 반복 일정 전체 삭제" else "이 일정 삭제",

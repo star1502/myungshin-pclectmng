@@ -405,6 +405,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         val usage = findUsage(old.usageId) ?: missing(TargetKind.USAGE)
         when (val deletion = deletionOf(old, scope, usage.usageType)) {
             is RuleDeletion.CancelDay -> cancelOccurrence(id, deletion.date)
+            is RuleDeletion.CancelPeriod -> cancelOccurrences(id, deletion.from, deletion.to)
             is RuleDeletion.CutDay -> {
                 val date = deletion.date
                 if (date < old.occurrenceDates().last()) {
@@ -413,6 +414,14 @@ class SqliteConnector private constructor(private val connection: Connection, fi
                 }
                 if (date == old.firstOccurrence) removeRule(id)
                 else shorten(id, date.minus(1, DateTimeUnit.DAY))
+            }
+            is RuleDeletion.CutPeriod -> {
+                val last = old.occurrenceDates().last()
+                if (deletion.to < last) {
+                    divideOverlapIgnores(id, splitOccupancy(old, deletion.to.plus(1, DateTimeUnit.DAY), ScheduleChange(days = old.days)))
+                }
+                if (deletion.from <= old.firstOccurrence) removeRule(id)
+                else shorten(id, deletion.from.minus(1, DateTimeUnit.DAY))
             }
             is RuleDeletion.ShortenTo -> shorten(id, deletion.last)
             RuleDeletion.Remove -> removeRule(id)
@@ -561,6 +570,37 @@ class SqliteConnector private constructor(private val connection: Connection, fi
                     ).copy(reason = change.reason),
                 )
             }
+            is RuleEdit.Period -> {
+                rule(change.days == null) { "기간 일시 변경으로는 요일을 옮길 수 없습니다." }
+                rule(edit.from <= edit.to) { "적용 기간의 시작일과 종료일을 확인하세요." }
+                clearExceptionsIn(old, edit.from..edit.to, setOf(ExceptionType.MODIFY))
+                if (change.startTime != null || change.endTime != null || change.classroomId != null) {
+                    val blocked = exceptionsOf(old.id)
+                        .filter { it.type == ExceptionType.CANCEL && it.endDate >= edit.from && it.startDate <= edit.to }
+                        .sortedBy { it.startDate }
+                    var cursor = edit.from
+                    val segments = mutableListOf<ClosedRange<LocalDate>>()
+                    for (c in blocked) {
+                        if (cursor < c.startDate) segments += cursor..c.startDate.minus(1, DateTimeUnit.DAY)
+                        cursor = maxOf(cursor, c.endDate.plus(1, DateTimeUnit.DAY))
+                    }
+                    if (cursor <= edit.to) segments += cursor..edit.to
+                    for (seg in segments) {
+                        if (old.occurrenceDates().any { it in seg }) {
+                            insertException(
+                                RoomOccupancyDeltaEntity.modify(
+                                    occupancyId = occupancyId,
+                                    startDate = seg.start,
+                                    endDate = seg.endInclusive,
+                                    newStartTime = change.startTime,
+                                    newEndTime = change.endTime,
+                                    newClassroomId = change.classroomId,
+                                ).copy(reason = change.reason),
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -589,6 +629,17 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         }
     }
 
+    /** 세부내역 [occupancyId]의 [from]~[to] 기간 사용분을 취소(휴강)한다. 그 기간에 있던 예외는 새 기간 취소가 대신한다. */
+    fun cancelOccurrences(occupancyId: RoomOccupancyId, from: LocalDate, to: LocalDate) {
+        transaction {
+            rule(from <= to) { "기간의 시작일과 종료일을 확인하세요." }
+            val occupancy = findOccupancy(occupancyId) ?: missing(TargetKind.OCCUPANCY)
+            rule(findUsage(occupancy.usageId)?.usageType != UsageType.BLOCK) { "대여불가는 취소할 수 없습니다." }
+            clearExceptionsIn(occupancy, from..to)
+            insertException(RoomOccupancyDeltaEntity.cancel(occupancyId, from, to))
+        }
+    }
+
     /**
      * 세부내역 [occupancyId]의 [date] 하루를 규칙대로 되돌린다. 그 날짜에 걸린 예외(변경·취소)를 걷는다. 예외가 없으면 그대로 둔다.
      *
@@ -602,6 +653,19 @@ class SqliteConnector private constructor(private val connection: Connection, fi
             clearExceptionOn(occupancy, date)
         }
 
+    /** 세부내역 [occupancyId]의 [from]~[to] 기간에서 [types]에 속하는 예외를 걷어 규칙대로 되돌린다. */
+    fun restoreExceptionsIn(
+        occupancyId: RoomOccupancyId,
+        from: LocalDate,
+        to: LocalDate,
+        types: Set<ExceptionType> = ExceptionType.entries.toSet(),
+        overlapReason: String? = null,
+    ) = saveCheckingOverlaps<Unit>(overlapReason, from, to, keepUnresolved = true) {
+        rule(from <= to) { "기간의 시작일과 종료일을 확인하세요." }
+        val occupancy = findOccupancy(occupancyId) ?: missing(TargetKind.OCCUPANCY)
+        clearExceptionsIn(occupancy, from..to, types)
+    }
+
     fun deleteException(exceptionId: RoomOccupancyDeltaId) = saveCheckingOverlaps<Unit>(null) {
         found(sql.execute("DELETE FROM room_occupancy_delta WHERE id = ?", exceptionId), TargetKind.DATE_CHANGE)
     }
@@ -612,17 +676,31 @@ class SqliteConnector private constructor(private val connection: Connection, fi
      */
     private fun clearExceptionOn(occupancy: RoomOccupancyEntity, date: LocalDate) {
         require(occupancy.occursOn(date)) { "$date 은(는) 세부내역 ${occupancy.id} 의 사용 날짜가 아닙니다." }
-        val x = exceptionsOf(occupancy.id).firstOrNull { date >= it.startDate && date <= it.endDate } ?: return
-        // 앞뒤로 남는 기간은 저장 전 검사와 같은 [splitAt]으로 정한다.
-        val (before, after) = (x.startDate..x.endDate).splitAt(date, clearFrom = true)
-        when {
-            before != null && after != null -> {
-                sql.execute("UPDATE room_occupancy_delta SET end_date = ? WHERE id = ?", before.endInclusive, x.id)
-                insertException(x.copy(id = RoomOccupancyDeltaId(0), startDate = after.start))
+        clearExceptionsIn(occupancy, date..date)
+    }
+
+    /** [range] 기간에서 [types]에 속하는 예외를 걷는다. 기간 밖으로 걸친 예외는 남는 앞뒤 기간만 유지한다. */
+    private fun clearExceptionsIn(
+        occupancy: RoomOccupancyEntity,
+        range: ClosedRange<LocalDate>,
+        types: Set<ExceptionType> = ExceptionType.entries.toSet(),
+    ) {
+        if (range.start > range.endInclusive) return
+        val dayBefore = range.start.minus(1, DateTimeUnit.DAY)
+        val dayAfter = range.endInclusive.plus(1, DateTimeUnit.DAY)
+        for (x in exceptionsOf(occupancy.id)) {
+            if (x.type !in types || x.endDate < range.start || x.startDate > range.endInclusive) continue
+            val before = if (x.startDate <= dayBefore) x.startDate..minOf(x.endDate, dayBefore) else null
+            val after = if (x.endDate >= dayAfter) maxOf(x.startDate, dayAfter)..x.endDate else null
+            when {
+                before != null && after != null -> {
+                    sql.execute("UPDATE room_occupancy_delta SET end_date = ? WHERE id = ?", before.endInclusive, x.id)
+                    insertException(x.copy(id = RoomOccupancyDeltaId(0), startDate = after.start))
+                }
+                before != null -> sql.execute("UPDATE room_occupancy_delta SET end_date = ? WHERE id = ?", before.endInclusive, x.id)
+                after != null -> sql.execute("UPDATE room_occupancy_delta SET start_date = ? WHERE id = ?", after.start, x.id)
+                else -> sql.execute("DELETE FROM room_occupancy_delta WHERE id = ?", x.id)
             }
-            before != null -> sql.execute("UPDATE room_occupancy_delta SET end_date = ? WHERE id = ?", before.endInclusive, x.id)
-            after != null -> sql.execute("UPDATE room_occupancy_delta SET start_date = ? WHERE id = ?", after.start, x.id)
-            else -> sql.execute("DELETE FROM room_occupancy_delta WHERE id = ?", x.id)
         }
     }
 

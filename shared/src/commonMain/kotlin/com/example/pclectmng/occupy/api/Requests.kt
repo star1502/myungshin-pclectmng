@@ -117,7 +117,7 @@ data class BookingReview(
 //  일정 수정·삭제
 // =====================================================================
 
-enum class EditRange { ONLY, FROM, ALL }
+enum class EditRange { ONLY, FROM, ALL, PERIOD }
 
 /** 현재도 신청에 속하는 일정과 사용일을 확인한 뒤 수정 창에 보낼 값. */
 data class ScheduleEditTarget(val usageName: String, val rule: RoomOccupancyDTO, val date: LocalDate)
@@ -135,9 +135,10 @@ data class ScheduleEditRequest(
     val endTime: LocalTime?,
     val classroomId: ClassroomId,
     val effectiveFrom: LocalDate? = null,
+    val effectiveTo: LocalDate? = null,
     /** 전체 수정에서 일시 변경된 날도 새 값으로 통일 */
     val alignModified: Boolean = false,
-    /** 하루만 수정의 변경 사유 */
+    /** 하루·기간 일시 수정의 변경 사유 */
     val reason: String? = null,
     val seen: RoomOccupancyDTO? = null,
 )

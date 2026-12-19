@@ -6,6 +6,7 @@ import com.example.pclectmng.occupy.api.ApiException
 import com.example.pclectmng.occupy.api.OccupyApi
 import com.example.pclectmng.occupy.model.EditScope
 import com.example.pclectmng.occupy.ui.PeekTarget
+import kotlinx.datetime.LocalDate
 
 /** 다른 창에서 일정을 지웠더라도 신청 전체 처리로 바뀌지 않도록 처음 고른 대상을 확인한다. 실패 문장은 [OccupyApi]에서 받는다. */
 internal fun OccupyApi.loadCancelTarget(target: PeekTarget): Result<RoomUsageDTO> = try {
@@ -21,7 +22,13 @@ internal sealed interface CancelAction {
 }
 
 /** [seen]은 대화상자에 보이는 일정이다. 지울 때 저장소의 일정이 이것과 다르면 거절된다. */
-internal fun OccupyApi.prepareCancel(target: PeekTarget, option: Int, seen: RoomOccupancyDTO? = null): CancelAction = try {
+internal fun OccupyApi.prepareCancel(
+    target: PeekTarget,
+    option: Int,
+    seen: RoomOccupancyDTO? = null,
+    periodFrom: LocalDate? = null,
+    periodTo: LocalDate? = null,
+): CancelAction = try {
     val id = target.occupancyId
     val date = target.date
     if (id == null || date == null) {
@@ -35,6 +42,10 @@ internal fun OccupyApi.prepareCancel(target: PeekTarget, option: Int, seen: Room
             0 -> EditScope.Only(date)
             1 -> EditScope.From(date)
             2 -> EditScope.All
+            3 -> {
+                if (periodFrom == null || periodTo == null) return CancelAction.Blocked("기간의 시작일과 종료일을 확인하세요.")
+                EditScope.Period(periodFrom, periodTo)
+            }
             else -> error("알 수 없는 삭제 범위 $option")
         }
         val review = reviewDeleteOccupancy(id, scope)

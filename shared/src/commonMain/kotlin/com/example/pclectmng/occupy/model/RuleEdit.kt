@@ -32,6 +32,9 @@ sealed interface RuleEdit {
     /** [date] 하루만 날짜별 변경으로 바꾼다. 일정의 값은 그대로다. */
     data class OneDay(val date: LocalDate) : RuleEdit
 
+    /** [from]부터 [to]까지의 기간만 날짜별 변경으로 바꾼다. 일정의 값은 그대로이고 기존 휴강은 남는다. */
+    data class Period(val from: LocalDate, val to: LocalDate) : RuleEdit
+
     /**
      * 일정 전체의 값을 바꾼다. [dropModified]면 일시 변경을 먼저 지운다(취소는 남는다).
      * [clearDay]가 있으면 그날의 변경을 먼저 걷는다.
@@ -46,7 +49,7 @@ sealed interface RuleEdit {
      * 한쪽 시각만 바꿔 둔 날은 나머지 한쪽에 일정의 새 시각이 쓰이므로, 어긋나는 날을 이것으로 찾는다.
      */
     fun followingParts(period: ClosedRange<LocalDate>, type: ExceptionType): List<ClosedRange<LocalDate>> = when (this) {
-        is OneDay -> emptyList()
+        is OneDay, is Period -> emptyList()
         is Whole -> when {
             dropModified && type == ExceptionType.MODIFY -> emptyList()
             clearDay == null -> listOf(period)
@@ -72,6 +75,7 @@ fun ruleEditOf(
     resetFirst: Boolean,
 ): RuleEdit = when (scope) {
     is EditScope.Only -> RuleEdit.OneDay(scope.date)
+    is EditScope.Period -> RuleEdit.Period(scope.from, scope.to)
     EditScope.All -> RuleEdit.Whole(dropModified = alignModified, clearDay = null)
     is EditScope.From -> {
         val clear = resetFirst && occursOn(scope.from)
