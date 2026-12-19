@@ -343,6 +343,17 @@ class LocalOccupyApi(
         ids.forEach { cancelUsage(it) }
     }
 
+    override fun restoreUsage(id: RoomUsageId, approval: OverlapApproval?, seen: RoomUsageDTO?): SaveResult<Unit> = call {
+        val usage = findUsage(id) ?: notFound(TargetKind.USAGE)
+        if (seen != null && !usage.unchangedSince(seen)) invalid(USAGE_CHANGED)
+        if (!usage.isCanceled) invalid("취소된 신청이 아닙니다.")
+        val result = restoreUsage(id, null)
+        val reason = approval?.reason?.trim()?.ifEmpty { null }
+        if (result !is SaveResult.Conflicted || reason == null) return@call result
+        if (result.conflicts.toSet() != approval.conflicts.toSet()) return@call result
+        restoreUsage(id, reason)
+    }
+
     override fun deleteUsages(ids: List<RoomUsageId>) = call {
         checkSelection(ids)
         ids.forEach { deleteUsage(it) }
@@ -424,6 +435,28 @@ class LocalOccupyApi(
             if (!changed) invalid("이 기간에는 일시 변경이 없습니다.")
             restoreExceptionsIn(occupancyId, date, endDate, setOf(ExceptionType.MODIFY))
         }
+    }
+
+    override fun restoreCanceledOccurrence(
+        occupancyId: RoomOccupancyId,
+        from: LocalDate,
+        to: LocalDate,
+        seen: RoomOccupancyDTO?,
+        approval: OverlapApproval?,
+    ): SaveResult<Unit> = call {
+        if (from > to) invalid("기간의 시작일과 종료일을 확인하세요.")
+        val (usage, rule) = load(occupancyId)
+        if (usage.isCanceled) invalid("취소된 신청의 일정은 수정할 수 없습니다.")
+        if (seen != null && rule != seen) invalid("일정이 변경되었습니다. 변경 내역을 다시 확인하세요.")
+        val hasCanceled = rule.occurrenceDates().any { day ->
+            day in from..to && rule.deltas.any { it.type == ExceptionType.CANCEL && day in it.startDate..it.endDate }
+        }
+        if (!hasCanceled) invalid(if (from == to) "이 날짜에는 휴강 내역이 없습니다." else "이 기간에는 휴강 내역이 없습니다.")
+        val result = restoreExceptionsIn(occupancyId, from, to, setOf(ExceptionType.CANCEL), null)
+        val reason = approval?.reason?.trim()?.ifEmpty { null }
+        if (result !is SaveResult.Conflicted || reason == null) return@call result
+        if (result.conflicts.toSet() != approval.conflicts.toSet()) return@call result
+        restoreExceptionsIn(occupancyId, from, to, setOf(ExceptionType.CANCEL), reason)
     }
 
     override fun cancelTarget(usageId: RoomUsageId, occupancyId: RoomOccupancyId?, date: LocalDate?): RoomUsageDTO = call {

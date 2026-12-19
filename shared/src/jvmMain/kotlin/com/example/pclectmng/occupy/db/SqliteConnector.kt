@@ -337,6 +337,15 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         }
     }
 
+    /** 취소·폐강된 장소사용을 다시 활성화한다. 새 중복이 생기면 사유가 있어야 한다. */
+    fun restoreUsage(usageId: RoomUsageId, overlapReason: String? = null): SaveResult<Unit> {
+        val usage = findUsage(usageId) ?: missing(TargetKind.USAGE)
+        rule(usage.isCanceled) { "취소된 신청이 아닙니다: ‘${usage.usageName}’" }
+        return saveCheckingOverlaps(overlapReason, usage.startDate, usage.endDate) {
+            found(sql.execute("UPDATE room_usage SET is_canceled = 0 WHERE id = ?", usageId), TargetKind.USAGE)
+        }
+    }
+
     fun deleteUsage(id: RoomUsageId) {
         found(sql.execute("DELETE FROM room_usage WHERE id = ?", id), TargetKind.USAGE)
     }

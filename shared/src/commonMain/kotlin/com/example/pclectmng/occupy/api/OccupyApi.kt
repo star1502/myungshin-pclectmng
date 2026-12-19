@@ -147,6 +147,13 @@ interface OccupyApi {
     /** 사용 취소·폐강. 기록은 남는다. 대여불가가 하나라도 있으면 전체 요청을 거절한다. */
     fun cancelUsages(ids: List<RoomUsageId>)
 
+    /**
+     * 사용 취소·폐강된 신청을 다시 활성화한다.
+     * 취소되어 있던 동안 같은 자리에 다른 일정이 들어와 새 중복이 생기면 저장하지 않고 [SaveResult.Conflicted]를 돌려주며,
+     * [approval]에 확인한 중복과 사유를 실으면 무시하고 복원한다.
+     */
+    fun restoreUsage(id: RoomUsageId, approval: OverlapApproval? = null, seen: RoomUsageDTO? = null): SaveResult<Unit>
+
     /** 신청과 모든 일정·날짜별 변경·중복 무시 기록을 영구 삭제한다. */
     fun deleteUsages(ids: List<RoomUsageId>)
 
@@ -180,6 +187,18 @@ interface OccupyApi {
      * 확인한 뒤 다른 곳에서 다시 고친 변경과 그 사유가 함께 지워지지 않게 한다.
      */
     fun restoreOccurrence(occupancyId: RoomOccupancyId, date: LocalDate, seen: RoomOccupancyDTO? = null, endDate: LocalDate = date): SaveResult<Unit>
+
+    /**
+     * 일정 [occupancyId]의 [from]~[to] 기간에 걸린 휴강(취소 예외)을 해제해 원래 시간표로 되살린다.
+     * 휴강해 있던 자리에 새 중복이 생기면 [SaveResult.Conflicted]를 돌려주고, [approval]에 확인한 중복과 사유를 실으면 무시하고 복원한다.
+     */
+    fun restoreCanceledOccurrence(
+        occupancyId: RoomOccupancyId,
+        from: LocalDate,
+        to: LocalDate = from,
+        seen: RoomOccupancyDTO? = null,
+        approval: OverlapApproval? = null,
+    ): SaveResult<Unit>
 
     /**
      * 일정 삭제·신청 처리 대화상자에서 다룰 신청. 일정 하나를 지울 때는 [occupancyId]와 [date]를 함께 주고, 신청 전체를 처리할 때는 둘 다 뺀다.
