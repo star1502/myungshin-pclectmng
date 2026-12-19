@@ -329,7 +329,7 @@ fun registerScenarios(r: MutableList<Sc>) {
             eq("별도 신청 4건", 4, setOf(a, b, c, d).size)
             eq("중복 없음", 0, env.db.conflicts().size)
             val (cd, ok) = env.usageAction(b, 0)
-            step("#24 목록 상세 → 취소·삭제 → ${cd.options} 중 ‘사용 취소’ → ${cd.callText()} → $ok")
+            step("#24 목록 상세 → 취소·삭제 → ${cd.options} 중 ‘사용 취소 처리’ → ${cd.callText()} → $ok")
             val f = env.editForm(c); f.name = "신입생미래설계(002) 수정"
             formSave("#25 신청 수정: 사용 이름 변경", f)
             yes("#24 취소가 다른 신청에 영향 없음", env.count(a) == 2 && env.count(c) == 2 && env.count(d) == 2 && env.count(b) == 0, "#23 ${env.count(a)} #24 ${env.count(b)} #25 ${env.count(c)} #26 ${env.count(d)}")
