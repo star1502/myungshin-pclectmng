@@ -93,6 +93,7 @@ fun layoutDay(
     items: List<EffectiveOccupancyDTO>,
     ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>,
     hidden: Set<Kind> = emptySet(),
+    minMinutes: Int = 0,
 ): List<Placed> {
     // 숨긴 일정도 중복 판정에 포함하고, 화면의 칸만 보이는 일정끼리 나눈다.
     val sorted = items.filter { kindOf(it.usageType, it.isPending) !in hidden }.sortedWith(compareBy({ it.startTime }, { it.endTime }))
@@ -106,22 +107,26 @@ fun layoutDay(
     }
     val result = mutableListOf<Placed>()
     val cluster = mutableListOf<Pair<EffectiveOccupancyDTO, Int>>()
-    val laneEnds = mutableListOf<LocalTime>()
-    var clusterEnd: LocalTime? = null
+    // 칸은 화면에 그려지는 끝으로 나눈다: 아주 짧은 사용은 최소 높이([minMinutes]분)만큼 차지한다.
+    fun shownEnd(o: EffectiveOccupancyDTO) = maxOf(o.endTime.toSecondOfDay(), o.startTime.toSecondOfDay() + minMinutes * 60)
+    val laneEnds = mutableListOf<Int>()
+    var clusterEnd: Int? = null
     fun flush() {
         cluster.forEach { (o, lane) -> result += Placed(o, lane, laneEnds.size, o.occupancyId in conflict, o.occupancyId in ignoredIds && o.occupancyId !in conflict) }
         cluster.clear()
         laneEnds.clear()
     }
     for (o in sorted) {
-        if (clusterEnd != null && o.startTime >= clusterEnd) flush()
-        var lane = laneEnds.indexOfFirst { it <= o.startTime }
+        val start = o.startTime.toSecondOfDay()
+        val end = shownEnd(o)
+        if (clusterEnd != null && start >= clusterEnd) flush()
+        var lane = laneEnds.indexOfFirst { it <= start }
         if (lane == -1) {
             lane = laneEnds.size
-            laneEnds += o.endTime
-        } else laneEnds[lane] = o.endTime
+            laneEnds += end
+        } else laneEnds[lane] = end
         cluster += o to lane
-        clusterEnd = if (cluster.size == 1 || o.endTime > clusterEnd!!) o.endTime else clusterEnd
+        clusterEnd = if (cluster.size == 1 || end > clusterEnd!!) end else clusterEnd
     }
     flush()
     return result
@@ -134,6 +139,10 @@ fun hourRange(items: List<EffectiveOccupancyDTO>): IntRange {
 }
 
 private val Gutter = 56.dp
+
+/** 블록의 최소 높이. 1분짜리 사용도 제목 한 줄은 보이게 한다(월 보기의 칩 높이와 같음). */
+private val MinBlock = 20.dp
+private val MinBlockPrint = 16.dp
 
 @Composable
 fun WeekGrid(
@@ -149,7 +158,9 @@ fun WeekGrid(
     holidays: Map<LocalDate, String> = LocalHolidays.current,
 ) {
     val c = LocalPalette.current
-    val byDay = occurrences.groupBy { it.date }.mapValues { (_, items) -> layoutDay(items, ignored, hidden) }
+    val minBlock = if (print) MinBlockPrint else MinBlock
+    val minMinutes = kotlin.math.ceil(minBlock / hourHeight * 60).toInt()
+    val byDay = occurrences.groupBy { it.date }.mapValues { (_, items) -> layoutDay(items, ignored, hidden, minMinutes) }
     val hours = hourRange(byDay.values.flatten().map { it.o })
     val now = if (print) null else rememberNow()
     val todayDate = today()
@@ -217,7 +228,7 @@ fun WeekGrid(
                     }
                 }
                 days.forEach { d ->
-                    DayColumn(d, byDay[d].orEmpty(), hours.first, hourHeight, selected, onSelect, print, now.takeIf { d == todayDate && nowMinute != null }, Modifier.weight(1f))
+                    DayColumn(d, byDay[d].orEmpty(), hours.first, hourHeight, minBlock, selected, onSelect, print, now.takeIf { d == todayDate && nowMinute != null }, Modifier.weight(1f))
                 }
             }
         }
@@ -231,6 +242,7 @@ private fun DayColumn(
     placed: List<Placed>,
     fromHour: Int,
     hourHeight: Dp,
+    minBlock: Dp,
     selected: PeekTarget?,
     onSelect: ((EffectiveOccupancyDTO) -> Unit)?,
     print: Boolean,
@@ -252,8 +264,9 @@ private fun DayColumn(
     ) {
         val colWidth = maxWidth - 6.dp
         placed.forEach { p ->
-            val top = hourHeight * ((p.o.startTime.toSecondOfDay() / 3600f) - fromHour)
-            val height = hourHeight * ((p.o.endTime.toSecondOfDay() - p.o.startTime.toSecondOfDay()) / 3600f)
+            // 너무 짧아 보이지 않을 사용은 최소 높이로 그리고, 격자 아래로 넘치면 위로 당긴다.
+            val height = maxOf(hourHeight * ((p.o.endTime.toSecondOfDay() - p.o.startTime.toSecondOfDay()) / 3600f), minBlock + 1.dp)
+            val top = minOf(hourHeight * ((p.o.startTime.toSecondOfDay() / 3600f) - fromHour), maxHeight - height)
             val laneWidth = colWidth / p.lanes
             Block(
                 p,
