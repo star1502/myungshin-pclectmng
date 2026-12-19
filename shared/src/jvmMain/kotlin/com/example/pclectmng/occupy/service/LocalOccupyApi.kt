@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.service
 
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import com.example.pclectmng.occupy.format.withJosa
 
 import com.example.pclectmng.occupy.model.RuleViolation
@@ -79,12 +81,15 @@ class LocalOccupyApi(
     private val now: () -> LocalTime = { java.time.LocalTime.now().toKotlinLocalTime() },
 ) : OccupyApi {
 
+    private val lock = ReentrantLock()
+
     /**
      * 호출 하나를 트랜잭션 하나로 실행하고, 실패를 갈래와 문장을 갖춘 [ApiException]으로 내보낸다.
      * [say]는 이 동작에서 그 갈래의 실패를 더 알맞게 알리는 문장이다(없으면 갈래의 기본 문장).
      */
     private fun <T> call(vararg say: Pair<ApiError, String>, block: OccupyService.() -> T): T = try {
-        service.transaction(block)
+        // 화면 스레드와 작업 스레드에서 함께 불려도 호출이 하나씩 차례로 실행되게 한다(연결은 하나다).
+        lock.withLock { service.transaction(block) }
     } catch (e: Exception) {
         val failure = e.toApiException()
         throw say.firstOrNull { it.first == failure.error }?.let { ApiException(failure.error, it.second, failure, failure.target) } ?: failure

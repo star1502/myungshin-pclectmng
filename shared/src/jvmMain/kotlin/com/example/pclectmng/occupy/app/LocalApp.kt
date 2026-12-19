@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.app
 
+import java.util.concurrent.Executors
 import com.example.pclectmng.occupy.api.ApiError
 import com.example.pclectmng.occupy.api.ApiException
 import com.example.pclectmng.occupy.db.StorageFailure
@@ -32,7 +33,9 @@ fun openLocalApp(path: Path, create: Boolean = false): AppState {
         throw e.toApiException()
     }
     return try {
-        AppState(LocalOccupyApi(service), path, onClose = service::close).also { Recent.add(path) }
+        // 내보내기처럼 오래 걸리는 작업은 화면 스레드 밖의 스레드 하나에서 차례로 실행한다.
+        val worker = Executors.newSingleThreadExecutor { Thread(it, "pclectmng-worker").apply { isDaemon = true } }
+        AppState(LocalOccupyApi(service), path, worker, onClose = { worker.shutdown(); service.close() }).also { Recent.add(path) }
     } catch (e: Exception) {
         // 화면을 만들며 처음 읽다가 실패하면 연 파일을 닫는다.
         service.close()

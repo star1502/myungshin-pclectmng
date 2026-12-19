@@ -89,13 +89,14 @@ import com.example.pclectmng.occupy.ui.common.TableRowHeight
 import com.example.pclectmng.occupy.ui.common.TableHeadHeight
 
 internal fun AppState.exportUsageWorkbook(file: Path, ids: List<RoomUsageId>, month: LocalDate?) {
-    try {
+    runLong("Excel 저장 중…", {
         val bytes = api.usageWorkbook(ids, month)
         saveFile(file) { Files.write(it, bytes) }
-        toast = "Excel ${ids.size}건 저장 완료"
-    } catch (e: Exception) {
-        toast = null
-        error = "Excel 저장 실패 (${e.message})"
+    }) { result ->
+        result.onSuccess { toast = "Excel ${ids.size}건 저장 완료" }.onFailure {
+            toast = null
+            error = "Excel 저장 실패 (${it.message})"
+        }
     }
 }
 
