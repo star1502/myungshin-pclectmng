@@ -8,6 +8,7 @@ import com.example.pclectmng.occupy.format.short
 import com.example.pclectmng.occupy.ui.common.ruleLabel
 
 import com.example.pclectmng.occupy.format.label
+import com.example.pclectmng.occupy.format.period
 
 import com.example.pclectmng.occupy.format.hm
 
@@ -43,6 +44,7 @@ import com.example.pclectmng.occupy.model.ExceptionType
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.PeekTarget
+import com.example.pclectmng.occupy.ui.Sheet
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.MSButton
 import com.example.pclectmng.occupy.ui.common.MSDialog
@@ -293,5 +295,101 @@ fun BulkCancelDialog(appState: AppState, usageIds: List<RoomUsageId>) {
         }
         MSOption(delete, "신청 전체 영구 삭제", "선택한 신청과 모든 일정이 삭제됩니다. 복구할 수 없습니다.", { delete = true })
         usages.forEach { Txt(it.usageName, MSType.table) }
+    }
+}
+
+@Composable
+fun RestoreUsageDialog(appState: AppState, usageId: RoomUsageId, rooms: List<ClassroomDTO>) {
+    val usage = appState.dialogData("신청 복원", usageId) { selectedUsages(listOf(usageId)).single() } ?: return
+    val actionLabel = if (usage.usageType == UsageType.REGULAR_CLASS) "폐강 해제" else "사용 취소 해제"
+    var conflicts by remember(usage) { mutableStateOf<List<ConflictDTO>>(emptyList()) }
+    var reason by remember(conflicts) { mutableStateOf("") }
+    fun submit(approval: OverlapApproval? = null) {
+        val result = appState.save("${usage.usageName} · $actionLabel 완료") {
+            restoreUsage(usage.id, approval, seen = usage)
+        }
+        if (result != null) {
+            conflicts = result
+            if (result.isEmpty()) appState.sheet = null
+        }
+    }
+    MSDialog(actionLabel, "‘${usage.usageName}’", width = 540.dp, footer = {
+        Spacer(Modifier.weight(1f))
+        MSButton("닫기", { appState.sheet = null })
+        if (conflicts.isEmpty()) {
+            MSButton("$actionLabel 확인", { submit() }, kind = Btn.Primary)
+        } else {
+            MSButton("무시하고 $actionLabel", { submit(OverlapApproval(conflicts, reason)) }, kind = Btn.Primary, enabled = reason.isNotBlank())
+        }
+    }) {
+        Txt("이 신청의 모든 일정을 다시 시간표에 표시합니다.", MSType.table)
+        if (conflicts.isNotEmpty()) {
+            RestoreConflictSection(appState, conflicts, rooms, reason, { reason = it }, ownUsageId = usage.id)
+        }
+    }
+}
+
+@Composable
+fun RestoreCanceledDialog(appState: AppState, sheet: Sheet.RestoreCanceled, rooms: List<ClassroomDTO>) {
+    val usage = appState.dialogData("휴강 해제", sheet) { cancelTarget(sheet.usageId, sheet.occupancyId, sheet.from) } ?: return
+    val rule = usage.roomOccupancies.firstOrNull { it.id == sheet.occupancyId } ?: return
+    val dateText = if (sheet.from == sheet.to) sheet.from.label() else period(sheet.from, sheet.to)
+    val roomName = rooms.firstOrNull { it.id == rule.classroomId }?.name
+    var conflicts by remember(rule, sheet) { mutableStateOf<List<ConflictDTO>>(emptyList()) }
+    var reason by remember(conflicts) { mutableStateOf("") }
+    fun submit(approval: OverlapApproval? = null) {
+        val result = appState.save("$dateText 휴강 해제 완료") {
+            restoreCanceledOccurrence(rule.id, sheet.from, sheet.to, seen = rule, approval = approval)
+        }
+        if (result != null) {
+            conflicts = result
+            if (result.isEmpty()) appState.sheet = null
+        }
+    }
+    MSDialog("휴강 해제", "‘${usage.usageName}’ · $dateText", width = 540.dp, footer = {
+        Spacer(Modifier.weight(1f))
+        MSButton("닫기", { appState.sheet = null })
+        if (conflicts.isEmpty()) {
+            MSButton("휴강 해제 확인", { submit() }, kind = Btn.Primary)
+        } else {
+            MSButton("무시하고 휴강 해제", { submit(OverlapApproval(conflicts, reason)) }, kind = Btn.Primary, enabled = reason.isNotBlank())
+        }
+    }) {
+        Txt("휴강을 해제하여 원래 일정(${roomName.orEmpty()} · ${timeRange(rule.startTime, rule.endTime)})으로 다시 표시합니다.", MSType.table)
+        if (conflicts.isNotEmpty()) {
+            RestoreConflictSection(appState, conflicts, rooms, reason, { reason = it }, ownUsageId = usage.id)
+        }
+    }
+}
+
+@Composable
+private fun RestoreConflictSection(
+    appState: AppState,
+    conflicts: List<ConflictDTO>,
+    rooms: List<ClassroomDTO>,
+    reason: String,
+    onReasonChange: (String) -> Unit,
+    ownUsageId: RoomUsageId,
+) {
+    val c = LocalPalette.current
+    Txt("취소·휴강 사이에 등록된 일정과 겹칩니다. 사유를 입력하면 중복을 무시하고 복원할 수 있습니다.", MSType.tableStrong, c.danger)
+    fun otherId(item: ConflictDTO) = if (item.usageId1 == ownUsageId) item.usageId2 else item.usageId1
+    val names = appState.rememberApiRead(conflicts) {
+        conflicts.map(::otherId).distinct().associateWith { findUsage(it)?.usageName }
+    }
+    names.result.exceptionOrNull()?.let {
+        HelpText(it.message.orEmpty(), c.danger, Lucide.circleAlert)
+        MSButton("다시 확인", names.retry)
+    }
+    conflicts.forEach { item ->
+        val other = otherId(item)
+        Txt(
+            "${item.date.label()} · ${rooms.find { it.id == item.classroomId }?.name} · ${names.result.getOrNull()?.get(other).orEmpty()} · " +
+                "${timeRange(item.startTime1, item.endTime1)} / ${timeRange(item.startTime2, item.endTime2)}",
+            MSType.table,
+        )
+    }
+    MSField("중복 무시 사유") {
+        MSInput(reason, onReasonChange, Modifier.fillMaxWidth(), placeholder = "중복 무시 사유 입력")
     }
 }

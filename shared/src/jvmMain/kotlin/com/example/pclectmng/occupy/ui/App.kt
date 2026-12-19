@@ -80,6 +80,8 @@ import com.example.pclectmng.occupy.ui.conflicts.ConflictsScreen
 import com.example.pclectmng.occupy.ui.edit.BulkCancelDialog
 import com.example.pclectmng.occupy.ui.edit.CancelDialog
 import com.example.pclectmng.occupy.ui.edit.EditDialog
+import com.example.pclectmng.occupy.ui.edit.RestoreCanceledDialog
+import com.example.pclectmng.occupy.ui.edit.RestoreUsageDialog
 import com.example.pclectmng.occupy.ui.edit.UsageInfoDialog
 import com.example.pclectmng.occupy.ui.export.ExportSheet
 import com.example.pclectmng.occupy.ui.list.ListScreen
@@ -165,6 +167,8 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit, onCreate: (Path) -> U
             is Sheet.Changes -> ChangeHistoryDialog(appState, rooms, sheet)
             is Sheet.Cancel -> CancelDialog(appState, sheet.target)
             is Sheet.BulkCancel -> BulkCancelDialog(appState, sheet.usageIds)
+            is Sheet.RestoreUsage -> RestoreUsageDialog(appState, sheet.usageId, rooms)
+            is Sheet.RestoreCanceled -> RestoreCanceledDialog(appState, sheet, rooms)
             null -> Unit
         }
 

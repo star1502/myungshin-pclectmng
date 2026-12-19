@@ -62,6 +62,8 @@ sealed interface Sheet {
     data class Changes(val ids: List<RoomUsageId>, val month: LocalDate? = null) : Sheet
     data class Cancel(val target: PeekTarget) : Sheet
     data class BulkCancel(val usageIds: List<RoomUsageId>) : Sheet
+    data class RestoreUsage(val usageId: RoomUsageId) : Sheet
+    data class RestoreCanceled(val usageId: RoomUsageId, val occupancyId: RoomOccupancyId, val from: LocalDate, val to: LocalDate) : Sheet
 }
 
 /**

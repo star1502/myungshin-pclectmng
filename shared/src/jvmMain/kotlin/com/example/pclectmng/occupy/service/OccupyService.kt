@@ -187,6 +187,9 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
 
     fun cancelUsage(usageId: RoomUsageId) = db.cancelUsage(usageId)
 
+    fun restoreUsage(usageId: RoomUsageId, overlapReason: String? = null): SaveResult<Unit> =
+        db.restoreUsage(usageId, overlapReason).toDTO()
+
     fun confirmUsage(usageId: RoomUsageId) = db.confirmUsage(usageId)
 
     // =====================================================================

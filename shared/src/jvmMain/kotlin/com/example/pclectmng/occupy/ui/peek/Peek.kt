@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.model.ClassroomId
+import com.example.pclectmng.occupy.model.ExceptionType
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.ui.AppState
@@ -181,6 +182,20 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                         }
                     }
                 }
+                rule.deltas.filter { it.type == ExceptionType.CANCEL }.forEach { delta ->
+                    val baseRoom = rooms.firstOrNull { it.id == rule.classroomId }
+                    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Txt("${period(delta.startDate, delta.endDate)} (휴강)", MSType.tableStrong, c.danger)
+                            Txt("${baseRoom?.name} · ${timeRange(rule.startTime, rule.endTime)}", MSType.table, c.textSecondary)
+                        }
+                        if (!u.isCanceled) {
+                            MSButton("휴강 해제", {
+                                appState.sheet = Sheet.RestoreCanceled(u.id, rule.id, delta.startDate, delta.endDate)
+                            }, size = BtnSize.Sm)
+                        }
+                    }
+                }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
@@ -249,6 +264,9 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                         else -> "대여 전체 수정"
                     }
                     MSButton(edit, { appState.sheet = Sheet.EditInfo(u.id) }, Modifier.weight(1f))
+                } else if (u.usageType != UsageType.BLOCK) {
+                    val restore = if (u.usageType == UsageType.REGULAR_CLASS) "폐강 해제" else "사용 취소 해제"
+                    MSButton(restore, { appState.sheet = Sheet.RestoreUsage(u.id) }, Modifier.weight(1f))
                 }
                 val label = when {
                     u.onlyDeletable -> "전체 영구 삭제"

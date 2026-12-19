@@ -30,6 +30,7 @@ fun peekButtons(env: Env, id: RoomUsageId, fromTimetable: Boolean): List<String>
         if (canEditSchedule) { add("수정"); add("삭제"); add("⋯(신청 전체 수정·신청 전체 처리)") }
         else {
             if (!u.isCanceled) add("신청 수정")
+            else if (u.usageType != UsageType.BLOCK) add(if (u.usageType == UsageType.REGULAR_CLASS) "폐강 해제" else "사용 취소 해제")
             add(when { u.onlyDeletable -> "영구 삭제"; u.usageType == UsageType.REGULAR_CLASS -> "폐강·삭제"; else -> "취소·삭제" })
         }
     }
@@ -196,7 +197,7 @@ fun statusScenarios(r: MutableList<Sc>) {
         }
     }
 
-    r.scenario("S09", "일반 사용 철회·정규수업 폐강", "전체 날짜가 시간표에서 빠진다. ‘취소된 사용 포함’ 또는 ‘폐강 포함’으로 기록을 본다. 취소·폐강 건은 수정·확정·복원 버튼이 없다.") {
+    r.scenario("S09", "일반 사용 철회·정규수업 폐강 및 취소 해제", "전체 날짜가 시간표에서 빠진다. ‘취소된 사용 포함’ 또는 ‘폐강 포함’으로 기록을 본다. 취소·폐강 건은 수정·확정 버튼이 없고 취소·폐강 해제와 영구 삭제가 가능하다.") {
         Env.common("S09").use { env ->
             val u = common(env, pending = true)
             val (d, ok) = env.usageAction(u, 0)
@@ -208,9 +209,9 @@ fun statusScenarios(r: MutableList<Sc>) {
             val lu = ListView(env, false); val lc = ListView(env, true)
             eq("기본 목록에서는 안 보임", "0/0", "${lu.rows().size}/${lc.rows().size}", CODE)
             eq("‘취소된 사용 포함’·‘폐강 포함’이면 보임(상태)", "취소됨/폐강", "${lu.rows(withCanceled = true).single().let { lu.status(it) }}/${lc.rows(withCanceled = true).single().let { lc.status(it) }}", CODE)
-            eq("상세 버튼: 수정·확정 없음, 영구 삭제만", "[영구 삭제] / [영구 삭제]", "${peekButtons(env, u, false)} / ${peekButtons(env, g, false)}", CODE)
+            eq("상세 버튼: 수정·확정 없음, 취소·폐강 해제와 영구 삭제", "[사용 취소 해제, 영구 삭제] / [폐강 해제, 영구 삭제]", "${peekButtons(env, u, false)} / ${peekButtons(env, g, false)}", CODE)
             eq("시간표에서 연 블록도 없음(취소된 신청은 블록이 없다)", 0, env.eff(u).size)
-            yes("복원 기능 없음(OccupyService 에 취소를 되돌리는 메서드 없음)", serviceMethods.none { "uncancel" in it.lowercase() || it == "restoreUsage" }, serviceMethods.filter { "cancel" in it.lowercase() || "restore" in it.lowercase() }.sorted())
+            yes("복원 기능 제공(OccupyService.restoreUsage)", serviceMethods.any { it.startsWith("restoreUsage") }, serviceMethods.filter { "cancel" in it.lowercase() || "restore" in it.lowercase() }.sorted())
         }
     }
 
