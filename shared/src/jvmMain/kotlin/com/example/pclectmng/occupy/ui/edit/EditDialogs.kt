@@ -260,10 +260,9 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
                 "${rule.ruleLabel()} · 이 사용신청의 다른 반복 일정은 유지하기", { option = 2 })
         } else {
             if (!permanent) {
-                val filter = if (usage.usageType == UsageType.REGULAR_CLASS) "수업 목록의 ‘폐강 포함’" else "사용 목록의 ‘취소된 사용 포함’"
-                MSOption(option == 0, status, "모든 날짜의 시간표에서 빠지고 중복 무시 기록은 삭제됩니다. ${filter}을 선택하면 기록을 볼 수 있습니다.", { option = 0 })
+                MSOption(option == 0, "$status 처리", cancelOptionText(usage.usageType == UsageType.REGULAR_CLASS), { option = 0 })
             }
-            MSOption(option == 1, "신청 전체 영구 삭제", "신청과 모든 일정, 날짜별 변경 및 중복 무시 기록을 삭제합니다. 복구할 수 없습니다.", { option = 1 })
+            MSOption(option == 1, "데이터베이스에서 영구 삭제", "이 신청과 관련된 모든 기록이 영구적으로 삭제되며 복구할 수 없습니다.", { option = 1 })
         }
         when (prepared) {
             is CancelAction.Blocked -> HelpText(prepared.message, LocalPalette.current.danger, Lucide.circleAlert)
@@ -275,13 +274,18 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
     }
 }
 
+/** 신청 처리 대화상자에서 사용 취소·폐강 선택지의 설명. 정규수업이면 [classes]. */
+private fun cancelOptionText(classes: Boolean) =
+    if (classes) "모든 날짜가 시간표에서 빠지고, 데이터베이스에 ‘폐강’ 기록이 남습니다.\n나중에 다시 개설하면 ‘폐강 해제’로 되살릴 수 있습니다."
+    else "모든 날짜가 시간표에서 빠지고, 데이터베이스에 ‘취소됨’ 기록이 남습니다.\n나중에 다시 대여 요청이 들어오면 ‘사용 취소 해제’로 되살릴 수 있습니다."
+
 @Composable
 fun BulkCancelDialog(appState: AppState, usageIds: List<RoomUsageId>) {
     val usages = appState.dialogData("선택한 신청 처리", usageIds) { selectedUsages(usageIds) } ?: return
     val onlyDelete = usages.any { it.onlyDeletable }
     var delete by remember(usages) { mutableStateOf(onlyDelete) }
     val status = usages.cancelLabel
-    MSDialog("선택한 신청 ${usages.size}건 처리", footer = {
+    MSDialog("선택한 신청 ${usages.size}건 처리", width = 540.dp, footer = {
         Spacer(Modifier.weight(1f))
         MSButton("닫기", { appState.sheet = null })
         MSButton(if (delete) "영구 삭제 확인" else "$status 확인", {
@@ -291,12 +295,11 @@ fun BulkCancelDialog(appState: AppState, usageIds: List<RoomUsageId>) {
         }, kind = Btn.Danger)
     }) {
         if (!onlyDelete) {
-            val filter = if (status == "폐강") "폐강 포함" else "취소된 사용 포함"
-            MSOption(!delete, status, "모든 날짜의 시간표에서 빠지고 중복 무시 기록은 삭제됩니다. 목록에서 ‘$filter’을 선택하면 기록을 볼 수 있습니다.", { delete = false })
+            MSOption(!delete, "$status 처리", cancelOptionText(status == "폐강"), { delete = false })
         } else {
             Txt("대여불가 또는 이미 처리한 신청을 선택했습니다. 영구 삭제만 가능합니다.", MSType.table, LocalPalette.current.danger)
         }
-        MSOption(delete, "신청 전체 영구 삭제", "선택한 신청과 모든 일정이 삭제됩니다. 복구할 수 없습니다.", { delete = true })
+        MSOption(delete, "데이터베이스에서 영구 삭제", "선택한 신청과 관련된 모든 기록이 영구적으로 삭제되며 복구할 수 없습니다.", { delete = true })
         usages.forEach { Txt(it.usageName, MSType.table) }
     }
 }

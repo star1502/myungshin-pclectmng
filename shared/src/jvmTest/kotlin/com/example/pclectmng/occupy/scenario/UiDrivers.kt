@@ -369,7 +369,7 @@ class CancelDriver(val env: Env, val t: PeekTarget) {
         get() = if (tile) listOfNotNull(
             "이 날만 삭제".takeIf { repeated }, "이 날부터 이후 일정 모두 삭제".takeIf { repeated },
             if (repeated) "이 반복 일정 전체 삭제" else "이 일정 삭제",
-        ) else listOfNotNull(status.takeIf { !permanent }, "신청 전체 영구 삭제")
+        ) else listOfNotNull("$status 처리".takeIf { !permanent }, "데이터베이스에서 영구 삭제")
 
     private val prepared = mutableMapOf<Int, CancelAction>()
     private val selected get() = prepared.getOrPut(option) { env.api.prepareCancel(t, option, rule) }
