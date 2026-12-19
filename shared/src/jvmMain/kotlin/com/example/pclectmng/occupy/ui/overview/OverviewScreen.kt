@@ -265,7 +265,8 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                                 val k = c.of(kind)
                                 val selected = appState.peekWhat?.usageId == o.usageId
                                 Box(
-                                    Modifier.offset(x = x + 1.dp, y = 10.dp).size(w - 2.dp, 32.dp)
+                                    // 1분짜리처럼 아주 짧은 사용도 색 띠로는 보이게 최소 폭을 둔다
+                                    Modifier.offset(x = minOf(x + 1.dp, maxWidth - 6.dp), y = 10.dp).size(maxOf(w - 2.dp, 6.dp), 32.dp)
                                         .kindTile(k, selected, { appState.peekWhat = PeekTarget(o.usageId, o.occupancyId, o.date) })
                                         .padding(start = tilePaddingStart(MSSpace.md, MSSpace.sm), end = MSSpace.sm),
                                     contentAlignment = Alignment.CenterStart,
