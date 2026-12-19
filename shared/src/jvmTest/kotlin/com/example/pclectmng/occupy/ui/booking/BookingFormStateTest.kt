@@ -123,4 +123,35 @@ class BookingFormStateTest {
         noDefaultRoom.removeLine(otherDay, 0)
         assertEquals(false, otherDay in noDefaultRoom.picked)
     }
+
+    @Test
+    fun splittingAtADayCutsEveryLineThatSpansIt() {
+        // #29 AI 융합과정처럼 두 줄(수 B112, 화·목 B113-A)이 12/22부터 바뀌는 신청을 고친다.
+        fun rule(id: Long, days: Set<kotlinx.datetime.DayOfWeek>, room: Long) = com.example.pclectmng.occupy.DTO.RoomOccupancyDTO(
+            id = com.example.pclectmng.occupy.model.RoomOccupancyId(id), usageId = com.example.pclectmng.occupy.model.RoomUsageId(9), days = days,
+            startDate = LocalDate(2026, 11, 1), endDate = LocalDate(2027, 2, 25), classroomId = ClassroomId(room),
+            startTime = LocalTime(18, 0), endTime = LocalTime(21, 0), deltas = emptyList(),
+        )
+        val usage = com.example.pclectmng.occupy.DTO.RoomUsageDTO(
+            id = com.example.pclectmng.occupy.model.RoomUsageId(9), usageType = UsageType.NON_REGULAR_CLASS,
+            semesterId = com.example.pclectmng.occupy.model.SemesterId(1), appliedOn = LocalDate(2026, 10, 1), headcount = 20,
+            usageName = "AI 융합과정", userName = "담당자", startDate = LocalDate(2026, 11, 1), endDate = LocalDate(2027, 2, 25),
+            roomOccupancies = listOf(
+                rule(1, setOf(kotlinx.datetime.DayOfWeek.WEDNESDAY), 1),
+                rule(2, setOf(kotlinx.datetime.DayOfWeek.TUESDAY, kotlinx.datetime.DayOfWeek.THURSDAY), 2),
+            ),
+            usingPrograms = emptyList(),
+        )
+        val form = BookingFormState(emptyList(), day, null, usage)
+        assertEquals(2, form.splittable(LocalDate(2026, 12, 22)))
+        assertEquals(0, form.splittable(LocalDate(2026, 11, 1)), "시작일에 나누면 앞쪽이 비므로 나누지 않는다")
+        assertEquals(0, form.splittable(LocalDate(2027, 2, 26)))
+
+        assertEquals(listOf(2, 3), form.splitFrom(LocalDate(2026, 12, 22)))
+        val rules = form.request().rules
+        assertEquals(listOf(1L, 2L, null, null), rules.map { it.originalId?.value })
+        assertEquals(listOf("2026. 11. 1." to "2026. 12. 21.", "2026. 11. 1." to "2026. 12. 21.", "2026. 12. 22." to "2027. 2. 25.", "2026. 12. 22." to "2027. 2. 25."), rules.map { it.from to it.to })
+        assertEquals(rules.take(2).map { it.days to it.rooms }, rules.drop(2).map { it.days to it.rooms }, "새 줄은 요일·강의실을 그대로 이어받는다")
+        assertEquals(emptyList(), form.splitFrom(LocalDate(2026, 11, 1)))
+    }
 }

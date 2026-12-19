@@ -200,6 +200,40 @@ internal class BookingFormState(
         return rules.lastIndex
     }
 
+    /** 신청 수정의 ‘이날부터 바꾸기’에 적은 날짜 */
+    var splitDay by mutableStateOf("")
+
+    /** 일정 줄의 기간(줄의 기간이 없으면 양식의 기간). 날짜를 읽지 못하면 null */
+    private fun periodOf(r: BookingRule): Pair<LocalDate, LocalDate>? {
+        val f = parseDate(r.from ?: from) ?: return null
+        val t = parseDate(r.to ?: to) ?: return null
+        return (f to t).takeIf { f <= t }
+    }
+
+    /** [day]를 사이에 둔 일정 줄(전날까지도 쓰고 그날부터도 쓰는 줄)의 수. 0이면 나눌 줄이 없다. */
+    fun splittable(day: LocalDate): Int = rules.count { r -> periodOf(r)?.let { (f, t) -> f < day && day <= t } == true }
+
+    /**
+     * 일정을 [day]부터 바꾸려고 줄을 나눈다. [day]를 사이에 둔 줄은 전날까지로 줄이고(원래 일정을 그대로 잇는다),
+     * 요일·시간·강의실·배정 인원이 같은 새 줄을 [day]부터 원래 종료일까지로 맨 뒤에 더한다. 더한 줄의 순번을 돌려준다.
+     * 새 줄의 요일·강의실만 고치면 요일·강의실·기간이 함께 바뀌는 변경을 한 번에 저장할 수 있다.
+     */
+    fun splitFrom(day: LocalDate): List<Int> {
+        val before = mutableListOf<BookingRule>()
+        val after = mutableListOf<BookingRule>()
+        rules.forEach { r ->
+            val p = periodOf(r)
+            if (p != null && p.first < day && day <= p.second) {
+                before += r.copy(from = p.first.input(), to = day.minus(1, DateTimeUnit.DAY).input())
+                after += r.copy(originalId = null, from = day.input(), to = p.second.input())
+            } else before += r
+        }
+        if (after.isEmpty()) return emptyList()
+        scheduleTouched = true
+        rules = before + after
+        return (before.size until rules.size).toList()
+    }
+
     fun removeRule(index: Int) {
         check(rules.size > 1)
         scheduleTouched = true

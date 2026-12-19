@@ -33,6 +33,7 @@ import com.example.pclectmng.occupy.format.label
 import com.example.pclectmng.occupy.format.parseDate
 import com.example.pclectmng.occupy.format.parseTime
 import com.example.pclectmng.occupy.format.period
+import com.example.pclectmng.occupy.format.short
 import com.example.pclectmng.occupy.format.today
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.model.UsageType
@@ -192,10 +193,37 @@ private fun WeeklyFields(form: BookingFormState, rooms: List<ClassroomDTO>, reco
                 onOwnPeriod = { updateRule(i, r.copy(from = from, to = to)) },
                 onBasePeriod = if (editing == null) ({ updateRule(i, r.copy(from = null, to = null)) }) else null,
                 onDuplicate = { duplicateRule(i) },
+                fresh = editing != null && r.originalId == null,
             )
         }
     }
-    MSButton("일정 추가", { addRule() }, size = BtnSize.Sm, icon = Lucide.plus)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg), verticalArrangement = Arrangement.spacedBy(MSSpace.sm), itemVerticalAlignment = Alignment.CenterVertically) {
+        MSButton("일정 추가", { addRule() }, size = BtnSize.Sm, icon = Lucide.plus)
+        if (editing != null) SplitControls(form)
+    }
+}
+
+/** 신청 수정에서 어느 날부터 요일·강의실·시간이 바뀔 때, 그 날짜에 걸친 일정 줄을 한꺼번에 전날까지와 그날부터로 나눈다. */
+@Composable
+private fun SplitControls(form: BookingFormState) = with(form) {
+    val c = LocalPalette.current
+    val day = parseDate(splitDay)
+    val count = day?.let { splittable(it) } ?: 0
+    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalAlignment = Alignment.CenterVertically) {
+        Txt("이날부터 바꾸기", MSType.tableStrong)
+        DateField(splitDay, { splitDay = it }, placeholder = "바뀌는 날짜", invalid = splitDay.isNotBlank() && day == null)
+        MSButton(if (count > 0) "일정 ${count}개 나누기" else "나누기", {
+            if (day != null && splitFrom(day).isNotEmpty()) splitDay = ""
+        }, size = BtnSize.Sm, enabled = count > 0)
+    }
+    Txt(
+        when {
+            day == null -> "날짜를 적으면 그 날짜에 걸친 일정이 전날까지와 그날부터로 나뉘어요. 그날부터의 새 일정만 고치면 돼요."
+            count == 0 -> "${day.short()}에 걸친 일정이 없어요."
+            else -> "${day.short()} 전날까지와 ${day.short()}부터로 나뉘어요. 새 일정의 요일·강의실·시간을 고치세요."
+        },
+        MSType.caption, c.textSecondary,
+    )
 }
 
 @Composable
@@ -273,6 +301,7 @@ private fun RuleRow(
     index: Int, r: BookingRule, rooms: List<ClassroomDTO>, recommended: Set<ClassroomId>, attempted: Boolean, from: LocalDate?, to: LocalDate?,
     onChange: (BookingRule) -> Unit, onRemove: (() -> Unit)?,
     period: Pair<String, String>?, onOwnPeriod: () -> Unit, onBasePeriod: (() -> Unit)?, onDuplicate: () -> Unit,
+    fresh: Boolean = false,
 ) {
     val c = LocalPalette.current
     var picking by remember { mutableStateOf(false) }
@@ -282,7 +311,11 @@ private fun RuleRow(
     val chosen = r.rooms.mapNotNull { id -> rooms.firstOrNull { it.id == id } }
     MSPanel(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(MSSpace.lg), horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
-            Txt("${index + 1}", MSType.tableStrong, c.textSecondary, Modifier.padding(top = MSSpace.sm))
+            Column(Modifier.padding(top = MSSpace.sm), verticalArrangement = Arrangement.spacedBy(MSSpace.xs), horizontalAlignment = Alignment.CenterHorizontally) {
+                Txt("${index + 1}", MSType.tableStrong, c.textSecondary)
+                // 신청을 수정하면서 더한 줄. 저장하면 새 일정으로 들어간다.
+                if (fresh) MSBadge("새 일정", Badge.Info)
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
                     // 창이 좁으면 시간 입력란이 요일 아래로 내려간다.

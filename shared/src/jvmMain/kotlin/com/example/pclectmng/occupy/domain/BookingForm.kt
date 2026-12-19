@@ -80,7 +80,8 @@ fun BookingForm.check(rooms: List<ClassroomDTO>, programs: List<ProgramDTO>): Bo
         occupancies = occupancies,
         labels = schedule.labels.toList(),
         problems = schedule.problems + changedDayProblems(occupancies) + infoProblems(),
-        notes = notes(usedRooms, occupancies, programs, occupancies.minOfOrNull { it.startDate }, occupancies.maxOfOrNull { it.endDate }),
+        notes = notes(usedRooms, occupancies, programs, occupancies.minOfOrNull { it.startDate }, occupancies.maxOfOrNull { it.endDate }) +
+            droppedChanges(occupancies, schedule.labels),
         usedRooms = usedRooms,
         movingClass = editing?.usageType == UsageType.REGULAR_CLASS && originals.any { old ->
             occupancies.none { it.id == old.id && it.classroomId == old.classroomId }
@@ -102,6 +103,22 @@ private fun BookingForm.changedDayProblems(occupancies: List<RoomOccupancyDTO>):
         }.invertedBy(o.startTime, o.endTime)
     }
     return if (inverted.isEmpty()) emptyList() else listOf(invertedDaysSentence(inverted))
+}
+
+/**
+ * 신청을 수정하면서 일정의 기간을 줄이거나 요일을 빼면, 그 밖으로 나간 날짜별 변경·휴강은 저장할 때 지워진다. 일정마다 그 수를 알린다.
+ * ‘이날부터 바꾸기’로 줄을 나눈 앞쪽 줄이 그렇다. 지워지는지는 저장할 때와 같은 [keptDeltaPeriod]로 정한다.
+ */
+private fun BookingForm.droppedChanges(occupancies: List<RoomOccupancyDTO>, labels: List<String>): List<String> {
+    val originals = editing?.roomOccupancies.orEmpty().associateBy { it.id }
+    return occupancies.mapIndexedNotNull { i, o ->
+        val old = originals[o.id] ?: return@mapIndexedNotNull null
+        val gone = old.deltas.filter { x -> keptDeltaPeriod(x.startDate..x.endDate, o.startDate..o.endDate, old.days, o.days) == null }
+            .sortedBy { it.startDate }
+        if (gone.isEmpty()) null
+        else "${labels[i]}: 바뀐 기간·요일 밖의 날짜별 변경·휴강 ${gone.size}건(${gone.take(3).joinToString { it.startDate.short() }}" +
+            (if (gone.size > 3) " 외" else "") + ")은 저장하면 지워집니다."
+    }
 }
 
 /** 기본 정보의 입력 오류 */
