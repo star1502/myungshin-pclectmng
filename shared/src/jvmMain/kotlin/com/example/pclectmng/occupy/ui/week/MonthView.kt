@@ -323,9 +323,9 @@ private fun MonthEvent(appState: AppState, o: EffectiveOccupancyDTO, conflict: B
     val c = LocalPalette.current
     val kind = kindOf(o.usageType, o.isPending)
     val k = c.of(kind)
-    val selected = appState.peekWhat?.usageId == o.usageId
+    val selected = !LocalStaticSheet.current && appState.peekWhat?.usageId == o.usageId
     val fg = tileText(k, selected)
-    val time = if (withRange) timeRange(o.startTime, o.endTime) else o.startTime.hm()
+    val time = if (withRange || appState.monthEndTime) timeRange(o.startTime, o.endTime) else o.startTime.hm()
     TooltipArea(tooltip = { Tooltip("${kind.prefix}${o.usageName} ${timeRange(o.startTime, o.endTime)}") }, delayMillis = 500) {
         Row(
             Modifier.fillMaxWidth().height(20.dp)
@@ -355,7 +355,7 @@ private fun SpanBar(appState: AppState, span: Span, conflicts: Set<Pair<RoomOccu
     val o = span.first
     val kind = kindOf(o.usageType, o.isPending)
     val k = c.of(kind)
-    val selected = appState.peekWhat?.usageId == o.usageId
+    val selected = !LocalStaticSheet.current && appState.peekWhat?.usageId == o.usageId
     val fg = tileText(k, selected)
     val conflict = span.items.any { (it.occupancyId to it.date) in conflicts }
     val detail = "${shortSpan(span.from, span.to)} 매일 ${timeRange(o.startTime, o.endTime)}"
@@ -427,6 +427,9 @@ private fun MoreButton(
         }
     }
 }
+
+/** 내보내기처럼 그림으로만 쓰는 화면이면 true. 고른 일정의 강조를 그리지 않는다. */
+val LocalStaticSheet = androidx.compose.runtime.compositionLocalOf { false }
 
 /** 월 보기 툴바의 범례: 대여 세 유형 + ‘정규수업 숨김’ 배지(정규수업이 숨겨졌다는 걸 늘 보여 준다) */
 @OptIn(ExperimentalFoundationApi::class)

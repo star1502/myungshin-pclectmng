@@ -279,7 +279,20 @@ class UiSmokeTest {
         render("26-booking-slot-compact", 720, 560)
         state.sheet = Sheet.Export
         render("07-export")
+        // 월 보기·학기 보기에서 열면 내보내기도 월간·학기별로 시작한다.
+        state.monthView = true
+        render("07-export-month")
+        state.termView = true
+        render("07-export-term")
+        state.monthView = false
+        state.termView = false
         state.sheet = null
+        // 인쇄용 월간·학기별 시간표 한 장
+        val monthSheet = renderPng { com.example.pclectmng.occupy.ui.export.PrintMonthSheet(state, room301, com.example.pclectmng.occupy.ui.week.loadMonth(state, room301, d("2026-12-16")), ScreenPalette) }
+        out?.let { Files.write(it.resolve("15-print-month.png"), monthSheet) }
+        val regular = d("2026-09-01")..d("2026-12-16")
+        val termSheet = renderPng { com.example.pclectmng.occupy.ui.export.PrintTermSheet(state, room301, com.example.pclectmng.occupy.ui.week.loadTerm(state.api, room301, regular), regular, "2026학년도 2학기 · 정규학기", ScreenPalette) }
+        out?.let { Files.write(it.resolve("15-print-term.png"), termSheet) }
         val week = state.api.effectiveOccupanciesBetween(d("2026-12-14"), d("2026-12-19")).filter { it.classroomId == room301.id }
         val ignored = state.api.overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet()
         val print = renderPng { PrintSheet(room301, d("2026-12-14"), week, ignored, "2026학년도 2학기 · 16주차", "", PrintPalette) }

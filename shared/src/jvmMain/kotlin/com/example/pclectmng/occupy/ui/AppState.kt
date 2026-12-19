@@ -47,7 +47,7 @@ enum class View(val title: String) {
     List("사용 목록"),
     Classes("수업 목록"),
     Conflicts("중복"),
-    Week("주간 강의실 시간표"),
+    Week("강의실별 시간표"),
     Rooms("강의실"),
     Programs("프로그램"),
     Semesters("학기"),
@@ -104,6 +104,10 @@ class AppState(
 
     /** 강의실 시간표를 월 단위로 보는지(월 보기는 정규수업을 빼고 대여 일정만) */
     var monthView by mutableStateOf(false)
+    /** 월 보기의 하루짜리 대여에 시작 시간뿐 아니라 종료 시간도 적는지 */
+    var monthEndTime by mutableStateOf(true)
+    /** 주간 시간표에서 다른 곳으로 옮겨 간 일정의 원래 자리(‘이동됨’)를 숨기는지 */
+    var hideMoved by mutableStateOf(false)
     /** 강의실 시간표의 학기 보기(한 학기 사용을 요일 열에 모아 보기)와 거기서 고른 기간. 월 보기보다 먼저 적용된다. */
     var termView by mutableStateOf(false)
     var termPart by mutableStateOf(com.example.pclectmng.occupy.ui.week.TermPart.Regular)

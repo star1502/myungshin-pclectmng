@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.week
 
+import com.example.pclectmng.occupy.ui.common.MSCheckbox
 import com.example.pclectmng.occupy.format.period
 import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
 import com.example.pclectmng.occupy.ui.Sheet
@@ -100,6 +101,7 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
             ignored = overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet(),
             semesters = semesters(),
             programCount = room.programs.size,
+            moved = movedAway(this, room, rooms, monday, monday.plus(6, DateTimeUnit.DAY)),
         )
     } ?: return
     val term = data.semesters.firstOrNull { it.id == appState.semesterId }.takeIf { appState.termView }
@@ -150,7 +152,13 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
                     appState.peekWhat = null
                 })
                 if (!compact) {
-                    if (month != null) MonthLegend() else Legend(hidden) { k -> hidden = if (k in hidden) hidden - k else hidden + k }
+                    if (month != null) {
+                        MonthLegend()
+                        MSCheckbox(appState.monthEndTime, { appState.monthEndTime = !appState.monthEndTime }, "종료 시간 표시")
+                    } else {
+                        Legend(hidden) { k -> hidden = if (k in hidden) hidden - k else hidden + k }
+                        if (term == null && data.moved.isNotEmpty()) MSCheckbox(appState.hideMoved, { appState.hideMoved = !appState.hideMoved }, "이동한 수업 숨기기")
+                    }
                 }
             }
         }
@@ -165,6 +173,7 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
                 occurrences = data.occurrences,
                 hidden = hidden,
                 ignored = data.ignored,
+                moved = if (appState.hideMoved) emptyList() else data.moved,
                 selected = appState.peekWhat,
                 onSelect = { appState.peekWhat = PeekTarget(it.usageId, it.occupancyId, it.date) },
                 onDoubleSelect = { appState.sheet = Sheet.Edit(PeekTarget(it.usageId, it.occupancyId, it.date)) },
@@ -188,6 +197,7 @@ private class WeekData(
     val ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>,
     val semesters: List<com.example.pclectmng.occupy.DTO.SemesterDTO>,
     val programCount: Int,
+    val moved: List<MovedSlot>,
 )
 
 // ---------------------------------------------------------------------------
@@ -261,5 +271,21 @@ private fun DayList(appState: AppState, days: List<LocalDate>, data: WeekData, h
                 }
             }
         }
+    }
+}
+
+/**
+ * [from]~[to]에 [room]에서 다른 강의실이나 다른 시간으로 옮겨 간 일정의 원래 자리.
+ * 일시 변경된 발생분 가운데 원래 일정의 강의실이 [room]이고, 지금 강의실이나 시간이 원래와 다른 것을 고른다.
+ */
+internal fun movedAway(api: com.example.pclectmng.occupy.api.OccupyApi, room: ClassroomDTO, rooms: List<ClassroomDTO>, from: LocalDate, to: LocalDate): List<MovedSlot> {
+    val usages = mutableMapOf<com.example.pclectmng.occupy.model.RoomUsageId, com.example.pclectmng.occupy.DTO.RoomUsageDTO?>()
+    return api.effectiveOccupanciesBetween(from, to).filter { it.isModified }.mapNotNull { o ->
+        val rule = usages.getOrPut(o.usageId) { api.findUsage(o.usageId) }?.roomOccupancies?.firstOrNull { it.id == o.occupancyId } ?: return@mapNotNull null
+        if (rule.classroomId != room.id) return@mapNotNull null
+        val elsewhere = o.classroomId != room.id
+        if (!elsewhere && o.startTime == rule.startTime && o.endTime == rule.endTime) return@mapNotNull null
+        val where = if (elsewhere) rooms.firstOrNull { it.id == o.classroomId }?.name.orEmpty() + " · " else ""
+        MovedSlot(o.copy(classroomId = room.id, startTime = rule.startTime, endTime = rule.endTime), where + timeRange(o.startTime, o.endTime))
     }
 }

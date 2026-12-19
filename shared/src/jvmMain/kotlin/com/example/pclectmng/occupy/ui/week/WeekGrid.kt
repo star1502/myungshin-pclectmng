@@ -1,5 +1,10 @@
 package com.example.pclectmng.occupy.ui.week
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.graphics.PathEffect
 import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -93,16 +98,25 @@ fun legendLabel(kind: Kind) = if (kind == Kind.NonRegular || kind == Kind.Extern
 // ---------------------------------------------------------------------------
 
 /** 하루 열 안에서 자리 잡은 블록 */
-class Placed(val o: EffectiveOccupancyDTO, val lane: Int, val lanes: Int, val conflict: Boolean, val ignored: Boolean)
+class Placed(val o: EffectiveOccupancyDTO, val lane: Int, val lanes: Int, val conflict: Boolean, val ignored: Boolean, val moved: MovedSlot? = null)
+
+/**
+ * 다른 강의실이나 다른 시간으로 옮겨 간 일정이 원래 있던 자리. [from]은 원래 시간·강의실로 되돌려 적은 발생분이고,
+ * [to]는 옮겨 간 곳(`명신관 302 · 13:00–14:15`)이다.
+ */
+class MovedSlot(val from: EffectiveOccupancyDTO, val to: String)
 
 fun layoutDay(
     items: List<EffectiveOccupancyDTO>,
     ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>,
     hidden: Set<Kind> = emptySet(),
     minMinutes: Int = 0,
+    moved: List<MovedSlot> = emptyList(),
 ): List<Placed> {
     // 숨긴 일정도 중복 판정에 포함하고, 화면의 칸만 보이는 일정끼리 나눈다.
-    val sorted = items.filter { kindOf(it.usageType, it.isPending) !in hidden }.sortedWith(compareBy({ it.startTime }, { it.endTime }))
+    // 옮겨 간 자리는 칸만 차지하고 중복 판정에는 넣지 않는다.
+    val ghosts = moved.filter { kindOf(it.from.usageType, it.from.isPending) !in hidden }.associateBy { it.from }
+    val sorted = (items.filter { kindOf(it.usageType, it.isPending) !in hidden } + ghosts.keys).sortedWith(compareBy({ it.startTime }, { it.endTime }))
     val conflict = mutableSetOf<RoomOccupancyId>()
     val ignoredIds = mutableSetOf<RoomOccupancyId>()
     items.forEachOverlap { a, b ->
@@ -118,7 +132,11 @@ fun layoutDay(
     val laneEnds = mutableListOf<Int>()
     var clusterEnd: Int? = null
     fun flush() {
-        cluster.forEach { (o, lane) -> result += Placed(o, lane, laneEnds.size, o.occupancyId in conflict, o.occupancyId in ignoredIds && o.occupancyId !in conflict) }
+        cluster.forEach { (o, lane) ->
+            val ghost = ghosts.entries.firstOrNull { it.key === o }?.value
+            result += if (ghost != null) Placed(o, lane, laneEnds.size, conflict = false, ignored = false, moved = ghost)
+            else Placed(o, lane, laneEnds.size, o.occupancyId in conflict, o.occupancyId in ignoredIds && o.occupancyId !in conflict)
+        }
         cluster.clear()
         laneEnds.clear()
     }
@@ -168,11 +186,16 @@ fun WeekGrid(
     print: Boolean = false,
     hidden: Set<Kind> = emptySet(),
     holidays: Map<LocalDate, String> = LocalHolidays.current,
+    /** 옮겨 간 일정의 원래 자리. 회색 바탕에 점선 테두리로 그린다. */
+    moved: List<MovedSlot> = emptyList(),
 ) {
     val c = LocalPalette.current
     val minBlock = if (print) MinBlockPrint else MinBlock
     val minMinutes = kotlin.math.ceil(minBlock / hourHeight * 60).toInt()
-    val byDay = occurrences.groupBy { it.date }.mapValues { (_, items) -> layoutDay(items, ignored, hidden, minMinutes) }
+    val movedByDay = moved.groupBy { it.from.date }
+    val byDay = (occurrences.map { it.date } + movedByDay.keys).distinct().associateWith { d ->
+        layoutDay(occurrences.filter { it.date == d }, ignored, hidden, minMinutes, movedByDay[d].orEmpty())
+    }
     val hours = hourRange(byDay.values.flatten().map { it.o })
     val now = if (print) null else rememberNow()
     val todayDate = today()
@@ -326,7 +349,10 @@ private fun DayColumn(
             val height = maxOf(hourHeight * ((p.o.endTime.toSecondOfDay() - p.o.startTime.toSecondOfDay()) / 3600f), minBlock + 1.dp)
             val top = minOf(hourHeight * ((p.o.startTime.toSecondOfDay() / 3600f) - fromHour), maxHeight - height)
             val laneWidth = colWidth / p.lanes
-            Block(
+            if (p.moved != null) MovedBlock(
+                p.moved, selected = selected?.usageId == p.o.usageId, onClick = onSelect?.let { { it(p.o) } },
+                modifier = Modifier.offset(x = 3.dp + laneWidth * p.lane, y = top).size(laneWidth - 3.dp, height - 1.dp),
+            ) else Block(
                 p,
                 selected = selected?.usageId == p.o.usageId,
                 print = print,
@@ -358,6 +384,28 @@ private fun DayColumn(
                 Box(Modifier.offset(x = (-4).dp, y = y - 4.dp).size(8.dp).background(c.gridNow, CircleShape))
             }
         }
+    }
+}
+
+/** 옮겨 간 일정이 원래 있던 자리: 회색 바탕, 검은 글씨, 점선 테두리. 누르면 그 일정의 상세가 열린다. */
+@Composable
+private fun MovedBlock(slot: MovedSlot, selected: Boolean, onClick: (() -> Unit)?, modifier: Modifier) {
+    val c = LocalPalette.current
+    val o = slot.from
+    Column(
+        modifier.background(c.surfaceWindow, MSShape.sm)
+            .drawBehind {
+                val w = (if (selected) 2.dp else 1.dp).toPx()
+                drawRoundRect(
+                    if (selected) c.brand else c.textSecondary, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(4.dp.toPx()),
+                    style = Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))),
+                )
+            }
+            .then(if (onClick != null) Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(remember { MutableInteractionSource() }, null, onClick = onClick) else Modifier)
+            .padding(horizontal = MSSpace.md, vertical = 3.dp),
+    ) {
+        Text("(이동됨) ${o.usageName}", style = MSType.blockTitle.copy(color = c.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("${timeRange(o.startTime, o.endTime)} → ${slot.to}", style = MSType.blockMeta.tnum().copy(color = c.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

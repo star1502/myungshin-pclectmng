@@ -184,7 +184,8 @@ private fun lanes(items: List<TermItem>): List<List<Pair<TermItem, Int>>> {
 /** 블록 하나가 글자를 읽을 수 있으려면 필요한 폭. 이보다 좁아질 만큼 겹치면 뒤 칸을 ‘+n건’으로 접는다. */
 private val TermMinLane = 76.dp
 
-private class TermData(
+/** 학기 보기 한 장에 쓰는 자료: 그 기간의 발생분과 중복, 무시한 중복 쌍 */
+class TermData(
     val occurrences: List<EffectiveOccupancyDTO>,
     val conflicts: List<ConflictDTO>,
     val ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>,
@@ -199,18 +200,31 @@ fun termSubtitle(s: SemesterDTO, part: TermPart): String {
     return "${s.name} · ${(range.start.daysUntil(range.endInclusive) + 7) / 7}주"
 }
 
+/** 그 강의실의 [range] 기간 자료를 읽는다. */
+fun loadTerm(api: com.example.pclectmng.occupy.api.OccupyApi, room: ClassroomDTO, range: ClosedRange<LocalDate>) = TermData(
+    occurrences = api.effectiveOccupancies(room.id, range.start, range.endInclusive),
+    conflicts = api.conflicts(room.id, range.start, range.endInclusive),
+    ignored = api.overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet(),
+)
+
 @Composable
 fun TermView(appState: AppState, room: ClassroomDTO, semester: SemesterDTO, part: TermPart, hidden: Set<Kind>, modifier: Modifier = Modifier) {
+    val range = part.of(semester)
+    val data = appState.screenData(room.id, semester, part) { loadTerm(this, room, range) } ?: return
+    TermBody(appState, data, range, part.label, hidden, modifier)
+}
+
+/**
+ * 학기 보기의 본문. [print]면 내보내기용으로 그린다: 스크롤과 ‘지난 일정 숨기기’ 없이 [hourHeight]로 한 장에 맞추고,
+ * 고른 일정의 강조를 그리지 않는다.
+ */
+@Composable
+fun TermBody(
+    appState: AppState, data: TermData, range: ClosedRange<LocalDate>, partLabel: String, hidden: Set<Kind>, modifier: Modifier = Modifier,
+    print: Boolean = false, hourHeight: androidx.compose.ui.unit.Dp? = null,
+) {
     val c = LocalPalette.current
     val holidays = LocalHolidays.current
-    val range = part.of(semester)
-    val data = appState.screenData(room.id, semester, part) {
-        TermData(
-            occurrences = effectiveOccupancies(room.id, range.start, range.endInclusive),
-            conflicts = conflicts(room.id, range.start, range.endInclusive),
-            ignored = overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet(),
-        )
-    } ?: return
     var hidePast by remember { mutableStateOf(false) }
     val todayDate = today()
     val shown = data.occurrences.filter { kindOf(it.usageType, it.isPending) !in hidden }
@@ -233,11 +247,11 @@ fun TermView(appState: AppState, room: ClassroomDTO, semester: SemesterDTO, part
             blocks.forEach { (o, from, to) ->
                 val k = c.of(Kind.Block)
                 Column(
-                    Modifier.kindTile(k, appState.peekWhat?.usageId == o.usageId, { appState.peekWhat = PeekTarget(o.usageId) })
+                    Modifier.kindTile(k, !print && appState.peekWhat?.usageId == o.usageId, if (print) null else ({ appState.peekWhat = PeekTarget(o.usageId) }))
                         .padding(start = tilePaddingStart(), end = MSSpace.md, top = MSSpace.xs, bottom = MSSpace.xs),
                 ) {
-                    Txt("대여불가 · ${period(from, to)}", MSType.blockTitle.tnum(), tileText(k, appState.peekWhat?.usageId == o.usageId), maxLines = 1)
-                    Txt(o.usageName, MSType.caption, tileText(k, appState.peekWhat?.usageId == o.usageId), maxLines = 1)
+                    Txt("대여불가 · ${period(from, to)}", MSType.blockTitle.tnum(), tileText(k, !print && appState.peekWhat?.usageId == o.usageId), maxLines = 1)
+                    Txt(o.usageName, MSType.caption, tileText(k, !print && appState.peekWhat?.usageId == o.usageId), maxLines = 1)
                 }
             }
             if (closed.isNotEmpty()) Column(
@@ -247,12 +261,14 @@ fun TermView(appState: AppState, room: ClassroomDTO, semester: SemesterDTO, part
                 Txt(closed.values.distinct().joinToString(" · "), MSType.caption, c.textSecondary, maxLines = 1)
             }
             if (blocks.isEmpty() && closed.isEmpty()) Txt("없음", MSType.table, c.textSecondary)
-            Spacer(Modifier.weight(1f))
-            MSCheckbox(hidePast, { hidePast = !hidePast }, "지난 일정 숨기기")
+            if (!print) {
+                Spacer(Modifier.weight(1f))
+                MSCheckbox(hidePast, { hidePast = !hidePast }, "지난 일정 숨기기")
+            }
         }
         MSDivider(color = c.line)
         if (items.isEmpty()) {
-            MSEmpty("이 기간에는 사용이 없어요", "${part.label} ${period(range.start, range.endInclusive)}에 등록된 사용이 없어요.", Modifier.fillMaxWidth())
+            MSEmpty("이 기간에는 사용이 없어요", "$partLabel ${period(range.start, range.endInclusive)}에 등록된 사용이 없어요.", Modifier.fillMaxWidth())
             return@Column
         }
         val days = DayOfWeek.entries.filter { d -> d != DayOfWeek.SUNDAY || items.any { it.day == d } }
@@ -274,16 +290,17 @@ fun TermView(appState: AppState, room: ClassroomDTO, semester: SemesterDTO, part
             }
         }
         MSDivider(color = c.line)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Row(Modifier.fillMaxWidth().padding(vertical = MSSpace.lg).height(TermHour * (toHour - fromHour))) {
+        val hour = hourHeight ?: TermHour
+        Column(if (print) Modifier.fillMaxWidth() else Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Row(Modifier.fillMaxWidth().padding(vertical = MSSpace.lg).height(hour * (toHour - fromHour))) {
                 Box(Modifier.width(TermGutter).fillMaxHeight()) {
                     for (h in fromHour until toHour) {
-                        Txt("%02d:00".format(h), MSType.caption.tnum(), c.textSecondary, Modifier.align(Alignment.TopEnd).offset(x = (-8).dp, y = TermHour * (h - fromHour) - 8.dp))
+                        Txt("%02d:00".format(h), MSType.caption.tnum(), c.textSecondary, Modifier.align(Alignment.TopEnd).offset(x = (-8).dp, y = hour * (h - fromHour) - 8.dp))
                     }
                 }
-                days.forEach { d -> TermColumn(appState, lanes(items.filter { it.day == d }), fromHour, todayDate, Modifier.weight(1f)) }
+                days.forEach { d -> TermColumn(appState, lanes(items.filter { it.day == d }), fromHour, todayDate, hour, print, Modifier.weight(1f)) }
             }
-            Column(Modifier.padding(horizontal = MSSpace.xxxl, vertical = MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
+            if (!print) Column(Modifier.padding(horizontal = MSSpace.xxxl, vertical = MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
                 Txt("날짜가 없는 블록은 이 기간 내내 매주 있는 일정이에요.", MSType.caption, c.textSecondary)
                 Txt("같은 시간대에 날짜가 다른 일정은 옆으로 나눠 그려요. 자리가 모자라면 ‘+n건’으로 묶고, 누르면 목록이 나와요. 같은 날짜에 실제로 겹칠 때만 ‘중복’을 붙여요.", MSType.caption, c.textSecondary)
                 Txt("%02d:00–%02d:00 · 이 기간에 쓴 시간대만 보여요.".format(fromHour, toHour), MSType.caption.tnum(), c.textSecondary)
@@ -293,11 +310,11 @@ fun TermView(appState: AppState, room: ClassroomDTO, semester: SemesterDTO, part
 }
 
 @Composable
-private fun TermColumn(appState: AppState, clusters: List<List<Pair<TermItem, Int>>>, fromHour: Int, todayDate: LocalDate, modifier: Modifier) {
+private fun TermColumn(appState: AppState, clusters: List<List<Pair<TermItem, Int>>>, fromHour: Int, todayDate: LocalDate, hour: androidx.compose.ui.unit.Dp, print: Boolean, modifier: Modifier) {
     val c = LocalPalette.current
     BoxWithConstraints(
         modifier.fillMaxHeight().drawBehind {
-            val hourPx = TermHour.toPx()
+            val hourPx = hour.toPx()
             drawLine(c.lineSubtle, Offset(0f, -12.dp.toPx()), Offset(0f, size.height + 12.dp.toPx()), 1f)
             var y = 0f
             while (y <= size.height + 0.5f) {
@@ -307,13 +324,14 @@ private fun TermColumn(appState: AppState, clusters: List<List<Pair<TermItem, In
         },
     ) {
         val colWidth = maxWidth - 6.dp
-        val maxLanes = maxOf(2, (colWidth / TermMinLane).toInt())
+        // 종이에서는 눌러서 펼 수 없으므로 더 좁은 칸까지 그려 접히는 일정을 줄인다.
+        val maxLanes = maxOf(2, (colWidth / if (print) 44.dp else TermMinLane).toInt())
         // 누르면 다가오는 날짜(없으면 마지막 날짜)의 상세가 열린다.
         fun open(item: TermItem) {
             val date = item.dates.firstOrNull { it >= todayDate } ?: item.dates.last()
             appState.peekWhat = PeekTarget(item.sample.usageId, item.sample.occupancyId, date)
         }
-        fun top(t: LocalTime) = TermHour * (t.toSecondOfDay() / 3600f - fromHour)
+        fun top(t: LocalTime) = hour * (t.toSecondOfDay() / 3600f - fromHour)
         clusters.forEach { cluster ->
             val laneCount = cluster.maxOf { it.second } + 1
             // 칸이 모자라면 마지막 칸을 ‘+n건’ 자리로 쓰고, 그 칸부터 뒤의 블록은 접는다.
@@ -322,13 +340,13 @@ private fun TermColumn(appState: AppState, clusters: List<List<Pair<TermItem, In
             cluster.filter { it.first !in folded }.forEach { (item, lane) ->
                 val o = item.sample
                 val k = c.of(kindOf(o.usageType, o.isPending))
-                val selected = appState.peekWhat?.usageId == o.usageId
+                val selected = !print && appState.peekWhat?.usageId == o.usageId
                 val fg = tileText(k, selected)
-                val height = maxOf(TermHour * ((item.end.toSecondOfDay() - item.start.toSecondOfDay()) / 3600f), 20.dp)
+                val height = maxOf(hour * ((item.end.toSecondOfDay() - item.start.toSecondOfDay()) / 3600f), 20.dp)
                 Column(
                     Modifier.offset(x = 3.dp + laneWidth * lane, y = top(item.start)).size(laneWidth - 3.dp, height - 1.dp)
                         .then(if (item.conflict) Modifier.border(MSStroke.thick, c.conflictLine, MSShape.sm) else Modifier)
-                        .kindTile(k, selected, { open(item) })
+                        .kindTile(k, selected, if (print) null else ({ open(item) }))
                         .padding(start = tilePaddingStart(), end = MSSpace.xs, top = MSSpace.xxs),
                 ) {
                     if (item.conflict) MSBadge("중복", Badge.Warning) else if (item.ignored) MSBadge("무시", Badge.Muted)
@@ -350,7 +368,7 @@ private fun TermColumn(appState: AppState, clusters: List<List<Pair<TermItem, In
                     ) {
                         Txt("+${folded.size}건", MSType.blockTitle.tnum(), c.text, maxLines = 1)
                         if (warn) MSBadge("중복", Badge.Warning)
-                        if (height > 44.dp) Txt("눌러서 보기", MSType.micro, c.textSecondary, maxLines = 1)
+                        if (height > 44.dp && !print) Txt("눌러서 보기", MSType.micro, c.textSecondary, maxLines = 1)
                     }
                     MSMenu(listing, { listing = false }, Alignment.TopEnd, offsetY = 0.dp, width = 340.dp) {
                         folded.sortedWith(compareBy({ it.start }, { it.dates.first() })).forEach { item ->

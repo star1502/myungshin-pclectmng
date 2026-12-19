@@ -1,5 +1,16 @@
 package com.example.pclectmng.occupy.ui.export
 
+import kotlinx.datetime.number
+import com.example.pclectmng.occupy.model.UsageType
+import com.example.pclectmng.occupy.format.period
+import com.example.pclectmng.occupy.ui.week.LocalStaticSheet
+import com.example.pclectmng.occupy.ui.week.loadTerm
+import com.example.pclectmng.occupy.ui.week.TermPart
+import com.example.pclectmng.occupy.ui.week.TermBody
+import com.example.pclectmng.occupy.ui.week.TermData
+import com.example.pclectmng.occupy.ui.week.loadMonth
+import com.example.pclectmng.occupy.ui.week.MonthGrid
+import com.example.pclectmng.occupy.ui.week.MonthData
 import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
 import com.example.pclectmng.occupy.ui.common.dialogData
 import com.example.pclectmng.occupy.ui.common.tnum
@@ -120,12 +131,16 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     val layout = if (portrait) "A4 세로" else "A4 가로"
     var mono by remember { mutableStateOf(true) }
     var excludePending by remember { mutableStateOf(false) }
+    // 내보낼 시간표의 종류: 0 주간, 1 월간, 2 학기별. 보고 있던 보기를 따라 시작한다.
+    var kind by remember { mutableStateOf(if (appState.termView) 2 else if (appState.monthView) 1 else 0) }
+    var part by remember { mutableStateOf(appState.termPart) }
     val start = parseDate(from)
     val end = parseDate(to)
     val valid = start != null && end != null && start <= end
-    val (ignored, holidays) = appState.dialogData("시간표 내보내기") {
-        overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet() to holidays().associate { it.date to it.name }
+    val (ignored, holidays, semesters) = appState.dialogData("시간표 내보내기") {
+        Triple(overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet(), holidays().associate { it.date to it.name }, semesters())
     } ?: return
+    val semester = semesters.firstOrNull { it.id == appState.semesterId }
     val rawBookings = appState.dialogData("시간표 내보내기", start, end) {
         if (valid) effectiveOccupanciesBetween(start, end) else emptyList()
     } ?: return
@@ -134,16 +149,44 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     }
     val selected = rooms.filter { it.id in chosen }
     val empty = selected.filter { bookings[it.id].isNullOrEmpty() }
-    val pages = remember(start, end, chosen, rooms) {
-        if (valid) {
-            val periods = printPeriods(start, end)
-            selected.flatMap { room -> periods.map { PrintPage(room, it) } }
-        } else emptyList()
+    val pages = remember(start, end, chosen, rooms, kind, part, semester) {
+        when {
+            // 학기별: 사이드바에서 고른 학기의 고른 기간을 강의실마다 한 장씩
+            kind == 2 -> semester?.let { s -> selected.map { PrintPage(it, part.of(s)) } }.orEmpty()
+            !valid -> emptyList()
+            // 월간: 기간에 걸친 달마다 강의실별로 한 장씩
+            kind == 1 -> {
+                val months = generateSequence(LocalDate(start.year, start.month, 1)) { it.plus(1, DateTimeUnit.MONTH) }.takeWhile { it <= end }
+                    .map { it..it.plus(1, DateTimeUnit.MONTH).plus(-1, DateTimeUnit.DAY) }.toList()
+                selected.flatMap { room -> months.map { PrintPage(room, it) } }
+            }
+            else -> printPeriods(start, end).let { periods -> selected.flatMap { room -> periods.map { PrintPage(room, it) } } }
+        }
     }
-    var page by remember(start, end, chosen) { mutableStateOf(0) }
+    var page by remember(start, end, chosen, kind, part) { mutableStateOf(0) }
+    // 월간·학기별은 장마다 그 기간의 자료를 따로 읽는다.
+    val months = appState.dialogData("시간표 내보내기", pages, kind == 1) {
+        if (kind == 1) pages.associateWith { loadMonth(appState, it.room, it.range.start) } else emptyMap()
+    } ?: return
+    val terms = appState.dialogData("시간표 내보내기", pages, kind == 2) {
+        if (kind == 2) pages.associateWith { loadTerm(this, it.room, it.range) } else emptyMap()
+    } ?: return
+    val palette = if (mono) PrintPalette else ScreenPalette
 
     @Composable
     fun sheet(item: PrintPage) {
+        val month = months[item]
+        val term = terms[item]
+        if (kind == 1 && month != null) {
+            PrintMonthSheet(appState, item.room, MonthData(month.first, month.rows, filterExportBookings(month.items, excludePending), month.conflicts, month.semesters, month.holidays), palette, portrait)
+            return
+        }
+        if (kind == 2 && term != null) {
+            PrintTermSheet(appState, item.room, TermData(filterExportBookings(term.occurrences, excludePending), term.conflicts, term.ignored), item.range,
+                "${semester?.name.orEmpty()} · ${part.label}", palette, portrait, holidays)
+            return
+        }
+        if (kind != 0) return
         val list = bookings[item.room.id].orEmpty().filter { it.date in item.range }
         PrintSheet(item.room, item.range.start, list, ignored, "", "", if (mono) PrintPalette else ScreenPalette,
             last = item.range.endInclusive, portrait = portrait, holidays = holidays, excludePending = excludePending)
@@ -172,18 +215,29 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+                    SectionTitle("시간표 종류")
+                    MSSegmented(listOf("주간", "월간", "학기별"), kind, { kind = it })
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                     SectionTitle("기간")
-                    FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-                        DateField(from, { from = it })
-                        Txt("–", MSType.table)
-                        DateField(to, { to = it })
-                        MSButton("선택 주", {
-                            from = monday.input()
-                            to = monday.plus(6, DateTimeUnit.DAY).input()
-                        }, size = BtnSize.Sm)
+                    if (kind == 2) {
+                        MSSegmented(TermPart.entries.map { it.label }, part.ordinal, { part = TermPart.entries[it] })
+                        if (semester == null) Txt("사이드바에서 학기를 먼저 골라 주세요.", MSType.table, c.danger)
+                        else part.of(semester).let { Txt("${semester.name} · ${period(it.start, it.endInclusive)}의 사용을 요일별로 모아 강의실마다 한 장씩 출력합니다.", MSType.caption, c.textSecondary) }
+                    } else {
+                        FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+                            DateField(from, { from = it })
+                            Txt("–", MSType.table)
+                            DateField(to, { to = it })
+                            MSButton("선택 주", {
+                                from = monday.input()
+                                to = monday.plus(6, DateTimeUnit.DAY).input()
+                            }, size = BtnSize.Sm)
+                        }
+                        if (!valid) Txt("시작일과 종료일을 확인하세요.", MSType.table, c.danger)
+                        else if (kind == 1) Txt("기간에 걸친 달마다 강의실별로 한 장씩 출력합니다. 월간 시간표에는 정규수업을 뺀 대여 일정만 나옵니다.", MSType.caption, c.textSecondary)
+                        else Txt("시작일부터 7일씩 나누어 강의실별로 출력합니다.", MSType.caption, c.textSecondary)
                     }
-                    if (!valid) Txt("시작일과 종료일을 확인하세요.", MSType.table, c.danger)
-                    else Txt("시작일부터 7일씩 나누어 강의실별로 출력합니다.", MSType.caption, c.textSecondary)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                     SectionTitle("용지 방향")
@@ -205,9 +259,9 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                 }
                 // 저장할 그림과 같은 방법으로 그려서 보여 준다.
                 val room = pages.getOrNull(page)
-                val preview = remember(room, mono, portrait, excludePending, bookings, ignored) { room?.let { r -> renderSheet(1f, portrait) { sheet(r) }.use { it.toComposeImageBitmap() } } }
+                val preview = remember(room, mono, portrait, excludePending, bookings, ignored, kind, months, terms) { room?.let { r -> renderSheet(1f, portrait) { sheet(r) }.use { it.toComposeImageBitmap() } } }
                 Box(Modifier.size(if (portrait) 294.dp else 420.dp, if (portrait) 416.dp else 297.dp).background(Color.White).border(MSStroke.thin, c.line)) {
-                    if (preview != null) Image(preview, "주간표 미리보기", Modifier.fillMaxSize())
+                    if (preview != null) Image(preview, "시간표 미리보기", Modifier.fillMaxSize())
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                     MSButton(null, { page = maxOf(0, page - 1) }, size = BtnSize.Sm, icon = Lucide.chevronLeft, enabled = page > 0, tooltip = "이전 장")
@@ -225,7 +279,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
             val idle = appState.busy == null
             MSButton("닫기", { appState.sheet = null }, enabled = idle)
             MSButton("PDF 저장…", {
-                val target = chooseExport("시간표_$start", "pdf") ?: return@MSButton
+                val target = chooseExport("${listOf("시간표", "월간시간표", "학기시간표")[kind]}_${pages.first().range.start}", "pdf") ?: return@MSButton
                 appState.runLong("PDF ${pages.size}장 저장 중…", {
                     saveFile(target) { path ->
                         savePdf(path, pages.size, portrait) { i -> renderPng(portrait) { sheet(pages[i]) } }
@@ -238,7 +292,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                 }
             }, enabled = pages.isNotEmpty() && idle)
             MSButton("PNG 저장…", {
-                val target = chooseExport("시간표_$start", "png") ?: return@MSButton
+                val target = chooseExport("${listOf("시간표", "월간시간표", "학기시간표")[kind]}_${pages.first().range.start}", "png") ?: return@MSButton
                 appState.runLong("시간표 ${pages.size}장 저장 중…", {
                     val paths = pages.mapIndexed { i, item ->
                         if (i == 0) target else target.resolveSibling(
@@ -284,6 +338,67 @@ fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupa
             Spacer(Modifier.weight(1f))
             Row {
                 Txt(footnote, MSType.printMeta, c.text, Modifier.weight(1f), maxLines = 2)
+                Txt("출력 ${today().input()} ${nowTime().hm()}", MSType.printMeta.tnum(), c.textSecondary)
+            }
+        }
+    }
+}
+
+/** 인쇄용 월간 시간표 한 장: 한 강의실의 한 달 대여 일정(정규수업 제외). */
+@Composable
+fun PrintMonthSheet(appState: AppState, room: ClassroomDTO, data: MonthData, palette: MSPalette, portrait: Boolean = false) {
+    CompositionLocalProvider(LocalPalette provides palette, LocalHolidays provides data.holidays, LocalStaticSheet provides true) {
+        val c = palette
+        Column(Modifier.size(if (portrait) PageH.dp else PageW.dp, if (portrait) PageW.dp else PageH.dp).background(Color.White).padding(38.dp), verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Column(Modifier.weight(1f)) {
+                    Txt("${room.name} · 월간 사용현황", MSType.printTitle, c.text)
+                    Txt("정원 ${room.capacity}석 · ${room.campus.label} · 대여 ${data.countInMonth}회 · 정규수업 제외", MSType.printMeta, c.textSecondary)
+                }
+                Txt("${data.first.year}년 ${data.first.month.number}월", MSType.printTitle.tnum(), c.text)
+            }
+            Legend(kinds = listOf(Kind.Exam, Kind.NonRegular, Kind.Reserved), print = true)
+            Box(Modifier.fillMaxWidth().weight(1f).border(MSStroke.thin, c.lineStrong)) { MonthGrid(appState, data) }
+            Row {
+                Spacer(Modifier.weight(1f))
+                Txt("출력 ${today().input()} ${nowTime().hm()}", MSType.printMeta.tnum(), c.textSecondary)
+            }
+        }
+    }
+}
+
+/** 인쇄용 학기별 시간표 한 장: 한 강의실의 한 기간 사용을 요일 열에 모은 표. */
+@Composable
+fun PrintTermSheet(
+    appState: AppState, room: ClassroomDTO, data: TermData, range: ClosedRange<LocalDate>, label: String, palette: MSPalette,
+    portrait: Boolean = false, holidays: Map<LocalDate, String> = LocalHolidays.current,
+) {
+    CompositionLocalProvider(LocalPalette provides palette, LocalHolidays provides holidays, LocalStaticSheet provides true) {
+        val c = palette
+        // 격자에 그리는 일정의 시간대에 맞춰 한 시간의 높이를 정해 한 장에 담는다.
+        val timed = data.occurrences.filter { it.usageType != UsageType.BLOCK }
+        val hours = if (timed.isEmpty()) 1 else {
+            val from = timed.minOf { it.startTime.hour }
+            maxOf(1, timed.maxOf { if (it.endTime.minute == 0 && it.endTime.second == 0) it.endTime.hour else it.endTime.hour + 1 } - from)
+        }
+        val hourHeight = ((if (portrait) 800f else 480f) / hours).dp
+        Column(Modifier.size(if (portrait) PageH.dp else PageW.dp, if (portrait) PageW.dp else PageH.dp).background(Color.White).padding(38.dp), verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Column(Modifier.weight(1f)) {
+                    Txt("${room.name} · 학기 사용현황", MSType.printTitle, c.text)
+                    Txt("$label · 정원 ${room.capacity}석 · ${room.campus.label}", MSType.printMeta, c.textSecondary)
+                }
+                Txt("${range.start.input()} – ${range.endInclusive.input()}", MSType.printTitle.tnum(), c.text)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
+                Legend(print = true)
+                Txt("날짜가 없는 블록은 기간 내내 매주 있는 일정", MSType.printMeta, c.textSecondary)
+            }
+            Box(Modifier.fillMaxWidth().weight(1f).border(MSStroke.thin, c.lineStrong)) {
+                TermBody(appState, data, range, label, emptySet(), print = true, hourHeight = hourHeight)
+            }
+            Row {
+                Spacer(Modifier.weight(1f))
                 Txt("출력 ${today().input()} ${nowTime().hm()}", MSType.printMeta.tnum(), c.textSecondary)
             }
         }
