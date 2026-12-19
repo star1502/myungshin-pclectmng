@@ -1,7 +1,12 @@
 package com.example.pclectmng.occupy.ui.week
 
 import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.pointer.pointerInput
 import com.example.pclectmng.occupy.ui.common.tnum
 
@@ -155,6 +160,10 @@ fun WeekGrid(
     modifier: Modifier = Modifier,
     /** 빈 칸을 눌렀을 때. 누른 자리의 날짜와 30분 단위로 내린 시각을 받는다. */
     onEmpty: ((LocalDate, LocalTime) -> Unit)? = null,
+    /** 빈 칸을 세로로 드래그했을 때. 날짜, 시작 시각, 종료 시각(30분 단위)을 받는다. */
+    onDragRange: ((LocalDate, LocalTime, LocalTime) -> Unit)? = null,
+    /** 블록을 두 번 눌렀을 때(즉시 일정 변경 창 열기). */
+    onDoubleSelect: ((EffectiveOccupancyDTO) -> Unit)? = null,
     hourHeight: Dp = GridHour,
     print: Boolean = false,
     hidden: Set<Kind> = emptySet(),
@@ -231,7 +240,7 @@ fun WeekGrid(
                     }
                 }
                 days.forEach { d ->
-                    DayColumn(d, byDay[d].orEmpty(), hours.first, hourHeight, minBlock, selected, onSelect, onEmpty, print, now.takeIf { d == todayDate && nowMinute != null }, Modifier.weight(1f))
+                    DayColumn(d, byDay[d].orEmpty(), hours.first, hourHeight, minBlock, selected, onSelect, onDoubleSelect, onEmpty, onDragRange, print, now.takeIf { d == todayDate && nowMinute != null }, Modifier.weight(1f))
                 }
             }
         }
@@ -248,28 +257,68 @@ private fun DayColumn(
     minBlock: Dp,
     selected: PeekTarget?,
     onSelect: ((EffectiveOccupancyDTO) -> Unit)?,
+    onDoubleSelect: ((EffectiveOccupancyDTO) -> Unit)?,
     onEmpty: ((LocalDate, LocalTime) -> Unit)?,
+    onDragRange: ((LocalDate, LocalTime, LocalTime) -> Unit)?,
     print: Boolean,
     now: LocalTime?,
     modifier: Modifier,
 ) {
     val c = LocalPalette.current
+    var dragStartMinute by remember(date) { mutableStateOf<Int?>(null) }
+    var dragEndMinute by remember(date) { mutableStateOf<Int?>(null) }
+    fun yToMinute(y: Float, pxPerHour: Float): Int =
+        (fromHour * 60 + (y / pxPerHour * 60).toInt()).coerceIn(fromHour * 60, 23 * 60 + 30) / 30 * 30
     BoxWithConstraints(
-        modifier.fillMaxHeight().then(if (onEmpty == null) Modifier else Modifier.pointerInput(date, fromHour, hourHeight, onEmpty) {
-            detectTapGestures { at ->
-                val minute = (fromHour * 60 + (at.y / hourHeight.toPx() * 60).toInt()).coerceIn(0, 23 * 60 + 30) / 30 * 30
-                onEmpty(date, LocalTime(minute / 60, minute % 60))
-            }
-        }).drawBehind {
-            val hourPx = hourHeight.toPx()
-            drawLine(c.lineSubtle, Offset(0f, -12.dp.toPx()), Offset(0f, size.height + 12.dp.toPx()), 1f)
-            var y = 0f
-            while (y <= size.height + 0.5f) {
-                drawLine(c.gridLineHour, Offset(0f, y), Offset(size.width, y), 1f)
-                if (y + hourPx / 2 < size.height) drawLine(c.gridLineHalf, Offset(0f, y + hourPx / 2), Offset(size.width, y + hourPx / 2), 1f)
-                y += hourPx
-            }
-        },
+        modifier.fillMaxHeight()
+            .then(
+                if (onEmpty == null) Modifier else Modifier.pointerInput(date, fromHour, hourHeight, onEmpty) {
+                    detectTapGestures { at ->
+                        val minute = yToMinute(at.y, hourHeight.toPx())
+                        onEmpty(date, LocalTime(minute / 60, minute % 60))
+                    }
+                },
+            )
+            .then(
+                if (onDragRange == null) Modifier else Modifier.pointerInput(date, fromHour, hourHeight, onDragRange) {
+                    detectDragGestures(
+                        onDragStart = { at ->
+                            val px = hourHeight.toPx()
+                            val m = yToMinute(at.y, px)
+                            dragStartMinute = m
+                            dragEndMinute = (m + 30).coerceAtMost(24 * 60 - 1)
+                        },
+                        onDrag = { change, _ ->
+                            val px = hourHeight.toPx()
+                            dragEndMinute = yToMinute(change.position.y, px)
+                        },
+                        onDragEnd = {
+                            val a = dragStartMinute
+                            val b = dragEndMinute
+                            dragStartMinute = null
+                            dragEndMinute = null
+                            if (a != null && b != null) {
+                                val lo = minOf(a, b)
+                                val hi = maxOf(maxOf(a, b) + 30, lo + 30).coerceAtMost(24 * 60 - 1)
+                                onDragRange(date, LocalTime(lo / 60, lo % 60), LocalTime(hi / 60, hi % 60))
+                            }
+                        },
+                        onDragCancel = {
+                            dragStartMinute = null
+                            dragEndMinute = null
+                        },
+                    )
+                },
+            ).drawBehind {
+                val hourPx = hourHeight.toPx()
+                drawLine(c.lineSubtle, Offset(0f, -12.dp.toPx()), Offset(0f, size.height + 12.dp.toPx()), 1f)
+                var y = 0f
+                while (y <= size.height + 0.5f) {
+                    drawLine(c.gridLineHour, Offset(0f, y), Offset(size.width, y), 1f)
+                    if (y + hourPx / 2 < size.height) drawLine(c.gridLineHalf, Offset(0f, y + hourPx / 2), Offset(size.width, y + hourPx / 2), 1f)
+                    y += hourPx
+                }
+            },
     ) {
         val colWidth = maxWidth - 6.dp
         placed.forEach { p ->
@@ -282,8 +331,25 @@ private fun DayColumn(
                 selected = selected?.usageId == p.o.usageId,
                 print = print,
                 onClick = onSelect?.let { { it(p.o) } },
+                onDoubleClick = onDoubleSelect?.let { { it(p.o) } },
                 modifier = Modifier.offset(x = 3.dp + laneWidth * p.lane, y = top).size(laneWidth - 3.dp, height - 1.dp),
             )
+        }
+        if (dragStartMinute != null && dragEndMinute != null) {
+            val lo = minOf(dragStartMinute!!, dragEndMinute!!)
+            val hi = maxOf(maxOf(dragStartMinute!!, dragEndMinute!!) + 30, lo + 30).coerceAtMost(24 * 60 - 1)
+            val st = LocalTime(lo / 60, lo % 60)
+            val et = LocalTime(hi / 60, hi % 60)
+            val top = hourHeight * (lo / 60f - fromHour)
+            val height = hourHeight * ((hi - lo) / 60f)
+            Box(
+                Modifier.offset(x = 3.dp, y = top).size(colWidth - 3.dp, maxOf(height, minBlock))
+                    .background(c.surfaceSelectedMuted.copy(alpha = 0.85f), MSShape.sm)
+                    .border(MSStroke.thin, c.accent, MSShape.sm)
+                    .padding(horizontal = MSSpace.sm, vertical = MSSpace.xxs),
+            ) {
+                Txt(timeRange(st, et), MSType.blockTitle.tnum(), c.textLink, maxLines = 1)
+            }
         }
         if (now != null) {
             val y = hourHeight * ((now.toSecondOfDay() / 3600f) - fromHour)
@@ -296,7 +362,7 @@ private fun DayColumn(
 }
 
 @Composable
-private fun Block(p: Placed, selected: Boolean, print: Boolean, onClick: (() -> Unit)?, modifier: Modifier) {
+private fun Block(p: Placed, selected: Boolean, print: Boolean, onClick: (() -> Unit)?, onDoubleClick: (() -> Unit)? = null, modifier: Modifier) {
     val c = LocalPalette.current
     val o = p.o
     val kind = kindOf(o.usageType, o.isPending)
@@ -312,7 +378,7 @@ private fun Block(p: Placed, selected: Boolean, print: Boolean, onClick: (() -> 
                 val d = 2.dp.toPx()
                 drawRoundRect(c.conflictLine, Offset(-d, -d), Size(size.width + 2 * d, size.height + 2 * d), CornerRadius(4.dp.toPx() + d), style = Stroke(2.dp.toPx()))
             }
-        }.kindTile(k, on, onClick).padding(start = tilePaddingStart(MSSpace.md, MSSpace.sm), end = MSSpace.sm, top = if (compact) 0.dp else 3.dp, bottom = if (compact) 0.dp else 3.dp),
+        }.kindTile(k, on, onClick, onDoubleClick = onDoubleClick).padding(start = tilePaddingStart(MSSpace.md, MSSpace.sm), end = MSSpace.sm, top = if (compact) 0.dp else 3.dp, bottom = if (compact) 0.dp else 3.dp),
     ) {
         val titleStyle = (if (print) MSType.printBlock else MSType.blockTitle).copy(
             color = fg,

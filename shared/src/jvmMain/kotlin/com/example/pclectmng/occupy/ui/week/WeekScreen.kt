@@ -82,7 +82,14 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
     val c = LocalPalette.current
     val room = rooms.firstOrNull { it.id == appState.roomId }
     if (room == null) {
-        MSEmpty("강의실이 없어요", "설정의 ‘강의실’에서 강의실을 먼저 추가해 주세요.", Modifier.fillMaxSize())
+        MSEmpty(
+            "강의실이 없어요",
+            "설정의 ‘강의실’에서 강의실을 먼저 추가해 주세요.",
+            Modifier.fillMaxSize(),
+            icon = Lucide.building,
+            actionLabel = "강의실 추가하러 가기",
+            onAction = { appState.go(com.example.pclectmng.occupy.ui.View.Rooms) },
+        )
         return
     }
     val monday = appState.day.mondayOfWeek()
@@ -145,10 +152,15 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
                 ignored = data.ignored,
                 selected = appState.peekWhat,
                 onSelect = { appState.peekWhat = PeekTarget(it.usageId, it.occupancyId, it.date) },
+                onDoubleSelect = { appState.sheet = Sheet.Edit(PeekTarget(it.usageId, it.occupancyId, it.date)) },
                 // 상세가 열려 있으면 빈 칸을 눌러 닫고, 닫혀 있으면 그 날짜와 시간(한 시간)으로 사용 등록을 연다.
                 onEmpty = { date, start ->
                     if (appState.peekWhat != null) appState.peekWhat = null
-                    else appState.sheet = Sheet.NewBookingAt(date, start, LocalTime.fromSecondOfDay(minOf(start.toSecondOfDay() + 3600, 24 * 3600 - 60)))
+                    else appState.sheet = Sheet.NewBookingAt(date, start, LocalTime.fromSecondOfDay(minOf(start.toSecondOfDay() + 3600, 24 * 3600 - 60)), roomId = room.id)
+                },
+                onDragRange = { date, start, end ->
+                    appState.peekWhat = null
+                    appState.sheet = Sheet.NewBookingAt(date, start, end, roomId = room.id)
                 },
                 modifier = Modifier.weight(1f),
             )
@@ -197,7 +209,14 @@ private fun DayList(appState: AppState, days: List<LocalDate>, data: WeekData, h
             Spacer(Modifier.weight(1f))
             Txt("창을 넓히면 화면이 주간 시간표로 바뀌어요", MSType.caption, c.textSecondary)
         }
-        if (items.isEmpty()) MSEmpty("이 날에는 사용이 없어요", "다른 날짜를 고르거나 ‘사용 등록’으로 새 사용을 넣어 주세요.", Modifier.fillMaxWidth())
+        if (items.isEmpty()) MSEmpty(
+            "이 날에는 사용이 없어요",
+            "다른 날짜를 고르거나 ‘사용 등록’으로 새 사용을 넣어 주세요.",
+            Modifier.fillMaxWidth(),
+            icon = Lucide.calendarDays,
+            actionLabel = "사용 등록",
+            onAction = { appState.sheet = Sheet.NewBooking },
+        )
         items.forEach { p ->
             val o = p.o
             val kind = kindOf(o.usageType, o.isPending)

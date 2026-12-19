@@ -54,6 +54,7 @@ import com.example.pclectmng.occupy.model.Campus
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.PeekTarget
+import com.example.pclectmng.occupy.ui.Sheet
 import com.example.pclectmng.occupy.ui.View
 import com.example.pclectmng.occupy.ui.common.Badge
 import com.example.pclectmng.occupy.ui.common.Btn
@@ -162,7 +163,7 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
         FlowRow(Modifier.fillMaxWidth().padding(start = MSSpace.xxxl, end = MSSpace.xxxl, top = MSSpace.ml),
             itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
             verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
-            Txt("검색 날짜", MSType.tableStrong)
+            Txt("검색 날짜", MSType.tableStrong, modifier = Modifier.width(84.dp))
             MSChip(day.short(), true, { appState.datePicker = true })
             (extra - day).sorted().forEach { date ->
                 MSChip(date.short(), true, { appState.day = date; extra = days - date }, onRemove = { extra = extra - date })
@@ -183,7 +184,7 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
             verticalArrangement = Arrangement.spacedBy(MSSpace.sm),
             horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
         ) {
-            Txt("빈 강의실 찾기", MSType.tableStrong)
+            Txt("빈 강의실 찾기", MSType.tableStrong, modifier = Modifier.width(84.dp))
             TimeInput(from, { from = it })
             Txt("–", MSType.table, c.textSecondary)
             TimeInput(to, { to = it }, invalid = f != null && t != null && f >= t)
@@ -248,7 +249,20 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                             }
                             when {
                                 !searching -> Unit
-                                reason == null -> MSBadge("조건 맞음", Badge.Info, Lucide.check)
+                                reason == null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
+                                    MSBadge("조건 맞음", Badge.Info, Lucide.check)
+                                    MSButton("바로 등록", {
+                                        appState.sheet = Sheet.NewBookingAt(
+                                            date = day,
+                                            start = f,
+                                            end = t,
+                                            roomId = room.id,
+                                            extraDates = extra - day,
+                                            headcount = minPeople.takeIf { it > 0 },
+                                            programs = setOfNotNull(program?.id),
+                                        )
+                                    }, kind = Btn.Plain, size = BtnSize.Sm, icon = Lucide.plus)
+                                }
                                 else -> Txt(reason, MSType.caption, c.warningText)
                             }
                         }
@@ -266,7 +280,12 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                                 Box(
                                     // 1분짜리처럼 아주 짧은 사용도 색 띠로는 보이게 최소 폭을 둔다
                                     Modifier.offset(x = minOf(x + 1.dp, maxWidth - 6.dp), y = 10.dp).size(maxOf(w - 2.dp, 6.dp), 32.dp)
-                                        .kindTile(k, selected, { appState.peekWhat = PeekTarget(o.usageId, o.occupancyId, o.date) })
+                                        .kindTile(
+                                            k,
+                                            selected,
+                                            onClick = { appState.peekWhat = PeekTarget(o.usageId, o.occupancyId, o.date) },
+                                            onDoubleClick = { appState.sheet = Sheet.Edit(PeekTarget(o.usageId, o.occupancyId, o.date)) },
+                                        )
                                         .padding(start = tilePaddingStart(MSSpace.md, MSSpace.sm), end = MSSpace.sm),
                                     contentAlignment = Alignment.CenterStart,
                                 ) { Txt((if (o.isModified) "(일시적으로 변경됨) " else "") + kind.prefix + o.usageName, MSType.blockTitle, tileText(k, selected), maxLines = 1) }

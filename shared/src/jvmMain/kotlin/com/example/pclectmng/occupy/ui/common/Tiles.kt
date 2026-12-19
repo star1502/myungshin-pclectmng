@@ -4,9 +4,11 @@ import com.example.pclectmng.occupy.format.hm
 
 import com.example.pclectmng.occupy.model.Kind
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -50,19 +52,25 @@ import kotlinx.datetime.LocalTime
  *
  * 안쪽 여백은 [tilePaddingStart]를 쓰면 막대와 글자 사이가 맞는다.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Modifier.kindTile(
     k: KindColors,
     selected: Boolean = false,
     onClick: (() -> Unit)? = null,
     shape: Shape = MSShape.sm,
+    onDoubleClick: (() -> Unit)? = null,
 ): Modifier {
     val c = LocalPalette.current
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
-    val click = if (onClick != null) {
-        Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(source, indication = null, onClick = onClick)
-    } else Modifier
+    val click = when {
+        onClick != null && onDoubleClick != null ->
+            Modifier.pointerHoverIcon(PointerIcon.Hand).combinedClickable(source, indication = null, onClick = onClick, onDoubleClick = onDoubleClick)
+        onClick != null ->
+            Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(source, indication = null, onClick = onClick)
+        else -> Modifier
+    }
     if (c.boxedTiles) return this.clip(shape).background(k.bg).border(MSStroke.thin, k.line, shape).hoverable(source).then(click)
     val on = selected
     return this.clip(shape).background(if (on) k.strong else k.bg)
