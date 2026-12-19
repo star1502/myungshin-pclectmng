@@ -426,11 +426,11 @@ private fun CalendarGrid(
 
 /** 직접 입력과 달력 선택을 함께 제공한다. */
 @Composable
-fun DateField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier.width(158.dp)) {
+fun DateField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier.width(158.dp), placeholder: String = "2026. 3. 2.") {
     var open by remember { mutableStateOf(false) }
     val date = parseDate(value)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        MSInput(value, onChange, Modifier.weight(1f), invalid = date == null, placeholder = "2026. 3. 2.")
+        MSInput(value, onChange, Modifier.weight(1f), invalid = date == null, placeholder = placeholder)
         Box {
             MSButton(null, { open = true }, icon = Lucide.calendarDays, kind = Btn.Quiet, size = BtnSize.Sm, tooltip = "날짜 선택")
             if (open) Popup(onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {

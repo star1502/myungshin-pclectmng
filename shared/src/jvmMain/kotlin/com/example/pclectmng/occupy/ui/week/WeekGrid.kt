@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.ui.week
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import com.example.pclectmng.occupy.ui.common.tnum
 
 import com.example.pclectmng.occupy.ui.common.of
@@ -152,6 +154,8 @@ fun WeekGrid(
     selected: PeekTarget?,
     onSelect: ((EffectiveOccupancyDTO) -> Unit)?,
     modifier: Modifier = Modifier,
+    /** 빈 칸을 눌렀을 때. 누른 자리의 날짜와 30분 단위로 내린 시각을 받는다. */
+    onEmpty: ((LocalDate, LocalTime) -> Unit)? = null,
     hourHeight: Dp = GridHour,
     print: Boolean = false,
     hidden: Set<Kind> = emptySet(),
@@ -228,7 +232,7 @@ fun WeekGrid(
                     }
                 }
                 days.forEach { d ->
-                    DayColumn(d, byDay[d].orEmpty(), hours.first, hourHeight, minBlock, selected, onSelect, print, now.takeIf { d == todayDate && nowMinute != null }, Modifier.weight(1f))
+                    DayColumn(d, byDay[d].orEmpty(), hours.first, hourHeight, minBlock, selected, onSelect, onEmpty, print, now.takeIf { d == todayDate && nowMinute != null }, Modifier.weight(1f))
                 }
             }
         }
@@ -245,13 +249,19 @@ private fun DayColumn(
     minBlock: Dp,
     selected: PeekTarget?,
     onSelect: ((EffectiveOccupancyDTO) -> Unit)?,
+    onEmpty: ((LocalDate, LocalTime) -> Unit)?,
     print: Boolean,
     now: LocalTime?,
     modifier: Modifier,
 ) {
     val c = LocalPalette.current
     BoxWithConstraints(
-        modifier.fillMaxHeight().drawBehind {
+        modifier.fillMaxHeight().then(if (onEmpty == null) Modifier else Modifier.pointerInput(date, fromHour, hourHeight, onEmpty) {
+            detectTapGestures { at ->
+                val minute = (fromHour * 60 + (at.y / hourHeight.toPx() * 60).toInt()).coerceIn(0, 23 * 60 + 30) / 30 * 30
+                onEmpty(date, LocalTime(minute / 60, minute % 60))
+            }
+        }).drawBehind {
             val hourPx = hourHeight.toPx()
             drawLine(c.lineSubtle, Offset(0f, -12.dp.toPx()), Offset(0f, size.height + 12.dp.toPx()), 1f)
             var y = 0f

@@ -407,7 +407,7 @@ fun MSSegmented(items: List<String>, selected: Int, onSelect: (Int) -> Unit, lar
 }
 
 @Composable
-fun MSWeekdays(selected: Set<DayOfWeek>, onToggle: (DayOfWeek) -> Unit) {
+fun MSWeekdays(selected: Set<DayOfWeek>, invalid: Boolean = selected.isEmpty(), onToggle: (DayOfWeek) -> Unit) {
     val c = LocalPalette.current
     Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
         DayOfWeek.entries.forEach { d ->
@@ -415,7 +415,7 @@ fun MSWeekdays(selected: Set<DayOfWeek>, onToggle: (DayOfWeek) -> Unit) {
             Box(
                 Modifier.size(32.dp)
                     .interactive({ onToggle(d) }, MSShape.md, if (on) c.accent else c.surface, if (on) c.accentHover else c.surfaceHover)
-                    .border(MSStroke.thin, if (selected.isEmpty()) c.danger else if (on) c.accent else c.lineStrong, MSShape.md),
+                    .border(MSStroke.thin, if (invalid) c.danger else if (on) c.accent else c.lineStrong, MSShape.md),
                 contentAlignment = Alignment.Center,
             ) { Txt(dayName(d), MSType.tableStrong, if (on) c.textOnAccent else c.text) }
         }

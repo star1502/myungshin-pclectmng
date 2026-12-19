@@ -31,6 +31,7 @@ import com.example.pclectmng.occupy.DTO.semesterOf
 import com.example.pclectmng.occupy.format.today
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.plus
 import java.nio.file.Files
 import java.nio.file.Path
@@ -60,6 +61,8 @@ data class PeekTarget(val usageId: RoomUsageId, val occupancyId: RoomOccupancyId
 sealed interface Sheet {
     data class Confirm(val title: String, val detail: String, val action: () -> Unit) : Sheet
     data object NewBooking : Sheet
+    /** 시간표의 빈 칸을 눌러 여는 사용 등록. 그 날짜와 시간이 날짜 지정으로 채워진 채 열린다. */
+    data class NewBookingAt(val date: LocalDate, val start: LocalTime, val end: LocalTime) : Sheet
     data object Export : Sheet
     data class Edit(val target: PeekTarget) : Sheet
     data class EditInfo(val usageId: RoomUsageId) : Sheet

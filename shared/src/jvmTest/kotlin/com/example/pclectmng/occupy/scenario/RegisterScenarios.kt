@@ -195,21 +195,25 @@ fun registerScenarios(r: MutableList<Sc>) {
         }
     }
 
-    r.scenario("R14", "여러 날짜에 같은 값 적용", "이미 만든 두 줄은 그대로이고 새 줄부터 새 템플릿을 따른다. 기존 줄은 각각 수정한다.") {
+    r.scenario("R14", "여러 날짜에 같은 값 적용", "공통 값을 바꾸면 고른 날짜 모두가 바뀐다. 날짜별로 다르게 지정하면 그 뒤로는 줄마다 수정한다.") {
         Env.common("R14").use { env ->
             val f = FormDriver(env)
-            f.type = UsageType.NON_REGULAR_CLASS; f.name = "템플릿 시험"; f.headcount = "20"; f.user = "담당자"; f.mode = 1
+            f.type = UsageType.NON_REGULAR_CLASS; f.name = "공통 값 시험"; f.headcount = "20"; f.user = "담당자"; f.mode = 1
             f.defaults = BookingDate("10:00", "12:00", env.room("A").id)
             f.pick(md("9/21")); f.pick(md("9/22"))
             f.defaults = BookingDate("14:00", "16:00", env.room("B").id)
-            f.pick(md("9/23")); f.addLine(md("9/21"))
-            step("날짜 지정 → 템플릿 10:00–12:00 A → 9/21·9/22 선택 → 템플릿 14:00–16:00 B → 9/23 선택, 9/21 일정 추가")
-            val lines = f.perDate.toSortedMap().entries.joinToString(" / ") { (d, l) -> "${d.s()} " + l.joinToString { "${it.start}–${it.end} ${env.roomName(it.room)}" } }
-            obs("양식의 줄: $lines")
-            eq("앞의 두 날짜는 옛 템플릿, 새 줄부터 새 템플릿 (BookingSheet.kt:299-301, 318 의 pick·일정 추가 식)",
-                "9/21(월) 10:00–12:00 A, 14:00–16:00 B / 9/22(화) 10:00–12:00 A / 9/23(수) 14:00–16:00 B", lines, CODE)
+            f.pick(md("9/23"))
+            fun lines() = f.perDate.toSortedMap().entries.joinToString(" / ") { (d, l) -> "${d.s()} " + l.joinToString { "${it.start}–${it.end} ${env.roomName(it.room)}" } }
+            step("날짜 지정 → 공통 10:00–12:00 A → 9/21·9/22 선택 → 공통 14:00–16:00 B → 9/23 선택")
+            eq("공통 값을 바꾸면 먼저 고른 날짜도 함께 바뀐다(BookingFormState.defaults)",
+                "9/21(월) 14:00–16:00 B / 9/22(화) 14:00–16:00 B / 9/23(수) 14:00–16:00 B", lines(), CODE)
+            f.addLine(md("9/21")); f.setLine(md("9/21"), 1) { it.copy(start = "10:00", end = "12:00", room = env.room("A").id) }
+            step("‘날짜별로 다르게 지정’ → 9/21 일정 추가 → 그 줄을 10:00–12:00 A로 수정")
+            obs("양식의 줄: ${lines()}")
+            eq("날짜별로 다르게 지정한 뒤에는 고친 줄만 바뀐다",
+                "9/21(월) 14:00–16:00 B, 10:00–12:00 A / 9/22(화) 14:00–16:00 B / 9/23(수) 14:00–16:00 B", lines(), CODE)
             val u = formSave("등록 확인", f).id()
-            eq("저장된 4회", "9/21 A 10:00, 9/21 B 14:00, 9/22 A 10:00, 9/23 B 14:00",
+            eq("저장된 4회", "9/21 A 10:00, 9/21 B 14:00, 9/22 B 14:00, 9/23 B 14:00",
                 env.eff(u).joinToString { "${it.date.month.number}/${it.date.day} ${env.roomName(it.classroomId)} ${it.startTime.hm()}" })
         }
         note("‘기존 줄은 각각 수정한다’는 조작 안내라 단언하지 않았다.")

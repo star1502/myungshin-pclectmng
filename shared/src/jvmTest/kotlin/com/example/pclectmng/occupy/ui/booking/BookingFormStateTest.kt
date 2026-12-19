@@ -1,5 +1,9 @@
 package com.example.pclectmng.occupy.ui.booking
 
+import com.example.pclectmng.occupy.api.BookingDate
+import com.example.pclectmng.occupy.model.UsageType
+import kotlinx.datetime.LocalTime
+import com.example.pclectmng.occupy.ui.Sheet
 import com.example.pclectmng.occupy.model.ClassroomId
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -31,7 +35,7 @@ class BookingFormStateTest {
         var saves = 0
         form.submit(false, movingClass = true, hasConflicts = false) { saves++ }
         assertNull(form.dialog)
-        form.choosePrograms()
+        form.showConflicts()
         form.submit(true, movingClass = false, hasConflicts = false) { saves++ }
         form.dismiss()
         form.submit(true, movingClass = true, hasConflicts = false) { saves++ }
@@ -77,5 +81,22 @@ class BookingFormStateTest {
         form.removeLine(day, 0)
         form.mode = 0
         assertEquals(weekly, form.request())
+    }
+
+    @Test
+    fun emptySlotOpensAsOneDatedLineThatFollowsTheCommonValues() {
+        val slot = Sheet.NewBookingAt(LocalDate(2026, 11, 5), LocalTime(14, 0), LocalTime(15, 0))
+        val form = BookingFormState(emptyList(), day, ClassroomId(1), null, slot)
+        val request = form.request()
+        assertEquals(UsageType.NON_REGULAR_CLASS, request.type)
+        assertEquals(false, request.weekly)
+        assertEquals(mapOf(slot.date to listOf(BookingDate("14:00", "15:00", ClassroomId(1)))), request.dates)
+        form.defaults = form.defaults.copy(end = "16:00")
+        assertEquals("16:00", form.request().dates.getValue(slot.date).single().end)
+        form.addLine(slot.date)
+        form.defaults = form.defaults.copy(end = "17:00")
+        assertEquals(listOf("16:00", "16:00"), form.request().dates.getValue(slot.date).map { it.end })
+        form.splitByDate(false)
+        assertEquals(listOf("17:00"), form.request().dates.getValue(slot.date).map { it.end })
     }
 }

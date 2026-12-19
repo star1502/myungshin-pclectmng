@@ -43,7 +43,10 @@ import com.example.pclectmng.occupy.api.OverlapApproval
 import com.example.pclectmng.occupy.format.label
 import com.example.pclectmng.occupy.format.period
 import com.example.pclectmng.occupy.model.kindOf
+import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.ui.AppState
+import com.example.pclectmng.occupy.ui.Sheet
+import androidx.compose.foundation.layout.BoxWithConstraints
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.BtnSize
 import com.example.pclectmng.occupy.ui.common.ConflictCard
@@ -53,7 +56,6 @@ import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.MSBannerText
 import com.example.pclectmng.occupy.ui.common.MSButton
-import com.example.pclectmng.occupy.ui.common.MSCheckbox
 import com.example.pclectmng.occupy.ui.common.MSChip
 import com.example.pclectmng.occupy.ui.common.MSDialog
 import com.example.pclectmng.occupy.ui.common.MSDivider
@@ -74,11 +76,11 @@ import com.example.pclectmng.occupy.ui.common.tnum
 
 /** 사용 등록: 매주 반복(강의실 여러 곳) 또는 날짜 지정(부정기). 오른쪽에 등록 결과와 중복을 미리 보여 준다. */
 @Composable
-fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsageDTO? = null) {
+fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsageDTO? = null, slot: Sheet.NewBookingAt? = null) {
     val (semesters, programs) = appState.dialogData(if (editing == null) "사용 등록" else "사용 신청 수정", editing?.id) {
         semesters() to programs()
     } ?: return
-    val form = remember(editing, semesters) { BookingFormState(semesters, appState.day, appState.roomId, editing) }
+    val form = remember(editing, semesters, slot) { BookingFormState(semesters, appState.day, appState.roomId, editing, slot) }
     BookingContent(appState, rooms, programs, form)
 }
 
@@ -105,7 +107,7 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
         conflicts.groupBy { cf -> names[cf.usageId1] ?: names[cf.usageId2] }
     } ?: return@with
     val usedRooms = review.usedRooms
-    // 입력 오류가 있으면 등록 버튼이 꺼지고, 중복이 있으면 등록을 누를 때 '처리하지 않은 중복' 경고 창으로 사유를 받는다.
+    // 입력 오류가 있으면 등록을 눌러도 저장되지 않고 비어 있는 입력란이 빨갛게 표시된다. 중복이 있으면 등록을 누를 때 '처리하지 않은 중복' 경고 창으로 사유를 받는다.
     val canSave = problems.isEmpty() && !review.conflictCheckFailed
     val movingClass = review.movingClass
 
@@ -124,6 +126,8 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
                 appState.day = start
                 appState.semesterId = semester.id
                 appState.roomId = occupancies.first().classroomId
+                // 월 보기에는 정규수업이 나오지 않으므로, 등록한 수업이 보이는 주 보기로 바꾼다.
+                if (type == UsageType.REGULAR_CLASS) appState.monthView = false
             }
         }) {
             saveBooking(request, approval)
@@ -147,25 +151,34 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
             Txt("Esc 닫기 · Ctrl+Enter 저장", MSType.caption, c.textSecondary)
         }
         MSDivider(color = c.line)
-        Row(Modifier.weight(1f)) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) {
-                BookingFields(form, rooms, programs, review) { choosePrograms() }
+        BoxWithConstraints(Modifier.weight(1f)) {
+            // 창이 좁으면 입력란이 잘리지 않도록 확인 칸을 입력란 아래에 둔다.
+            if (maxWidth < 860.dp) Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                Column(Modifier.fillMaxWidth().padding(MSSpace.xxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) {
+                    BookingFields(form, rooms, programs, review)
+                }
+                MSDivider(color = c.line)
+                BookingPreview(review, conflictOthers, Modifier.fillMaxWidth())
+            } else Row {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) {
+                    BookingFields(form, rooms, programs, review)
+                }
+                BookingPreview(
+                    review, conflictOthers,
+                    Modifier.width(380.dp).fillMaxHeight().drawBehind { drawLine(c.line, Offset(0f, 0f), Offset(0f, size.height), 1f) }.verticalScroll(rememberScrollState()),
+                )
             }
-            BookingPreview(review, conflictOthers, ::submit)
         }
         MSDivider()
         Row(Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.xl), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-            when {
-                review.conflictCheckFailed -> {
-                    HelpText("중복 확인 실패", c.danger, Lucide.circleAlert)
-                    MSButton("다시 확인", check.retry)
-                }
-                problems.isNotEmpty() -> HelpText("입력 오류 ${problems.distinct().size}건", c.danger, Lucide.circleAlert)
-                conflicts.isNotEmpty() -> HelpText("처리하지 않은 중복 ${conflictOthers.size}건", c.warningText, Lucide.triangleAlert)
+            // 입력 오류와 중복은 오른쪽 칸에만 나온다.
+            if (review.conflictCheckFailed) {
+                HelpText("중복 확인 실패", c.danger, Lucide.circleAlert)
+                MSButton("다시 확인", check.retry)
             }
             Spacer(Modifier.weight(1f))
             MSButton("닫기", { appState.sheet = null }, size = BtnSize.Lg)
-            MSButton(if (editing == null) "${total}회 등록 확인" else "수정 확인", { submit() }, kind = Btn.Primary, size = BtnSize.Lg, enabled = canSave)
+            MSButton(if (editing == null) "${total}회 등록 확인" else "수정 확인", { submit() }, kind = Btn.Primary, size = BtnSize.Lg, enabled = !review.conflictCheckFailed)
         }
     }
 
@@ -176,17 +189,6 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
                 confirmMove(canSave, conflicts.isNotEmpty(), ::register)
             }, kind = Btn.Primary)
         })
-    if (dialog == BookingDialog.Programs) {
-        var batch by remember { mutableStateOf(required) }
-        MSDialog("프로그램 선택", footer = {
-            MSButton("닫기", { dismiss() })
-            MSButton("선택 확인", { required = batch; dismiss() }, kind = Btn.Primary)
-        }) {
-            programs.forEach { p ->
-                MSCheckbox(p.id in batch, { batch = if (p.id in batch) batch - p.id else batch + p.id }, p.name)
-            }
-        }
-    }
     if (dialog == BookingDialog.Conflicts && conflicts.isNotEmpty()) {
         val pairs = conflictDescriptions(review, rooms, conflictOthers)
         UnresolvedConflictsDialog(pairs, total, reason, { reason = it }, onBack = { dismiss() }, onRegister = { register() })
@@ -197,14 +199,11 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
 private fun BookingPreview(
     review: BookingReview,
     conflictOthers: Map<RoomUsageDTO?, List<ConflictDTO>>,
-    onResolve: () -> Unit,
+    modifier: Modifier,
 ) = with(review) {
     val c = LocalPalette.current
-    val canSave = problems.isEmpty() && !review.conflictCheckFailed
     Column(
-        Modifier.width(380.dp).fillMaxHeight().background(c.surfaceWindow)
-            .drawBehind { drawLine(c.line, Offset(0f, 0f), Offset(0f, size.height), 1f) }
-            .verticalScroll(rememberScrollState()).padding(MSSpace.xxl),
+        Modifier.background(c.surfaceWindow).then(modifier).padding(MSSpace.xxl),
         verticalArrangement = Arrangement.spacedBy(MSSpace.xl),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
@@ -213,18 +212,25 @@ private fun BookingPreview(
             if (start != null && end != null) Txt("${period(start, end)} · 강의실 ${usedRooms.size}곳", MSType.table.tnum(), c.textSecondary)
         }
         if (problems.isNotEmpty()) {
-            Txt("입력 오류 · ${problems.size}", MSType.caption, c.textSecondary)
+            Txt("입력 오류 · ${problems.distinct().size}", MSType.caption, c.textSecondary)
             problems.distinct().forEach { MSBannerText(Tone.Danger, it) }
         }
         if (conflictOthers.isNotEmpty()) {
-            Txt("확인할 중복 · ${conflictOthers.size}", MSType.caption, c.textSecondary)
+            // 사용마다 겹치는 횟수. 새 일정끼리는 줄 수, 다른 사용과는 겹치는 날짜 수로 센다.
+            val counts = conflictOthers.mapValues { (other, list) -> if (other == null) list.size else list.map { it.date }.distinct().size }
+            val times = counts.values.sum()
+            Txt("확인할 중복 · ${conflictOthers.size}건" + if (times > conflictOthers.size) " · 총 ${times}회" else "", MSType.caption, c.textSecondary)
             conflictOthers.forEach { (other, list) ->
-                val title = if (other == null) "새 일정끼리 ${list.size}회 겹침"
-                else "이 사용이 ${quoted(other.usageName, "과", "와")} ${list.map { it.date }.distinct().size}회 겹침"
+                val title = if (other == null) "새 일정끼리 ${counts[other]}회 겹침"
+                else "이 사용이 ${quoted(other.usageName, "과", "와")} ${counts[other]}회 겹침"
                 ConflictCard(title) {
-                    list.sortedBy { it.date }.forEach { cf -> Txt("${cf.date.label()} · ${timeRange(cf.startTime1, cf.endTime1)} / ${timeRange(cf.startTime2, cf.endTime2)}", MSType.table.tnum()) }
+                    // 매주 겹치는 중복은 날짜가 길게 이어지므로 처음 세 줄만 보이고 나머지는 눌러서 편다.
+                    var all by remember(other?.id) { mutableStateOf(false) }
+                    val lines = list.sortedBy { it.date }
+                    val more = lines.size - 3
+                    (if (all || more < 2) lines else lines.take(3)).forEach { cf -> Txt("${cf.date.label()} · ${timeRange(cf.startTime1, cf.endTime1)} / ${timeRange(cf.startTime2, cf.endTime2)}", MSType.table.tnum()) }
+                    if (!all && more >= 2) MSButton("나머지 ${more}회 보기", { all = true }, kind = Btn.Plain, size = BtnSize.Sm)
                     other?.let { Txt("${kindOf(it.usageType, it.isPending).tag} · ${listOfNotNull(it.userName, it.department).joinToString(" · ")}", MSType.table, c.textSecondary) }
-                    MSButton("사유 입력 후 무시", onResolve, kind = Btn.Plain, size = BtnSize.Sm, enabled = canSave)
                 }
             }
         } else if (occupancies.isEmpty() || review.conflictCheckFailed) {
