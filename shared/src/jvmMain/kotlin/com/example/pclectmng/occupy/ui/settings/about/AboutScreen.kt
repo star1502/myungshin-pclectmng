@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.settings.about
 
+import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,8 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,7 +64,7 @@ fun AboutScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val size = Files.size(appState.file)
     val env = "${System.getProperty("os.name")} · Java ${System.getProperty("java.version")}"
     val version = "강의실 사용관리 $AppVersion · 파일 형식 v${about.schemaVersion} · $env"
-    Box(Modifier.fillMaxSize().background(c.surfaceWindow).verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().background(c.surfaceWindow).fadingVerticalScroll(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.width(960.dp).padding(vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.overview
 
+import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
 import com.example.pclectmng.occupy.format.short
 
 import com.example.pclectmng.occupy.ui.common.screenData
@@ -33,14 +34,12 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import com.example.pclectmng.occupy.ui.TimetableNav
 import com.example.pclectmng.occupy.ui.common.NowPill
 import com.example.pclectmng.occupy.ui.common.rememberNow
 import com.example.pclectmng.occupy.ui.common.tilePaddingStart
 import com.example.pclectmng.occupy.ui.common.tileText
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -224,7 +223,7 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
             Txt("사용 시간", MSType.caption, c.textSecondary, Modifier.width(90.dp).padding(start = MSSpace.lg))
         }
         MSDivider(color = c.line)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        Column(Modifier.weight(1f).fadingVerticalScroll()) {
             Campus.entries.forEach { cp ->
                 val inCampus = shown.filter { it.campus == cp }
                 if (inCampus.isEmpty()) return@forEach

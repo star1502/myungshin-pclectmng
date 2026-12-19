@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.settings.programs
 
+import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
 import com.example.pclectmng.occupy.ui.settings.leftLine
 
 import com.example.pclectmng.occupy.ui.common.screenData
@@ -17,8 +18,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -76,7 +75,7 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                     Head("프로그램", Modifier.weight(1f)); Head("강의실", Modifier.width(56.dp), TextAlign.End); Head("구분", Modifier.width(120.dp))
                     Head("필요한 사용", Modifier.width(80.dp), TextAlign.End); Head("마지막 설치", Modifier.width(100.dp))
                 }
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                Column(Modifier.weight(1f).fadingVerticalScroll()) {
                     shown.forEachIndexed { i, p ->
                         val ins = installs.filter { it.programId == p.id }
                         val user = ins.count { it.installType == InstallType.USER_INSTALLED }
@@ -106,7 +105,7 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                         var rename by remember { mutableStateOf(p.name) }
                         val ins = installs.filter { it.programId == p.id }
                         val needed = needing.filter { u -> !u.isCanceled && u.usingPrograms.any { it.id == p.id } }
-                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
+                        Column(Modifier.weight(1f).fadingVerticalScroll().padding(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
                             Column {
                                 Txt("프로그램", MSType.caption, c.textSecondary)
                                 Txt(p.name, MSType.title2)

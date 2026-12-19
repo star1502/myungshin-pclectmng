@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.conflicts
 
+import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
 import com.example.pclectmng.occupy.ui.common.tnum
 
 import com.example.pclectmng.occupy.format.short
@@ -34,8 +35,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -122,7 +121,7 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
             Column(
                 Modifier.width(320.dp).fillMaxHeight().background(c.surfaceWindow)
                     .drawBehind { drawLine(c.line, Offset(size.width, 0f), Offset(size.width, size.height), 1f) }
-                    .verticalScroll(rememberScrollState()).padding(MSSpace.lg),
+                    .fadingVerticalScroll().padding(MSSpace.lg),
                 verticalArrangement = Arrangement.spacedBy(MSSpace.md),
             ) {
                 if (tab == 0) {
@@ -215,7 +214,7 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
     val room = rooms.firstOrNull { it.id == first.classroomId }
     val overlapMinutes = (minOf(first.endTime1, first.endTime2).toSecondOfDay() - maxOf(first.startTime1, first.startTime2).toSecondOfDay()) / 60
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) {
+    Column(Modifier.fillMaxSize().fadingVerticalScroll().padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) {
         Column(verticalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
             Txt("${room?.name.orEmpty()} · ${date.label()}", MSType.caption, c.textSecondary)
             Txt("${quoted(ua.usageName, "과", "와")} ${quoted(ub.usageName, "이", "가")} 겹침", MSType.title2)

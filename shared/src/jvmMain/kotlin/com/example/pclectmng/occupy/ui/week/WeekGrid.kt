@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.week
 
+import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import com.example.pclectmng.occupy.ui.common.tnum
@@ -23,9 +24,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -236,7 +235,7 @@ fun WeekGrid(
                 }
             }
         }
-        if (print) body() else Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) { body() }
+        if (print) body() else Box(Modifier.weight(1f).fadingVerticalScroll()) { body() }
     }
 }
 

@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.week
 
+import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
 import com.example.pclectmng.occupy.ui.common.of
 
 import com.example.pclectmng.occupy.format.label
@@ -32,9 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -416,7 +415,7 @@ private fun MoreButton(
                 Column(
                     Modifier.width(280.dp).heightIn(max = 360.dp).shadow(8.dp, MSShape.lg)
                         .background(c.surface, MSShape.lg).border(MSStroke.thin, c.line, MSShape.lg)
-                        .verticalScroll(rememberScrollState()).padding(MSSpace.lg),
+                        .fadingVerticalScroll().padding(MSSpace.lg),
                     verticalArrangement = Arrangement.spacedBy(MSSpace.xs),
                 ) {
                     Txt(d.label(), MSType.title3, modifier = Modifier.padding(bottom = if (holiday == null) MSSpace.xs else 0.dp))

@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.export
 
+import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
 import com.example.pclectmng.occupy.ui.common.dialogData
 import com.example.pclectmng.occupy.ui.common.tnum
 
@@ -25,8 +26,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -157,7 +156,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
         }
         MSDivider(color = c.line)
         Row(Modifier.weight(1f)) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) {
+            Column(Modifier.weight(1f).fadingVerticalScroll().padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) {
 
                 Column(verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -195,7 +194,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
             }
             // 우측 시간표 이미지로 내보내기 미리보기 영역
             Column(
-                Modifier.width(460.dp).fillMaxHeight().verticalScroll(rememberScrollState()).background(c.surfaceWindow)
+                Modifier.width(460.dp).fillMaxHeight().fadingVerticalScroll().background(c.surfaceWindow)
                     .drawBehind { drawLine(c.line, Offset(0f, 0f), Offset(0f, size.height), 1f) }.padding(MSSpace.xxl),
                 verticalArrangement = Arrangement.spacedBy(MSSpace.lg),
                 horizontalAlignment = Alignment.CenterHorizontally,
