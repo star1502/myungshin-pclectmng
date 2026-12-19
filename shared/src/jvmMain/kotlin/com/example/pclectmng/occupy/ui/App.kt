@@ -164,6 +164,7 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit, onCreate: (Path) -> U
                 }, kind = Btn.Primary)
             })
             Sheet.NewBooking -> BookingSheet(appState, rooms)
+            is Sheet.NewBookingAt -> BookingSheet(appState, rooms, slot = sheet)
             Sheet.Export -> ExportSheet(appState, rooms)
             is Sheet.Edit -> EditDialog(appState, sheet.target, rooms)
             is Sheet.EditInfo -> UsageInfoDialog(appState, sheet.usageId, rooms)
@@ -214,7 +215,7 @@ private fun Body(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<
 }
 
 // ---------------------------------------------------------------------------
-//  위 막대: 경로 · 그 화면의 동작 · [＋ 사용 등록] · ⋯
+//  위 막대: 경로 · 그 화면의 동작 · [＋ 사용 등록]
 // ---------------------------------------------------------------------------
 
 @Composable
@@ -226,7 +227,6 @@ private fun TopBar(appState: AppState, rooms: List<ClassroomDTO>, showMenu: Bool
         View.Rooms, View.Programs, View.Semesters, View.Holidays, View.About -> listOf("설정", appState.view.title)
         else -> listOf(appState.view.title)
     }
-    var more by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().height(TopbarHeight).background(c.surface).padding(start = MSSpace.xl, end = MSSpace.lg),
         verticalAlignment = Alignment.CenterVertically,
@@ -242,19 +242,13 @@ private fun TopBar(appState: AppState, rooms: List<ClassroomDTO>, showMenu: Bool
         }
         Spacer(Modifier.weight(1f))
         when (appState.view) {
-            View.Week, View.Overview -> MSButton("내보내기", { appState.sheet = Sheet.Export }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.download)
+            View.Week, View.Overview -> MSButton("내보내기", { appState.sheet = Sheet.Export }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.download,
+                tooltip = "시간표를 PDF·PNG로 저장 (Ctrl+P)")
             View.List, View.Classes -> MSButton("내보내기", { appState.listExport?.invoke() }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.download,
                 tooltip = "보이는 목록을 Excel로 저장")
             else -> Unit
         }
         MSButton("사용 등록", { appState.sheet = Sheet.NewBooking }, kind = Btn.Primary, size = BtnSize.Sm, icon = Lucide.plus)
-        Box {
-            MSButton(null, { more = true }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.ellipsis, tooltip = "더 보기")
-            MSMenu(more, { more = false }) {
-                MSMenuItem("내보내기…", { more = false; appState.sheet = Sheet.Export }, trailing = "Ctrl P")
-                MSMenuItem("프로그램 정보", { more = false; appState.go(View.About) })
-            }
-        }
     }
 }
 
@@ -263,7 +257,7 @@ private fun TopBar(appState: AppState, rooms: List<ClassroomDTO>, showMenu: Bool
 // ---------------------------------------------------------------------------
 
 /**
- * 사이드바. 위에서 아래로: 학기 선택과 사이드바 접기 → 검색 → 보기·강의실 시간표·설정 → 미니 달력 → 열린 파일.
+ * 사이드바. 위에서 아래로: 학기 선택과 사이드바 접기 → 보기·강의실 시간표·설정 → 미니 달력 → 열린 파일.
  * 가운데 목록만 스크롤되고, 미니 달력과 파일 칸은 아래에 고정된다. 창 높이가 680보다 낮으면 미니 달력을 숨긴다.
  */
 @Composable
@@ -283,7 +277,6 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                 SemesterButton(appState, Modifier.weight(1f))
                 MSButton(null, onCollapse, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.panelLeftClose, tooltip = "사이드바 접기 (Ctrl+\\)")
             }
-            NavItem("검색", Lucide.search, false, { appState.go(View.List) }, trailing = { Kbd("Ctrl F") })
             val scroll = rememberScrollState()
             // 위아래로 가려진 항목이 있으면 그쪽 끝을 배경색으로 흐리게 덮는다
             val fade = 32.dp
@@ -300,7 +293,7 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                 NavSection("보기")
                 NavItem("전체 현황", Lucide.table, appState.view == View.Overview, { appState.go(View.Overview) })
                 NavItem("수업 목록", Lucide.calendarRange, appState.view == View.Classes, { appState.go(View.Classes) })
-                NavItem("사용 목록", Lucide.list, appState.view == View.List, { appState.go(View.List) })
+                NavItem("사용 목록", Lucide.list, appState.view == View.List, { appState.go(View.List) }, trailing = { Kbd("Ctrl F") })
                 NavItem("중복", Lucide.triangleAlert, appState.view == View.Conflicts, { appState.go(View.Conflicts) }, trailing = {
                     if (pairs > 0) MSBadge("$pairs", Badge.Warning, count = true)
                 })

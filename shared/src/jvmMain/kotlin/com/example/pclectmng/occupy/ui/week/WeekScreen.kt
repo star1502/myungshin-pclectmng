@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.ui.week
 
+import com.example.pclectmng.occupy.ui.Sheet
+import kotlinx.datetime.LocalTime
 import com.example.pclectmng.occupy.ui.common.screenData
 import com.example.pclectmng.occupy.ui.common.tnum
 
@@ -144,6 +146,11 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
                 ignored = data.ignored,
                 selected = appState.peekWhat,
                 onSelect = { appState.peekWhat = PeekTarget(it.usageId, it.occupancyId, it.date) },
+                // 상세가 열려 있으면 빈 칸을 눌러 닫고, 닫혀 있으면 그 날짜와 시간(한 시간)으로 사용 등록을 연다.
+                onEmpty = { date, start ->
+                    if (appState.peekWhat != null) appState.peekWhat = null
+                    else appState.sheet = Sheet.NewBookingAt(date, start, LocalTime.fromSecondOfDay(minOf(start.toSecondOfDay() + 3600, 24 * 3600 - 60)))
+                },
                 modifier = Modifier.weight(1f),
             )
         }

@@ -262,6 +262,13 @@ class UiSmokeTest {
         render("05-cancel-scope")
         state.sheet = Sheet.NewBooking
         render("06-booking")
+        // 창이 좁으면 확인 칸이 입력란 아래로 내려간다.
+        render("06-booking-medium", 1024, 720)
+        render("06-booking-compact", 720, 560)
+        // 시간표의 빈 칸에서 열면 그 날짜와 시간이 날짜 지정으로 채워져 있다.
+        state.sheet = Sheet.NewBookingAt(d("2026-12-17"), LocalTime(14, 0), LocalTime(15, 0))
+        render("26-booking-slot")
+        render("26-booking-slot-compact", 720, 560)
         state.sheet = Sheet.Export
         render("07-export")
         state.sheet = null
