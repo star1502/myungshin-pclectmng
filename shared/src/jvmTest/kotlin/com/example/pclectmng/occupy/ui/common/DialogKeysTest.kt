@@ -26,6 +26,9 @@ import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.ui.App
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.Sheet
+import com.example.pclectmng.occupy.ui.PeekTarget
+import com.example.pclectmng.occupy.ui.booking.UnresolvedConflictsDialog
+import com.example.pclectmng.occupy.seed.Semester2026_2
 import kotlinx.datetime.LocalDate
 import java.nio.file.Path
 import kotlin.test.Test
@@ -135,6 +138,78 @@ class DialogKeysTest {
             assertEquals("휴강 확인", scene.focused(), "확인을 읽어 와 단추가 켜지면 그리로 옮긴다")
         } finally {
             scene.close()
+        }
+    }
+
+    @Test
+    fun tabCyclesThroughBodyAndButtonsWithoutReachingTheScreenBehind() {
+        val scene = ImageComposeScene(900, 600, Density(1f)) {
+            Box(Modifier.fillMaxSize()) {
+                MSButton("바깥", {})
+                MSDialog("수정", footer = {
+                    MSButton("닫기", {})
+                    MSButton("저장", {}, enabled = false)
+                }) { MSInput("시간", {}) }
+            }
+        }
+        try {
+            repeat(5) { scene.render() }
+            assertEquals("입력", scene.focused())
+            repeat(2) { direction ->
+                scene.press(Key.Tab, shift = direction == 1)
+                assertEquals("닫기", scene.focused())
+                scene.press(Key.Tab, shift = direction == 1)
+                assertEquals("입력", scene.focused())
+            }
+        } finally { scene.close() }
+    }
+
+    @Test
+    fun openingAnOverlapWarningDoesNotAcceptItOnEnter() {
+        val pressed = mutableListOf<String>()
+        val scene = ImageComposeScene(1440, 900, Density(1f)) {
+            Box(Modifier.fillMaxSize()) {
+                MSButton("바깥", {})
+                UnresolvedConflictsDialog(
+                    (1..38).map { "일정 $it" to "11/19" }, false, "", {},
+                    { pressed += "취소" }, { pressed += "남기기" }, { pressed += "저장" },
+                )
+            }
+        }
+        try {
+            repeat(6) { scene.render() }
+            assertEquals("입력", scene.focused())
+            scene.press(Key.Enter)
+            assertEquals(emptyList(), pressed)
+            scene.press(Key.Tab)
+            assertEquals("취소", scene.focused())
+            scene.press(Key.Tab, true)
+            assertEquals("입력", scene.focused())
+            scene.press(Key.Tab)
+            scene.press(Key.Tab)
+            assertEquals("처리할 중복으로 남기고 등록", scene.focused())
+            scene.press(Key.Enter)
+            assertEquals(listOf("남기기"), pressed)
+        } finally { scene.close() }
+    }
+
+    @Test
+    fun editDialogStartsInTheDateFieldAndCanTabBackFromClose() {
+        OccupyService.openInMemory().use { db ->
+            val id = Semester2026_2.load(db).created.entries.single { it.key.startsWith("#28 ") }.value
+            val state = AppState(LocalOccupyApi(db), Path.of("test.db"))
+            state.sheet = Sheet.Edit(PeekTarget(id, db.findUsage(id)!!.roomOccupancies.single().id, LocalDate(2026, 12, 9)))
+            val scene = ImageComposeScene(1440, 900, Density(1f)) { App(state, {}) }
+            try {
+                repeat(6) { scene.render() }
+                assertEquals("입력", scene.focused())
+                scene.press(Key.Tab, true)
+                assertEquals("닫기", scene.focused())
+                scene.press(Key.Tab)
+                assertEquals("입력", scene.focused())
+                scene.press(Key.Tab)
+                assertEquals("입력", scene.focused())
+            } finally { scene.close() }
         }
     }
 

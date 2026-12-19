@@ -357,7 +357,6 @@ internal fun UnresolvedConflictsDialog(
     val focus = remember { FocusRequester() }
     val chosen = pairs.size - unchecked.count { it in pairs.indices }
     val canRegister = reason.isNotBlank() && chosen > 0
-    LaunchedEffect(Unit) { focus.requestFocus() }
     MSDialog(
         title = "처리되지 않은 중복 ${pairs.size}건",
         subtitle = "이대로 저장하면 아래 ${if (pairs.size == 1) "두 사용이" else "사용들이"} 같은 강의실·같은 시간대에 중복됩니다.",
@@ -404,6 +403,7 @@ internal fun UnresolvedConflictsDialog(
                 }
             }
             MSInput(reason, onReason, Modifier.fillMaxWidth().focusRequester(focus), placeholder = "예: 담당 교수 협의 완료 — 1월 8일 수업 휴강")
+            LaunchedEffect(Unit) { focus.requestFocus() }
             HelpText("사유 없이 등록하면 이 중복은 ‘중복’ 화면의 처리할 중복에 남습니다.", c.textSecondary)
         }
     }
