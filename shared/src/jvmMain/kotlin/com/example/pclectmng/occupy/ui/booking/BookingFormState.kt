@@ -44,8 +44,9 @@ internal class BookingFormState(
     /** 시간표의 빈 칸에서 열었을 때 그 날짜와 시간. 정규 외 사용의 날짜 지정 한 줄로 시작한다. */
     slot: Sheet.NewBookingAt? = null,
 ) {
-    private val day = slot?.date ?: day
-    private val current = semesters.find { it.id == editing?.semesterId } ?: semesterOf(semesters, day) ?: semesters.firstOrNull()
+    // 생성자의 day와 이름이 같으면 초기화 식에서 가려지므로 다른 이름을 쓴다.
+    private val shown = slot?.date ?: day
+    private val current = semesters.find { it.id == editing?.semesterId } ?: semesterOf(semesters, shown) ?: semesters.firstOrNull()
     var termId by mutableStateOf(current?.id)
     var type by mutableStateOf(editing?.usageType ?: if (slot != null) UsageType.NON_REGULAR_CLASS else UsageType.REGULAR_CLASS)
     var pending by mutableStateOf(editing?.isPending ?: false)
@@ -80,7 +81,8 @@ internal class BookingFormState(
         byDate -> originals.groupBy({ it.startDate }, {
             BookingDate(it.startTime.hm(), it.endTime.hm(), it.classroomId, it.id, it.headcount?.toString().orEmpty())
         })
-        slot != null -> mapOf(slot.date to listOf(common))
+        // 새로 등록할 때에는 보고 있던 날짜(빈 칸에서 열었으면 그 날짜)가 골라진 채로 시작한다.
+        editing == null -> mapOf(shown to listOf(common))
         else -> emptyMap()
     })
     /** 날짜별로 시간·강의실을 다르게 적는지. 꺼져 있으면 고른 날짜 모두에 공통 값([defaults])이 들어간다. */
@@ -94,7 +96,7 @@ internal class BookingFormState(
             if (!separateDates) spreadCommon()
         }
     val picked get() = perDate.keys
-    private val anchor = editing?.startDate ?: day
+    private val anchor = editing?.startDate ?: shown
     var month by mutableStateOf(anchor.minus(anchor.day - 1, DateTimeUnit.DAY))
     var required by mutableStateOf(editing?.usingPrograms.orEmpty().map { it.id }.toSet())
     val semester get() = semesters.find { it.id == termId }

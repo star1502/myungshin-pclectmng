@@ -301,16 +301,16 @@ private fun RuleRow(
     }
 }
 
-/** 한 달 달력. 누르면 날짜를 고르거나 뺀다. */
+/** 한 달 달력(일요일 시작). 누르면 날짜를 고르거나 뺀다. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MonthGrid(first: LocalDate, picked: Set<LocalDate>, onToggle: (LocalDate) -> Unit, holidays: Map<LocalDate, String> = emptyMap()) {
     val c = LocalPalette.current
-    val start = first.minus(first.dayOfWeek.isoDayNumber - 1, DateTimeUnit.DAY)
+    val start = first.minus(first.dayOfWeek.isoDayNumber % 7, DateTimeUnit.DAY)
     val todayDate = today()
     Column(verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
         Txt("${first.year}년 ${first.month.number}월", MSType.tableStrong)
-        Row { DayOfWeek.entries.forEach { Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) { Txt(dayName(it), MSType.caption, c.textSecondary) } } }
+        Row { (listOf(DayOfWeek.SUNDAY) + DayOfWeek.entries.dropLast(1)).forEach { Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) { Txt(dayName(it), MSType.caption, c.textSecondary) } } }
         for (week in 0 until 6) {
             val weekStart = start.plus(week * 7, DateTimeUnit.DAY)
             if (week > 0 && weekStart.month != first.month) break
