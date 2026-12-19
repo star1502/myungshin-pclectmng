@@ -367,7 +367,7 @@ internal fun UnresolvedConflictsDialog(
             when {
                 e.type != KeyEventType.KeyDown -> false
                 e.key == Key.Escape -> { onBack(); true }
-                e.key == Key.Enter -> { if (canRegister) onRegister(); true }
+                // Enter는 다른 팝업과 같이 처리된다: 고른 단추, 없으면 확인 단추(사유를 적어야 켜지는 저장)를 누른다.
                 else -> false
             }
         },

@@ -23,7 +23,10 @@ import com.example.pclectmng.occupy.model.ExceptionType
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.Sheet
 import com.example.pclectmng.occupy.ui.common.LocalPalette
+import com.example.pclectmng.occupy.ui.common.DialogButtons
 import com.example.pclectmng.occupy.ui.common.MSButton
+import com.example.pclectmng.occupy.ui.common.ProvideDialogButtons
+import com.example.pclectmng.occupy.ui.common.dialogKeys
 import com.example.pclectmng.occupy.ui.common.MSDivider
 import com.example.pclectmng.occupy.ui.common.MSModal
 import com.example.pclectmng.occupy.ui.common.MSSpace
@@ -52,11 +55,13 @@ internal fun ChangeHistoryDialog(state: AppState, rooms: List<ClassroomDTO>, she
     val changes = remember(usages, sheet.month) { temporaryChanges(usages, sheet.month) }
     val roomNames = remember(rooms) { rooms.associate { it.id to it.name } }
     val c = LocalPalette.current
-    MSModal(680.dp) {
+    // 다른 팝업과 같이 열리면 닫기 단추가 골라져 있어 Enter로 닫힌다.
+    val buttons = remember { DialogButtons() }
+    MSModal(680.dp, Modifier.dialogKeys(buttons)) {
         Row(Modifier.fillMaxWidth().padding(MSSpace.xl)) {
             Txt("일시 변경 내역 · ${changes.size}건", MSType.title2)
             Spacer(Modifier.weight(1f))
-            MSButton("닫기", { state.sheet = null })
+            ProvideDialogButtons(buttons) { MSButton("닫기", { state.sheet = null }) }
         }
         MSDivider()
         if (changes.isEmpty()) Txt("일시 변경 내역이 없습니다.", MSType.body, modifier = Modifier.padding(MSSpace.xl))

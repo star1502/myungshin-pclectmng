@@ -35,7 +35,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
@@ -64,12 +69,18 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
@@ -221,9 +232,25 @@ fun MSButton(
     val shape = MSShape.md
     val iconOnly = text == null
     val pad = if (kind == Btn.Plain) 8.dp else size.padding
+    // 팝업 아래 단추줄 안이면 자기를 적어 둔다. 팝업에서 Enter·Tab·화살표로 고르고 누를 때 쓴다.
+    val group = LocalDialogButtons.current
+    val entry = if (group != null) remember(group) { DialogButtons.Entry() } else null
+    if (group != null && entry != null) {
+        SideEffect {
+            entry.onClick = onClick
+            entry.enabled = enabled && focusable
+        }
+        DisposableEffect(group, entry) {
+            group.entries += entry
+            onDispose { group.entries -= entry }
+        }
+    }
+    val placed = if (entry == null) modifier else modifier.focusRequester(entry.focus)
+        .onFocusChanged { entry.focused = it.isFocused }
+        .onGloballyPositioned { entry.x = it.positionInRoot().x }
     val button = @Composable {
         Row(
-            modifier.height(size.height)
+            placed.height(size.height)
                 .then(if (iconOnly) Modifier.width(size.height) else Modifier.widthIn(min = size.height))
                 .interactive(onClick, shape, colors[0], colors[1], colors[2], enabled, focusable)
                 .border(MSStroke.thin, colors[4], shape)
@@ -678,6 +705,88 @@ fun ConflictCard(title: String, ignored: Boolean = false, content: @Composable (
 // ---------------------------------------------------------------------------
 
 /**
+ * 팝업 아래 단추들. [ProvideDialogButtons] 안의 [MSButton]이 누를 일·켜짐·가로 위치·포커스를 스스로 적고,
+ * 팝업의 키 처리([dialogKeys])에서 그것을 보고 단추를 고르거나 누른다.
+ */
+class DialogButtons {
+    class Entry {
+        val focus = FocusRequester()
+        var onClick: () -> Unit = {}
+        var enabled by mutableStateOf(true)
+        var x by mutableStateOf(0f)
+        var focused by mutableStateOf(false)
+    }
+
+    internal val entries = mutableStateListOf<Entry>()
+
+    /** 켜진 단추를 왼쪽부터 */
+    internal fun usable(): List<Entry> = entries.filter { it.enabled }.sortedBy { it.x }
+
+    /** 확인 단추: 맨 오른쪽 단추. 꺼져 있으면 null */
+    internal val confirm: Entry? get() = entries.maxByOrNull { it.x }?.takeIf { it.enabled }
+
+    internal val focused: Entry? get() = entries.firstOrNull { it.focused }
+}
+
+private val LocalDialogButtons = compositionLocalOf<DialogButtons?> { null }
+
+/** [content] 안의 단추를 [buttons]에 적는다. 단추줄에서는 키보드로 고른 단추가 보이도록 포커스 테두리를 늘 그린다. */
+@Composable
+fun ProvideDialogButtons(buttons: DialogButtons, content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalDialogButtons provides buttons, LocalKeyboardNav provides true, content = content)
+
+/**
+ * 팝업의 키보드 조작([buttons]는 그 팝업의 단추줄).
+ *  - 처음 열리면 확인 단추(맨 오른쪽 단추. 꺼져 있으면 켜진 단추 중 맨 오른쪽)를 고른다(포커스를 둔다).
+ *    입력칸처럼 다른 칸이 먼저 포커스를 받았으면 그대로 둔다. 키나 마우스를 쓰기 전에 확인 단추가 켜지면 그리로 옮긴다.
+ *  - Enter: 고른 단추를 누른다. 단추를 고르지 않았으면(입력칸 등에 포커스가 있으면) 확인 단추를 누른다. 꺼져 있으면 아무것도 하지 않는다.
+ *  - Tab·→ / Shift+Tab·←: 단추를 골라 둔 동안에는 옆 단추로 포커스만 옮긴다(누르지 않는다). 끝에서는 반대쪽 끝으로 돈다.
+ *    입력칸에 있을 때 Tab은 다음 칸으로, 화살표는 글자 사이로 그대로 움직인다.
+ */
+@Composable
+fun Modifier.dialogKeys(buttons: DialogButtons): Modifier {
+    var inside by remember { mutableStateOf(false) }
+    var touched by remember { mutableStateOf(false) }
+    LaunchedEffect(buttons) {
+        // 팝업이 처음 그려지고, 안의 칸들이 저마다 요청한 포커스가 [inside]에 반영된 뒤에 본다.
+        repeat(2) { withFrameNanos { } }
+        snapshotFlow { buttons.confirm ?: buttons.usable().lastOrNull() }.collect { target ->
+            // 입력칸처럼 단추가 아닌 칸에 포커스가 있으면 빼앗지 않는다.
+            val elsewhere = inside && buttons.focused == null
+            if (!touched && !elsewhere && target != null) runCatching { target.focus.requestFocus() }
+        }
+    }
+    return this.onFocusChanged { inside = it.hasFocus }
+        .pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    if (awaitPointerEvent(PointerEventPass.Initial).type == PointerEventType.Press) touched = true
+                }
+            }
+        }
+        .onPreviewKeyEvent { e ->
+            if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            touched = true
+            val on = buttons.focused
+            when (e.key) {
+                Key.Enter, Key.NumPadEnter -> {
+                    (on ?: buttons.confirm)?.takeIf { it.enabled }?.onClick?.invoke()
+                    true
+                }
+                Key.Tab, Key.DirectionLeft, Key.DirectionRight -> {
+                    val row = buttons.usable()
+                    if (on == null || row.isEmpty()) return@onPreviewKeyEvent false
+                    val back = e.key == Key.DirectionLeft || e.key == Key.Tab && e.isShiftPressed
+                    val next = row[(row.indexOf(on).coerceAtLeast(0) + if (back) -1 else 1).mod(row.size)]
+                    runCatching { next.focus.requestFocus() }
+                    true
+                }
+                else -> false
+            }
+        }
+}
+
+/**
  * 떠 있는 메뉴. ↑·↓로 항목을 옮기고 Enter로 고른다. [focusFirst]면 열리자마자 첫 항목에 포커스를 둔다(키보드로 연 경우).
  */
 @Composable
@@ -813,6 +922,7 @@ fun MSModal(width: Dp, modifier: Modifier = Modifier, content: @Composable Colum
 /**
  * 확인·오류 대화상자(cr-dialog).
  * [warning]이면 경고 대화상자(alertdialog)로, 제목 왼쪽에 경고 아이콘을 둔다. 경고 대화상자의 문장은 명사형으로 쓴다.
+ * [footer]의 단추는 키보드로 고르고 누른다([dialogKeys]): 열리면 확인 단추가 골라져 있고, Tab·화살표로 옆 단추를 고르고, Enter로 누른다.
  */
 @Composable
 fun MSDialog(
@@ -825,7 +935,8 @@ fun MSDialog(
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val c = LocalPalette.current
-    MSModal(width, modifier) {
+    val buttons = remember { DialogButtons() }
+    MSModal(width, modifier.dialogKeys(buttons)) {
         Row(Modifier.padding(start = MSSpace.xxxl, end = MSSpace.xxxl, top = MSSpace.xxxl, bottom = MSSpace.md), horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
             if (warning) Ic(Lucide.triangleAlert, c.warningStrong, Modifier.padding(top = 5.dp), 18.dp)
             Column(verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
@@ -846,8 +957,7 @@ fun MSDialog(
             Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.xl),
             horizontalArrangement = Arrangement.spacedBy(MSSpace.md, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
-            content = footer,
-        )
+        ) { ProvideDialogButtons(buttons) { footer() } }
     }
 }
 
