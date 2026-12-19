@@ -10,6 +10,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +35,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,17 +45,35 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -98,7 +121,24 @@ fun Txt(
     )
 }
 
-/** hover·누름 바탕색이 바뀌는 클릭 영역(움직임은 배경색 전환뿐). */
+/**
+ * 키보드(Tab)로 칸을 옮겨 다니는 중인지. 그동안에만 포커스 테두리([focusRing])를 그린다.
+ * 마우스로 누를 때에도 포커스가 옮겨지므로, 늘 그리면 누른 버튼마다 테두리가 남는다. 사용 등록 양식에서 Tab을 누르면 켜지고 마우스를 누르면 꺼진다.
+ */
+val LocalKeyboardNav = compositionLocalOf { false }
+
+/** [show]일 때 [shape] 바깥으로 2dp 띄워 포커스 테두리를 그린다. 강조색 바탕 위에서도 보이도록 칸 바깥에 그린다. */
+fun Modifier.focusRing(show: Boolean, shape: Shape, color: Color): Modifier = if (!show) this else drawWithContent {
+    drawContent()
+    val gap = 2.dp.toPx()
+    val outline = shape.createOutline(Size(size.width + gap * 2, size.height + gap * 2), layoutDirection, this)
+    translate(-gap, -gap) { drawOutline(outline, color, style = Stroke(2.dp.toPx())) }
+}
+
+/**
+ * hover·누름 바탕색이 바뀌는 클릭 영역(움직임은 배경색 전환뿐).
+ * [focusable]이 false면 Tab으로 들르지 않는다. 입력 양식에서 입력란 사이를 바로 옮겨 가게 보조 버튼에 쓴다.
+ */
 @Composable
 fun Modifier.interactive(
     onClick: (() -> Unit)?,
@@ -107,10 +147,12 @@ fun Modifier.interactive(
     hover: Color = LocalPalette.current.surfaceHover,
     pressed: Color = LocalPalette.current.surfacePressed,
     enabled: Boolean = true,
+    focusable: Boolean = true,
 ): Modifier {
     val source = remember { MutableInteractionSource() }
     val isHovered by source.collectIsHoveredAsState()
     val isPressed by source.collectIsPressedAsState()
+    val isFocused by source.collectIsFocusedAsState()
     val bg = when {
         !enabled || onClick == null -> base
         isPressed -> pressed
@@ -118,9 +160,11 @@ fun Modifier.interactive(
         else -> base
     }
     val click = if (onClick != null && enabled) {
-        Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(source, indication = null, onClick = onClick)
+        (if (focusable) Modifier else Modifier.focusProperties { canFocus = false })
+            .pointerHoverIcon(PointerIcon.Hand).clickable(source, indication = null, onClick = onClick)
     } else Modifier
-    return this.clip(shape).background(bg).hoverable(source, enabled).then(click)
+    return this.focusRing(isFocused && LocalKeyboardNav.current, shape, LocalPalette.current.accent)
+        .clip(shape).background(bg).hoverable(source, enabled).then(click)
 }
 
 @Composable
@@ -161,6 +205,7 @@ fun MSButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     tooltip: String? = null,
+    focusable: Boolean = true,
 ) {
     val c = LocalPalette.current
     // base, hover, pressed, 글자, 테두리
@@ -180,7 +225,7 @@ fun MSButton(
         Row(
             modifier.height(size.height)
                 .then(if (iconOnly) Modifier.width(size.height) else Modifier.widthIn(min = size.height))
-                .interactive(onClick, shape, colors[0], colors[1], colors[2], enabled)
+                .interactive(onClick, shape, colors[0], colors[1], colors[2], enabled, focusable)
                 .border(MSStroke.thin, colors[4], shape)
                 .padding(horizontal = if (iconOnly) 0.dp else pad),
             horizontalArrangement = Arrangement.spacedBy(MSSpace.sm, Alignment.CenterHorizontally),
@@ -376,7 +421,7 @@ fun MSOption(
 }
 
 @Composable
-fun MSSegmented(items: List<String>, selected: Int, onSelect: (Int) -> Unit, large: Boolean = false) {
+fun MSSegmented(items: List<String>, selected: Int, onSelect: (Int) -> Unit, large: Boolean = false, focusable: Boolean = true) {
     val c = LocalPalette.current
     Row(
         Modifier.clip(MSShape.md).background(c.surfaceWindow)
@@ -388,7 +433,7 @@ fun MSSegmented(items: List<String>, selected: Int, onSelect: (Int) -> Unit, lar
             val on = i == selected
             Box(
                 Modifier.height(if (large) 32.dp else 28.dp)
-                    .interactive({ onSelect(i) }, MSShape.sm, if (on) c.surface else Color.Transparent)
+                    .interactive({ onSelect(i) }, MSShape.sm, if (on) c.surface else Color.Transparent, focusable = focusable)
                     .border(MSStroke.thin, if (on) c.lineStrong else Color.Transparent, MSShape.sm)
                     .padding(horizontal = if (large) MSSpace.xl else MSSpace.lg),
                 contentAlignment = Alignment.Center,
@@ -408,16 +453,42 @@ fun MSSegmented(items: List<String>, selected: Int, onSelect: (Int) -> Unit, lar
     }
 }
 
+/**
+ * 요일 고르기. 일곱 칸 전체가 Tab 한 번에 들르는 칸 하나다.
+ * 포커스가 있을 때 숫자 1~7(월~일)로 바로 켜고 끄거나, ←·→로 옮겨 Space·Enter로 켜고 끈다.
+ */
 @Composable
-fun MSWeekdays(selected: Set<DayOfWeek>, invalid: Boolean = selected.isEmpty(), onToggle: (DayOfWeek) -> Unit) {
+fun MSWeekdays(selected: Set<DayOfWeek>, invalid: Boolean = selected.isEmpty(), modifier: Modifier = Modifier, onToggle: (DayOfWeek) -> Unit) {
     val c = LocalPalette.current
-    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
-        DayOfWeek.entries.forEach { d ->
+    var focused by remember { mutableStateOf(false) }
+    var cursor by remember { mutableStateOf(0) }
+    val keyboard = focused && LocalKeyboardNav.current
+    val digits = listOf(Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven)
+    val pad = listOf(Key.NumPad1, Key.NumPad2, Key.NumPad3, Key.NumPad4, Key.NumPad5, Key.NumPad6, Key.NumPad7)
+    Row(
+        modifier.onFocusChanged { focused = it.isFocused }
+            .onPreviewKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val n = digits.indexOf(e.key).takeIf { it >= 0 } ?: pad.indexOf(e.key)
+                when {
+                    n >= 0 -> { cursor = n; onToggle(DayOfWeek.entries[n]); true }
+                    e.key == Key.DirectionLeft -> { cursor = (cursor + 6) % 7; true }
+                    e.key == Key.DirectionRight -> { cursor = (cursor + 1) % 7; true }
+                    e.key == Key.Spacebar || e.key == Key.Enter || e.key == Key.NumPadEnter -> { onToggle(DayOfWeek.entries[cursor]); true }
+                    else -> false
+                }
+            }
+            .semantics { contentDescription = "요일" }
+            .focusable()
+            .focusRing(keyboard, MSShape.md, c.accent),
+        horizontalArrangement = Arrangement.spacedBy(MSSpace.xs),
+    ) {
+        DayOfWeek.entries.forEachIndexed { i, d ->
             val on = d in selected
             Box(
                 Modifier.size(32.dp)
-                    .interactive({ onToggle(d) }, MSShape.md, if (on) c.accent else c.surface, if (on) c.accentHover else c.surfaceHover)
-                    .border(MSStroke.thin, if (invalid) c.danger else if (on) c.accent else c.lineStrong, MSShape.md),
+                    .interactive({ cursor = i; onToggle(d) }, MSShape.md, if (on) c.accent else c.surface, if (on) c.accentHover else c.surfaceHover, focusable = false)
+                    .border(if (keyboard && i == cursor) 2.dp else MSStroke.thin, if (keyboard && i == cursor) c.text else if (invalid) c.danger else if (on) c.accent else c.lineStrong, MSShape.md),
                 contentAlignment = Alignment.Center,
             ) { Txt(dayName(d), MSType.tableStrong, if (on) c.textOnAccent else c.text) }
         }
@@ -425,12 +496,12 @@ fun MSWeekdays(selected: Set<DayOfWeek>, invalid: Boolean = selected.isEmpty(), 
 }
 
 @Composable
-fun MSChip(text: String, selected: Boolean, onClick: () -> Unit, onRemove: (() -> Unit)? = null) {
+fun MSChip(text: String, selected: Boolean, onClick: () -> Unit, onRemove: (() -> Unit)? = null, focusable: Boolean = true) {
     val c = LocalPalette.current
     val shape = MSShape.pill
     Row(
         Modifier.height(26.dp)
-            .interactive(onClick, shape, if (selected) c.surfaceSelectedMuted else c.surface)
+            .interactive(onClick, shape, if (selected) c.surfaceSelectedMuted else c.surface, focusable = focusable)
             .border(MSStroke.thin, if (selected) c.accent else c.lineStrong, shape)
             .padding(start = MSSpace.ml, end = if (onRemove != null) MSSpace.sm else MSSpace.ml),
         verticalAlignment = Alignment.CenterVertically,
@@ -443,7 +514,8 @@ fun MSChip(text: String, selected: Boolean, onClick: () -> Unit, onRemove: (() -
             maxLines = 1,
         )
         if (onRemove != null) {
-            Box(Modifier.size(16.dp).interactive(onRemove, CircleShape), contentAlignment = Alignment.Center) {
+            // 빼기 단추는 마우스로만 누른다. Tab으로 칩마다 한 번 더 들르지 않게 한다.
+            Box(Modifier.size(16.dp).interactive(onRemove, CircleShape, focusable = false), contentAlignment = Alignment.Center) {
                 Ic(Lucide.x, c.textSecondary, size = 12.dp)
             }
         }
@@ -605,6 +677,9 @@ fun ConflictCard(title: String, ignored: Boolean = false, content: @Composable (
 //  떠 있는 것: 메뉴, 대화상자, 시트, 토스트. 그림자와 line 테두리를 함께 쓴다.
 // ---------------------------------------------------------------------------
 
+/**
+ * 떠 있는 메뉴. ↑·↓로 항목을 옮기고 Enter로 고른다. [focusFirst]면 열리자마자 첫 항목에 포커스를 둔다(키보드로 연 경우).
+ */
 @Composable
 fun MSMenu(
     expanded: Boolean,
@@ -612,16 +687,35 @@ fun MSMenu(
     alignment: Alignment = Alignment.TopEnd,
     offsetY: Dp = 36.dp,
     width: Dp = 264.dp,
+    focusFirst: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (!expanded) return
     val c = LocalPalette.current
     val y = with(LocalDensity.current) { offsetY.roundToPx() }
     Popup(alignment = alignment, offset = IntOffset(0, y), onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
+        val focus = LocalFocusManager.current
+        // 포커스를 받을 수 없는 칸에 요청하면 그 안의 첫 항목이 포커스를 받는다.
+        // 메뉴 층은 처음 그려진 뒤에야 포커스를 받을 수 있으므로 한 장면을 기다린다.
+        val first = remember { FocusRequester() }
+        if (focusFirst) LaunchedEffect(Unit) {
+            withFrameNanos { }
+            first.requestFocus()
+        }
         Column(
-            Modifier.width(width).heightIn(max = 360.dp).shadow(8.dp, MSShape.lg)
+            Modifier.focusRequester(first).width(width).heightIn(max = 360.dp).shadow(8.dp, MSShape.lg)
                 .background(c.surface, MSShape.lg)
-                .border(MSStroke.thin, c.line, MSShape.lg).fadingVerticalScroll().padding(MSSpace.xs),
+                .border(MSStroke.thin, c.line, MSShape.lg)
+                .onPreviewKeyEvent { e ->
+                    when {
+                        e.type != KeyEventType.KeyDown -> false
+                        e.key == Key.DirectionDown -> focus.moveFocus(FocusDirection.Next).let { true }
+                        e.key == Key.DirectionUp -> focus.moveFocus(FocusDirection.Previous).let { true }
+                        e.key == Key.Escape -> { onDismiss(); true }
+                        else -> false
+                    }
+                }
+                .fadingVerticalScroll().padding(MSSpace.xs),
             content = content,
         )
     }
@@ -631,7 +725,8 @@ fun MSMenu(
 fun MSMenuItem(text: String, onClick: () -> Unit, danger: Boolean = false, trailing: String? = null) {
     val c = LocalPalette.current
     val source = remember { MutableInteractionSource() }
-    val hovered by source.collectIsHoveredAsState()
+    // 키보드로 옮겨 온 항목도 마우스를 올린 항목과 같이 칠한다.
+    val hovered = source.collectIsHoveredAsState().value || source.collectIsFocusedAsState().value
     Row(
         Modifier.fillMaxWidth().height(ControlHeight).clip(MSShape.sm)
             .background(if (hovered) c.surfaceSelected else Color.Transparent)
@@ -650,12 +745,35 @@ fun MSMenuItem(text: String, onClick: () -> Unit, danger: Boolean = false, trail
 fun MSSelect(value: String, options: List<String>, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, invalid: Boolean = false) {
     val c = LocalPalette.current
     var open by remember { mutableStateOf(false) }
+    // 키보드로 연 메뉴는 첫 항목에 포커스를 두고, 닫히면 포커스를 이 칸으로 돌려 Tab이 이어지게 한다.
+    var byKey by remember { mutableStateOf(false) }
+    var refocus by remember { mutableStateOf(false) }
+    val anchor = remember { FocusRequester() }
+    LaunchedEffect(refocus) {
+        if (refocus) {
+            anchor.requestFocus()
+            refocus = false
+        }
+    }
+    fun close() {
+        open = false
+        if (byKey) refocus = true
+    }
     var fieldWidth by remember { mutableStateOf(200.dp) }
     val density = LocalDensity.current
     Box(modifier.onSizeChanged { fieldWidth = with(density) { it.width.toDp() } }) {
         Row(
             Modifier.fillMaxWidth().height(ControlHeight)
-                .interactive({ open = true }, MSShape.md, if (invalid) c.dangerTint else if (enabled) c.surface else c.surfaceWindow, enabled = enabled)
+                .onPreviewKeyEvent { e ->
+                    val opens = e.key == Key.Enter || e.key == Key.NumPadEnter || e.key == Key.Spacebar || e.key == Key.DirectionDown || e.key == Key.DirectionUp
+                    if (e.type == KeyEventType.KeyDown && enabled && opens) {
+                        byKey = true
+                        open = true
+                        true
+                    } else false
+                }
+                .focusRequester(anchor)
+                .interactive({ byKey = false; open = true }, MSShape.md, if (invalid) c.dangerTint else if (enabled) c.surface else c.surfaceWindow, enabled = enabled)
                 .border(MSStroke.thin, if (invalid) c.danger else if (enabled) c.lineStrong else c.line, MSShape.md)
                 .padding(horizontal = MSSpace.ml),
             verticalAlignment = Alignment.CenterVertically,
@@ -664,8 +782,8 @@ fun MSSelect(value: String, options: List<String>, onSelect: (Int) -> Unit, modi
             Ic(Lucide.chevronDown, c.textSecondary, size = 14.dp)
         }
         val longest = options.maxOfOrNull { it.length } ?: 0
-        MSMenu(open, { open = false }, Alignment.TopStart, width = maxOf(fieldWidth, (longest * 13 + 52).dp).coerceIn(180.dp, 440.dp)) {
-            options.forEachIndexed { i, o -> MSMenuItem(o, { open = false; onSelect(i) }, trailing = if (o == value) "✓" else null) }
+        MSMenu(open, ::close, Alignment.TopStart, width = maxOf(fieldWidth, (longest * 13 + 52).dp).coerceIn(180.dp, 440.dp), focusFirst = byKey) {
+            options.forEachIndexed { i, o -> MSMenuItem(o, { close(); onSelect(i) }, trailing = if (o == value) "✓" else null) }
         }
     }
 }
@@ -675,7 +793,9 @@ fun MSSelect(value: String, options: List<String>, onSelect: (Int) -> Unit, modi
 fun MSModal(width: Dp, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalPalette.current
     BoxWithConstraints(
+        // 바깥 누름을 막기만 하는 칸이라 Tab으로 들르지 않는다.
         Modifier.fillMaxSize().background(c.scrim)
+            .focusProperties { canFocus = false }
             .clickable(remember { MutableInteractionSource() }, null) {},
         contentAlignment = Alignment.Center,
     ) {

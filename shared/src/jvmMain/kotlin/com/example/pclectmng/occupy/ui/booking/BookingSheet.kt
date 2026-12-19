@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,9 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
@@ -51,6 +55,7 @@ import com.example.pclectmng.occupy.ui.common.BtnSize
 import com.example.pclectmng.occupy.ui.common.ConflictCard
 import com.example.pclectmng.occupy.ui.common.HelpText
 import com.example.pclectmng.occupy.ui.common.Ic
+import com.example.pclectmng.occupy.ui.common.LocalKeyboardNav
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.MSBannerText
@@ -88,11 +93,21 @@ fun BookingSheet(
         semesters() to programs()
     } ?: return
     val form = remember(editing, semesters, slot, defaultType) { BookingFormState(semesters, appState.day, appState.roomId, editing, slot, defaultType) }
-    BookingContent(appState, rooms, programs, form)
+    // Tab을 누르면 포커스 테두리를 그리고, 마우스를 누르면 지운다.
+    var keyboardNav by remember { mutableStateOf(false) }
+    CompositionLocalProvider(LocalKeyboardNav provides keyboardNav) {
+        BookingContent(appState, rooms, programs, form) { keyboardNav = it }
+    }
 }
 
 @Composable
-private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, programs: List<ProgramDTO>, form: BookingFormState) = with(form) {
+private fun BookingContent(
+    appState: AppState,
+    rooms: List<ClassroomDTO>,
+    programs: List<ProgramDTO>,
+    form: BookingFormState,
+    onKeyboard: (Boolean) -> Unit,
+) = with(form) {
     val c = LocalPalette.current
     val semester = form.semester
     val request = form.request()
@@ -156,10 +171,17 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
     MSModal(
         1120.dp,
         Modifier.onPreviewKeyEvent { e ->
+            if (e.type == KeyEventType.KeyDown && e.key == Key.Tab) onKeyboard(true)
             if (e.type == KeyEventType.KeyDown && e.key == Key.Enter && (e.isCtrlPressed || e.isMetaPressed)) {
                 submit()
                 true
             } else false
+        }.pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    if (awaitPointerEvent(PointerEventPass.Initial).type == PointerEventType.Press) onKeyboard(false)
+                }
+            }
         },
     ) {
         val types = UsageType.entries.filter { it != UsageType.BLOCK || editing == null || editing.usageType == UsageType.BLOCK }
@@ -173,7 +195,7 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
             MSSegmented(types.map { it.label }, types.indexOf(type).coerceAtLeast(0), { form.selectType(types[it]) }, large = true)
             if (type != UsageType.BLOCK) MSCheckbox(pending, { pending = !pending }, "확정 전 예약으로 두기")
             Spacer(Modifier.weight(1f))
-            Txt("Esc 닫기 · Ctrl+Enter 저장", MSType.caption, c.textSecondary)
+            Txt("Tab 다음 칸 · Esc 닫기 · Ctrl+Enter 저장", MSType.caption, c.textSecondary)
         }
         MSDivider(color = c.line)
         BoxWithConstraints(Modifier.weight(1f)) {

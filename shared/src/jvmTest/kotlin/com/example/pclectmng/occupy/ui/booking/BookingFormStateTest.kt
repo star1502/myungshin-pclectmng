@@ -148,10 +148,51 @@ class BookingFormStateTest {
         assertEquals(0, form.splittable(LocalDate(2027, 2, 26)))
 
         assertEquals(listOf(2, 3), form.splitFrom(LocalDate(2026, 12, 22)))
+        assertEquals(2, form.focusRule)
         val rules = form.request().rules
         assertEquals(listOf(1L, 2L, null, null), rules.map { it.originalId?.value })
         assertEquals(listOf("2026. 11. 1." to "2026. 12. 21.", "2026. 11. 1." to "2026. 12. 21.", "2026. 12. 22." to "2027. 2. 25.", "2026. 12. 22." to "2027. 2. 25."), rules.map { it.from to it.to })
         assertEquals(rules.take(2).map { it.days to it.rooms }, rules.drop(2).map { it.days to it.rooms }, "새 줄은 요일·강의실을 그대로 이어받는다")
         assertEquals(emptyList(), form.splitFrom(LocalDate(2026, 11, 1)))
+    }
+
+    @Test
+    fun typedDatesAreAddedOnceAndBroughtIntoView() {
+        val form = BookingFormState(emptyList(), day, ClassroomId(1), null)
+        form.mode = 1
+        assertEquals(LocalDate(2026, 11, 1), form.month)
+        // 격주 일요일처럼 띄엄띄엄한 날짜를 한 번에 적는다. 이미 고른 날짜(11/3)는 한 줄 그대로다.
+        form.dateText = "12/13, 12/27 11/3"
+        assertEquals(true, form.addTypedDates())
+        assertEquals(listOf(day, LocalDate(2026, 12, 13), LocalDate(2026, 12, 27)), form.picked.sorted())
+        assertEquals(1, form.perDate.getValue(day).size)
+        assertEquals("", form.dateText)
+        assertEquals(LocalDate(2026, 11, 1), form.month, "보이는 두 달 안이면 달력을 그대로 둔다")
+        // 연도를 적지 않으면 달력에 보이는 두 달과 가까운 해로 본다. 보이지 않는 날짜면 달력을 그 달로 옮긴다.
+        form.dateText = "1/13"
+        form.addTypedDates()
+        assertEquals(LocalDate(2027, 1, 13), form.picked.max())
+        assertEquals(LocalDate(2027, 1, 1), form.month)
+        form.dateText = "2026-09-03"
+        form.addTypedDates()
+        assertEquals(LocalDate(2026, 9, 3), form.picked.min())
+        // 읽지 못하면 아무것도 더하지 않고 적은 글자를 남긴다.
+        form.dateText = "9/31"
+        assertEquals(false, form.addTypedDates())
+        assertEquals("9/31", form.dateText)
+        assertEquals(5, form.picked.size)
+    }
+
+    @Test
+    fun datesAreReadWithOrWithoutTheYear() {
+        val near = LocalDate(2026, 12, 1)
+        fun read(text: String) = com.example.pclectmng.occupy.format.parseDates(text, near)
+        assertEquals(listOf(LocalDate(2026, 9, 3), LocalDate(2026, 9, 10), LocalDate(2026, 10, 8)), read("9/3, 9/10 10.8"))
+        assertEquals(listOf(LocalDate(2027, 1, 13)), read("1월 13일"))
+        assertEquals(listOf(LocalDate(2026, 9, 3), LocalDate(2027, 3, 2)), read("2026-09-03 2027. 3. 2."))
+        assertEquals(listOf(LocalDate(2026, 12, 13)), read("12/13; 12/13"))
+        assertNull(read(""))
+        assertNull(read("9/3/10"))
+        assertNull(read("2/30"))
     }
 }

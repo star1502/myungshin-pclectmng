@@ -77,6 +77,8 @@ class WorkerModeTest {
         try {
             var time = 0L
             if (wait) settle { scene.render(time); time += 16_000_000 }
+            // 그 자리에서 읽은 화면도 몇 장면을 넘긴다. 열리자마자 입력칸에 포커스를 두는 화면(사용 등록)은 한 장면 뒤에 포커스가 그려진다.
+            else repeat(3) { scene.render(time); time += 16_000_000 }
             return checkNotNull(scene.render(time).encodeToData(EncodedImageFormat.PNG)).bytes
         } finally {
             scene.close()

@@ -33,6 +33,32 @@ fun parseDate(text: String): LocalDate? {
     return runCatching { LocalDate(n[0], n[1], n[2]) }.getOrNull()
 }
 
+/**
+ * 날짜 여러 개를 읽는다. 쉼표·세미콜론·줄바꿈으로 나누고, 한 칸에 9/3 9/10처럼 이어 적어도 된다.
+ * 9/3, 9.3, 9월 3일처럼 연도가 없으면 [near]와 가장 가까운 해로 본다. 2026-09-03, 2026. 9. 3.처럼 연도를 적어도 된다.
+ * 하나라도 읽지 못하면 null. 같은 날짜는 한 번만, 날짜순으로 돌려준다.
+ */
+fun parseDates(text: String, near: LocalDate): List<LocalDate>? {
+    val pieces = text.split(Regex("[,;\\n]")).map { it.trim() }.filter { it.isNotEmpty() }
+    if (pieces.isEmpty()) return null
+    val out = mutableListOf<LocalDate>()
+    for (piece in pieces) {
+        val n = Regex("\\d+").findAll(piece).map { it.value }.toList().map { it.toIntOrNull() ?: return null }
+        when {
+            n.isNotEmpty() && n.size % 3 == 0 && n.indices.step(3).all { n[it] > 31 } ->
+                n.chunked(3).forEach { (y, m, d) -> out += runCatching { LocalDate(y, m, d) }.getOrNull() ?: return null }
+            n.isNotEmpty() && n.size % 2 == 0 -> n.chunked(2).forEach { (m, d) -> out += nearestMonthDay(m, d, near) ?: return null }
+            else -> return null
+        }
+    }
+    return out.distinct().sorted()
+}
+
+/** [month]월 [day]일 가운데 [near]와 가장 가까운 날(앞뒤 1년 안). 없는 날짜면 null */
+private fun nearestMonthDay(month: Int, day: Int, near: LocalDate): LocalDate? =
+    (near.year - 1..near.year + 1).mapNotNull { y -> runCatching { LocalDate(y, month, day) }.getOrNull() }
+        .minByOrNull { kotlin.math.abs(it.toEpochDays() - near.toEpochDays()) }
+
 /** 10:30, 1030, 9:00을 받는다. */
 fun parseTime(text: String): LocalTime? {
     val raw = text.trim()

@@ -11,6 +11,7 @@ import com.example.pclectmng.occupy.api.BookingRequest
 import com.example.pclectmng.occupy.api.BookingRule
 import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.format.parseDate
+import com.example.pclectmng.occupy.format.parseDates
 import com.example.pclectmng.occupy.format.today
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.model.UsageType
@@ -19,6 +20,7 @@ import com.example.pclectmng.occupy.ui.common.input
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 
 /** 이름과 사용자는 비어 있는지만 검사한다. 실제 저장에는 입력한 원문을 그대로 보낸다. */
 internal data class BookingReviewKey(
@@ -189,16 +191,21 @@ internal class BookingFormState(
         rules = rules + rules[index].copy(originalId = null, from = "", to = "")
     }
 
+    /** 포커스를 옮길 일정 줄. 줄을 더하면 그 줄의 요일 칸으로 포커스가 옮겨져 키보드로 바로 이어 적을 수 있다. 옮긴 뒤에는 null */
+    var focusRule by mutableStateOf<Int?>(null)
+
     /** [index]번째 일정(기간 포함)을 그대로 복제해 추가한다. 빈 기간 오류가 나지 않고 기간·요일·방만 바로 고칠 수 있다. */
     fun duplicateRule(index: Int) {
         scheduleTouched = true
         val r = rules[index]
         rules = rules + r.copy(originalId = null, from = r.from ?: from, to = r.to ?: to)
+        focusRule = rules.lastIndex
     }
 
     fun addRule(): Int {
         scheduleTouched = true
         rules = rules + BookingRule(rooms = rules.last().rooms, people = rules.last().people)
+        focusRule = rules.lastIndex
         return rules.lastIndex
     }
 
@@ -233,6 +240,7 @@ internal class BookingFormState(
         if (after.isEmpty()) return emptyList()
         scheduleTouched = true
         rules = before + after
+        focusRule = before.size
         return (before.size until rules.size).toList()
     }
 
@@ -266,6 +274,23 @@ internal class BookingFormState(
     /** 달력에서 날짜를 누른다. 처음 누르면 그 날짜를 추가하고, 이미 고른 날짜를 다시 누르면 그 날의 일정을 한 줄 더 추가한다. */
     fun selectDate(day: LocalDate) {
         if (day in picked) addLine(day) else pick(day)
+    }
+
+    /** 날짜 지정의 날짜 입력란에 적은 글자 */
+    var dateText by mutableStateOf("")
+
+    /**
+     * 날짜 입력란의 글자를 읽어 날짜를 더한다. 이미 고른 날짜는 그대로 둔다(달력과 달리 일정 줄을 더하지 않는다).
+     * 연도를 적지 않은 날짜는 달력에 보이는 두 달과 가까운 해로 본다. 더한 날짜가 보이지 않으면 달력을 그 달로 옮긴다.
+     * 읽지 못하면 아무것도 더하지 않고 false
+     */
+    fun addTypedDates(): Boolean {
+        val days = parseDates(dateText, month.plus(1, DateTimeUnit.MONTH)) ?: return false
+        days.filter { it !in picked }.forEach(::pick)
+        val shown = month..month.plus(2, DateTimeUnit.MONTH).minus(1, DateTimeUnit.DAY)
+        if (days.any { it !in shown }) month = days.first().let { it.minus(it.day - 1, DateTimeUnit.DAY) }
+        dateText = ""
+        return true
     }
 
     fun addLine(day: LocalDate) {

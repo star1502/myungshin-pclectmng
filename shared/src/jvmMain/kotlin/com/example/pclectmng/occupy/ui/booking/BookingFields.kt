@@ -14,12 +14,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
@@ -92,8 +100,9 @@ internal fun BookingFields(
     Column(verticalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg), verticalArrangement = Arrangement.spacedBy(MSSpace.sm), itemVerticalAlignment = Alignment.CenterVertically) {
             SectionTitle("일정")
-            MSSegmented(listOf("매주 반복", "날짜 지정"), mode, { form.selectMode(it) })
+            MSSegmented(listOf("매주 반복", "날짜 지정"), mode, { form.selectMode(it) }, focusable = false)
             if (editing != null) Txt("확인 시 표시된 일정으로 저장", MSType.caption, LocalPalette.current.textSecondary)
+            if (mode == 0) Txt("요일 칸: 숫자 1~7로 월~일 선택", MSType.caption, LocalPalette.current.textSecondary)
         }
         if (mode == 0) WeeklyFields(form, rooms, recommended) else DateFields(form, rooms, recommended)
     }
@@ -107,14 +116,10 @@ private fun ProgramFields(form: BookingFormState, programs: List<ProgramDTO>, re
             Txt("(선택 · 고르면 맞는 강의실에 ‘추천’이 붙어요)", MSType.caption, LocalPalette.current.textSecondary)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalArrangement = Arrangement.spacedBy(MSSpace.sm), itemVerticalAlignment = Alignment.CenterVertically) {
-            required.forEach { pid -> MSChip(programs.firstOrNull { it.id == pid }?.name ?: "삭제된 프로그램", true, {}, onRemove = { required = required - pid }) }
-            var picking by remember { mutableStateOf(false) }
+            required.forEach { pid -> MSChip(programs.firstOrNull { it.id == pid }?.name ?: "삭제된 프로그램", true, {}, onRemove = { required = required - pid }, focusable = false) }
             val rest = programs.filter { it.id !in required }
-            Box {
-                MSButton("프로그램 추가", { picking = true }, size = BtnSize.Sm, icon = Lucide.plus, enabled = rest.isNotEmpty())
-                MSMenu(picking, { picking = false }, Alignment.TopStart) {
-                    rest.forEach { p -> MSMenuItem(p.name, { picking = false; required = required + p.id }) }
-                }
+            MenuButton("프로그램 추가", Lucide.plus, Btn.Secondary, enabled = rest.isNotEmpty()) { close ->
+                rest.forEach { p -> MSMenuItem(p.name, { close(); required = required + p.id }) }
             }
         }
         if (required.isNotEmpty() && recommended.isEmpty()) {
@@ -130,7 +135,10 @@ private fun BasicFields(form: BookingFormState, people: Int) = with(form) {
         SectionTitle("기본 정보")
         Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
             MSField("사용 이름", Modifier.weight(1f)) {
-                MSInput(name, { name = it }, Modifier.fillMaxWidth(), invalid = attempted && name.isBlank(), placeholder = "예: 데이터베이스설계 (01분반)")
+                // 새로 등록할 때에는 사용 이름에서 바로 적기 시작해 Tab으로 다음 칸으로 옮겨 간다.
+                val first = remember { FocusRequester() }
+                if (editing == null) LaunchedEffect(Unit) { first.requestFocus() }
+                MSInput(name, { name = it }, Modifier.fillMaxWidth().focusRequester(first), invalid = attempted && name.isBlank(), placeholder = "예: 데이터베이스설계 (01분반)")
             }
             MSField("학기", Modifier.width(168.dp)) {
                 MSSelect(semester?.name ?: "학기 선택", semesters.map { it.name }, { termId = semesters[it].id }, Modifier.fillMaxWidth(), invalid = semester == null)
@@ -174,7 +182,7 @@ private fun WeeklyFields(form: BookingFormState, rooms: List<ClassroomDTO>, reco
     val choice = if (periodButtonsShown) periodChoice else 2
     if (editing == null || periodButtonsShown) FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.sm), itemVerticalAlignment = Alignment.CenterVertically) {
         Txt("기간", MSType.tableStrong, modifier = Modifier.width(40.dp))
-        if (periodButtonsShown) MSSegmented(listOf("정규학기", "계절학기", "직접 입력"), choice, { choosePeriod(it) })
+        if (periodButtonsShown) MSSegmented(listOf("정규학기", "계절학기", "직접 입력"), choice, { choosePeriod(it) }, focusable = false)
         when {
             editing != null -> Unit
             choice == 2 -> {
@@ -200,6 +208,8 @@ private fun WeeklyFields(form: BookingFormState, rooms: List<ClassroomDTO>, reco
                 onBasePeriod = if (editing == null) ({ updateRule(i, r.copy(from = null, to = null)) }) else null,
                 onDuplicate = { duplicateRule(i) },
                 fresh = editing != null && r.originalId == null,
+                focusNow = focusRule == i,
+                onFocused = { focusRule = null },
             )
         }
     }
@@ -236,10 +246,28 @@ private fun SplitControls(form: BookingFormState) = with(form) {
 private fun DateFields(form: BookingFormState, rooms: List<ClassroomDTO>, recommended: Set<ClassroomId>) = with(form) {
     val c = LocalPalette.current
     val holidays = LocalHolidays.current
+    var unreadable by remember { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xs), verticalAlignment = Alignment.CenterVertically) {
-        MSButton(null, { month = month.minus(1, DateTimeUnit.MONTH) }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.chevronLeft, tooltip = "이전 달")
-        MSButton(null, { month = month.plus(1, DateTimeUnit.MONTH) }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.chevronRight, tooltip = "다음 달")
-        Txt("달력에서 날짜를 눌러 추가하고, 같은 날을 다시 누르면 일정이 더 추가돼요.", MSType.caption, c.textSecondary, Modifier.padding(start = MSSpace.sm))
+        MSButton(null, { month = month.minus(1, DateTimeUnit.MONTH) }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.chevronLeft, tooltip = "이전 달", focusable = false)
+        MSButton(null, { month = month.plus(1, DateTimeUnit.MONTH) }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.chevronRight, tooltip = "다음 달", focusable = false)
+        // 날짜를 적고 Enter나 Tab을 누르면 더해지고 입력란이 비워져 다음 날짜를 바로 적을 수 있다. 비어 있으면 Tab은 다음 칸으로 간다.
+        MSInput(
+            dateText, { dateText = it; unreadable = false },
+            Modifier.width(220.dp).padding(start = MSSpace.sm).onPreviewKeyEvent { e ->
+                val commit = e.key == Key.Enter || e.key == Key.NumPadEnter || (e.key == Key.Tab && !e.isShiftPressed)
+                if (e.type != KeyEventType.KeyDown || !commit || dateText.isBlank()) false
+                else {
+                    unreadable = !addTypedDates()
+                    true
+                }
+            },
+            placeholder = "날짜 입력(예: 9/3, 9/10)", invalid = unreadable,
+        )
+        Txt(
+            if (unreadable) "날짜를 읽지 못했어요. 9/3, 2026-09-03처럼 적어 주세요."
+            else "날짜를 적고 Enter나 Tab을 누르거나 달력에서 눌러 추가해요. 같은 날을 다시 누르면 일정이 더 추가돼요.",
+            MSType.caption, if (unreadable) c.danger else c.textSecondary, Modifier.padding(start = MSSpace.sm),
+        )
     }
     FlowRow(Modifier.then(if (attempted && picked.isEmpty()) Modifier.border(MSStroke.thin, c.danger, MSShape.md) else Modifier).padding(MSSpace.xs),
         horizontalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
@@ -260,7 +288,7 @@ private fun DateFields(form: BookingFormState, rooms: List<ClassroomDTO>, recomm
             TimeInput(defaults.end, { defaults = defaults.copy(end = it) }, parseTime(defaults.end).let { end -> end == null || parseTime(defaults.start)?.let { it >= end } == true })
             MSSelect(rooms.find { it.id == defaults.room }?.name ?: "강의실", labels, { defaults = defaults.copy(room = rooms[it].id) }, Modifier.width(180.dp), invalid = attempted && !separateDates && defaults.room == null)
             if (separateDates && picked.isNotEmpty()) {
-                MSButton("선택한 ${picked.size}일에 일괄 적용", { splitByDate(false) }, kind = Btn.Plain, size = BtnSize.Sm)
+                MSButton("선택한 ${picked.size}일에 일괄 적용", { splitByDate(false) }, kind = Btn.Plain, size = BtnSize.Sm, focusable = false)
             }
         }
     }
@@ -274,7 +302,7 @@ private fun DateFields(form: BookingFormState, rooms: List<ClassroomDTO>, recomm
                             Txt(d.label(), MSType.tableStrong.tnum())
                             holidays[d]?.let { MSBadge("공휴일 · $it", Badge.Danger) }
                             Spacer(Modifier.weight(1f))
-                            MSButton("교시 추가", { addLine(d) }, kind = Btn.Plain, size = BtnSize.Sm, icon = Lucide.plus)
+                            MSButton("교시 추가", { addLine(d) }, kind = Btn.Plain, size = BtnSize.Sm, icon = Lucide.plus, focusable = false)
                         }
                         items.forEachIndexed { i, dd ->
                             fun set(v: BookingDate) = updateLine(d, i, v)
@@ -288,7 +316,7 @@ private fun DateFields(form: BookingFormState, rooms: List<ClassroomDTO>, recomm
                                 TimeInput(dd.end, { set(dd.copy(end = it)) }, parseTime(dd.end).let { end -> end == null || parseTime(dd.start)?.let { it >= end } == true })
                                 MSSelect(rooms.find { it.id == dd.room }?.name ?: "강의실", labels, { set(dd.copy(room = rooms[it].id)) }, Modifier.width(180.dp), invalid = attempted && dd.room == null)
                                 MSInput(dd.people, { set(dd.copy(people = it.filter(Char::isDigit))) }, Modifier.width(96.dp), suffix = "명", placeholder = "배정 인원", invalid = dd.people.toIntOrNull() == 0)
-                                MSButton(null, { removeLine(d, i) }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.x, tooltip = "빼기")
+                                MSButton(null, { removeLine(d, i) }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.x, tooltip = "빼기", focusable = false)
                             }
                         }
                     }
@@ -308,9 +336,26 @@ private fun RuleRow(
     onChange: (BookingRule) -> Unit, onRemove: (() -> Unit)?,
     period: Pair<String, String>?, onOwnPeriod: () -> Unit, onBasePeriod: (() -> Unit)?, onDuplicate: () -> Unit,
     fresh: Boolean = false,
+    focusNow: Boolean = false,
+    onFocused: () -> Unit = {},
 ) {
     val c = LocalPalette.current
-    var picking by remember { mutableStateOf(false) }
+    // 줄을 더하면 그 줄의 요일 칸에, ‘기간 따로 지정’을 누르면 시작일 칸에 포커스를 둔다.
+    val daysFocus = remember { FocusRequester() }
+    val periodFocus = remember { FocusRequester() }
+    var toPeriod by remember { mutableStateOf(false) }
+    LaunchedEffect(focusNow) {
+        if (focusNow) {
+            daysFocus.requestFocus()
+            onFocused()
+        }
+    }
+    LaunchedEffect(toPeriod, period != null) {
+        if (toPeriod && period != null) {
+            periodFocus.requestFocus()
+            toPeriod = false
+        }
+    }
     val count = if (from != null && to != null && from <= to && r.days.isNotEmpty()) {
         ruleDates(r.days, from, to).count()
     } else 0
@@ -326,19 +371,19 @@ private fun RuleRow(
                 Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
                     // 창이 좁으면 시간 입력란이 요일 아래로 내려간다.
                     FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.md), itemVerticalAlignment = Alignment.CenterVertically) {
-                        MSWeekdays(r.days, invalid = attempted && r.days.isEmpty()) { d -> onChange(r.copy(days = if (d in r.days) r.days - d else r.days + d)) }
+                        MSWeekdays(r.days, invalid = attempted && r.days.isEmpty(), modifier = Modifier.focusRequester(daysFocus)) { d -> onChange(r.copy(days = if (d in r.days) r.days - d else r.days + d)) }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
                             TimeInput(r.start, { onChange(r.copy(start = it)) }, invalid = parseTime(r.start) == null)
                             Txt("–", MSType.table, c.textSecondary)
                             TimeInput(r.end, { onChange(r.copy(end = it)) }, invalid = parseTime(r.end).let { et -> et == null || parseTime(r.start)?.let { it >= et } == true })
                         }
                     }
-                    MSButton(null, onDuplicate, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.copy, tooltip = "이 일정 복제")
-                    if (onRemove != null) MSButton(null, onRemove, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.x, tooltip = "이 일정 빼기")
+                    MSButton(null, onDuplicate, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.copy, tooltip = "이 일정 복제", focusable = false)
+                    if (onRemove != null) MSButton(null, onRemove, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.x, tooltip = "이 일정 빼기", focusable = false)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalArrangement = Arrangement.spacedBy(MSSpace.sm), itemVerticalAlignment = Alignment.CenterVertically) {
                     chosen.forEach { room ->
-                        MSChip(room.name, false, {}, onRemove = { onChange(r.copy(rooms = r.rooms - room.id, people = r.people - room.id)) })
+                        MSChip(room.name, false, {}, onRemove = { onChange(r.copy(rooms = r.rooms - room.id, people = r.people - room.id)) }, focusable = false)
                         // 여러 강의실에 나눠 쓸 때 강의실마다 배정한 인원을 적는다. 비우면 사용 인원 전체와 정원을 비교한다.
                         if (chosen.size > 1 || r.people[room.id] != null) {
                             MSInput(
@@ -348,25 +393,22 @@ private fun RuleRow(
                             )
                         }
                     }
-                    Box {
-                        MSButton("강의실", { picking = true }, kind = if (attempted && chosen.isEmpty()) Btn.DangerWeak else Btn.Plain, size = BtnSize.Sm, icon = Lucide.plus)
-                        MSMenu(picking, { picking = false }, Alignment.TopStart) {
-                            rooms.filter { it.id !in r.rooms }.forEach { room ->
-                                MSMenuItem(room.name, { picking = false; onChange(r.copy(rooms = r.rooms + room.id)) }, trailing = if (room.id in recommended) "추천 · ${room.seatsLabel}" else room.seatsLabel)
-                            }
+                    MenuButton("강의실", Lucide.plus, if (attempted && chosen.isEmpty()) Btn.DangerWeak else Btn.Plain) { close ->
+                        rooms.filter { it.id !in r.rooms }.forEach { room ->
+                            MSMenuItem(room.name, { close(); onChange(r.copy(rooms = r.rooms + room.id)) }, trailing = if (room.id in recommended) "추천 · ${room.seatsLabel}" else room.seatsLabel)
                         }
                     }
                     Spacer(Modifier.weight(1f))
                     Txt("${count}회 × 강의실 ${chosen.size}곳 · 정원 합계 ${chosen.sumOf { it.usableSeats }}석", MSType.caption.tnum(), c.textSecondary)
                 }
                 if (period == null) {
-                    MSButton("기간 따로 지정", onOwnPeriod, kind = Btn.Plain, size = BtnSize.Sm)
+                    MSButton("기간 따로 지정", { toPeriod = true; onOwnPeriod() }, kind = Btn.Plain, size = BtnSize.Sm)
                 } else FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalArrangement = Arrangement.spacedBy(MSSpace.sm), itemVerticalAlignment = Alignment.CenterVertically) {
                     Txt(if (onBasePeriod != null) "이 일정만의 기간" else "기간", MSType.tableStrong)
-                    DateField(period.first, { onChange(r.copy(from = it)) }, placeholder = "시작일")
+                    DateField(period.first, { onChange(r.copy(from = it)) }, placeholder = "시작일", inputModifier = Modifier.focusRequester(periodFocus))
                     Txt("–", MSType.table, c.textSecondary)
                     DateField(period.second, { onChange(r.copy(to = it)) }, placeholder = "종료일")
-                    if (onBasePeriod != null) MSButton("기본 기간으로", onBasePeriod, kind = Btn.Plain, size = BtnSize.Sm)
+                    if (onBasePeriod != null) MSButton("기본 기간으로", onBasePeriod, kind = Btn.Plain, size = BtnSize.Sm, focusable = false)
                 }
             }
         }
@@ -395,7 +437,7 @@ private fun MonthGrid(first: LocalDate, picked: Set<LocalDate>, onSelect: (Local
                     val cell: @Composable () -> Unit = {
                         Box(
                             Modifier.size(32.dp).padding(1.dp)
-                                .then(if (inMonth) Modifier.interactive({ onSelect(d) }, MSShape.sm, if (on) c.accent else Color.Transparent, if (on) c.accentHover else c.surfaceHover) else Modifier)
+                                .then(if (inMonth) Modifier.interactive({ onSelect(d) }, MSShape.sm, if (on) c.accent else Color.Transparent, if (on) c.accentHover else c.surfaceHover, focusable = false) else Modifier)
                                 .then(if (d == todayDate && !on) Modifier.border(MSStroke.thin, c.accent, MSShape.sm) else Modifier),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -406,5 +448,40 @@ private fun MonthGrid(first: LocalDate, picked: Set<LocalDate>, onSelect: (Local
                 }
             }
         }
+    }
+}
+
+/**
+ * 메뉴를 여는 단추. 키보드(Enter·Space·↓)로 열면 첫 항목에 포커스를 두고, 고르거나 닫으면 포커스를 단추로 돌려 Tab이 이어지게 한다.
+ * [items]에는 메뉴를 닫는 함수가 전달된다. 항목을 고를 때 먼저 닫는다.
+ */
+@Composable
+private fun MenuButton(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, kind: Btn, enabled: Boolean = true, items: @Composable (close: () -> Unit) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    var byKey by remember { mutableStateOf(false) }
+    var refocus by remember { mutableStateOf(false) }
+    val anchor = remember { FocusRequester() }
+    LaunchedEffect(refocus) {
+        if (refocus) {
+            anchor.requestFocus()
+            refocus = false
+        }
+    }
+    val close = {
+        open = false
+        if (byKey) refocus = true
+    }
+    Box(
+        Modifier.onPreviewKeyEvent { e ->
+            val opens = e.key == Key.Enter || e.key == Key.NumPadEnter || e.key == Key.Spacebar || e.key == Key.DirectionDown
+            if (e.type == KeyEventType.KeyDown && enabled && opens) {
+                byKey = true
+                open = true
+                true
+            } else false
+        },
+    ) {
+        MSButton(text, { byKey = false; open = true }, Modifier.focusRequester(anchor), kind = kind, size = BtnSize.Sm, icon = icon, enabled = enabled)
+        MSMenu(open, close, Alignment.TopStart, focusFirst = byKey) { items(close) }
     }
 }

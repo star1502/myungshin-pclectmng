@@ -432,13 +432,15 @@ fun DateField(
     modifier: Modifier = Modifier.width(162.dp),
     placeholder: String = "2026. 3. 2.",
     invalid: Boolean = parseDate(value) == null,
+    inputModifier: Modifier = Modifier,
 ) {
     var open by remember { mutableStateOf(false) }
     val date = parseDate(value)
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
-        MSInput(value, onChange, Modifier.weight(1f), invalid = invalid, placeholder = placeholder)
+        MSInput(value, onChange, inputModifier.weight(1f), invalid = invalid, placeholder = placeholder)
         Box {
-            MSButton(null, { open = true }, icon = Lucide.calendarDays, kind = Btn.Quiet, size = BtnSize.Sm, tooltip = "날짜 선택")
+            // 키보드로는 날짜를 바로 적으므로 달력 단추는 Tab으로 들르지 않는다.
+            MSButton(null, { open = true }, icon = Lucide.calendarDays, kind = Btn.Quiet, size = BtnSize.Sm, tooltip = "날짜 선택", focusable = false)
             if (open) Popup(onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
                 DatePickerPopup(date ?: today(), date?.let { it..it }, emptyList(), NavUnit.Day, false,
                     { open = false; onChange(it.input()) }, { open = false })
