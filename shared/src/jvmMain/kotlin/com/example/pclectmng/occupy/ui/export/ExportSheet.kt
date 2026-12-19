@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
+import com.example.pclectmng.occupy.model.Kind
 import com.example.pclectmng.occupy.model.RoomOccupancyId
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.Btn
@@ -73,6 +74,7 @@ import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.ui.common.nowTime
 import com.example.pclectmng.occupy.format.today
 import com.example.pclectmng.occupy.ui.week.Legend
+import com.example.pclectmng.occupy.ui.week.LegendKinds
 import com.example.pclectmng.occupy.ui.week.WeekGrid
 import com.example.pclectmng.occupy.ui.week.hourRange
 import kotlinx.datetime.DateTimeUnit
@@ -105,6 +107,9 @@ internal fun printPeriods(start: LocalDate, end: LocalDate): List<ClosedRange<Lo
 
 private data class PrintPage(val room: ClassroomDTO, val range: ClosedRange<LocalDate>)
 
+internal fun filterExportBookings(bookings: List<EffectiveOccupancyDTO>, excludePending: Boolean): List<EffectiveOccupancyDTO> =
+    if (excludePending) bookings.filterNot { it.isPending } else bookings
+
 @Composable
 fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
@@ -115,15 +120,19 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     var portrait by remember { mutableStateOf(false) }
     val layout = if (portrait) "A4 세로" else "A4 가로"
     var mono by remember { mutableStateOf(true) }
+    var excludePending by remember { mutableStateOf(false) }
     val start = parseDate(from)
     val end = parseDate(to)
     val valid = start != null && end != null && start <= end
     val (ignored, holidays) = appState.dialogData("시간표 내보내기") {
         overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet() to holidays().associate { it.date to it.name }
     } ?: return
-    val bookings = appState.dialogData("시간표 내보내기", start, end) {
-        if (valid) effectiveOccupanciesBetween(start, end).groupBy { it.classroomId } else emptyMap()
+    val rawBookings = appState.dialogData("시간표 내보내기", start, end) {
+        if (valid) effectiveOccupanciesBetween(start, end) else emptyList()
     } ?: return
+    val bookings = remember(rawBookings, excludePending) {
+        filterExportBookings(rawBookings, excludePending).groupBy { it.classroomId }
+    }
     val selected = rooms.filter { it.id in chosen }
     val empty = selected.filter { bookings[it.id].isNullOrEmpty() }
     val pages = remember(start, end, chosen, rooms) {
@@ -138,7 +147,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     fun sheet(item: PrintPage) {
         val list = bookings[item.room.id].orEmpty().filter { it.date in item.range }
         PrintSheet(item.room, item.range.start, list, ignored, "", "", if (mono) PrintPalette else ScreenPalette,
-            last = item.range.endInclusive, portrait = portrait, holidays = holidays)
+            last = item.range.endInclusive, portrait = portrait, holidays = holidays, excludePending = excludePending)
     }
 
     MSModal(1040.dp) {
@@ -181,6 +190,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                     SectionTitle("용지 방향")
                     MSSegmented(listOf("A4 가로", "A4 세로"), if (portrait) 1 else 0, { portrait = it == 1 })
                     MSCheckbox(mono, { mono = !mono }, "흑백 프린터용 색으로 변경")
+                    MSCheckbox(excludePending, { excludePending = !excludePending }, "확정 전 예약 제외")
                 }
             }
             // 우측 시간표 이미지로 내보내기 미리보기 영역
@@ -196,7 +206,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                 }
                 // 저장할 그림과 같은 방법으로 그려서 보여 준다.
                 val room = pages.getOrNull(page)
-                val preview = remember(room, mono, portrait, bookings, ignored) { room?.let { r -> renderSheet(1f, portrait) { sheet(r) }.use { it.toComposeImageBitmap() } } }
+                val preview = remember(room, mono, portrait, excludePending, bookings, ignored) { room?.let { r -> renderSheet(1f, portrait) { sheet(r) }.use { it.toComposeImageBitmap() } } }
                 Box(Modifier.size(if (portrait) 294.dp else 420.dp, if (portrait) 416.dp else 297.dp).background(Color.White).border(MSStroke.thin, c.line)) {
                     if (preview != null) Image(preview, "주간표 미리보기", Modifier.fillMaxSize())
                 }
@@ -244,11 +254,12 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
 
 /** 인쇄용 시간표 한 장(A4, 여백 10mm). [palette]가 PrintPalette면 흑백. */
 @Composable
-fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupancyDTO>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>, term: String, footnote: String, palette: MSPalette, last: LocalDate = monday.plus(6, DateTimeUnit.DAY), portrait: Boolean = false, holidays: Map<LocalDate, String> = LocalHolidays.current) {
+fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupancyDTO>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>, term: String, footnote: String, palette: MSPalette, last: LocalDate = monday.plus(6, DateTimeUnit.DAY), portrait: Boolean = false, holidays: Map<LocalDate, String> = LocalHolidays.current, excludePending: Boolean = false) {
     CompositionLocalProvider(LocalPalette provides palette, LocalHolidays provides holidays) {
         val c = palette
+        val visible = filterExportBookings(list, excludePending)
         val days = (0..monday.daysUntil(last)).map { monday.plus(it, DateTimeUnit.DAY) }
-        val hours = hourRange(list)
+        val hours = hourRange(visible)
         val hourHeight = ((if (portrait) 880f else 560f) / (hours.last - hours.first)).dp
         Column(Modifier.size(if (portrait) PageH.dp else PageW.dp, if (portrait) PageW.dp else PageH.dp).background(Color.White).padding(38.dp), verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
             Row(verticalAlignment = Alignment.Bottom) {
@@ -259,11 +270,11 @@ fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupa
                 Txt("${monday.input()} – ${last.input()}", MSType.printTitle.tnum(), c.text)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
-                Legend(print = true)
+                Legend(kinds = if (excludePending) LegendKinds - Kind.Reserved else LegendKinds, print = true)
                 Txt("[중복] 겹친 사용 · [무시] 사유를 남긴 중복", MSType.printMeta, c.textSecondary)
             }
             Box(Modifier.fillMaxWidth().height(hourHeight * (hours.last - hours.first) + 64.dp).border(MSStroke.thin, c.lineStrong)) {
-                WeekGrid(days, list, ignored, selected = null, onSelect = null, hourHeight = hourHeight, print = true)
+                WeekGrid(days, visible, ignored, selected = null, onSelect = null, hourHeight = hourHeight, print = true)
             }
             Spacer(Modifier.weight(1f))
             Row {
