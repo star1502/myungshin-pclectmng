@@ -220,34 +220,40 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
         }
         MSDivider()
         Row(Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.xl), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-            Txt("${pages.size}장 · $layout", MSType.table, c.textSecondary)
+            Txt(appState.busy ?: "${pages.size}장 · $layout", MSType.table, c.textSecondary)
             Spacer(Modifier.weight(1f))
-            MSButton("닫기", { appState.sheet = null })
+            // 그림을 그리고 파일을 쓰는 동안에는 창을 닫거나 다시 저장할 수 없다.
+            val idle = appState.busy == null
+            MSButton("닫기", { appState.sheet = null }, enabled = idle)
             MSButton("PDF 저장…", {
                 val target = chooseExport("시간표_$start", "pdf") ?: return@MSButton
-                runCatching {
+                appState.runLong("PDF ${pages.size}장 저장 중…", {
                     saveFile(target) { path ->
                         savePdf(path, pages.size, portrait) { i -> renderPng(portrait) { sheet(pages[i]) } }
                     }
-                }.onSuccess {
-                    appState.toast = "PDF ${pages.size}장 저장 완료"
-                    appState.sheet = null
-                }.onFailure { appState.error = "PDF 저장 실패 (${it.message})" }
-            }, enabled = pages.isNotEmpty())
+                }) { result ->
+                    result.onSuccess {
+                        appState.toast = "PDF ${pages.size}장 저장 완료"
+                        appState.sheet = null
+                    }.onFailure { appState.error = "PDF 저장 실패 (${it.message})" }
+                }
+            }, enabled = pages.isNotEmpty() && idle)
             MSButton("PNG 저장…", {
                 val target = chooseExport("시간표_$start", "png") ?: return@MSButton
-                runCatching {
+                appState.runLong("시간표 ${pages.size}장 저장 중…", {
                     val paths = pages.mapIndexed { i, item ->
                         if (i == 0) target else target.resolveSibling(
                             target.fileName.toString().dropLast(4) + "_${i + 1}_${item.range.start}.png")
                     }
                     require(paths.drop(1).none { Files.exists(it) }) { "같은 이름의 PNG가 있습니다. 다른 파일 이름을 선택하세요." }
                     saveFiles(paths) { i, path -> Files.write(path, renderPng(portrait) { sheet(pages[i]) }) }
-                }.onSuccess {
-                    appState.toast = "시간표 ${pages.size}장 저장 완료"
-                    appState.sheet = null
-                }.onFailure { appState.error = "시간표 저장 실패 (${it.message})" }
-            }, kind = Btn.Primary, enabled = pages.isNotEmpty())
+                }) { result ->
+                    result.onSuccess {
+                        appState.toast = "시간표 ${pages.size}장 저장 완료"
+                        appState.sheet = null
+                    }.onFailure { appState.error = "시간표 저장 실패 (${it.message})" }
+                }
+            }, kind = Btn.Primary, enabled = pages.isNotEmpty() && idle)
         }
     }
 }

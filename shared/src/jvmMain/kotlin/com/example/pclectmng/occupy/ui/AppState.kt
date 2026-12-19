@@ -34,7 +34,9 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.Executor
 import java.util.prefs.Preferences
+import javax.swing.SwingUtilities
 
 enum class View(val title: String) {
     Overview("전체 현황"),
@@ -69,8 +71,9 @@ sealed interface Sheet {
 /**
  * 열린 파일 하나에 대한 화면 상태. [revision]이 바뀔 때마다 화면들의 내용을 [api]로 다시 읽어 온다.
  * 화면에서는 저장소에 직접 접근하지 않고 [api]만 쓴다. [onClose]는 화면을 닫을 때 그 뒤의 자원(파일 등)을 해제한다.
+ * [worker]는 오래 걸리는 작업([runLong])을 화면 스레드 밖에서 실행할 곳이다. 없으면 그 자리에서 실행한다(테스트).
  */
-class AppState(val api: OccupyApi, val file: Path, private val onClose: () -> Unit = {}) {
+class AppState(val api: OccupyApi, val file: Path, private val worker: Executor? = null, private val onClose: () -> Unit = {}) {
     var revision by mutableIntStateOf(0)
         private set
     var view by mutableStateOf(View.Week)
@@ -115,6 +118,10 @@ class AppState(val api: OccupyApi, val file: Path, private val onClose: () -> Un
     var error by mutableStateOf<String?>(null)
     internal var readError by mutableStateOf<String?>(null)
     var savedAt by mutableStateOf(nowTime())
+
+    /** 화면 스레드 밖에서 실행 중인 작업의 이름(‘PDF 저장 중…’). 없으면 null. 실행 중에는 그 창을 닫거나 다른 긴 작업을 시작할 수 없다. */
+    var busy by mutableStateOf<String?>(null)
+        private set
 
     init {
         roomId = api.classrooms().firstOrNull()?.id
@@ -221,6 +228,28 @@ class AppState(val api: OccupyApi, val file: Path, private val onClose: () -> Un
         null
     }
 
+    /**
+     * 오래 걸리는 작업(시간표 그림 그리기, 파일 쓰기)을 화면 스레드 밖에서 실행해, 그동안 창이 멈추지 않게 한다.
+     * 실행하는 동안 [busy]에 [label]이 들어 있고, 끝나면 화면 스레드에서 [done]에 결과가 전달된다.
+     * 이미 실행 중인 작업이 있으면 시작하지 않는다. [work]에서는 화면 상태를 바꾸지 않는다.
+     */
+    fun <T> runLong(label: String, work: () -> T, done: (Result<T>) -> Unit) {
+        if (busy != null) return
+        val executor = worker
+        if (executor == null) {
+            done(runCatching(work))
+            return
+        }
+        busy = label
+        executor.execute {
+            val result = runCatching(work)
+            SwingUtilities.invokeLater {
+                busy = null
+                done(result)
+            }
+        }
+    }
+
     fun toggleSidebar(wide: Boolean) {
         if (wide) sidebarCollapsed = !sidebarCollapsed else sidebarOverlay = !sidebarOverlay
     }
@@ -232,6 +261,8 @@ class AppState(val api: OccupyApi, val file: Path, private val onClose: () -> Un
         val onTimetable = sheet == null && (view == View.Week || view == View.Overview)
         val onList = sheet == null && (view == View.List || view == View.Classes)
         when {
+            // 긴 작업이 끝나기 전에는 Esc로 그 창을 닫지 않는다.
+            e.key == Key.Escape && busy != null -> Unit
             e.key == Key.Escape && datePicker -> datePicker = false
             e.key == Key.Escape && sheet != null -> sheet = null
             e.key == Key.Escape && peekWhat != null -> peekWhat = null
