@@ -60,6 +60,7 @@ import com.example.pclectmng.occupy.ui.common.MSEmpty
 import com.example.pclectmng.occupy.ui.common.MSTag
 import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.model.Kind
+import com.example.pclectmng.occupy.ui.common.LocalHolidays
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.Txt
@@ -163,6 +164,7 @@ private class WeekData(
 @Composable
 private fun DayList(appState: AppState, days: List<LocalDate>, data: WeekData, hidden: Set<Kind>) {
     val c = LocalPalette.current
+    val holidays = LocalHolidays.current
     val day = appState.day
     val items = layoutDay(data.occurrences.filter { it.date == day }, data.ignored, hidden).sortedBy { it.o.startTime }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = MSSpace.xl, vertical = MSSpace.lg), verticalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
@@ -172,18 +174,21 @@ private fun DayList(appState: AppState, days: List<LocalDate>, data: WeekData, h
         ) {
             days.forEach { d ->
                 val on = d == day
+                val isRed = d in holidays || d.dayOfWeek == DayOfWeek.SUNDAY
                 Column(
                     Modifier.weight(1f).interactive({ appState.day = d }, MSShape.sm, if (on) c.surface else Color.Transparent)
                         .border(MSStroke.thin, if (on) c.lineStrong else Color.Transparent, MSShape.sm).padding(vertical = MSSpace.xs),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Txt("${d.day}", MSType.bodyStrong.tnum(), if (on) c.text else c.textSecondary)
-                    Txt(dayName(d.dayOfWeek), MSType.caption, c.textSecondary)
+                    Txt("${d.day}", MSType.bodyStrong.tnum(), if (isRed) c.danger else if (on) c.text else c.textSecondary)
+                    Txt(dayName(d.dayOfWeek), MSType.caption, if (isRed) c.danger else c.textSecondary)
                 }
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Txt("${day.label()} · ${items.size}건", MSType.title3, modifier = Modifier.weight(1f))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+            Txt("${day.label()} · ${items.size}건", MSType.title3)
+            holidays[day]?.let { MSBadge("공휴일 · $it", Badge.Danger) }
+            Spacer(Modifier.weight(1f))
             Txt("창을 넓히면 화면이 주간 시간표로 바뀌어요", MSType.caption, c.textSecondary)
         }
         if (items.isEmpty()) MSEmpty("이 날에는 사용이 없어요", "다른 날짜를 고르거나 ‘사용 등록’으로 새 사용을 넣어 주세요.", Modifier.fillMaxWidth())

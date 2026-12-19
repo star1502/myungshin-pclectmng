@@ -62,6 +62,7 @@ import com.example.pclectmng.occupy.ui.common.MSDivider
 import com.example.pclectmng.occupy.ui.common.MSModal
 import com.example.pclectmng.occupy.ui.common.MSPalette
 import com.example.pclectmng.occupy.ui.common.MSType
+import com.example.pclectmng.occupy.ui.common.LocalHolidays
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.PrintPalette
@@ -117,8 +118,8 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     val start = parseDate(from)
     val end = parseDate(to)
     val valid = start != null && end != null && start <= end
-    val ignored = appState.dialogData("시간표 내보내기") {
-        overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet()
+    val (ignored, holidays) = appState.dialogData("시간표 내보내기") {
+        overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet() to holidays().associate { it.date to it.name }
     } ?: return
     val bookings = appState.dialogData("시간표 내보내기", start, end) {
         if (valid) effectiveOccupanciesBetween(start, end).groupBy { it.classroomId } else emptyMap()
@@ -137,7 +138,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     fun sheet(item: PrintPage) {
         val list = bookings[item.room.id].orEmpty().filter { it.date in item.range }
         PrintSheet(item.room, item.range.start, list, ignored, "", "", if (mono) PrintPalette else ScreenPalette,
-            last = item.range.endInclusive, portrait = portrait)
+            last = item.range.endInclusive, portrait = portrait, holidays = holidays)
     }
 
     MSModal(1040.dp) {
@@ -243,8 +244,8 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
 
 /** 인쇄용 시간표 한 장(A4, 여백 10mm). [palette]가 PrintPalette면 흑백. */
 @Composable
-fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupancyDTO>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>, term: String, footnote: String, palette: MSPalette, last: LocalDate = monday.plus(6, DateTimeUnit.DAY), portrait: Boolean = false) {
-    CompositionLocalProvider(LocalPalette provides palette) {
+fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupancyDTO>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>, term: String, footnote: String, palette: MSPalette, last: LocalDate = monday.plus(6, DateTimeUnit.DAY), portrait: Boolean = false, holidays: Map<LocalDate, String> = LocalHolidays.current) {
+    CompositionLocalProvider(LocalPalette provides palette, LocalHolidays provides holidays) {
         val c = palette
         val days = (0..monday.daysUntil(last)).map { monday.plus(it, DateTimeUnit.DAY) }
         val hours = hourRange(list)

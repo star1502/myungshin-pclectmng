@@ -68,6 +68,7 @@ import com.example.pclectmng.occupy.ui.common.MSToast
 import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.Ic
 import com.example.pclectmng.occupy.ui.common.Kbd
+import com.example.pclectmng.occupy.ui.common.LocalHolidays
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.PeekWidth
@@ -115,8 +116,11 @@ fun App(state: AppState?, onOpen: (Path) -> Unit, openError: String? = null, onC
 @Composable
 fun MainWindow(appState: AppState, onOpen: (Path) -> Unit, onCreate: (Path) -> Unit = onOpen) {
     val c = LocalPalette.current
-    val (rooms, conflicts) = appState.screenData { classrooms() to conflicts() } ?: return
+    val (rooms, conflicts, holidays) = appState.screenData {
+        Triple(classrooms(), conflicts(), holidays().associate { it.date to it.name })
+    } ?: return
 
+    CompositionLocalProvider(LocalHolidays provides holidays) {
     BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
         val wide = maxWidth >= 1280.dp
         val compact = maxWidth < 960.dp
@@ -183,6 +187,7 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit, onCreate: (Path) -> U
                 MSButton("닫기", { appState.error = null })
             })
         }
+    }
     }
 }
 

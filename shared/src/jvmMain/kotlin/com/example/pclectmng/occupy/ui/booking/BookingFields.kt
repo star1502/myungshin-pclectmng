@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.ui.booking
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,8 +38,11 @@ import com.example.pclectmng.occupy.model.ruleDates
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.BtnSize
 import com.example.pclectmng.occupy.ui.common.DateField
+import com.example.pclectmng.occupy.ui.common.LocalHolidays
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
+import com.example.pclectmng.occupy.ui.common.Badge
+import com.example.pclectmng.occupy.ui.common.MSBadge
 import com.example.pclectmng.occupy.ui.common.MSButton
 import com.example.pclectmng.occupy.ui.common.MSCheckbox
 import com.example.pclectmng.occupy.ui.common.MSChip
@@ -56,6 +61,7 @@ import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.MSWeekdays
 import com.example.pclectmng.occupy.ui.common.SectionTitle
 import com.example.pclectmng.occupy.ui.common.TimeInput
+import com.example.pclectmng.occupy.ui.common.Tooltip
 import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.ui.common.interactive
 import com.example.pclectmng.occupy.ui.common.tnum
@@ -160,10 +166,11 @@ private fun WeeklyFields(form: BookingFormState, rooms: List<ClassroomDTO>) = wi
 @Composable
 private fun DateFields(form: BookingFormState, rooms: List<ClassroomDTO>) = with(form) {
     val c = LocalPalette.current
+    val holidays = LocalHolidays.current
     FlowRow(Modifier.then(if (picked.isEmpty()) Modifier.border(MSStroke.thin, c.danger, MSShape.md) else Modifier).padding(MSSpace.xs),
         horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
-        MonthGrid(month, picked, form::pick)
-        MonthGrid(month.plus(1, DateTimeUnit.MONTH), picked, form::pick)
+        MonthGrid(month, picked, form::pick, holidays)
+        MonthGrid(month.plus(1, DateTimeUnit.MONTH), picked, form::pick, holidays)
         MSButton("이전 달", { month = month.minus(1, DateTimeUnit.MONTH) }, size = BtnSize.Sm)
         MSButton("다음 달", { month = month.plus(1, DateTimeUnit.MONTH) }, size = BtnSize.Sm)
     }
@@ -176,7 +183,10 @@ private fun DateFields(form: BookingFormState, rooms: List<ClassroomDTO>) = with
     }
     picked.sorted().forEach { d ->
         val items = perDate.getValue(d)
-        MSButton("${d.label()} 일정 추가", { addLine(d) }, size = BtnSize.Sm, icon = Lucide.plus)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
+            MSButton("${d.label()} 일정 추가", { addLine(d) }, size = BtnSize.Sm, icon = Lucide.plus)
+            holidays[d]?.let { MSBadge("공휴일 · $it", Badge.Danger) }
+        }
         items.forEachIndexed { i, dd ->
             fun set(v: BookingDate) = updateLine(d, i, v)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
@@ -229,8 +239,9 @@ private fun RuleRow(index: Int, r: BookingRule, rooms: List<ClassroomDTO>, from:
 }
 
 /** 한 달 달력. 누르면 날짜를 고르거나 뺀다. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MonthGrid(first: LocalDate, picked: Set<LocalDate>, onToggle: (LocalDate) -> Unit) {
+private fun MonthGrid(first: LocalDate, picked: Set<LocalDate>, onToggle: (LocalDate) -> Unit, holidays: Map<LocalDate, String> = emptyMap()) {
     val c = LocalPalette.current
     val start = first.minus(first.dayOfWeek.isoDayNumber - 1, DateTimeUnit.DAY)
     val todayDate = today()
@@ -245,14 +256,18 @@ private fun MonthGrid(first: LocalDate, picked: Set<LocalDate>, onToggle: (Local
                     val d = weekStart.plus(i, DateTimeUnit.DAY)
                     val inMonth = d.month == first.month
                     val on = d in picked
-                    Box(
-                        Modifier.size(32.dp).padding(1.dp)
-                            .then(if (inMonth) Modifier.interactive({ onToggle(d) }, MSShape.sm, if (on) c.accent else Color.Transparent, if (on) c.accentHover else c.surfaceHover) else Modifier)
-                            .then(if (d == todayDate && !on) Modifier.border(MSStroke.thin, c.accent, MSShape.sm) else Modifier),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (inMonth) Txt("${d.day}", MSType.table.tnum(), if (on) c.textOnAccent else if (d.dayOfWeek == DayOfWeek.SUNDAY) c.danger else c.text)
+                    val holiday = holidays[d].takeIf { inMonth }
+                    val cell: @Composable () -> Unit = {
+                        Box(
+                            Modifier.size(32.dp).padding(1.dp)
+                                .then(if (inMonth) Modifier.interactive({ onToggle(d) }, MSShape.sm, if (on) c.accent else Color.Transparent, if (on) c.accentHover else c.surfaceHover) else Modifier)
+                                .then(if (d == todayDate && !on) Modifier.border(MSStroke.thin, c.accent, MSShape.sm) else Modifier),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (inMonth) Txt("${d.day}", MSType.table.tnum(), if (on) c.textOnAccent else if (holiday != null || d.dayOfWeek == DayOfWeek.SUNDAY) c.danger else c.text)
+                        }
                     }
+                    if (holiday != null) TooltipArea(tooltip = { Tooltip("공휴일 · $holiday") }, delayMillis = 500) { cell() } else cell()
                 }
             }
         }
