@@ -236,8 +236,8 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
         MSDivider(color = c.line)
         if (rows.isEmpty()) {
             MSEmpty(
-                if (all.isEmpty()) "해당 기간에 일정이 없습니다" else "조건에 맞는 사용이 없어요",
-                if (all.isEmpty()) "위 막대의 ‘사용 등록’으로 첫 사용을 넣어 주세요." else "필터를 바꾸거나 ‘필터 지우기’를 눌러 주세요.",
+                if (all.isEmpty()) "해당 기간에 일정이 없습니다" else "조건에 해당하는 사용이 없음",
+                if (all.isEmpty()) "위 막대의 '사용 등록'으로 첫 사용을 넣어 주세요." else "필터를 바꾸거나 ‘필터 지우기’를 눌러 주세요.",
                 Modifier.fillMaxWidth(),
             )
             // 검색어가 다른 목록이나 다른 달에만 있으면 그 건수를 알리고, 누르면 그쪽에서 같은 검색어로 찾는다.
