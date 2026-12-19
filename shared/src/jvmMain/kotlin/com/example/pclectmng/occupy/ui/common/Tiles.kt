@@ -31,6 +31,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
@@ -43,12 +44,28 @@ import kotlinx.datetime.LocalTime
 //  사용 유형 타일: 시간표 블록·월 보기 띠·유형 태그를 같은 규칙으로 그린다.
 // ---------------------------------------------------------------------------
 
+/** 사용 유형 타일의 강조 단계 */
+enum class TileMark {
+    None,
+
+    /** 누른 일정과 같은 신청의 다른 일정: 유형의 진한 색을 조금 섞은 바탕 + 1dp 테두리, 조금 더 진한 글자 */
+    Related,
+
+    /** 누른 일정: 유형의 진한 색으로 꽉 채운 바탕 + 2dp 테두리, 흰 글자 */
+    Picked,
+}
+
+/** [TileMark.Related] 바탕에 섞는 유형 진한 색의 비율. 글자는 [RelatedTextDarken]만큼 어둡게 해서 대비 4.5:1 이상을 지킨다. */
+private const val RelatedTint = 0.2f
+private const val RelatedTextDarken = 0.2f
+
 /**
  * 사용 유형 타일의 바탕.
  *
- * - 화면: Apple 캘린더처럼 테두리 없이 유형 바탕 + 왼쪽 3dp 세로 막대(유형 글자색). 고르면 유형의 진한 색으로 꽉 채운다.
- *   누를 수 있는 타일은 마우스를 올리면 글자색 1dp 안쪽 테두리가 생긴다.
- * - 흑백 인쇄([MSPalette.boxedTiles]): 예전 그대로 1dp 테두리 상자 + 회색 단계 바탕. 세로 막대와 선택 표시는 그리지 않는다.
+ * - 화면: Apple 캘린더처럼 테두리 없이 유형 바탕 + 왼쪽 3dp 세로 막대(유형 글자색).
+ *   누른 일정([TileMark.Picked])은 유형의 진한 색으로 꽉 채우고, 같은 신청의 다른 일정([TileMark.Related])은 연하게 칠한다.
+ *   강조하지 않은 타일 중 누를 수 있는 타일은 마우스를 올리면 글자색 1dp 안쪽 테두리가 생긴다.
+ * - 흑백 인쇄([MSPalette.boxedTiles]): 예전 그대로 1dp 테두리 상자 + 회색 단계 바탕. 세로 막대와 강조는 그리지 않는다.
  *
  * 안쪽 여백은 [tilePaddingStart]를 쓰면 막대와 글자 사이가 맞는다.
  */
@@ -56,7 +73,7 @@ import kotlinx.datetime.LocalTime
 @Composable
 fun Modifier.kindTile(
     k: KindColors,
-    selected: Boolean = false,
+    mark: TileMark = TileMark.None,
     onClick: (() -> Unit)? = null,
     shape: Shape = MSShape.sm,
     onDoubleClick: (() -> Unit)? = null,
@@ -72,12 +89,22 @@ fun Modifier.kindTile(
         else -> Modifier
     }
     if (c.boxedTiles) return this.clip(shape).background(k.bg).border(MSStroke.thin, k.line, shape).hoverable(source).then(click)
-    val on = selected
-    return this.clip(shape).background(if (on) k.strong else k.bg)
-        .then(if (on) Modifier.border(MSStroke.thick, c.brand, shape) else Modifier)
+    val bg = when (mark) {
+        TileMark.Picked -> k.strong
+        TileMark.Related -> lerp(k.bg, k.strong, RelatedTint)
+        TileMark.None -> k.bg
+    }
+    return this.clip(shape).background(bg)
+        .then(
+            when (mark) {
+                TileMark.Picked -> Modifier.border(MSStroke.thick, c.brand, shape)
+                TileMark.Related -> Modifier.border(MSStroke.thin, c.brand, shape)
+                TileMark.None -> Modifier
+            },
+        )
         .drawBehind {
-            drawRect(if (on) k.strong else k.line, size = Size(3.dp.toPx(), size.height))
-            if (hovered && onClick != null && !on) {
+            drawRect(if (mark == TileMark.None) k.line else k.strong, size = Size(3.dp.toPx(), size.height))
+            if (hovered && onClick != null && mark == TileMark.None) {
                 val w = 1.dp.toPx()
                 drawRoundRect(
                     k.line,
@@ -91,11 +118,16 @@ fun Modifier.kindTile(
         .hoverable(source).then(click)
 }
 
-/** 타일 글자색: 고른 타일(화면)만 흰 글자, 나머지는 유형 글자색 */
+/** 타일 글자색(화면): 누른 일정은 흰 글자, 같은 신청의 다른 일정은 조금 더 진한 유형 글자색, 나머지는 유형 글자색 */
 @Composable
-fun tileText(k: KindColors, selected: Boolean = false): Color {
+fun tileText(k: KindColors, mark: TileMark = TileMark.None): Color {
     val c = LocalPalette.current
-    return if (selected && !c.boxedTiles) c.textOnAccent else k.fg
+    if (c.boxedTiles) return k.fg
+    return when (mark) {
+        TileMark.Picked -> c.textOnAccent
+        TileMark.Related -> lerp(k.fg, Color.Black, RelatedTextDarken)
+        TileMark.None -> k.fg
+    }
 }
 
 /** 막대 3dp 뒤에 글자를 두는 왼쪽 여백(인쇄 상자는 양쪽이 같다) */

@@ -27,6 +27,8 @@ import com.example.pclectmng.occupy.model.RoomOccupancyId
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.SemesterId
 import com.example.pclectmng.occupy.ui.common.NavUnit
+import com.example.pclectmng.occupy.ui.common.TileMark
+import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
 import com.example.pclectmng.occupy.ui.common.nowTime
 import com.example.pclectmng.occupy.DTO.semesterOf
 import com.example.pclectmng.occupy.format.today
@@ -57,6 +59,21 @@ enum class View(val title: String) {
 
 /** 사이드 피크로 여는 대상: 사용 1건. 시간표에서 골랐다면 그 일정과 날짜도 함께. */
 data class PeekTarget(val usageId: RoomUsageId, val occupancyId: RoomOccupancyId? = null, val date: LocalDate? = null)
+
+/**
+ * 신청 [usageId]의 일정을 그린 타일의 강조 단계. 누른 그 일정(같은 발생분·같은 날짜)이면 [TileMark.Picked],
+ * 같은 신청의 다른 일정이면 [TileMark.Related]. 목록에서 신청만 고른 경우처럼 누른 일정이 없으면 모두 [TileMark.Related]다.
+ * [shows]는 이 타일에 그 발생분·날짜가 들어 있으면 true다. 여러 날을 한 띠로 그리는 타일이 있어서 함수로 받는다.
+ */
+fun PeekTarget?.markOf(usageId: RoomUsageId, shows: (RoomOccupancyId, LocalDate) -> Boolean): TileMark {
+    if (this == null || this.usageId != usageId) return TileMark.None
+    val id = occupancyId
+    val day = date
+    return if (id != null && day != null && shows(id, day)) TileMark.Picked else TileMark.Related
+}
+
+/** 하루 일정 하나를 그린 타일의 강조 단계 */
+fun PeekTarget?.markOf(o: EffectiveOccupancyDTO): TileMark = markOf(o.usageId) { id, day -> id == o.occupancyId && day == o.date }
 
 /** 창 가운데에 뜨는 시트·대화상자. 한 번에 하나만 뜬다. */
 sealed interface Sheet {

@@ -19,6 +19,7 @@ import com.example.pclectmng.occupy.format.label
 import com.example.pclectmng.occupy.ui.common.interactive
 
 import com.example.pclectmng.occupy.ui.common.kindTile
+import com.example.pclectmng.occupy.ui.markOf
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -246,8 +247,8 @@ private fun DayList(appState: AppState, days: List<LocalDate>, data: WeekData, h
             val o = p.o
             val kind = kindOf(o.usageType, o.isPending)
             val k = c.of(kind)
-            val selected = appState.peekWhat?.usageId == o.usageId
-            val fg = tileText(k, selected)
+            val mark = appState.peekWhat.markOf(o)
+            val fg = tileText(k, mark)
             Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
                 Txt(timeRange(o.startTime, o.endTime), MSType.bodyStrong.tnum(), modifier = Modifier.width(110.dp).padding(top = MSSpace.md))
                 Column(
@@ -256,7 +257,7 @@ private fun DayList(appState: AppState, days: List<LocalDate>, data: WeekData, h
                             drawContent()
                             if (p.conflict) drawRoundRect(c.conflictLine, Offset(-2.dp.toPx(), -2.dp.toPx()), Size(size.width + 4.dp.toPx(), size.height + 4.dp.toPx()), CornerRadius(6.dp.toPx()), style = Stroke(2.dp.toPx()))
                         }
-                        .kindTile(k, selected, { appState.peekWhat = PeekTarget(o.usageId, o.occupancyId, o.date) })
+                        .kindTile(k, mark, { appState.peekWhat = PeekTarget(o.usageId, o.occupancyId, o.date) })
                         .padding(start = tilePaddingStart(13.dp, MSSpace.ml), end = MSSpace.ml, top = MSSpace.md, bottom = MSSpace.md),
                     verticalArrangement = Arrangement.spacedBy(MSSpace.xs),
                 ) {

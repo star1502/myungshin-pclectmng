@@ -6,6 +6,8 @@ import com.example.pclectmng.occupy.ui.common.of
 import com.example.pclectmng.occupy.format.label
 
 import com.example.pclectmng.occupy.ui.common.kindTile
+import com.example.pclectmng.occupy.ui.common.TileMark
+import com.example.pclectmng.occupy.ui.markOf
 
 import com.example.pclectmng.occupy.model.isRental
 
@@ -323,13 +325,13 @@ private fun MonthEvent(appState: AppState, o: EffectiveOccupancyDTO, conflict: B
     val c = LocalPalette.current
     val kind = kindOf(o.usageType, o.isPending)
     val k = c.of(kind)
-    val selected = !LocalStaticSheet.current && appState.peekWhat?.usageId == o.usageId
-    val fg = tileText(k, selected)
+    val mark = if (LocalStaticSheet.current) TileMark.None else appState.peekWhat.markOf(o)
+    val fg = tileText(k, mark)
     val time = if (withRange || appState.monthEndTime) timeRange(o.startTime, o.endTime) else o.startTime.hm()
     TooltipArea(tooltip = { Tooltip("${kind.prefix}${o.usageName} ${timeRange(o.startTime, o.endTime)}") }, delayMillis = 500) {
         Row(
             Modifier.fillMaxWidth().height(20.dp)
-                .kindTile(k, selected, { appState.peekWhat = PeekTarget(o.usageId, o.occupancyId, o.date); onOpen() })
+                .kindTile(k, mark, { appState.peekWhat = PeekTarget(o.usageId, o.occupancyId, o.date); onOpen() })
                 .padding(start = tilePaddingStart(), end = MSSpace.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(MSSpace.sm),
@@ -355,13 +357,14 @@ private fun SpanBar(appState: AppState, span: Span, conflicts: Set<Pair<RoomOccu
     val o = span.first
     val kind = kindOf(o.usageType, o.isPending)
     val k = c.of(kind)
-    val selected = !LocalStaticSheet.current && appState.peekWhat?.usageId == o.usageId
-    val fg = tileText(k, selected)
+    val mark = if (LocalStaticSheet.current) TileMark.None
+    else appState.peekWhat.markOf(o.usageId) { id, day -> span.items.any { it.occupancyId == id && it.date == day } }
+    val fg = tileText(k, mark)
     val conflict = span.items.any { (it.occupancyId to it.date) in conflicts }
     val detail = "${shortSpan(span.from, span.to)} 매일 ${timeRange(o.startTime, o.endTime)}"
     TooltipArea(tooltip = { Tooltip("${kind.prefix}${o.usageName} $detail") }, delayMillis = 500, modifier = modifier) {
         Row(
-            Modifier.fillMaxSize().kindTile(k, selected, { appState.peekWhat = PeekTarget(o.usageId, o.occupancyId, o.date) })
+            Modifier.fillMaxSize().kindTile(k, mark, { appState.peekWhat = PeekTarget(o.usageId, o.occupancyId, o.date) })
                 .padding(start = tilePaddingStart(), end = MSSpace.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(MSSpace.sm),

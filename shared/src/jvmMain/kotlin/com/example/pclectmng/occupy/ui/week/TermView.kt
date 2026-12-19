@@ -59,6 +59,8 @@ import com.example.pclectmng.occupy.ui.common.MSStroke
 import com.example.pclectmng.occupy.ui.common.MSType
 import com.example.pclectmng.occupy.ui.common.Txt
 import com.example.pclectmng.occupy.ui.common.kindTile
+import com.example.pclectmng.occupy.ui.common.TileMark
+import com.example.pclectmng.occupy.ui.markOf
 import com.example.pclectmng.occupy.ui.common.of
 import com.example.pclectmng.occupy.ui.common.screenData
 import com.example.pclectmng.occupy.ui.common.tilePaddingStart
@@ -246,12 +248,14 @@ fun TermBody(
             Txt("기간 일정", MSType.tableStrong, c.textSecondary)
             blocks.forEach { (o, from, to) ->
                 val k = c.of(Kind.Block)
+                // 한 타일이 신청 전체를 나타내므로 같은 신청이면 누른 타일과 같이 진하게 칠한다.
+                val mark = if (!print && appState.peekWhat?.usageId == o.usageId) TileMark.Picked else TileMark.None
                 Column(
-                    Modifier.kindTile(k, !print && appState.peekWhat?.usageId == o.usageId, if (print) null else ({ appState.peekWhat = PeekTarget(o.usageId) }))
+                    Modifier.kindTile(k, mark, if (print) null else ({ appState.peekWhat = PeekTarget(o.usageId) }))
                         .padding(start = tilePaddingStart(), end = MSSpace.md, top = MSSpace.xs, bottom = MSSpace.xs),
                 ) {
-                    Txt("대여불가 · ${period(from, to)}", MSType.blockTitle.tnum(), tileText(k, !print && appState.peekWhat?.usageId == o.usageId), maxLines = 1)
-                    Txt(o.usageName, MSType.caption, tileText(k, !print && appState.peekWhat?.usageId == o.usageId), maxLines = 1)
+                    Txt("대여불가 · ${period(from, to)}", MSType.blockTitle.tnum(), tileText(k, mark), maxLines = 1)
+                    Txt(o.usageName, MSType.caption, tileText(k, mark), maxLines = 1)
                 }
             }
             if (closed.isNotEmpty()) Column(
@@ -340,13 +344,13 @@ private fun TermColumn(appState: AppState, clusters: List<List<Pair<TermItem, In
             cluster.filter { it.first !in folded }.forEach { (item, lane) ->
                 val o = item.sample
                 val k = c.of(kindOf(o.usageType, o.isPending))
-                val selected = !print && appState.peekWhat?.usageId == o.usageId
-                val fg = tileText(k, selected)
+                val mark = if (print) TileMark.None else appState.peekWhat.markOf(o.usageId) { id, day -> id == o.occupancyId && day in item.dates }
+                val fg = tileText(k, mark)
                 val height = maxOf(hour * ((item.end.toSecondOfDay() - item.start.toSecondOfDay()) / 3600f), 20.dp)
                 Column(
                     Modifier.offset(x = 3.dp + laneWidth * lane, y = top(item.start)).size(laneWidth - 3.dp, height - 1.dp)
                         .then(if (item.conflict) Modifier.border(MSStroke.thick, c.conflictLine, MSShape.sm) else Modifier)
-                        .kindTile(k, selected, if (print) null else ({ open(item) }))
+                        .kindTile(k, mark, if (print) null else ({ open(item) }))
                         .padding(start = tilePaddingStart(), end = MSSpace.xs, top = MSSpace.xxs),
                 ) {
                     if (item.conflict) MSBadge("중복", Badge.Warning) else if (item.ignored) MSBadge("무시", Badge.Muted)

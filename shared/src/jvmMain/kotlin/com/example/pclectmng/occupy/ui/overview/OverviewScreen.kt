@@ -15,6 +15,7 @@ import com.example.pclectmng.occupy.ui.common.mondayOfWeek
 import com.example.pclectmng.occupy.ui.common.interactive
 
 import com.example.pclectmng.occupy.ui.common.kindTile
+import com.example.pclectmng.occupy.ui.markOf
 
 import com.example.pclectmng.occupy.api.RoomSearchQuery
 
@@ -276,19 +277,19 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                                 val w = maxWidth * ((o.endTime.toSecondOfDay() - o.startTime.toSecondOfDay()) / 3600f / span)
                                 val kind = kindOf(o.usageType, o.isPending)
                                 val k = c.of(kind)
-                                val selected = appState.peekWhat?.usageId == o.usageId
+                                val mark = appState.peekWhat.markOf(o)
                                 Box(
                                     // 1분짜리처럼 아주 짧은 사용도 색 띠로는 보이게 최소 폭을 둔다
                                     Modifier.offset(x = minOf(x + 1.dp, maxWidth - 6.dp), y = 10.dp).size(maxOf(w - 2.dp, 6.dp), 32.dp)
                                         .kindTile(
                                             k,
-                                            selected,
+                                            mark,
                                             onClick = { appState.peekWhat = PeekTarget(o.usageId, o.occupancyId, o.date) },
                                             onDoubleClick = { appState.sheet = Sheet.Edit(PeekTarget(o.usageId, o.occupancyId, o.date)) },
                                         )
                                         .padding(start = tilePaddingStart(MSSpace.md, MSSpace.sm), end = MSSpace.sm),
                                     contentAlignment = Alignment.CenterStart,
-                                ) { Txt((if (o.isModified) "(일시적으로 변경됨) " else "") + kind.prefix + o.usageName, MSType.blockTitle, tileText(k, selected), maxLines = 1) }
+                                ) { Txt((if (o.isModified) "(일시적으로 변경됨) " else "") + kind.prefix + o.usageName, MSType.blockTitle, tileText(k, mark), maxLines = 1) }
                             }
                             if (nowAt != null) NowLine(nowAt, hours.first, span, maxWidth)
                         }

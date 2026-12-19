@@ -18,6 +18,7 @@ import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.ui.common.of
 
 import com.example.pclectmng.occupy.ui.common.kindTile
+import com.example.pclectmng.occupy.ui.common.TileMark
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,6 +59,7 @@ import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
 import com.example.pclectmng.occupy.model.RoomOccupancyId
 import com.example.pclectmng.occupy.model.forEachOverlap
 import com.example.pclectmng.occupy.ui.PeekTarget
+import com.example.pclectmng.occupy.ui.markOf
 import com.example.pclectmng.occupy.ui.common.MSDivider
 import com.example.pclectmng.occupy.ui.common.MSTag
 import com.example.pclectmng.occupy.ui.common.MSType
@@ -350,11 +352,11 @@ private fun DayColumn(
             val top = minOf(hourHeight * ((p.o.startTime.toSecondOfDay() / 3600f) - fromHour), maxHeight - height)
             val laneWidth = colWidth / p.lanes
             if (p.moved != null) MovedBlock(
-                p.moved, selected = selected?.usageId == p.o.usageId, onClick = onSelect?.let { { it(p.o) } },
+                p.moved, mark = selected.markOf(p.o), onClick = onSelect?.let { { it(p.o) } },
                 modifier = Modifier.offset(x = 3.dp + laneWidth * p.lane, y = top).size(laneWidth - 3.dp, height - 1.dp),
             ) else Block(
                 p,
-                selected = selected?.usageId == p.o.usageId,
+                mark = if (print) TileMark.None else selected.markOf(p.o),
                 print = print,
                 onClick = onSelect?.let { { it(p.o) } },
                 onDoubleClick = onDoubleSelect?.let { { it(p.o) } },
@@ -389,15 +391,15 @@ private fun DayColumn(
 
 /** 옮겨 간 일정이 원래 있던 자리: 회색 바탕, 검은 글씨, 점선 테두리. 누르면 그 일정의 상세가 열린다. */
 @Composable
-private fun MovedBlock(slot: MovedSlot, selected: Boolean, onClick: (() -> Unit)?, modifier: Modifier) {
+private fun MovedBlock(slot: MovedSlot, mark: TileMark, onClick: (() -> Unit)?, modifier: Modifier) {
     val c = LocalPalette.current
     val o = slot.from
     Column(
         modifier.background(c.surfaceWindow, MSShape.sm)
             .drawBehind {
-                val w = (if (selected) 2.dp else 1.dp).toPx()
+                val w = (if (mark == TileMark.Picked) MSStroke.thick else MSStroke.thin).toPx()
                 drawRoundRect(
-                    if (selected) c.brand else c.textSecondary, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(4.dp.toPx()),
+                    if (mark == TileMark.None) c.textSecondary else c.brand, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(4.dp.toPx()),
                     style = Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))),
                 )
             }
@@ -410,13 +412,12 @@ private fun MovedBlock(slot: MovedSlot, selected: Boolean, onClick: (() -> Unit)
 }
 
 @Composable
-private fun Block(p: Placed, selected: Boolean, print: Boolean, onClick: (() -> Unit)?, onDoubleClick: (() -> Unit)? = null, modifier: Modifier) {
+private fun Block(p: Placed, mark: TileMark, print: Boolean, onClick: (() -> Unit)?, onDoubleClick: (() -> Unit)? = null, modifier: Modifier) {
     val c = LocalPalette.current
     val o = p.o
     val kind = kindOf(o.usageType, o.isPending)
     val k = c.of(kind)
-    val on = selected && !print
-    val fg = tileText(k, on)
+    val fg = tileText(k, mark)
     val compact = o.startTime.toSecondOfDay() + 30 * 60 >= o.endTime.toSecondOfDay()
     Box(
         modifier.drawWithContent {
@@ -426,7 +427,7 @@ private fun Block(p: Placed, selected: Boolean, print: Boolean, onClick: (() -> 
                 val d = 2.dp.toPx()
                 drawRoundRect(c.conflictLine, Offset(-d, -d), Size(size.width + 2 * d, size.height + 2 * d), CornerRadius(4.dp.toPx() + d), style = Stroke(2.dp.toPx()))
             }
-        }.kindTile(k, on, onClick, onDoubleClick = onDoubleClick).padding(start = tilePaddingStart(MSSpace.md, MSSpace.sm), end = MSSpace.sm, top = if (compact) 0.dp else 3.dp, bottom = if (compact) 0.dp else 3.dp),
+        }.kindTile(k, mark, onClick, onDoubleClick = onDoubleClick).padding(start = tilePaddingStart(MSSpace.md, MSSpace.sm), end = MSSpace.sm, top = if (compact) 0.dp else 3.dp, bottom = if (compact) 0.dp else 3.dp),
     ) {
         val titleStyle = (if (print) MSType.printBlock else MSType.blockTitle).copy(
             color = fg,
