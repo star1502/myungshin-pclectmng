@@ -126,6 +126,12 @@ interface OccupyApi {
     /** 겹친 일정 [occupancyId]의 [date] 하루를 옮길 수 있는 강의실 */
     fun moveOptions(occupancyId: RoomOccupancyId, date: LocalDate): MoveOptionsDTO
 
+    /**
+     * 겹친 일정 [occupancyId]의 [dates]를 한꺼번에 옮길 수 있는 강의실. 날짜마다 그날의 실제 시간에 비어 있는 곳만 후보가 된다.
+     * 날짜가 비었으면 [ApiError.INVALID].
+     */
+    fun moveOptions(occupancyId: RoomOccupancyId, dates: List<LocalDate>): MoveOptionsDTO
+
     // =====================================================================
     //  사용 등록·신청 수정·확정·취소
     // =====================================================================
@@ -180,6 +186,18 @@ interface OccupyApi {
     fun moveOccurrence(occupancyId: RoomOccupancyId, date: LocalDate, classroomId: ClassroomId, reason: String): SaveResult<Unit>
 
     /**
+     * 겹친 일정 [occupancyId]의 [dates]를 모두 [classroomId]로 옮긴다. 날짜마다 [moveOccurrence]와 같이 처리하고 [reason]은 필수다.
+     * 한 날짜라도 새 중복이 생기면 아무것도 옮기지 않고, 생길 중복을 모두 [SaveResult.Conflicted]로 돌려준다.
+     */
+    fun moveOccurrences(occupancyId: RoomOccupancyId, dates: List<LocalDate>, classroomId: ClassroomId, reason: String): SaveResult<Unit>
+
+    /**
+     * 반복 일정 [occupancyId]의 [dates]를 모두 휴강한다. 그 날짜의 일시 변경은 휴강으로 바뀐다.
+     * 대여불가나 반복하지 않는 일정, 취소된 신청이거나 일정이 없는 날짜가 있으면 [ApiError.INVALID]이고 아무것도 휴강하지 않는다.
+     */
+    fun cancelOccurrences(occupancyId: RoomOccupancyId, dates: List<LocalDate>)
+
+    /**
      * 일정 [occupancyId]의 [date]~[endDate]에 걸린 일시 변경을 걷어 원래 강의실과 시간으로 되돌린다. 변경 사유도 함께 지운다.
      * 그 날짜(또는 기간)에 일시 변경이 없거나 취소된 신청이면 [ApiError.INVALID].
      * 되돌린 자리에 새 중복이 생기면 저장하지 않고 [SaveResult.Conflicted]를 돌려준다.
@@ -226,6 +244,12 @@ interface OccupyApi {
     fun ignoreOverlap(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId, reason: String)
 
     fun unignoreOverlap(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId)
+
+    /** 여러 일정 쌍의 중복을 같은 사유로 한꺼번에 무시한다. 이미 무시한 쌍이면 사유를 바꾼다. 고른 쌍이나 사유가 비었으면 [ApiError.INVALID]. */
+    fun ignoreOverlaps(pairs: List<Pair<RoomOccupancyId, RoomOccupancyId>>, reason: String)
+
+    /** 여러 쌍의 중복 무시를 한꺼번에 푼다. 하나라도 무시 기록이 없으면 아무것도 풀지 않고 [ApiError.NOT_FOUND]. */
+    fun unignoreOverlaps(pairs: List<Pair<RoomOccupancyId, RoomOccupancyId>>)
 
     // =====================================================================
     //  내보내기

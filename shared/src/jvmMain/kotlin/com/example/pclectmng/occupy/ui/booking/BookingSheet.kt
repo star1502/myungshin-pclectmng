@@ -118,15 +118,20 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
     val canSave = problems.isEmpty() && !review.conflictCheckFailed
     val movingClass = review.movingClass
 
+    // 경고 창에서 사유를 남기지 않을 중복 묶음(상대 사용별, [conflictOthers]의 순서). 체크를 끈 묶음은 ‘처리할 중복’에 남는다.
+    var unchecked by remember(conflictOthers) { mutableStateOf(emptySet<Int>()) }
+    val groups = conflictOthers.values.toList()
+
     /** [leave]면 중복을 처리하지 않고 그대로 저장한다. 그 중복은 ‘처리할 중복’에 남는다. */
     fun register(leave: Boolean = false) {
         if (!canSave || semester == null || start == null || end == null) return
         if (conflicts.isNotEmpty() && reason.isBlank() && !leave) return
+        if (conflicts.isNotEmpty() && !leave && unchecked.size >= groups.size) return
         // 화면에 보인 중복만 이 사유로 무시되거나 그대로 남는다. 그 사이 다른 중복이 생겼으면 저장되지 않고 새 목록이 다시 뜬다.
         val approval = when {
             conflicts.isEmpty() -> null
             leave -> OverlapApproval(conflicts, "", leaveUnresolved = true)
-            else -> OverlapApproval(conflicts, reason.trim())
+            else -> OverlapApproval(conflicts, reason.trim(), leave = groups.filterIndexed { i, _ -> i in unchecked }.flatten())
         }
         appState.save("‘${name.trim()}’ ${total}회 저장 완료", then = { result ->
             if (result.isNotEmpty()) {
@@ -220,7 +225,10 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
 
     if (dialog == BookingDialog.Conflicts && conflicts.isNotEmpty()) {
         val pairs = conflictDescriptions(review, rooms, conflictOthers)
-        UnresolvedConflictsDialog(pairs, editing != null, reason, { reason = it }, onBack = { dismiss() }, onLeave = { register(leave = true) }, onRegister = { register() })
+        UnresolvedConflictsDialog(
+            pairs, editing != null, reason, { reason = it }, onBack = { dismiss() }, onLeave = { register(leave = true) }, onRegister = { register() },
+            unchecked = unchecked, onToggle = { i -> unchecked = if (i in unchecked) unchecked - i else unchecked + i },
+        )
     }
 }
 
@@ -308,7 +316,8 @@ private fun conflictDescriptions(
 /**
  * 처리하지 않은 중복 경고(디자인 ‘NewBookingWarn’). 중복이 남은 채 등록을 누르면 시트 위에 뜬다.
  * [pairs]는 중복 쌍마다 (제목 줄, 강의실·날짜·시간 줄). 선택지는 셋이다: 취소([onBack]),
- * 중복을 처리하지 않고 그대로 등록([onLeave], 중복은 ‘처리할 중복’에 남는다), 사유를 입력하고 저장([onRegister], 사유는 남은 중복 모두에 기록된다).
+ * 중복을 처리하지 않고 그대로 등록([onLeave], 중복은 ‘처리할 중복’에 남는다), 사유를 입력하고 저장([onRegister], 사유는 체크한 중복에 기록된다).
+ * 묶음이 둘 이상이면 묶음마다 체크 상자가 붙는다. [unchecked]는 체크를 끈 묶음의 순번으로, 그 중복은 사유 없이 ‘처리할 중복’에 남는다.
  */
 @Composable
 internal fun UnresolvedConflictsDialog(
@@ -319,9 +328,13 @@ internal fun UnresolvedConflictsDialog(
     onBack: () -> Unit,
     onLeave: () -> Unit,
     onRegister: () -> Unit,
+    unchecked: Set<Int> = emptySet(),
+    onToggle: (Int) -> Unit = {},
 ) {
     val c = LocalPalette.current
     val focus = remember { FocusRequester() }
+    val chosen = pairs.size - unchecked.count { it in pairs.indices }
+    val canRegister = reason.isNotBlank() && chosen > 0
     LaunchedEffect(Unit) { focus.requestFocus() }
     MSDialog(
         title = "처리되지 않은 중복 ${pairs.size}건",
@@ -332,24 +345,33 @@ internal fun UnresolvedConflictsDialog(
             when {
                 e.type != KeyEventType.KeyDown -> false
                 e.key == Key.Escape -> { onBack(); true }
-                e.key == Key.Enter -> { if (reason.isNotBlank()) onRegister(); true }
+                e.key == Key.Enter -> { if (canRegister) onRegister(); true }
                 else -> false
             }
         },
         footer = {
             MSButton("취소", onBack)
             MSButton(if (editing) "중복을 무시하고 그냥 저장" else "중복을 무시하고 그냥 등록", onLeave, kind = Btn.Danger)
-            MSButton("중복 사유를 입력하고 저장", onRegister, kind = Btn.Primary, enabled = reason.isNotBlank())
+            MSButton(
+                if (chosen == pairs.size) "중복 사유를 입력하고 저장" else "체크한 ${chosen}건에 사유를 입력하고 저장",
+                onRegister, kind = Btn.Primary, enabled = canRegister,
+            )
         },
     ) {
-        pairs.forEach { (title, sub) ->
-            Column(
-                Modifier.fillMaxWidth().background(c.warningTint, MSShape.lg)
-                    .border(MSStroke.thin, c.warningStrong, MSShape.lg).padding(horizontal = MSSpace.lg, vertical = MSSpace.ml),
-                verticalArrangement = Arrangement.spacedBy(MSSpace.xxs),
+        val many = pairs.size > 1
+        if (many) Txt("사유를 남길 중복을 체크하세요. 체크를 끈 중복은 처리할 중복에 남습니다.", MSType.table, c.textSecondary)
+        pairs.forEachIndexed { i, (title, sub) ->
+            val on = i !in unchecked
+            Row(
+                Modifier.fillMaxWidth().background(if (on) c.warningTint else c.surface, MSShape.lg)
+                    .border(MSStroke.thin, if (on) c.warningStrong else c.line, MSShape.lg).padding(horizontal = MSSpace.lg, vertical = MSSpace.ml),
+                horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
             ) {
-                Txt(title, MSType.tableStrong)
-                Txt(sub, MSType.table.tnum(), c.textSecondary)
+                if (many) MSCheckbox(on, { onToggle(i) })
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
+                    Txt(title, MSType.tableStrong)
+                    Txt(sub, MSType.table.tnum(), c.textSecondary)
+                }
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {

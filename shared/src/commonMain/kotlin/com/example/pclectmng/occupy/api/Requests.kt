@@ -168,8 +168,14 @@ data class ScheduleEditReview(
 /**
  * 사용자가 화면에서 확인한 중복과 해당 중복에만 적용할 사유.
  * [leaveUnresolved]면 사유 없이 저장하고, 그 중복은 무시 처리되지 않은 채 ‘처리할 중복’에 남는다(사용 등록·신청 수정에서만 쓴다).
+ * [leave]는 [conflicts] 가운데 사유를 붙이지 않고 ‘처리할 중복’에 남길 것이다. [reason]은 나머지에만 기록된다(사용 등록·신청 수정에서만 쓴다).
  */
-data class OverlapApproval(val conflicts: List<ConflictDTO>, val reason: String, val leaveUnresolved: Boolean = false)
+data class OverlapApproval(
+    val conflicts: List<ConflictDTO>,
+    val reason: String,
+    val leaveUnresolved: Boolean = false,
+    val leave: List<ConflictDTO> = emptyList(),
+)
 
 /** 일정 삭제를 확인한 결과. [removesUsage]면 마지막 일정이라 신청과 연결된 기록까지 영구 삭제된다. */
 data class DeleteOccupancyReview(val removesUsage: Boolean)

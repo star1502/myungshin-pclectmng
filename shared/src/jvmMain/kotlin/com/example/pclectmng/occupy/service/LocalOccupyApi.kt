@@ -48,6 +48,7 @@ import com.example.pclectmng.occupy.domain.scope
 import com.example.pclectmng.occupy.domain.fitRooms
 import com.example.pclectmng.occupy.domain.nextSemester
 import com.example.pclectmng.occupy.export.usageWorkbookBytes
+import com.example.pclectmng.occupy.format.label
 import com.example.pclectmng.occupy.format.today
 import com.example.pclectmng.occupy.model.Campus
 import com.example.pclectmng.occupy.model.ClassroomId
@@ -245,6 +246,21 @@ class LocalOccupyApi(
         decideMoveOptions(usage, rule, date, classrooms(), effectiveOccupanciesBetween(date, date))
     }
 
+    override fun moveOptions(occupancyId: RoomOccupancyId, dates: List<LocalDate>): MoveOptionsDTO = call {
+        val days = dates.distinct().sorted()
+        if (days.isEmpty()) invalid(NO_DATES_CHOSEN)
+        val (usage, rule) = load(occupancyId)
+        decideMoveOptions(usage, rule, days, classrooms(), busyOn(days))
+    }
+
+    /** [days] 날짜들의 모든 실제 사용. 달마다 한 번씩 읽는다. */
+    private fun OccupyService.busyOn(days: List<LocalDate>): List<EffectiveOccupancyDTO> {
+        val wanted = days.toSet()
+        return days.groupBy { it.year to it.month }.values.flatMap { month ->
+            effectiveOccupanciesBetween(month.min(), month.max()).filter { it.date in wanted }
+        }
+    }
+
     /** 일정 [id]와 그 신청을 저장소에서 다시 읽는다(날짜별 변경 포함). */
     private fun OccupyService.load(id: RoomOccupancyId): Pair<RoomUsageDTO, RoomOccupancyDTO> {
         val usage = usageOfOccupancy(id) ?: notFound(TargetKind.OCCUPANCY)
@@ -342,7 +358,21 @@ class LocalOccupyApi(
         // 확인한 뒤 다른 곳에서 등록한 일정과의 중복까지 같은 사유로 무시되지 않게 한다.
         val own: (RoomUsageId) -> Boolean = { if (editing != null) it == editing.id else findUsage(it) == null }
         if (result.conflicts.map { it.apartFrom(own) }.toSet() != approval.conflicts.map { it.apartFrom(own) }.toSet()) return@call result
-        save(reason, leave)
+        val kept = approval.leave.map { it.apartFrom(own) }.toSet()
+        if (reason == null || kept.isEmpty()) return@call save(reason, leave)
+        // 일부만 사유로 무시한다. 사유 없이 저장한 뒤, 남기기로 한 중복과 같은 일정 쌍이 아닌 쌍에만 사유를 기록한다.
+        // 새 신청은 저장하면 [own]으로 가려지지 않으므로 견줄 값은 저장 전에 만든다.
+        val approved = approval.conflicts.map { it.apartFrom(own) }.toSet() - kept
+        val saved = save(null, leave = true)
+        if (saved !is SaveResult.Saved) return@call saved
+        val mine: (RoomUsageId) -> Boolean = { it == saved.value }
+        val now = conflicts().filter { mine(it.usageId1) || mine(it.usageId2) }
+        val leftPairs = now.filter { it.apartFrom(mine) in kept }.map { it.occupancyId1 to it.occupancyId2 }.toSet()
+        val ignored = now.filter { it.apartFrom(mine) in approved && (it.occupancyId1 to it.occupancyId2) !in leftPairs }
+        ignored.map { it.occupancyId1 to it.occupancyId2 }.distinct().forEach { (a, b) ->
+            ignoreOverlap(SuppressDuplicateOccupancyDTO.of(a, b, reason))
+        }
+        SaveResult.Saved(saved.value, ignored)
     }
 
     override fun confirmUsages(ids: List<RoomUsageId>) = call { ids.forEach { confirmUsage(it) } }
@@ -471,6 +501,53 @@ class LocalOccupyApi(
         )
     }
 
+    override fun moveOccurrences(occupancyId: RoomOccupancyId, dates: List<LocalDate>, classroomId: ClassroomId, reason: String): SaveResult<Unit> = call {
+        val days = dates.distinct().sorted()
+        if (days.isEmpty()) invalid(NO_DATES_CHOSEN)
+        val (usage, rule) = load(occupancyId)
+        if (reason.isBlank()) invalid("옮기는 사유를 입력하세요.")
+        if (usage.isCanceled) invalid("취소된 신청의 일정은 옮길 수 없습니다.")
+        if (usage.usageType == UsageType.BLOCK) invalid("대여불가는 다른 강의실로 옮길 수 없습니다.")
+        days.forEach { date ->
+            if (!rule.occursOn(date) || rule.deltas.any { it.type == ExceptionType.CANCEL && date in it.startDate..it.endDate }) {
+                invalid("${date.label()}에 일정이 없습니다.")
+            }
+        }
+        // 날짜마다 하루 이동과 같이 저장한다. 그날 바꿔 둔 시간은 유지한다. 한 날짜라도 새 중복이 생기면 모두 되돌린다.
+        val found = mutableListOf<ConflictDTO>()
+        try {
+            transaction {
+                days.forEach { date ->
+                    val delta = rule.deltas.firstOrNull { date in it.startDate..it.endDate }
+                    val moved = saveScheduleEdit(
+                        rule, EditScope.Only(date), delta?.newStartTime ?: rule.startTime, delta?.newEndTime ?: rule.endTime,
+                        classroomId, moveReason = reason.trim(),
+                    )
+                    if (moved is SaveResult.Conflicted) found += moved.conflicts
+                }
+                if (found.isNotEmpty()) throw UndoAll()
+            }
+            SaveResult.Saved(Unit, emptyList())
+        } catch (_: UndoAll) {
+            SaveResult.Conflicted(found.distinct())
+        }
+    }
+
+    override fun cancelOccurrences(occupancyId: RoomOccupancyId, dates: List<LocalDate>) = call {
+        val days = dates.distinct().sorted()
+        if (days.isEmpty()) invalid(NO_DATES_CHOSEN)
+        val (usage, rule) = load(occupancyId)
+        if (usage.isCanceled) invalid("취소된 신청의 일정은 휴강할 수 없습니다.")
+        if (usage.usageType == UsageType.BLOCK) invalid("대여불가는 휴강할 수 없습니다.")
+        if (rule.occurrenceDates().take(2).count() < 2) invalid("반복하지 않는 일정은 휴강할 수 없습니다. 일정 삭제나 사용 취소를 쓰세요.")
+        days.forEach { date ->
+            if (!rule.occursOn(date) || rule.deltas.any { it.type == ExceptionType.CANCEL && date in it.startDate..it.endDate }) {
+                invalid("${date.label()}에 일정이 없습니다.")
+            }
+        }
+        days.forEach { cancelOccurrence(occupancyId, it) }
+    }
+
     override fun restoreOccurrence(occupancyId: RoomOccupancyId, date: LocalDate, seen: RoomOccupancyDTO?, endDate: LocalDate): SaveResult<Unit> = call {
         if (date > endDate) invalid("기간의 시작일과 종료일을 확인하세요.")
         val (usage, rule) = load(occupancyId)
@@ -542,6 +619,20 @@ class LocalOccupyApi(
 
     override fun unignoreOverlap(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId) = call { unignoreOverlap(occupancyIdA, occupancyIdB) }
 
+    override fun ignoreOverlaps(pairs: List<Pair<RoomOccupancyId, RoomOccupancyId>>, reason: String) = call {
+        if (pairs.isEmpty()) invalid("무시할 중복을 고르세요.")
+        if (reason.isBlank()) invalid("무시 사유를 입력하세요.")
+        pairs.map { (a, b) -> minOf(a, b) to maxOf(a, b) }.distinct().forEach { (a, b) ->
+            ignoreOverlap(SuppressDuplicateOccupancyDTO.of(a, b, reason.trim()))
+        }
+    }
+
+    override fun unignoreOverlaps(pairs: List<Pair<RoomOccupancyId, RoomOccupancyId>>) = call {
+        if (pairs.isEmpty()) invalid("무시를 풀 중복을 고르세요.")
+        // 하나라도 없으면 예외가 나서 앞서 푼 쌍도 되돌려진다.
+        pairs.map { (a, b) -> minOf(a, b) to maxOf(a, b) }.distinct().forEach { (a, b) -> unignoreOverlap(a, b) }
+    }
+
     // =====================================================================
     //  내보내기
     // =====================================================================
@@ -550,6 +641,12 @@ class LocalOccupyApi(
         usageWorkbookBytes(requireSelection(usageIds), classrooms(), semesters(), month, holidays().map { it.date }.toSet(), today())
     }
 }
+
+/** 여러 날짜를 한꺼번에 다루는 호출에 날짜를 하나도 싣지 않았다. */
+private const val NO_DATES_CHOSEN = "날짜를 하나 이상 고르세요."
+
+/** 여러 날짜를 옮기다 한 날짜에서 중복이 생겨, 앞서 옮긴 날짜까지 되돌린다. */
+private class UndoAll : RuntimeException(null, null, false, false)
 
 /** 양식을 연 뒤 다른 곳에서 그 신청을 고쳤다. */
 private const val USAGE_CHANGED = "신청이 변경되었습니다. 다시 열어 주세요."
