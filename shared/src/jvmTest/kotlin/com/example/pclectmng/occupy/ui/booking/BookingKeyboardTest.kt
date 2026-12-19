@@ -157,7 +157,7 @@ class BookingKeyboardTest {
             scene.press(Key.Tab)
             assertEquals("입력:", scene.focused())
             assertEquals(
-                listOf(LocalDate(2026, 9, 22), day, LocalDate(2026, 11, 12), LocalDate(2026, 11, 26), LocalDate(2026, 12, 10)),
+                listOf(LocalDate(2026, 9, 22), LocalDate(2026, 11, 12), LocalDate(2026, 11, 26), LocalDate(2026, 12, 10)),
                 form.picked.sorted(),
             )
             scene.snapshot("k03-dates-added")

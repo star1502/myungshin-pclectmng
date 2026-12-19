@@ -79,10 +79,7 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
     private val state = env.state
     val semesters = env.db.semesters()
     val programs = env.db.programs()
-    private val form = BookingFormState(semesters, state.day, state.roomId, editing).also {
-        // 새 양식에는 보고 있던 날짜가 골라져 있다. 시나리오는 날짜를 하나씩 직접 고르므로 먼저 뺀다.
-        if (editing == null) it.pick(state.day)
-    }
+    private val form = BookingFormState(semesters, state.day, state.roomId, editing)
     var termId by form::termId
     var type by form::type
     var pending by form::pending

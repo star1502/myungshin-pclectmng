@@ -246,18 +246,21 @@ private fun SplitControls(form: BookingFormState) = with(form) {
 private fun DateFields(form: BookingFormState, rooms: List<ClassroomDTO>, recommended: Set<ClassroomId>) = with(form) {
     val c = LocalPalette.current
     val holidays = LocalHolidays.current
-    var unreadable by remember { mutableStateOf(false) }
+    val dateFocus = remember { FocusRequester() }
+    LaunchedEffect(unreadable) {
+        if (unreadable) dateFocus.requestFocus()
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xs), verticalAlignment = Alignment.CenterVertically) {
         MSButton(null, { month = month.minus(1, DateTimeUnit.MONTH) }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.chevronLeft, tooltip = "이전 달", focusable = false)
         MSButton(null, { month = month.plus(1, DateTimeUnit.MONTH) }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.chevronRight, tooltip = "다음 달", focusable = false)
         // 날짜를 적고 Enter나 Tab을 누르면 더해지고 입력란이 비워져 다음 날짜를 바로 적을 수 있다. 비어 있으면 Tab은 다음 칸으로 간다.
         MSInput(
-            dateText, { dateText = it; unreadable = false },
-            Modifier.width(220.dp).padding(start = MSSpace.sm).onPreviewKeyEvent { e ->
+            dateText, { dateText = it },
+            Modifier.width(220.dp).padding(start = MSSpace.sm).focusRequester(dateFocus).onPreviewKeyEvent { e ->
                 val commit = e.key == Key.Enter || e.key == Key.NumPadEnter || (e.key == Key.Tab && !e.isShiftPressed)
                 if (e.type != KeyEventType.KeyDown || !commit || dateText.isBlank()) false
                 else {
-                    unreadable = !addTypedDates()
+                    addTypedDates()
                     true
                 }
             },
@@ -265,7 +268,7 @@ private fun DateFields(form: BookingFormState, rooms: List<ClassroomDTO>, recomm
         )
         Txt(
             if (unreadable) "날짜를 읽지 못했어요. 9/3, 2026-09-03처럼 적어 주세요."
-            else "날짜를 적고 Enter나 Tab을 누르거나 달력에서 눌러 추가해요. 같은 날을 다시 누르면 일정이 더 추가돼요.",
+            else "Enter·Tab 또는 저장 시 날짜를 추가해요. 연도를 생략하면 선택한 학기를 기준으로 읽어요.",
             MSType.caption, if (unreadable) c.danger else c.textSecondary, Modifier.padding(start = MSSpace.sm),
         )
     }

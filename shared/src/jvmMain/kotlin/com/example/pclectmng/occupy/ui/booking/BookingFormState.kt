@@ -95,8 +95,8 @@ internal class BookingFormState(
         byDate -> originals.groupBy({ it.startDate }, {
             BookingDate(it.startTime.hm(), it.endTime.hm(), it.classroomId, it.id, it.headcount?.toString().orEmpty())
         })
-        // 새로 등록할 때에는 보고 있던 날짜(빈 강의실 검색이면 선택한 날짜 모두)가 골라진 채로 시작한다.
-        editing == null -> (setOf(shown) + slot?.extraDates.orEmpty()).sorted().associateWith { listOf(common) }
+        // 빈 시간이나 검색 결과에서 명시적으로 고른 날짜만 미리 넣는다.
+        slot != null -> (setOf(shown) + slot.extraDates).sorted().associateWith { listOf(common) }
         else -> emptyMap()
     })
     /** 날짜별로 시간·강의실을 다르게 적는지. 꺼져 있으면 고른 날짜 모두에 공통 값([defaults])이 들어간다. */
@@ -277,15 +277,31 @@ internal class BookingFormState(
     }
 
     /** 날짜 지정의 날짜 입력란에 적은 글자 */
-    var dateText by mutableStateOf("")
+    private var typed by mutableStateOf("")
+    var dateText: String
+        get() = typed
+        set(value) {
+            typed = value
+            unreadable = false
+        }
+    var unreadable by mutableStateOf(false)
+        private set
+
+    private fun typedDates(): List<LocalDate>? {
+        val near = semester?.let {
+            val days = it.vacationEndDate.toEpochDays() - it.regularStartDate.toEpochDays()
+            it.regularStartDate.plus(days / 2, DateTimeUnit.DAY)
+        } ?: month.plus(1, DateTimeUnit.MONTH)
+        return parseDates(dateText, near)
+    }
 
     /**
      * 날짜 입력란의 글자를 읽어 날짜를 더한다. 이미 고른 날짜는 그대로 둔다(달력과 달리 일정 줄을 더하지 않는다).
-     * 연도를 적지 않은 날짜는 달력에 보이는 두 달과 가까운 해로 본다. 더한 날짜가 보이지 않으면 달력을 그 달로 옮긴다.
+     * 연도를 적지 않은 날짜는 학기 기준으로 읽는다. 더한 날짜가 보이지 않으면 달력을 그 달로 옮긴다.
      * 읽지 못하면 아무것도 더하지 않고 false
      */
     fun addTypedDates(): Boolean {
-        val days = parseDates(dateText, month.plus(1, DateTimeUnit.MONTH)) ?: return false
+        val days = typedDates() ?: run { unreadable = true; return false }
         days.filter { it !in picked }.forEach(::pick)
         val shown = month..month.plus(2, DateTimeUnit.MONTH).minus(1, DateTimeUnit.DAY)
         if (days.any { it !in shown }) month = days.first().let { it.minus(it.day - 1, DateTimeUnit.DAY) }
@@ -314,9 +330,16 @@ internal class BookingFormState(
         perDate = perDate + (day to items.toMutableList().also { it[index] = value })
     }
 
+    /** 날짜 칸에 적은 값은 Enter를 누르기 전에도 저장 전 확인에 포함한다. 기존 날짜의 개별 설정은 보존한다. */
+    private fun datesForReview(): Map<LocalDate, List<BookingDate>> {
+        if (mode != 1 || dateText.isBlank()) return perDate
+        val extra = typedDates()?.filterNot { it in picked } ?: return perDate
+        return perDate + extra.associateWith { listOf(defaults) }
+    }
+
     fun request() = BookingRequest(
         editingId = editing?.id, editingSeen = editing, type = type, pending = pending, semesterId = termId, name = name, headcount = headcount, user = user,
         applicant = applicant, department = dept, contact = contact, memo = memo, appliedOn = applied,
-        weekly = mode == 0, from = from, to = to, rules = rules, dates = perDate, requiredPrograms = required,
+        weekly = mode == 0, from = from, to = to, rules = rules, dates = datesForReview(), requiredPrograms = required,
     )
 }

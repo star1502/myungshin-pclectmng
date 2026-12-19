@@ -1,18 +1,38 @@
 package com.example.pclectmng.occupy.ui.booking
 
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Density
 import com.example.pclectmng.occupy.api.OverlapApproval
 import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.model.RoomUsageId
+import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.seed.Semester2026_2
 import com.example.pclectmng.occupy.seed.Semester2026_2.date
 import com.example.pclectmng.occupy.service.LocalOccupyApi
 import com.example.pclectmng.occupy.service.OccupyService
+import com.example.pclectmng.occupy.ui.AppState
+import com.example.pclectmng.occupy.ui.Sheet
+import java.nio.file.Path
+import java.util.concurrent.Executor
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** 예시 학기의 원래 신청과 중복을 그대로 둔 채 신청 수정 및 등록 경로를 검증한다. */
+@OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 class BookingRegressionTest {
     private val db = OccupyService.openInMemory()
     private val api = LocalOccupyApi(db, today = { date("2026-12-20") })
@@ -44,5 +64,96 @@ class BookingRegressionTest {
         assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(second, approval))
         assertEquals(6, open().size)
         assertEquals(otherIgnores, api.overlapIgnores().toSet())
+    }
+
+    private fun ImageComposeScene.nodes(): List<SemanticsNode> {
+        fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::all)
+        return semanticsOwners.flatMap { all(it.rootSemanticsNode) }
+    }
+
+    private fun ImageComposeScene.frame() = repeat(5) { render().close() }
+
+    private fun ImageComposeScene.typeIn(index: Int, text: String) {
+        val field = nodes().filter { it.config.contains(SemanticsActions.SetText) }[index]
+        assertTrue(field.config[SemanticsActions.SetText].action!!.invoke(AnnotatedString(text)))
+        frame()
+    }
+
+    private fun ImageComposeScene.press(key: Key, ctrl: Boolean = false) {
+        sendKeyEvent(KeyEvent(key, KeyEventType.KeyDown, isCtrlPressed = ctrl))
+        sendKeyEvent(KeyEvent(key, KeyEventType.KeyUp, isCtrlPressed = ctrl))
+        frame()
+    }
+
+    @Test
+    fun pendingDatesAreValidatedAndSavedWithCtrlEnter() {
+        val state = AppState(api, Path.of("test.db"))
+        state.day = date("2027-02-01")
+        state.roomId = usage(27).roomOccupancies.single().classroomId
+        state.sheet = Sheet.NewBooking
+        val rooms = api.classrooms()
+        val scene = ImageComposeScene(1440, 900, Density(1f)) {
+            if (state.sheet != null) BookingSheet(state, rooms, defaultType = UsageType.EXAM_RENTAL)
+        }
+        try {
+            scene.frame()
+            scene.typeIn(0, "날짜 입력 검증")
+            scene.typeIn(2, "담당자")
+            repeat(7) { scene.press(Key.Tab) }
+            scene.typeIn(4, "8/29, 9/31")
+            scene.press(Key.Enter, ctrl = true)
+            assertEquals(0, state.revision)
+            scene.typeIn(4, "8/29, 9/12")
+            scene.press(Key.Enter, ctrl = true)
+            assertNull(state.error)
+            assertNull(state.sheet)
+            val saved = db.allUsages().single { it.usageName == "날짜 입력 검증" }
+            assertEquals(listOf(date("2026-08-29"), date("2026-09-12")), saved.roomOccupancies.map { it.startDate }.sorted())
+        } finally { scene.close() }
+    }
+
+    @Test
+    fun submitWaitsForTheReviewOfTheLastTypedDateAndItsConflictGroup() {
+        // 검사를 보류해 화면에는 첫 날짜의 ‘중복 없음’만 보이는 시점에 Ctrl+Enter를 누른다.
+        val jobs = ArrayDeque<Runnable>()
+        val state = AppState(api, Path.of("test.db"), worker = Executor { jobs.add(it) }, post = { it() })
+        state.day = date("2026-12-06")
+        state.roomId = usage(28).roomOccupancies.single().classroomId
+        state.sheet = Sheet.NewBooking
+        val rooms = api.classrooms()
+        val scene = ImageComposeScene(1440, 900, Density(1f)) {
+            if (state.sheet != null) BookingSheet(state, rooms, defaultType = UsageType.EXAM_RENTAL)
+        }
+        fun settle() {
+            repeat(20) {
+                scene.frame()
+                if (jobs.isEmpty()) return
+                while (jobs.isNotEmpty()) jobs.removeFirst().run()
+            }
+            error("화면의 조회가 끝나지 않았습니다.")
+        }
+        try {
+            settle()
+            scene.typeIn(0, "중복 확인 대기")
+            scene.typeIn(2, "담당자")
+            scene.typeIn(4, "12/6")
+            settle()
+            repeat(7) { scene.press(Key.Tab) }
+            scene.typeIn(4, "12/6, 12/9")
+            scene.press(Key.Enter, ctrl = true)
+            assertEquals(0, state.revision)
+            settle()
+            assertTrue(scene.nodes().any { it.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == "처리되지 않은 중복 2건" })
+            scene.press(Key.Enter)
+            settle()
+            assertEquals(0, state.revision)
+            val leave = scene.nodes().single { it.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == "처리할 중복으로 남기고 등록" }
+            assertTrue(leave.config[SemanticsActions.OnClick].action!!.invoke())
+            settle()
+            assertNull(state.sheet)
+            val saved = db.allUsages().single { it.usageName == "중복 확인 대기" }
+            assertEquals(listOf(date("2026-12-06"), date("2026-12-09")), saved.roomOccupancies.map { it.startDate }.sorted())
+            assertEquals(2, api.conflicts().count { it.usageId1 == saved.id || it.usageId2 == saved.id })
+        } finally { scene.close() }
     }
 }

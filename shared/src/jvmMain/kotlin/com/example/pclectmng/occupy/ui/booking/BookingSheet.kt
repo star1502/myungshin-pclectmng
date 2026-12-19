@@ -42,6 +42,7 @@ import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.ProgramDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.api.BookingReview
+import com.example.pclectmng.occupy.api.BookingRequest
 import com.example.pclectmng.occupy.api.OverlapApproval
 import com.example.pclectmng.occupy.format.label
 import com.example.pclectmng.occupy.format.period
@@ -112,8 +113,9 @@ private fun BookingContent(
     val semester = form.semester
     val request = form.request()
     // 기본 정보의 글자만 바뀐 때에는 일정과 중복을 다시 묻지 않도록, 확인에 쓰이는 값만 열쇠로 삼는다.
-    val check = appState.rememberApiRead(request.reviewKey()) { reviewBooking(request) }
-    val review = appState.dialogValue("저장 전 확인", check) ?: return@with
+    val key = request.reviewKey()
+    val check = appState.rememberApiRead(key) { key to reviewBooking(request) }
+    val (reviewed, review) = appState.dialogValue("저장 전 확인", check) ?: return@with
     val occupancies = review.occupancies
     val start = review.start
     val end = review.end
@@ -123,14 +125,15 @@ private fun BookingContent(
     val problems = review.problems
     var detected by remember(review.conflicts, occupancies) { mutableStateOf<List<ConflictDTO>?>(null) }
     val conflicts = detected ?: review.conflicts
-    val conflictOthers = appState.dialogData("중복 확인", conflicts, editing?.id) {
+    val (grouped, conflictOthers) = appState.dialogData("중복 확인", conflicts, editing?.id) {
         val names = conflicts.flatMap { listOf(it.usageId1, it.usageId2) }.distinct().filter { it != editing?.id }
             .associateWith { findUsage(it) }
-        conflicts.groupBy { cf -> names[cf.usageId1] ?: names[cf.usageId2] }
+        conflicts to conflicts.groupBy { cf -> names[cf.usageId1] ?: names[cf.usageId2] }
     } ?: return@with
     val usedRooms = review.usedRooms
     // 입력 오류가 있으면 등록을 눌러도 저장되지 않고 비어 있는 입력란이 빨갛게 표시된다. 중복이 있으면 등록을 누를 때 '처리하지 않은 중복' 경고 창으로 사유를 받는다.
-    val canSave = problems.isEmpty() && !review.conflictCheckFailed
+    val ready = reviewed == key && grouped == conflicts
+    val canSave = ready && problems.isEmpty() && !review.conflictCheckFailed
     val movingClass = review.movingClass
 
     // 경고 창에서 사유를 남기지 않을 중복 묶음(상대 사용별, [conflictOthers]의 순서). 체크를 끈 묶음은 ‘처리할 중복’에 남는다.
@@ -166,13 +169,29 @@ private fun BookingContent(
         }
     }
 
-    fun submit() = form.submit(canSave, movingClass, conflicts.isNotEmpty()) { register() }
+    // 입력 직후 저장한 경우 작업 스레드에서 그 입력의 검사가 끝나기를 기다린다.
+    // 기다리는 중 양식이 다시 바뀌면 다른 내용으로 저장하지 않는다.
+    var pendingSubmit by remember { mutableStateOf<BookingRequest?>(null) }
+    fun submit() {
+        if (dialog != null || appState.saving) return
+        if (mode == 1 && dateText.isNotBlank() && !addTypedDates()) return
+        pendingSubmit = form.request()
+    }
+    LaunchedEffect(pendingSubmit, request, ready, dateText) {
+        val submitted = pendingSubmit ?: return@LaunchedEffect
+        if (submitted != request || (mode == 1 && dateText.isNotBlank())) {
+            pendingSubmit = null
+        } else if (ready) {
+            pendingSubmit = null
+            form.submit(canSave, movingClass, conflicts.isNotEmpty()) { register() }
+        }
+    }
 
     MSModal(
         1120.dp,
         Modifier.onPreviewKeyEvent { e ->
             if (e.type == KeyEventType.KeyDown && e.key == Key.Tab) onKeyboard(true)
-            if (e.type == KeyEventType.KeyDown && e.key == Key.Enter && (e.isCtrlPressed || e.isMetaPressed)) {
+            if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter) && (e.isCtrlPressed || e.isMetaPressed)) {
                 submit()
                 true
             } else false
@@ -245,7 +264,7 @@ private fun BookingContent(
         }
     }
 
-    if (dialog == BookingDialog.Conflicts && conflicts.isNotEmpty()) {
+    if (dialog == BookingDialog.Conflicts && ready && conflicts.isNotEmpty()) {
         val pairs = conflictDescriptions(review, rooms, conflictOthers)
         UnresolvedConflictsDialog(
             pairs, editing != null, reason, { reason = it }, onBack = { dismiss() }, onLeave = { register(leave = true) }, onRegister = { register() },

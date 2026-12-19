@@ -73,15 +73,14 @@ class BookingFormStateTest {
         assertEquals("20", weekly.headcount)
         assertEquals(2, weekly.rules.size)
         form.mode = 1
-        // 보고 있던 날짜는 처음부터 골라져 있다.
-        assertEquals(setOf(day), form.picked)
+        assertEquals(emptySet(), form.picked)
+        form.pick(day)
         form.addLine(day)
         form.updateLine(day, 1, form.defaults.copy(room = ClassroomId(2)))
         form.removeLine(day, 0)
         assertEquals(ClassroomId(2), form.request().dates.getValue(day).single().room)
         form.removeLine(day, 0)
         assertEquals(emptySet(), form.picked)
-        form.pick(day)
         form.mode = 0
         assertEquals(weekly, form.request())
     }
@@ -161,6 +160,7 @@ class BookingFormStateTest {
         val form = BookingFormState(emptyList(), day, ClassroomId(1), null)
         form.mode = 1
         assertEquals(LocalDate(2026, 11, 1), form.month)
+        form.pick(day)
         // 격주 일요일처럼 띄엄띄엄한 날짜를 한 번에 적는다. 이미 고른 날짜(11/3)는 한 줄 그대로다.
         form.dateText = "12/13, 12/27 11/3"
         assertEquals(true, form.addTypedDates())
@@ -194,5 +194,8 @@ class BookingFormStateTest {
         assertNull(read(""))
         assertNull(read("9/3/10"))
         assertNull(read("2/30"))
+        assertNull(read("9/3, 오타 9/10"))
+        assertNull(read("2/29"))
+        assertEquals(listOf(LocalDate(2026, 12, 31), LocalDate(2027, 1, 4)), read("12/31 2027년 1월 4일"))
     }
 }

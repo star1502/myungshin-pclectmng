@@ -33,31 +33,33 @@ fun parseDate(text: String): LocalDate? {
     return runCatching { LocalDate(n[0], n[1], n[2]) }.getOrNull()
 }
 
-/**
- * 날짜 여러 개를 읽는다. 쉼표·세미콜론·줄바꿈으로 나누고, 한 칸에 9/3 9/10처럼 이어 적어도 된다.
- * 9/3, 9.3, 9월 3일처럼 연도가 없으면 [near]와 가장 가까운 해로 본다. 2026-09-03, 2026. 9. 3.처럼 연도를 적어도 된다.
- * 하나라도 읽지 못하면 null. 같은 날짜는 한 번만, 날짜순으로 돌려준다.
- */
-fun parseDates(text: String, near: LocalDate): List<LocalDate>? {
-    val pieces = text.split(Regex("[,;\\n]")).map { it.trim() }.filter { it.isNotEmpty() }
-    if (pieces.isEmpty()) return null
-    val out = mutableListOf<LocalDate>()
-    for (piece in pieces) {
-        val n = Regex("\\d+").findAll(piece).map { it.value }.toList().map { it.toIntOrNull() ?: return null }
-        when {
-            n.isNotEmpty() && n.size % 3 == 0 && n.indices.step(3).all { n[it] > 31 } ->
-                n.chunked(3).forEach { (y, m, d) -> out += runCatching { LocalDate(y, m, d) }.getOrNull() ?: return null }
-            n.isNotEmpty() && n.size % 2 == 0 -> n.chunked(2).forEach { (m, d) -> out += nearestMonthDay(m, d, near) ?: return null }
-            else -> return null
-        }
-    }
-    return out.distinct().sorted()
-}
+/** 쉼표·공백 등으로 구분한 날짜를 빠짐없이 읽는다. 연도가 없으면 선택한 학기의 가운데에 가까운 해를 쓴다. */
+private val dateToken = Regex("""(?:(\d{4})\s*[-./년]\s*)?(\d{1,2})\s*[-./월]\s*(\d{1,2})(?:일|\.)?(?=$|[\s,;])""")
+private val dateSeparator = Regex("""[\s,;]+""")
 
-/** [month]월 [day]일 가운데 [near]와 가장 가까운 날(앞뒤 1년 안). 없는 날짜면 null */
-private fun nearestMonthDay(month: Int, day: Int, near: LocalDate): LocalDate? =
-    (near.year - 1..near.year + 1).mapNotNull { y -> runCatching { LocalDate(y, month, day) }.getOrNull() }
-        .minByOrNull { kotlin.math.abs(it.toEpochDays() - near.toEpochDays()) }
+fun parseDates(text: String, near: LocalDate): List<LocalDate>? {
+    val out = sortedSetOf<LocalDate>()
+    var index = 0
+    while (index < text.length) {
+        index = dateSeparator.matchAt(text, index)?.range?.last?.plus(1) ?: index
+        if (index == text.length) break
+        val token = dateToken.matchAt(text, index) ?: return null
+        val (year, month, day) = token.destructured
+        val m = month.toInt()
+        val d = day.toInt()
+        val y = if (year.isNotEmpty()) year.toInt() else {
+            // 먼저 정한 해에서 날짜가 유효해야 한다. 2/29를 인접한 윤년으로 넘기지 않는다.
+            if (m !in 1..12) return null
+            (near.year - 1..near.year + 1).minBy { candidate ->
+                kotlin.math.abs(LocalDate(candidate, m, 1).toEpochDays() + d - 1 - near.toEpochDays())
+            }
+        }
+        if (y !in 1..9999) return null
+        out += runCatching { LocalDate(y, m, d) }.getOrNull() ?: return null
+        index = token.range.last + 1
+    }
+    return out.toList().ifEmpty { null }
+}
 
 /** 10:30, 1030, 9:00을 받는다. */
 fun parseTime(text: String): LocalTime? {
