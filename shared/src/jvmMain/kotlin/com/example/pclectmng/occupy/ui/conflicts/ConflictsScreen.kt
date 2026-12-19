@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.ui.conflicts
 
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.geometry.Size
 import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
 import com.example.pclectmng.occupy.ui.common.tnum
 
@@ -351,7 +353,23 @@ private fun Timeline(cf: ConflictDTO, ua: RoomUsageDTO, ub: RoomUsageDTO, overla
             }
             val os = maxOf(cf.startTime1, cf.startTime2)
             val oe = minOf(cf.endTime1, cf.endTime2)
-            Box(Modifier.offset(x = x(os), y = 20.dp).width(x(oe) - x(os)).height(60.dp).background(c.warningTint).border(MSStroke.thin, c.warningStrong))
+            // 겹친 구간: 대각선 줄무늬 바탕에 양옆으로만 굵은 선(디자인 ‘Conflicts’의 겹침 띠)
+            Box(Modifier.offset(x = x(os), y = 20.dp).width(x(oe) - x(os)).height(60.dp).drawBehind {
+                drawRect(c.surface)
+                val stripe = 4.dp.toPx()
+                // 줄무늬 한 벌(색 4 + 바탕 4)의 가로 간격. 45도로 기울어 있어 √2배가 된다.
+                val step = stripe * 2 * 1.4142135f
+                clipRect {
+                    var from = -size.height
+                    while (from < size.width) {
+                        drawLine(c.warningTint, Offset(from, size.height), Offset(from + size.height, 0f), stripe)
+                        from += step
+                    }
+                }
+                val edge = 2.dp.toPx()
+                drawRect(c.warningStrong, Offset.Zero, Size(edge, size.height))
+                drawRect(c.warningStrong, Offset(size.width - edge, 0f), Size(edge, size.height))
+            })
             listOf(Triple(cf.startTime1, cf.endTime1, ua), Triple(cf.startTime2, cf.endTime2, ub)).forEachIndexed { i, (st, et, u) ->
                 val k = c.of(kindOf(u.usageType, u.isPending))
                 Box(
