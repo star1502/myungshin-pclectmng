@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.scenario
 
+import com.example.pclectmng.occupy.ui.saveNow
+import com.example.pclectmng.occupy.ui.writeNow
 import com.example.pclectmng.occupy.ui.common.input
 
 import com.example.pclectmng.occupy.DTO.cancelLabel
@@ -193,7 +195,7 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
         var created: RoomUsageId? = null
         val approval = reason.trim().takeIf { cs.isNotEmpty() && it.isNotEmpty() }
         state.error = null
-        val result = state.save("‘${name.trim()}’ ${r.total}회 저장 완료") {
+        val result = state.saveNow("‘${name.trim()}’ ${r.total}회 저장 완료") {
             saveBooking(request(), approval?.let { OverlapApproval(cs, it) }).also { created = (it as? SaveResult.Saved<RoomUsageId>)?.value }
         }
         return when {
@@ -324,7 +326,7 @@ class EditDriver(val env: Env, val t: PeekTarget) {
         if (!enabled) return EditOutcome.Disabled(issue, "issue=$issue, 지난 중복 ${shownConflicts().size}, 바뀐 값 없음=${!review().changed}")
         if (movingClass && !confirmMove) return EditOutcome.MoveDeclined
         env.state.error = null
-        val result = env.state.save("일정 변경 완료") { saveScheduleEdit(request()) }
+        val result = env.state.saveNow("일정 변경 완료") { saveScheduleEdit(request()) }
         return when {
             result == null -> EditOutcome.Error(env.state.error)
             result.isEmpty() -> EditOutcome.Saved
@@ -383,7 +385,7 @@ class CancelDriver(val env: Env, val t: PeekTarget) {
         else check(option == 1 || !permanent) { "영구 삭제만 가능" }
         env.state.error = null
         val ready = selected as? CancelAction.Ready ?: return false
-        return env.state.write("${usage.usageName} · $action 완료", ready.submit) != null
+        return env.state.writeNow("${usage.usageName} · $action 완료", ready.submit) != null
     }
 
     fun callText(): String = if (tile) "deleteOccupancy(#${rule!!.id.value}, ${when (option) { 0 -> "Only ${date!!.s()}"; 1 -> "From ${date!!.s()}"; else -> "All" }})"
@@ -414,7 +416,7 @@ class BulkCancelDriver(val env: Env, ids: List<RoomUsageId>) {
     fun confirm(): Boolean {
         check(delete || !onlyDelete)
         env.state.error = null
-        return env.state.write("신청 ${usages.size}건 처리 완료") {
+        return env.state.writeNow("신청 ${usages.size}건 처리 완료") {
             if (delete) deleteUsages(usages.map { it.id }) else cancelUsages(usages.map { it.id })
         } != null
     }

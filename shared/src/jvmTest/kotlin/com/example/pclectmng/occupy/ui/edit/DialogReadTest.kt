@@ -53,10 +53,10 @@ class DialogReadTest {
         try {
             repeat(2) { scene.render().close() }
             assertEquals(1, attempts)
-            assertSame(busy, read.result.exceptionOrNull())
+            assertSame(busy, read.error)
             read.retry()
             scene.render().close()
-            assertEquals(rule, read.result.getOrThrow().rule)
+            assertEquals(rule, read.result!!.getOrThrow().rule)
             assertEquals(2, attempts)
             assertEquals(0, state.revision)
         } finally {

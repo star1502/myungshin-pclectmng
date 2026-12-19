@@ -262,17 +262,17 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                                 val target = candidates.find { it.id == destination }
                                 fun applyMove() {
                                     val r = target ?: return
-                                    val errors = appState.save("${date.label()} · ${u.usageName} → ${r.name}") {
+                                    appState.save("${date.label()} · ${u.usageName} → ${r.name}", then = { errors ->
+                                        if (errors.isEmpty()) {
+                                            appState.day = date
+                                            appState.go(com.example.pclectmng.occupy.ui.View.Week, r.id)
+                                            appState.monthView = false
+                                            appState.peekWhat = com.example.pclectmng.occupy.ui.PeekTarget(u.id, rule.id, date)
+                                        } else appState.error = errors.joinToString("\n") {
+                                            "${it.date.label()} · ${timeRange(it.startTime1, it.endTime1)} / ${timeRange(it.startTime2, it.endTime2)} 중복"
+                                        }
+                                    }) {
                                         moveOccurrence(rule.id, date, r.id, note)
-                                    }
-                                    if (errors != null && errors.isEmpty()) {
-                                        appState.day = date
-                                        appState.go(com.example.pclectmng.occupy.ui.View.Week, r.id)
-                                        appState.monthView = false
-                                        appState.peekWhat = com.example.pclectmng.occupy.ui.PeekTarget(u.id, rule.id, date)
-                                    }
-                                    if (!errors.isNullOrEmpty()) appState.error = errors.joinToString("\n") {
-                                        "${it.date.label()} · ${timeRange(it.startTime1, it.endTime1)} / ${timeRange(it.startTime2, it.endTime2)} 중복"
                                     }
                                 }
                                 MSInput(note, { note = it }, Modifier.fillMaxWidth(), placeholder = "이 날짜만 이동하는 사유")
@@ -328,8 +328,7 @@ private fun OpenDetail(appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, 
                 Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
                     MSInput(reason, { reason = it }, Modifier.weight(1f), placeholder = "사유 (예: 기말고사 대체로 이날 자료구조 수업 없음)")
                     MSButton("무시 확인", {
-                        appState.write("두 일정의 중복이 무시됨") { ignoreOverlap(p.ids.first, p.ids.second, reason) }
-                            ?.let { appState.conflictPair = null }
+                        appState.write("두 일정의 중복이 무시됨", then = { appState.conflictPair = null }) { ignoreOverlap(p.ids.first, p.ids.second, reason) }
                     }, kind = Btn.Primary, enabled = reason.isNotBlank())
                 }
             }
@@ -381,7 +380,7 @@ private fun IgnoredDetail(appState: AppState, ig: SuppressDuplicateOccupancyDTO,
             Spacer(Modifier.weight(1f))
             MSButton("무시 풀기", {
                 appState.sheet = com.example.pclectmng.occupy.ui.Sheet.Confirm("중복 무시 해제", "이 두 일정의 중복 경고를 다시 표시하시겠습니까?") {
-                    appState.write("중복 무시 해제 완료") { unignoreOverlap(ig.occupancyId1, ig.occupancyId2) }?.let { appState.conflictPair = null }
+                    appState.write("중복 무시 해제 완료", then = { appState.conflictPair = null }) { unignoreOverlap(ig.occupancyId1, ig.occupancyId2) }
                 }
             })
         }

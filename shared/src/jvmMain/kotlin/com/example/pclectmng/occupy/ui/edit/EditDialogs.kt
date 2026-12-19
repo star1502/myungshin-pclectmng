@@ -18,6 +18,7 @@ import com.example.pclectmng.occupy.api.ScheduleEditReview
 
 import com.example.pclectmng.occupy.ui.common.dialogData
 import com.example.pclectmng.occupy.ui.common.rememberApiRead
+import com.example.pclectmng.occupy.ui.common.rememberLoaded
 
 import com.example.pclectmng.occupy.api.ScheduleEditRequest
 
@@ -95,7 +96,8 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
         alignModified = align, reason = note.takeIf { scope == 0 || scope == 3 }, seen = occ,
     )
     val check = appState.rememberApiRead(request) { reviewScheduleEdit(request) }
-    val review = check.result.getOrElse { ScheduleEditReview(it.message, false, false, null) }
+    // 아직 확인을 받지 못했으면 바뀐 것이 없는 것으로 보아 저장 버튼을 꺼 둔다.
+    val review = check.result?.getOrElse { ScheduleEditReview(it.message, false, false, null) } ?: ScheduleEditReview(null, false, false, null)
     val issue = review.issue
     var conflicts by remember(scope, st, et, roomId, effective, periodFromText, periodToText, align) { mutableStateOf<List<ConflictDTO>>(emptyList()) }
     val c = LocalPalette.current
@@ -103,8 +105,7 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
     val movingClass = review.needsMoveConfirm
     fun saveChanges(approval: OverlapApproval? = null) {
         if (issue != null || !review.changed || (conflicts.isNotEmpty() && approval == null)) return
-        val result = appState.save("일정 변경 완료") { saveScheduleEdit(request, approval) }
-        if (result != null) {
+        appState.save("일정 변경 완료", then = { result ->
             conflicts = result
             if (result.isEmpty()) {
                 appState.sheet = null
@@ -112,12 +113,12 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
                 appState.roomId = roomId
                 if (scope == 1 || scope == 3) dates.firstOrNull { it >= from!! }?.let { appState.day = it }
             }
-        }
+        }) { saveScheduleEdit(request, approval) }
     }
     MSDialog("일정 수정", "‘${usageName}’ · ${occ.ruleLabel()}", 560.dp, footer = {
         Spacer(Modifier.weight(1f))
         MSButton("닫기", { appState.sheet = null })
-        if (check.result.isFailure) MSButton("다시 확인", check.retry)
+        if (check.error != null) MSButton("다시 확인", check.retry)
         MSButton("변경 확인", {
             if (movingClass) {
                 confirmMove = true
@@ -169,16 +170,16 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
                 val previous = conflicts.all { (it.occupancyId1 to it.occupancyId2) in ignored }
                 conflicts.map(::otherId).distinct().associateWith { findUsage(it)?.usageName } to previous
             }
-            names.result.exceptionOrNull()?.let {
+            names.error?.let {
                 HelpText(it.message.orEmpty(), c.danger, Lucide.circleAlert)
                 MSButton("다시 확인", names.retry)
             }
             conflicts.forEach { item ->
                 val other = otherId(item)
-                Txt("${item.date.label()} · ${rooms.find { it.id == item.classroomId }?.name} · ${names.result.getOrNull()?.first?.get(other).orEmpty()} · " +
+                Txt("${item.date.label()} · ${rooms.find { it.id == item.classroomId }?.name} · ${names.value?.first?.get(other).orEmpty()} · " +
                     "${timeRange(item.startTime1, item.endTime1)} / ${timeRange(item.startTime2, item.endTime2)}", MSType.table)
             }
-            if (names.result.getOrNull()?.second == true) {
+            if (names.value?.second == true) {
                 var reason by remember(conflicts) { mutableStateOf("") }
                 Txt("이미 무시한 중복입니다. 다시 무시하면 기존 사유가 바뀝니다.", MSType.table)
                 MSInput(reason, { reason = it }, Modifier.fillMaxWidth(), placeholder = "새 중복 무시 사유")
@@ -197,7 +198,8 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
 @Composable
 fun CancelDialog(appState: AppState, t: PeekTarget) {
     var attempt by remember(t) { mutableStateOf(0) }
-    val result = remember(t, appState.revision, attempt) { appState.api.loadCancelTarget(t) }
+    // 아직 읽지 못했으면 아무것도 그리지 않는다.
+    val result = appState.rememberLoaded(t, attempt) { appState.api.loadCancelTarget(t) } ?: return
     val usage = result.getOrNull()
     if (usage == null) {
         MSDialog(if (t.occupancyId != null) "일정 삭제" else "신청 처리", footer = {
@@ -225,21 +227,21 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
         tile || option == 1 -> "삭제"
         else -> status
     }
-    val prepared = remember(t, option, periodFromText, periodToText, appState.revision, attempt, rule) {
-        appState.api.prepareCancel(t, option, rule, periodFrom, periodTo)
-    }
+    // 범위를 바꾼 뒤 확인이 돌아올 때까지는 앞선 범위의 확인이 남아 있다. 지금 고른 범위의 확인일 때만 실행할 수 있게 한다.
+    val scopeKey = listOf(option, periodFromText, periodToText, rule)
+    val prepared = appState.rememberLoaded(t, option, periodFromText, periodToText, attempt, rule) {
+        scopeKey to appState.api.prepareCancel(t, option, rule, periodFrom, periodTo)
+    }?.takeIf { it.first == scopeKey }?.second
     MSDialog(if (tile && suspendDay) "일정 휴강·삭제" else if (tile) "일정 삭제" else "신청 처리", "‘${usage.usageName}’", width = 540.dp, footer = {
         Spacer(Modifier.weight(1f))
         MSButton("닫기", { appState.sheet = null })
         if (prepared is CancelAction.Blocked) MSButton("다시 확인", { attempt++ })
         MSButton("$action 확인", {
             if (prepared !is CancelAction.Ready) return@MSButton
-            if (appState.write("${usage.usageName} · $action 완료", prepared.submit) != null) {
+            appState.write("${usage.usageName} · $action 완료", then = {
                 appState.sheet = null
                 appState.peekWhat = null
-            } else {
-                attempt++
-            }
+            }, failed = { attempt++ }, call = prepared.submit)
         }, kind = Btn.Danger, enabled = prepared is CancelAction.Ready)
     }) {
         if (tile) {
@@ -268,6 +270,7 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
             is CancelAction.Ready -> if (prepared.removesUsage) {
                 Txt("마지막 일정이므로 신청 정보와 연결된 기록도 영구 삭제됩니다.", MSType.table, LocalPalette.current.danger)
             }
+            null -> Unit
         }
     }
 }
@@ -282,9 +285,9 @@ fun BulkCancelDialog(appState: AppState, usageIds: List<RoomUsageId>) {
         Spacer(Modifier.weight(1f))
         MSButton("닫기", { appState.sheet = null })
         MSButton(if (delete) "영구 삭제 확인" else "$status 확인", {
-            appState.write("신청 ${usages.size}건 처리 완료") {
+            appState.write("신청 ${usages.size}건 처리 완료", then = { appState.sheet = null; appState.peekWhat = null }) {
                 if (delete) deleteUsages(usageIds) else cancelUsages(usageIds)
-            }?.let { appState.sheet = null; appState.peekWhat = null }
+            }
         }, kind = Btn.Danger)
     }) {
         if (!onlyDelete) {
@@ -305,12 +308,11 @@ fun RestoreUsageDialog(appState: AppState, usageId: RoomUsageId, rooms: List<Cla
     var conflicts by remember(usage) { mutableStateOf<List<ConflictDTO>>(emptyList()) }
     var reason by remember(conflicts) { mutableStateOf("") }
     fun submit(approval: OverlapApproval? = null) {
-        val result = appState.save("${usage.usageName} · $actionLabel 완료") {
-            restoreUsage(usage.id, approval, seen = usage)
-        }
-        if (result != null) {
+        appState.save("${usage.usageName} · $actionLabel 완료", then = { result ->
             conflicts = result
             if (result.isEmpty()) appState.sheet = null
+        }) {
+            restoreUsage(usage.id, approval, seen = usage)
         }
     }
     MSDialog(actionLabel, "‘${usage.usageName}’", width = 540.dp, footer = {
@@ -338,12 +340,11 @@ fun RestoreCanceledDialog(appState: AppState, sheet: Sheet.RestoreCanceled, room
     var conflicts by remember(rule, sheet) { mutableStateOf<List<ConflictDTO>>(emptyList()) }
     var reason by remember(conflicts) { mutableStateOf("") }
     fun submit(approval: OverlapApproval? = null) {
-        val result = appState.save("$dateText 휴강 해제 완료") {
-            restoreCanceledOccurrence(rule.id, sheet.from, sheet.to, seen = rule, approval = approval)
-        }
-        if (result != null) {
+        appState.save("$dateText 휴강 해제 완료", then = { result ->
             conflicts = result
             if (result.isEmpty()) appState.sheet = null
+        }) {
+            restoreCanceledOccurrence(rule.id, sheet.from, sheet.to, seen = rule, approval = approval)
         }
     }
     MSDialog("휴강 해제", "‘${usage.usageName}’ · $dateText", width = 540.dp, footer = {
@@ -377,14 +378,14 @@ private fun RestoreConflictSection(
     val names = appState.rememberApiRead(conflicts) {
         conflicts.map(::otherId).distinct().associateWith { findUsage(it)?.usageName }
     }
-    names.result.exceptionOrNull()?.let {
+    names.error?.let {
         HelpText(it.message.orEmpty(), c.danger, Lucide.circleAlert)
         MSButton("다시 확인", names.retry)
     }
     conflicts.forEach { item ->
         val other = otherId(item)
         Txt(
-            "${item.date.label()} · ${rooms.find { it.id == item.classroomId }?.name} · ${names.result.getOrNull()?.get(other).orEmpty()} · " +
+            "${item.date.label()} · ${rooms.find { it.id == item.classroomId }?.name} · ${names.value?.get(other).orEmpty()} · " +
                 "${timeRange(item.startTime1, item.endTime1)} / ${timeRange(item.startTime2, item.endTime2)}",
             MSType.table,
         )

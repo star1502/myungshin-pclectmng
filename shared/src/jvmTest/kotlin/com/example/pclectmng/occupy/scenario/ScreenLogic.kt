@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.scenario
 
+import com.example.pclectmng.occupy.ui.saveNow
 import com.example.pclectmng.occupy.api.UsageListQuery
 
 import com.example.pclectmng.occupy.DTO.MoveBlock
@@ -94,5 +95,5 @@ fun Env.openConflict(pair: Pair<RoomOccupancyId, RoomOccupancyId>, index: Int = 
 fun Env.applyConflictMove(side: MoveSide, date: LocalDate, target: ClassroomDTO?, note: String): List<ConflictDTO>? {
     if (target == null || note.isBlank() || target !in side.candidates || !side.moveShown) return null
     state.error = null
-    return state.save("${date} · ${side.usage.usageName} → ${target.name}") { moveOccurrence(side.rule.id, date, target.id, note) }
+    return state.saveNow("${date} · ${side.usage.usageName} → ${target.name}") { moveOccurrence(side.rule.id, date, target.id, note) }
 }

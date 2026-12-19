@@ -136,7 +136,7 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                                 MSButton("변경 확인", { appState.write("프로그램 이름이 ‘${rename.trim()}’${withRo(rename.trim()).removePrefix(rename.trim())} 변경됨") { renameProgram(p.id, rename) } }, enabled = rename.isNotBlank() && rename.trim() != p.name)
                                 MSButton("삭제…", {
                                     appState.sheet = com.example.pclectmng.occupy.ui.Sheet.Confirm("프로그램 삭제", "‘${p.name}’ 프로그램을 삭제하시겠습니까?") {
-                                        appState.write("프로그램 삭제 완료") { deleteProgram(p.id) }?.let { selected = null }
+                                        appState.write("프로그램 삭제 완료", then = { selected = null }) { deleteProgram(p.id) }
                                     }
                                 }, kind = Btn.DangerWeak, enabled = ins.isEmpty() && needed.isEmpty())
                             }
@@ -154,10 +154,10 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
             Spacer(Modifier.weight(1f))
             MSButton("닫기", { newName = null })
             MSButton("추가 확인", {
-                appState.write("${quoted(value.trim(), "이", "가")} 프로그램 목록에 추가됨") { addProgram(value) }?.let {
+                appState.write("${quoted(value.trim(), "이", "가")} 프로그램 목록에 추가됨", then = {
                     selected = it.id
                     newName = null
-                }
+                }) { addProgram(value) }
             }, kind = Btn.Primary, enabled = value.isNotBlank())
         }) {
             MSInput(value, { newName = it }, Modifier.fillMaxWidth(), placeholder = "예: Python 3.12")
