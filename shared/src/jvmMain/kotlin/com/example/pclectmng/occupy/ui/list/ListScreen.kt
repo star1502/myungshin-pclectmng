@@ -283,9 +283,9 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     if (confirming) MSDialog("예약 ${confirmable.size}건을 확정하시겠습니까?", footer = {
         MSButton("닫기", { confirming = false })
         MSButton("확정 확인", {
-            appState.write("예약 ${confirmable.size}건 확정 완료") {
+            appState.write("예약 ${confirmable.size}건 확정 완료", then = { confirming = false }) {
                 confirmUsages(confirmable.map { it.usage.id })
-            }?.let { confirming = false }
+            }
         }, kind = Btn.Primary)
     }) { confirmable.forEach { Txt(it.usage.usageName, MSType.table) } }
 }

@@ -105,7 +105,7 @@ private fun AddHolidayDialog(appState: AppState, holidays: List<HolidayDTO>, onC
         Spacer(Modifier.weight(1f))
         MSButton("닫기", onClose)
         MSButton("추가 확인", {
-            if (date != null) appState.write("${quoted(name.trim(), "이", "가")} 공휴일 목록에 추가됨") { addHoliday(date, name) }?.let { onClose() }
+            if (date != null) appState.write("${quoted(name.trim(), "이", "가")} 공휴일 목록에 추가됨", then = { onClose() }) { addHoliday(date, name) }
         }, kind = Btn.Primary, enabled = date != null && taken == null && name.isNotBlank())
     }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {

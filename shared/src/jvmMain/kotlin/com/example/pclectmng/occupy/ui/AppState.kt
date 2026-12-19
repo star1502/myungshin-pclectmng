@@ -34,7 +34,9 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import java.nio.file.Files
 import java.nio.file.Path
+import androidx.compose.runtime.snapshots.Snapshot
 import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.prefs.Preferences
 import javax.swing.SwingUtilities
 
@@ -71,9 +73,18 @@ sealed interface Sheet {
 /**
  * 열린 파일 하나에 대한 화면 상태. [revision]이 바뀔 때마다 화면들의 내용을 [api]로 다시 읽어 온다.
  * 화면에서는 저장소에 직접 접근하지 않고 [api]만 쓴다. [onClose]는 화면을 닫을 때 그 뒤의 자원(파일 등)을 해제한다.
- * [worker]는 오래 걸리는 작업([runLong])을 화면 스레드 밖에서 실행할 곳이다. 없으면 그 자리에서 실행한다(테스트).
+ *
+ * [worker]가 있으면 조회·저장·내보내기가 모두 거기서(화면 스레드 밖에서) 실행되고, 결과는 [post]로 화면 스레드에 전달된다.
+ * [api] 뒤가 느린 저장소나 서버여도 창이 멈추지 않는다. [worker]는 작업을 하나씩 차례로 실행해야 한다.
+ * [worker]가 없으면 부른 자리에서 바로 실행하고 결과도 그 자리에서 전달된다(테스트).
  */
-class AppState(val api: OccupyApi, val file: Path, private val worker: Executor? = null, private val onClose: () -> Unit = {}) {
+class AppState(
+    val api: OccupyApi,
+    val file: Path,
+    private val worker: Executor? = null,
+    private val post: (() -> Unit) -> Unit = { SwingUtilities.invokeLater(it) },
+    private val onClose: () -> Unit = {},
+) {
     var revision by mutableIntStateOf(0)
         private set
     var view by mutableStateOf(View.Week)
@@ -98,8 +109,12 @@ class AppState(val api: OccupyApi, val file: Path, private val worker: Executor?
         get() = shownDay
         set(value) { changeDay(value) }
 
+    /** 날짜가 속한 학기를 찾을 때 쓰는 학기 목록. 작업 스레드를 쓸 때만 채우고, 저장할 때마다 다시 읽는다. */
+    private var knownSemesters: List<SemesterDTO> = emptyList()
+
     private fun changeDay(value: LocalDate): Boolean {
-        val semesters = read { semesters() } ?: return false
+        // 작업 스레드를 쓸 때는 날짜를 옮길 때마다 저장소를 기다리지 않고 읽어 둔 학기 목록으로 정한다.
+        val semesters = if (worker != null) knownSemesters else readNow { semesters() } ?: return false
         shownDay = value
         semesterOf(semesters, value)?.let { semesterId = it.id }
         return true
@@ -127,6 +142,7 @@ class AppState(val api: OccupyApi, val file: Path, private val worker: Executor?
         roomId = api.classrooms().firstOrNull()?.id
         if (roomId == null) view = View.Rooms
         val semesters = api.semesters()
+        knownSemesters = semesters
         semesterId = (semesterOf(semesters, shownDay) ?: semesters.maxByOrNull { it.regularStartDate })?.id
     }
 
@@ -185,47 +201,119 @@ class AppState(val api: OccupyApi, val file: Path, private val worker: Executor?
         sidebarOverlay = false
     }
 
-    /** 클릭 등의 이벤트에서 조회 실패를 알린다. 저장 상태와 화면의 변경 번호는 그대로 둔다. */
-    internal fun <T : Any> read(call: OccupyApi.() -> T): T? = try {
+    private fun <T : Any> readNow(call: OccupyApi.() -> T): T? = try {
         api.call()
     } catch (e: ApiException) {
         readError = e.message
         null
     }
 
-    /**
-     * 사용자 동작 1개 = [api] 호출 1개. [call] 안에서는 호출을 하나만 한다. 호출마다 따로 저장되므로 둘을 묶어 되돌릴 수 없다.
-     * 성공하면 화면을 다시 읽고 [done]을 토스트로 보여 준다.
-     * 실패하면 [api]에서 받은 문장을 오류 창에 그대로 보여 준다. 화면에서는 오류 문장을 만들지 않는다.
-     */
-    fun <T> write(done: String? = null, call: OccupyApi.() -> T): T? = try {
-        api.call().also {
-            revision++
-            savedAt = nowTime()
-            if (done != null) toast = done
+    /** 클릭 등의 이벤트에서 읽는다. 읽은 값은 [then]에 전달되고, 실패하면 조회 실패를 알린다. 저장 상태와 화면의 변경 번호는 그대로 둔다. */
+    internal fun <T : Any> read(call: OccupyApi.() -> T, then: (T) -> Unit) {
+        val executor = worker
+        if (executor == null) {
+            readNow(call)?.let(then)
+            return
         }
-    } catch (e: Exception) {
-        error = sentenceOf(e)
-        null
+        executor.execute {
+            val result = runCatching { api.call() }
+            post {
+                result.onSuccess(then).onFailure { if (it is ApiException) readError = it.message else throw it }
+            }
+        }
+    }
+
+    // ---- 화면의 조회(작업 스레드를 쓸 때) ----
+
+    /** 조회를 작업 스레드에서 실행하는지. 아니면 화면을 그리는 자리에서 바로 읽는다. */
+    internal val loadsInBackground: Boolean get() = worker != null
+
+    private var loading = 0
+    private val loaded = mutableListOf<() -> Unit>()
+
+    /**
+     * [work]를 작업 스레드에서 실행하고 결과를 화면 스레드에서 [apply]에 전달한다. 돌려받은 함수를 부르면 결과를 버린다.
+     * 같은 때에 시작한 조회의 결과는 모두 끝난 뒤 한꺼번에 반영된다. 한 화면의 일부만 새 값이고 나머지는 옛 값인 순간이 없게 한다.
+     */
+    internal fun <T> load(work: () -> T, apply: (T) -> Unit): () -> Unit {
+        val executor = checkNotNull(worker)
+        val dropped = AtomicBoolean(false)
+        loading++
+        executor.execute {
+            val result = if (dropped.get()) null else runCatching(work)
+            post {
+                if (result != null && !dropped.get()) loaded += { apply(result.getOrThrow()) }
+                if (--loading == 0) {
+                    val batch = loaded.toList()
+                    loaded.clear()
+                    Snapshot.withMutableSnapshot { batch.forEach { it() } }
+                }
+            }
+        }
+        return { dropped.set(true) }
+    }
+
+    // ---- 저장 ----
+
+    /** 저장 요청을 보내고 결과를 기다리는 중인지. 그동안 새 저장은 시작하지 않는다(버튼을 거듭 눌러도 한 번만 저장된다). */
+    var saving by mutableStateOf(false)
+        private set
+
+    private fun <T> submit(call: OccupyApi.() -> T, finish: (Result<T>) -> Unit) {
+        val executor = worker
+        if (executor == null) {
+            finish(runCatching { api.call() })
+            return
+        }
+        if (saving) return
+        saving = true
+        executor.execute {
+            val result = runCatching { api.call() }
+            post {
+                saving = false
+                finish(result)
+            }
+        }
+    }
+
+    private fun saved() {
+        revision++
+        savedAt = nowTime()
+        if (worker != null) read({ semesters() }) { knownSemesters = it }
     }
 
     /**
-     * 중복 경고가 있을 수 있는 저장. 새 중복이 생기면 아무것도 저장하지 않고 그 중복 목록을 돌려준다(사유를 받아 다시 부르면 된다).
-     * 저장되면 빈 목록, 오류면 null. 오류 문장은 [write]와 같이 [api]에서 받은 것을 보여 준다.
+     * 사용자 동작 1개 = [api] 호출 1개. [call] 안에서는 호출을 하나만 한다. 호출마다 따로 저장되므로 둘을 묶어 되돌릴 수 없다.
+     * 성공하면 화면을 다시 읽고 [done]을 토스트로 보여 준 뒤 [then]에 결과가 전달된다.
+     * 실패하면 [api]에서 받은 문장을 오류 창에 그대로 보여 주고 [failed]가 불린다. 화면에서는 오류 문장을 만들지 않는다.
+     * 결과는 저장이 끝난 뒤에 전달되므로, 저장한 뒤에 할 일은 [then]에 적는다.
      */
-    fun save(done: String, call: OccupyApi.() -> SaveResult<*>): List<ConflictDTO>? = try {
-        when (val result = api.call()) {
-            is SaveResult.Conflicted -> result.conflicts
-            is SaveResult.Saved -> {
-                revision++
-                savedAt = nowTime()
-                toast = done
-                emptyList()
-            }
+    fun <T> write(done: String? = null, then: (T) -> Unit = {}, failed: () -> Unit = {}, call: OccupyApi.() -> T) = submit(call) { result ->
+        result.onSuccess {
+            saved()
+            if (done != null) toast = done
+            then(it)
+        }.onFailure {
+            error = sentenceOf(it)
+            failed()
         }
-    } catch (e: Exception) {
-        error = sentenceOf(e)
-        null
+    }
+
+    /**
+     * 중복 경고가 있을 수 있는 저장. 새 중복이 생기면 아무것도 저장하지 않고 그 중복 목록이 [then]에 전달된다(사유를 받아 다시 부르면 된다).
+     * 저장되면 빈 목록이 전달된다. 오류면 [then]은 불리지 않고, 오류 문장은 [write]와 같이 [api]에서 받은 것을 보여 준다.
+     */
+    fun save(done: String, then: (List<ConflictDTO>) -> Unit = {}, call: OccupyApi.() -> SaveResult<*>) = submit(call) { result ->
+        result.onSuccess {
+            when (it) {
+                is SaveResult.Conflicted -> then(it.conflicts)
+                is SaveResult.Saved -> {
+                    saved()
+                    toast = done
+                    then(emptyList())
+                }
+            }
+        }.onFailure { error = sentenceOf(it) }
     }
 
     /**
@@ -243,7 +331,7 @@ class AppState(val api: OccupyApi, val file: Path, private val worker: Executor?
         busy = label
         executor.execute {
             val result = runCatching(work)
-            SwingUtilities.invokeLater {
+            post {
                 busy = null
                 done(result)
             }
@@ -285,7 +373,11 @@ class AppState(val api: OccupyApi, val file: Path, private val worker: Executor?
 }
 
 /** [OccupyApi]에서 받은 문장. 그 밖에서 난 예외(화면 쪽 실수)만 여기서 알린다. */
-private fun sentenceOf(e: Exception): String = (e as? ApiException)?.message ?: "변경 내용 저장 안 됨. (${e.message})"
+private fun sentenceOf(e: Throwable): String = when (e) {
+    is ApiException -> e.message
+    is Exception -> "변경 내용 저장 안 됨. (${e.message})"
+    else -> throw e
+}
 
 /** 최근에 연 파일(시작 화면) */
 object Recent {

@@ -67,15 +67,17 @@ import com.example.pclectmng.occupy.ui.common.MSSpace
 fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
     val c = LocalPalette.current
     val t = appState.peekWhat ?: return
-    val read = appState.rememberApiRead(t, rooms) { loadPeek(appState, t, rooms) }
-    if (read.result.isFailure) {
+    // 다른 신청을 고르면 앞서 보던 신청의 내용을 남기지 않는다.
+    val read = appState.rememberApiRead(t, rooms, resetOn = t) { loadPeek(appState, t, rooms) }
+    if (read.error != null) {
         Column(modifier.background(c.surface).padding(MSSpace.lg)) {
             ReadError(read)
             MSButton("닫기", { appState.peekWhat = null })
         }
         return
     }
-    val peekTarget = read.result.getOrNull()
+    if (read.loading) return
+    val peekTarget = read.value
     if (peekTarget == null) {
         appState.peekWhat = null
         return
@@ -162,20 +164,21 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                                         "복원 후  $original" +
                                         if (delta.reason != null) "\n변경 사유도 함께 삭제됩니다." else "",
                                 ) {
-                                    val conflicts = appState.save("$dateText 일정이 원래대로 복원됨") {
-                                        restoreOccurrence(rule.id, delta.startDate, rule, delta.endDate)
-                                    }
-                                    // 보고 있던 블록을 되돌렸으면 시간표를 원래 강의실로 바꾼다.
-                                    if (conflicts != null && conflicts.isEmpty() && t.occupancyId == rule.id && t.date != null && t.date in delta.startDate..delta.endDate) {
-                                        appState.roomId = rule.classroomId
-                                    }
-                                    if (!conflicts.isNullOrEmpty()) appState.error = appState.read {
-                                        "원래 강의실에 같은 시간대의 다른 대여나 수업이 있어 되돌릴 수 없습니다. 현재 변경 내역은 유지됩니다.\n" + conflicts.joinToString("\n") { cf ->
-                                            val mine = cf.occupancyId1 == rule.id
-                                            val other = findUsage(if (mine) cf.usageId2 else cf.usageId1)?.usageName.orEmpty()
-                                            val (os, oe) = if (mine) cf.startTime2 to cf.endTime2 else cf.startTime1 to cf.endTime1
-                                            "${cf.date.label()} · ${rooms.firstOrNull { it.id == cf.classroomId }?.name} · $other · ${timeRange(os, oe)}"
+                                    appState.save("$dateText 일정이 원래대로 복원됨", then = { conflicts ->
+                                        // 보고 있던 블록을 되돌렸으면 시간표를 원래 강의실로 바꾼다.
+                                        if (conflicts.isEmpty() && t.occupancyId == rule.id && t.date != null && t.date in delta.startDate..delta.endDate) {
+                                            appState.roomId = rule.classroomId
                                         }
+                                        if (conflicts.isNotEmpty()) appState.read({
+                                            "원래 강의실에 같은 시간대의 다른 대여나 수업이 있어 되돌릴 수 없습니다. 현재 변경 내역은 유지됩니다.\n" + conflicts.joinToString("\n") { cf ->
+                                                val mine = cf.occupancyId1 == rule.id
+                                                val other = findUsage(if (mine) cf.usageId2 else cf.usageId1)?.usageName.orEmpty()
+                                                val (os, oe) = if (mine) cf.startTime2 to cf.endTime2 else cf.startTime1 to cf.endTime1
+                                                "${cf.date.label()} · ${rooms.firstOrNull { it.id == cf.classroomId }?.name} · $other · ${timeRange(os, oe)}"
+                                            }
+                                        }) { appState.error = it }
+                                    }) {
+                                        restoreOccurrence(rule.id, delta.startDate, rule, delta.endDate)
                                     }
                                 }
                             }, size = BtnSize.Sm)

@@ -114,19 +114,19 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
         if (conflicts.isNotEmpty() && reason.isBlank()) return
         // 화면에 보인 중복만 이 사유로 무시된다. 그 사이 다른 중복이 생겼으면 저장되지 않고 새 목록이 다시 뜬다.
         val approval = reason.trim().takeIf { conflicts.isNotEmpty() && it.isNotEmpty() }?.let { OverlapApproval(conflicts, it) }
-        val result = appState.save("‘${name.trim()}’ ${total}회 저장 완료") {
+        appState.save("‘${name.trim()}’ ${total}회 저장 완료", then = { result ->
+            if (result.isNotEmpty()) {
+                detected = result
+                showConflicts()
+            } else {
+                appState.peekWhat = null
+                appState.sheet = null
+                appState.day = start
+                appState.semesterId = semester.id
+                appState.roomId = occupancies.first().classroomId
+            }
+        }) {
             saveBooking(request, approval)
-        }
-        if (!result.isNullOrEmpty()) {
-            detected = result
-            showConflicts()
-        }
-        if (result != null && result.isEmpty()) {
-            appState.peekWhat = null
-            appState.sheet = null
-            appState.day = start
-            appState.semesterId = semester.id
-            appState.roomId = occupancies.first().classroomId
         }
     }
 

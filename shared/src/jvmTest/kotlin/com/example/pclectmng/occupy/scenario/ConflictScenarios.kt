@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.scenario
 
+import com.example.pclectmng.occupy.ui.writeNow
 import com.example.pclectmng.occupy.ui.common.input
 
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
@@ -256,7 +257,7 @@ fun conflictScenarios(r: MutableList<Sc>) {
                 val (x, y) = openPair(env)
                 val pair = env.pairOf(x, y)
                 env.state.error = null
-                val ok = env.state.write("무시") {
+                val ok = env.state.writeNow("무시") {
                     // ConflictsScreen.kt:315-316 / Peek.kt:117-119: 둘 다 같은 호출
                     ignoreOverlap(pair.first, pair.second, "합반 수업")
                 } != null

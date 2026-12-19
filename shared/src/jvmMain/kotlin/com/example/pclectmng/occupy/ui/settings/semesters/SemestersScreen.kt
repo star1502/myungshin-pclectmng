@@ -76,7 +76,7 @@ fun SemestersScreen(appState: AppState) {
     Column(Modifier.fillMaxSize().background(c.surface)) {
         SettingsHeader("학기", "${semesters.size}개 학기") {
             MSButton("학기 추가", {
-                appState.read { suggestNextSemester() }?.let { draft = it }
+                appState.read({ suggestNextSemester() }) { draft = it }
             }, icon = Lucide.plus)
         }
         Row(Modifier.weight(1f)) {
@@ -172,11 +172,11 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDone: (Semest
             saveLabel = "저장 확인",
             onSave = {
                 val sm = candidate.getOrThrow()
-                appState.write("학기 저장 완료") {
-                    saveSemester(sm)
-                }?.let {
+                appState.write("학기 저장 완료", then = {
                     appState.selectSemester(it)
                     onDone(it)
+                }) {
+                    saveSemester(sm)
                 }
             },
             canSave = (adding || dirty > 0) && candidate.isSuccess && invalid.isEmpty(),
@@ -188,11 +188,11 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDone: (Semest
     if (deleting) MSDialog("‘${sem.name}’ 학기를 삭제하시겠습니까?", footer = {
         MSButton("닫기", { deleting = false })
         MSButton("삭제 확인", {
-            appState.write("학기 삭제 완료") {
-                deleteSemester(sem.id)
-            }?.let {
-                if (appState.semesterId == sem.id) appState.semesterId = appState.read { semesters() }?.firstOrNull()?.id
+            appState.write("학기 삭제 완료", then = {
+                if (appState.semesterId == sem.id) appState.read({ semesters() }) { appState.semesterId = it.firstOrNull()?.id }
                 onDone(null)
+            }) {
+                deleteSemester(sem.id)
             }
         }, kind = Btn.Danger)
     })

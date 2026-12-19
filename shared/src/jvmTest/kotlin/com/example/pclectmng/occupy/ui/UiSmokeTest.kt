@@ -236,12 +236,12 @@ class UiSmokeTest {
         // 하루만 시간을 바꾸면 상세에 일시 변경과 ‘원래대로’ 버튼이 나온다. 되돌리면 그 날짜의 변경이 없어진다.
         // 12/16은 원래 시간이 시험 대여와 겹쳐 되돌릴 때 막히므로, 같은 일정의 12/14를 바꾼다.
         val early = ScheduleEditRequest(wed.id, d("2026-12-14"), EditRange.ONLY, LocalTime(7, 0), LocalTime(8, 0), wed.classroomId, reason = "보강", seen = wed)
-        assertEquals(emptyList(), state.save("일정 변경 완료") { saveScheduleEdit(early) })
+        assertEquals(emptyList(), state.saveNow("일정 변경 완료") { saveScheduleEdit(early) })
         render("24-peek-day-change")
         state.sheet = Sheet.Changes(listOf(dataStructure.id))
         render("25-change-history")
         state.sheet = null
-        assertEquals(emptyList(), state.save("원래대로 복원됨") { restoreOccurrence(wed.id, d("2026-12-14")) })
+        assertEquals(emptyList(), state.saveNow("원래대로 복원됨") { restoreOccurrence(wed.id, d("2026-12-14")) })
         assertEquals(emptyList(), state.api.findUsage(dataStructure.id)!!.roomOccupancies.first { it.id == wed.id }.deltas)
         // 월 보기: 정규수업은 빼고 대여만
         state.monthView = true
@@ -323,7 +323,7 @@ class UiSmokeTest {
     private fun d(s: String) = LocalDate.parse(s)
     private fun t(s: String) = LocalTime.parse(s)
 
-    private fun seed(db: SqliteConnector) {
+    internal fun seed(db: SqliteConnector) {
         val sem = db.insertSemester(
             SemesterEntity(
                 name = "2026학년도 2학기", regularStartDate = d("2026-09-01"), regularEndDate = d("2026-12-16"),

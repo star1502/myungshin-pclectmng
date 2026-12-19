@@ -210,15 +210,15 @@ private fun RoomDetail(
             dirty = dirty,
             onRevert = { installs = original; addProgram = null; name = room?.name ?: ""; campus = room?.campus ?: Campus.CAMPUS_1; capacity = room?.capacity?.toString() ?: ""; broken = room?.brokenSeats?.takeIf { it > 0 }?.toString() ?: ""; note = room?.note.orEmpty() },
             onSave = {
-                appState.write("강의실 저장 완료") {
+                appState.write("강의실 저장 완료", then = {
+                    if (appState.roomId == null) appState.roomId = it.id
+                    onSelect(it.id)
+                }) {
                     saveClassroom(
                         room?.copy(name = name.trim(), campus = campus, capacity = cap!!, note = note.trim().ifEmpty { null }, brokenSeats = brokenCount)
                             ?: ClassroomDTO(campus = campus, name = name.trim(), capacity = cap!!, programs = emptyList(), note = note.trim().ifEmpty { null }, brokenSeats = brokenCount),
                         installs,
                     )
-                }?.let {
-                    if (appState.roomId == null) appState.roomId = it.id
-                    onSelect(it.id)
                 }
             },
             saveLabel = "저장 확인",
@@ -236,10 +236,10 @@ private fun RoomDetail(
                 MSButton("닫기", { confirmDelete = false })
                 if (usageCount == 0) MSButton("삭제 확인", {
                     confirmDelete = false
-                    appState.write("강의실 ${quoted(room.name, "이", "가")} 삭제됨") { deleteClassroom(room.id) }?.let {
+                    appState.write("강의실 ${quoted(room.name, "이", "가")} 삭제됨", then = {
                         if (appState.roomId == room.id) appState.roomId = null
                         onSelect(null)
-                    }
+                    }) { deleteClassroom(room.id) }
                 }, kind = Btn.Danger)
             },
         )
