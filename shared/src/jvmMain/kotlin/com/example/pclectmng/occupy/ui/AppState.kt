@@ -22,6 +22,7 @@ import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
+import com.example.pclectmng.occupy.model.ProgramId
 import com.example.pclectmng.occupy.model.RoomOccupancyId
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.SemesterId
@@ -61,8 +62,16 @@ data class PeekTarget(val usageId: RoomUsageId, val occupancyId: RoomOccupancyId
 sealed interface Sheet {
     data class Confirm(val title: String, val detail: String, val action: () -> Unit) : Sheet
     data object NewBooking : Sheet
-    /** 시간표의 빈 칸을 눌러 여는 사용 등록. 그 날짜와 시간이 날짜 지정으로 채워진 채 열린다. */
-    data class NewBookingAt(val date: LocalDate, val start: LocalTime, val end: LocalTime) : Sheet
+    /** 시간표의 빈 칸이나 빈 강의실 검색 결과에서 여는 사용 등록. 그 날짜·시간·조건이 채워진 채 열린다. */
+    data class NewBookingAt(
+        val date: LocalDate,
+        val start: LocalTime,
+        val end: LocalTime,
+        val roomId: ClassroomId? = null,
+        val extraDates: Set<LocalDate> = emptySet(),
+        val headcount: Int? = null,
+        val programs: Set<ProgramId> = emptySet(),
+    ) : Sheet
     data object Export : Sheet
     data class Edit(val target: PeekTarget) : Sheet
     data class EditInfo(val usageId: RoomUsageId) : Sheet

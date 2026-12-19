@@ -160,7 +160,11 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit, onCreate: (Path) -> U
                     sheet.action()
                 }, kind = Btn.Primary)
             })
-            Sheet.NewBooking -> BookingSheet(appState, rooms)
+            Sheet.NewBooking -> BookingSheet(
+                appState,
+                rooms,
+                defaultType = if (appState.view == View.List) com.example.pclectmng.occupy.model.UsageType.NON_REGULAR_CLASS else null,
+            )
             is Sheet.NewBookingAt -> BookingSheet(appState, rooms, slot = sheet)
             Sheet.Export -> ExportSheet(appState, rooms)
             is Sheet.Edit -> EditDialog(appState, sheet.target, rooms)

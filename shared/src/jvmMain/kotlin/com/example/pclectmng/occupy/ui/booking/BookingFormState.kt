@@ -41,17 +41,20 @@ internal class BookingFormState(
     day: LocalDate,
     roomId: ClassroomId?,
     val editing: RoomUsageDTO?,
-    /** 시간표의 빈 칸에서 열었을 때 그 날짜와 시간. 정규 외 사용의 날짜 지정 한 줄로 시작한다. */
+    /** 시간표의 빈 칸이나 빈 강의실 검색에서 열었을 때 그 날짜·시간·조건. 정규 외 사용의 날짜 지정으로 시작한다. */
     slot: Sheet.NewBookingAt? = null,
+    /** 새 등록을 열 때 화면 맥락에 맞춘 기본 유형(예: 사용 목록 → 정규 외). 지정하지 않으면 정규수업이다. */
+    defaultType: UsageType? = null,
 ) {
     // 생성자의 day와 이름이 같으면 초기화 식에서 가려지므로 다른 이름을 쓴다.
     private val shown = slot?.date ?: day
+    private val initialRoom = slot?.roomId ?: roomId
     private val current = semesters.find { it.id == editing?.semesterId } ?: semesterOf(semesters, shown) ?: semesters.firstOrNull()
     var termId by mutableStateOf(current?.id)
-    var type by mutableStateOf(editing?.usageType ?: if (slot != null) UsageType.NON_REGULAR_CLASS else UsageType.REGULAR_CLASS)
+    var type by mutableStateOf(editing?.usageType ?: if (slot != null) UsageType.NON_REGULAR_CLASS else defaultType ?: UsageType.REGULAR_CLASS)
     var pending by mutableStateOf(editing?.isPending ?: false)
     var name by mutableStateOf(editing?.usageName.orEmpty())
-    var headcount by mutableStateOf(editing?.headcount?.toString().orEmpty())
+    var headcount by mutableStateOf(editing?.headcount?.toString() ?: slot?.headcount?.takeIf { it > 0 }?.toString().orEmpty())
     var user by mutableStateOf(editing?.userName.orEmpty())
     var applicant by mutableStateOf(editing?.applicantName.orEmpty())
     var dept by mutableStateOf(editing?.department.orEmpty())
@@ -64,7 +67,14 @@ internal class BookingFormState(
         private set
     private val originals = editing?.roomOccupancies.orEmpty()
     private val byDate = originals.isNotEmpty() && originals.all { it.startDate == it.endDate }
-    var mode by mutableStateOf(if (byDate || slot != null) 1 else 0)
+    private var scheduleTouched = editing != null || slot != null
+    var mode by mutableStateOf(
+        when {
+            byDate || slot != null -> 1
+            editing == null && defaultType != null && defaultType != UsageType.REGULAR_CLASS && defaultType != UsageType.BLOCK -> 1
+            else -> 0
+        },
+    )
     var from by mutableStateOf((editing?.startDate ?: current?.regularStartDate ?: today()).input())
     var to by mutableStateOf((editing?.endDate ?: current?.regularEndDate ?: today()).input())
     var rules by mutableStateOf(originals.map {
@@ -72,17 +82,17 @@ internal class BookingFormState(
             it.days, it.startTime.hm(), it.endTime.hm(), listOf(it.classroomId), it.id, it.startDate.input(), it.endDate.input(),
             people = it.headcount?.let { n -> mapOf(it.classroomId to n.toString()) }.orEmpty(),
         )
-    }.ifEmpty { listOf(BookingRule(rooms = listOfNotNull(roomId))) })
+    }.ifEmpty { listOf(BookingRule(rooms = listOfNotNull(initialRoom))) })
     private var common by mutableStateOf(
         originals.firstOrNull()?.takeIf { byDate }?.let { BookingDate(it.startTime.hm(), it.endTime.hm(), it.classroomId) }
-            ?: BookingDate(slot?.start?.hm() ?: "10:00", slot?.end?.hm() ?: "12:00", roomId),
+            ?: BookingDate(slot?.start?.hm() ?: "10:00", slot?.end?.hm() ?: "12:00", initialRoom),
     )
     var perDate by mutableStateOf(when {
         byDate -> originals.groupBy({ it.startDate }, {
             BookingDate(it.startTime.hm(), it.endTime.hm(), it.classroomId, it.id, it.headcount?.toString().orEmpty())
         })
-        // 새로 등록할 때에는 보고 있던 날짜(빈 칸에서 열었으면 그 날짜)가 골라진 채로 시작한다.
-        editing == null -> mapOf(shown to listOf(common))
+        // 새로 등록할 때에는 보고 있던 날짜(빈 강의실 검색이면 선택한 날짜 모두)가 골라진 채로 시작한다.
+        editing == null -> (setOf(shown) + slot?.extraDates.orEmpty()).sorted().associateWith { listOf(common) }
         else -> emptyMap()
     })
     /** 날짜별로 시간·강의실을 다르게 적는지. 꺼져 있으면 고른 날짜 모두에 공통 값([defaults])이 들어간다. */
@@ -98,9 +108,22 @@ internal class BookingFormState(
     val picked get() = perDate.keys
     private val anchor = editing?.startDate ?: shown
     var month by mutableStateOf(anchor.minus(anchor.day - 1, DateTimeUnit.DAY))
-    var required by mutableStateOf(editing?.usingPrograms.orEmpty().map { it.id }.toSet())
+    var required by mutableStateOf(editing?.usingPrograms.orEmpty().map { it.id }.toSet().ifEmpty { slot?.programs.orEmpty() })
     val semester get() = semesters.find { it.id == termId }
     val periodButtonsShown get() = mode == 0 && type == UsageType.REGULAR_CLASS && semester != null
+
+    /** 헤더에서 유형을 바꾼다. 일정을 아직 손대지 않았다면 유형에 맞는 입력 방식(반복/날짜 지정)으로 함께 맞춘다. */
+    fun selectType(newType: UsageType) {
+        type = newType
+        if (!scheduleTouched) {
+            mode = if (newType == UsageType.REGULAR_CLASS || newType == UsageType.BLOCK) 0 else 1
+        }
+    }
+
+    fun selectMode(newMode: Int) {
+        scheduleTouched = true
+        mode = newMode
+    }
 
     private var customPeriod by mutableStateOf(false)
     /** 기간 선택: 0 정규학기, 1 계절학기, 2 직접 입력. 적힌 기간이 학기 기간과 같으면 그 학기가 선택된 것으로 표시된다. */
@@ -160,20 +183,31 @@ internal class BookingFormState(
 
     /** [index]번째 일정과 요일·시간·강의실이 같은 일정을 기간만 비워서 더한다. */
     fun addPeriod(index: Int = rules.lastIndex) {
+        scheduleTouched = true
         rules = rules + rules[index].copy(originalId = null, from = "", to = "")
     }
 
+    /** [index]번째 일정(기간 포함)을 그대로 복제해 추가한다. 빈 기간 오류가 나지 않고 기간·요일·방만 바로 고칠 수 있다. */
+    fun duplicateRule(index: Int) {
+        scheduleTouched = true
+        val r = rules[index]
+        rules = rules + r.copy(originalId = null, from = r.from ?: from, to = r.to ?: to)
+    }
+
     fun addRule(): Int {
+        scheduleTouched = true
         rules = rules + BookingRule(rooms = rules.last().rooms, people = rules.last().people)
         return rules.lastIndex
     }
 
     fun removeRule(index: Int) {
         check(rules.size > 1)
+        scheduleTouched = true
         rules = rules.filterIndexed { i, _ -> i != index }
     }
 
     fun updateRule(index: Int, value: BookingRule) {
+        scheduleTouched = true
         rules = rules.toMutableList().also { it[index] = value }
     }
 
@@ -189,20 +223,24 @@ internal class BookingFormState(
     }
 
     fun pick(day: LocalDate) {
+        scheduleTouched = true
         perDate = if (day in picked) perDate - day else perDate + (day to listOf(defaults))
     }
 
     fun addLine(day: LocalDate) {
+        scheduleTouched = true
         separateDates = true
         perDate = perDate + (day to (perDate.getValue(day) + defaults))
     }
 
     fun removeLine(day: LocalDate, index: Int) {
+        scheduleTouched = true
         val items = perDate.getValue(day)
         perDate = if (items.size == 1) perDate - day else perDate + (day to items.filterIndexed { i, _ -> i != index })
     }
 
     fun updateLine(day: LocalDate, index: Int, value: BookingDate) {
+        scheduleTouched = true
         separateDates = true
         val items = perDate.getValue(day)
         perDate = perDate + (day to items.toMutableList().also { it[index] = value })

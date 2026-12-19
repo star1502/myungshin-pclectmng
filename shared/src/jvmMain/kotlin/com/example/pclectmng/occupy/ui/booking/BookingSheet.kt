@@ -55,11 +55,13 @@ import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.MSBannerText
 import com.example.pclectmng.occupy.ui.common.MSButton
+import com.example.pclectmng.occupy.ui.common.MSCheckbox
 import com.example.pclectmng.occupy.ui.common.MSChip
 import com.example.pclectmng.occupy.ui.common.MSDialog
 import com.example.pclectmng.occupy.ui.common.MSDivider
 import com.example.pclectmng.occupy.ui.common.MSInput
 import com.example.pclectmng.occupy.ui.common.MSModal
+import com.example.pclectmng.occupy.ui.common.MSSegmented
 import com.example.pclectmng.occupy.ui.common.MSShape
 import com.example.pclectmng.occupy.ui.common.MSSpace
 import com.example.pclectmng.occupy.ui.common.MSStroke
@@ -75,11 +77,17 @@ import com.example.pclectmng.occupy.ui.common.tnum
 
 /** 사용 등록: 매주 반복(강의실 여러 곳) 또는 날짜 지정(부정기). 오른쪽에 등록 결과와 중복을 미리 보여 준다. */
 @Composable
-fun BookingSheet(appState: AppState, rooms: List<ClassroomDTO>, editing: RoomUsageDTO? = null, slot: Sheet.NewBookingAt? = null) {
+fun BookingSheet(
+    appState: AppState,
+    rooms: List<ClassroomDTO>,
+    editing: RoomUsageDTO? = null,
+    slot: Sheet.NewBookingAt? = null,
+    defaultType: UsageType? = null,
+) {
     val (semesters, programs) = appState.dialogData(if (editing == null) "사용 등록" else "사용 신청 수정", editing?.id) {
         semesters() to programs()
     } ?: return
-    val form = remember(editing, semesters, slot) { BookingFormState(semesters, appState.day, appState.roomId, editing, slot) }
+    val form = remember(editing, semesters, slot, defaultType) { BookingFormState(semesters, appState.day, appState.roomId, editing, slot, defaultType) }
     BookingContent(appState, rooms, programs, form)
 }
 
@@ -144,8 +152,16 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
             } else false
         },
     ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.xl), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
+        val types = UsageType.entries.filter { it != UsageType.BLOCK || editing == null || editing.usageType == UsageType.BLOCK }
+        FlowRow(
+            Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.lg),
+            horizontalArrangement = Arrangement.spacedBy(MSSpace.xl),
+            verticalArrangement = Arrangement.spacedBy(MSSpace.sm),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
             Txt(if (editing == null) "사용 등록" else "사용 신청 수정", MSType.title2)
+            MSSegmented(types.map { it.label }, types.indexOf(type).coerceAtLeast(0), { form.selectType(types[it]) }, large = true)
+            if (type != UsageType.BLOCK) MSCheckbox(pending, { pending = !pending }, "확정 전 예약으로 두기")
             Spacer(Modifier.weight(1f))
             Txt("Esc 닫기 · Ctrl+Enter 저장", MSType.caption, c.textSecondary)
         }
@@ -169,25 +185,34 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
             }
         }
         MSDivider()
-        Row(Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.xl), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-            // 입력 오류와 중복은 오른쪽 칸에만 나온다.
-            if (review.conflictCheckFailed) {
-                HelpText("중복 확인 실패", c.danger, Lucide.circleAlert)
-                MSButton("다시 확인", check.retry)
+        if (dialog == BookingDialog.Move) {
+            Row(
+                Modifier.fillMaxWidth().background(c.warningTint).padding(horizontal = MSSpace.xxxl, vertical = MSSpace.lg),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
+            ) {
+                Ic(Lucide.triangleAlert, c.warningStrong)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
+                    Txt("정규수업 강의실·일정을 변경하시겠습니까?", MSType.bodyStrong)
+                    if (usedRooms.isNotEmpty()) Txt(usedRooms.joinToString { it.name }, MSType.caption, c.textSecondary)
+                }
+                MSButton("돌아가기", { dismiss() }, size = BtnSize.Lg)
+                MSButton("변경 확인", { confirmMove(canSave, conflicts.isNotEmpty(), ::register) }, kind = Btn.Primary, size = BtnSize.Lg)
             }
-            Spacer(Modifier.weight(1f))
-            MSButton("닫기", { appState.sheet = null }, size = BtnSize.Lg)
-            MSButton(if (editing == null) "${total}회 등록 확인" else "수정 확인", { submit() }, kind = Btn.Primary, size = BtnSize.Lg, enabled = !review.conflictCheckFailed)
+        } else {
+            Row(Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.xl), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+                // 입력 오류와 중복은 오른쪽 칸에만 나온다.
+                if (review.conflictCheckFailed) {
+                    HelpText("중복 확인 실패", c.danger, Lucide.circleAlert)
+                    MSButton("다시 확인", check.retry)
+                }
+                Spacer(Modifier.weight(1f))
+                MSButton("닫기", { appState.sheet = null }, size = BtnSize.Lg)
+                MSButton(if (editing == null) "${total}회 등록 확인" else "수정 확인", { submit() }, kind = Btn.Primary, size = BtnSize.Lg, enabled = !review.conflictCheckFailed)
+            }
         }
     }
 
-    if (dialog == BookingDialog.Move) MSDialog("정규수업 강의실을 변경하시겠습니까?",
-        usedRooms.joinToString { it.name }, footer = {
-            MSButton("돌아가기", { dismiss() })
-            MSButton("변경 확인", {
-                confirmMove(canSave, conflicts.isNotEmpty(), ::register)
-            }, kind = Btn.Primary)
-        })
     if (dialog == BookingDialog.Conflicts && conflicts.isNotEmpty()) {
         val pairs = conflictDescriptions(review, rooms, conflictOthers)
         UnresolvedConflictsDialog(pairs, total, reason, { reason = it }, onBack = { dismiss() }, onRegister = { register() })
@@ -239,6 +264,9 @@ private fun BookingPreview(
                 Ic(Lucide.check, c.textLink)
                 Txt("중복 없음", MSType.tableStrong)
             }
+        }
+        if (movingClass) {
+            MSBannerText(Tone.Warning, "정규수업의 강의실 또는 일정이 변경됩니다.")
         }
         if (notes.isNotEmpty()) {
             Txt("확인 사항 · ${notes.size}", MSType.caption, c.textSecondary)
