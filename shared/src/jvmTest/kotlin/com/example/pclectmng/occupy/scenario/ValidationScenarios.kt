@@ -59,7 +59,6 @@ fun validationScenarios(r: MutableList<Sc>) {
                 val tag = "${type.label}${if (pending) "·예약" else ""}"
                 eq("[$tag] 사용 이름 공백", listOf("사용 이름을 입력하세요."), probe("이름 공백", type, pending) { name = "   " })
                 eq("[$tag] 사용자 공백", listOf("사용자를 입력하세요."), probe("사용자 공백", type, pending) { user = " " })
-                eq("[$tag] 인원 비움", listOf("사용 인원은 1명 이상이어야 합니다."), probe("인원 비움", type, pending) { typeHeadcount("") })
                 eq("[$tag] 인원 0", listOf("사용 인원은 1명 이상이어야 합니다."), probe("인원 0", type, pending) { typeHeadcount("0") })
                 eq("[$tag] 인원 정수 범위 초과(99999999999)", listOf("사용 인원은 1명 이상이어야 합니다."), probe("인원 초과", type, pending) { typeHeadcount("99999999999") })
             }
@@ -67,7 +66,7 @@ fun validationScenarios(r: MutableList<Sc>) {
         }
     }
 
-    r.scenario("V03", "인원 원문에 기호가 있음", "입력란이 숫자만 남기므로 원문을 붙이면 61·1015가 될 수 있다. 예시의 미기재 1명·메모 처리는 앱의 자동 기본값이 아니다.") {
+    r.scenario("V03", "인원 원문에 기호가 있음", "입력란이 숫자만 남기므로 원문을 붙이면 61·1015가 될 수 있다. 인원을 비우면 미기재로 저장되고 정원 비교에서 빠진다.") {
         Env.common("V03").use { env ->
             val f = FormDriver(env)
             f.typeHeadcount("6+1"); val a = f.headcount
@@ -75,7 +74,7 @@ fun validationScenarios(r: MutableList<Sc>) {
             eq("‘6+1’ 붙여넣기 → 61, ‘10～15’ → 1015 (BookingSheet.kt:255 filter(Char::isDigit))", "61/1015", "$a/$b", CODE)
             val blank = FormDriver(env)
             eq("새 양식의 인원 기본값은 빈칸(자동 1명 아님)", "", blank.headcount)
-            yes("빈 인원은 입력 오류", "사용 인원은 1명 이상이어야 합니다." in blank.review().problems, blank.review().problems)
+            yes("빈 인원은 입력 오류가 아님(미기재로 저장된다)", "사용 인원은 1명 이상이어야 합니다." !in blank.review().problems, blank.review().problems)
         }
         Env.exampleCopy("V03").use { env ->
             val v = listOf(54, 67, 41).associateWith { env.app(it).let { u -> "${u.headcount}명 (${u.memo?.split(" · ")?.filter { m -> "인원" in m }})" } }
