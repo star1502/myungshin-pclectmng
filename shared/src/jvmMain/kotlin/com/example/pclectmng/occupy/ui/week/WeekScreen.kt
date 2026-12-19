@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.week
 
+import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
 import com.example.pclectmng.occupy.ui.Sheet
 import kotlinx.datetime.LocalTime
 import com.example.pclectmng.occupy.ui.common.screenData
@@ -33,8 +34,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -174,7 +173,7 @@ private fun DayList(appState: AppState, days: List<LocalDate>, data: WeekData, h
     val holidays = LocalHolidays.current
     val day = appState.day
     val items = layoutDay(data.occurrences.filter { it.date == day }, data.ignored, hidden).sortedBy { it.o.startTime }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = MSSpace.xl, vertical = MSSpace.lg), verticalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
+    Column(Modifier.fillMaxSize().fadingVerticalScroll().padding(horizontal = MSSpace.xl, vertical = MSSpace.lg), verticalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
         Row(
             Modifier.fillMaxWidth().background(c.surfaceWindow, MSShape.md).border(MSStroke.thin, c.line, MSShape.md).padding(MSSpace.xxs),
             horizontalArrangement = Arrangement.spacedBy(MSSpace.xxs),

@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.ui.peek
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.example.pclectmng.occupy.ui.common.scrollFade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,7 +60,8 @@ internal fun ChangeHistoryDialog(state: AppState, rooms: List<ClassroomDTO>, she
         }
         MSDivider()
         if (changes.isEmpty()) Txt("일시 변경 내역이 없습니다.", MSType.body, modifier = Modifier.padding(MSSpace.xl))
-        LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth()) {
+        val listState = rememberLazyListState()
+        LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().scrollFade(listState), listState) {
             items(changes) { item ->
                 val rule = item.rule
                 val delta = item.change

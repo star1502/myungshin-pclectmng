@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.settings.holidays
 
+import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +63,7 @@ fun HolidaysScreen(appState: AppState) {
         HeadRow {
             Head("날짜", Modifier.width(DATE_WIDTH)); Head("요일", Modifier.width(DAY_WIDTH)); Head("이름", Modifier.weight(1f))
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        Column(Modifier.weight(1f).fadingVerticalScroll()) {
             holidays.groupBy { it.date.year }.forEach { (year, inYear) ->
                 Txt(
                     "${year}년 · ${inYear.size}일", MSType.tableStrong, c.textSecondary,

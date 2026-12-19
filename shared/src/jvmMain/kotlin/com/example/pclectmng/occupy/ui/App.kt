@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui
 
+import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
 import com.example.pclectmng.occupy.ui.common.screenData
 import com.example.pclectmng.occupy.ui.common.interactive
 
@@ -36,7 +37,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -46,9 +46,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -278,16 +275,8 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                 MSButton(null, onCollapse, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.panelLeftClose, tooltip = "사이드바 접기 (Ctrl+\\)")
             }
             val scroll = rememberScrollState()
-            // 위아래로 가려진 항목이 있으면 그쪽 끝을 배경색으로 흐리게 덮는다
-            val fade = 32.dp
             Column(
-                Modifier.weight(1f).drawWithContent {
-                    drawContent()
-                    val clear = c.surfaceWindow.copy(alpha = 0f)
-                    val h = fade.toPx()
-                    if (scroll.canScrollBackward) drawRect(Brush.verticalGradient(listOf(c.surfaceWindow, clear), 0f, h), size = Size(size.width, h))
-                    if (scroll.canScrollForward) drawRect(Brush.verticalGradient(listOf(clear, c.surfaceWindow), size.height - h, size.height), Offset(0f, size.height - h), Size(size.width, h))
-                }.verticalScroll(scroll),
+                Modifier.weight(1f).fadingVerticalScroll(scroll),
                 verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 NavSection("보기")
@@ -509,7 +498,7 @@ fun chooseFile(save: Boolean): Path? {
 @Composable
 private fun NavigationRail(state: AppState, wide: Boolean) {
     val c = LocalPalette.current
-    Column(Modifier.width(48.dp).fillMaxHeight().background(c.surfaceWindow).verticalScroll(rememberScrollState()).padding(vertical = MSSpace.md),
+    Column(Modifier.width(48.dp).fillMaxHeight().background(c.surfaceWindow).fadingVerticalScroll().padding(vertical = MSSpace.md),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
         MSButton(null, { state.toggleSidebar(wide) }, icon = Lucide.panelLeftOpen, kind = Btn.Quiet, tooltip = "메뉴 펼치기")
         listOf(View.Week to Lucide.calendarDays, View.Overview to Lucide.table, View.Classes to Lucide.calendarRange,

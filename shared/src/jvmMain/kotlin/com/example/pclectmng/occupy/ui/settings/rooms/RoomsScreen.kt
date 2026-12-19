@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.settings.rooms
 
+import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
 import com.example.pclectmng.occupy.ui.settings.leftLine
 
 
@@ -17,8 +18,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -95,7 +94,7 @@ fun RoomsScreen(appState: AppState) {
                     Head("캠퍼스", Modifier.width(64.dp)); Head("강의실", Modifier.weight(1f)); Head("정원", Modifier.width(72.dp), TextAlign.End)
                     Head("프로그램", Modifier.width(64.dp), TextAlign.End); Head("미완료 사용", Modifier.width(88.dp), TextAlign.End)
                 }
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                Column(Modifier.weight(1f).fadingVerticalScroll()) {
                     shown.forEachIndexed { i, r ->
                         ListRow(i, r.id == selected, { selected = r.id }) {
                             Cell(r.campus.label.take(2), Modifier.width(64.dp))
@@ -150,7 +149,7 @@ private fun RoomDetail(
     val over = if (usable != null) upcoming.filter { o -> o.headcount?.let { it > usable } == true }.map { it.usageId }.distinct().size else 0
 
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) {
+        Column(Modifier.weight(1f).fadingVerticalScroll().padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) {
             Column {
                 Txt(room?.name ?: "새 강의실", MSType.title2)
                 if (room != null) Txt("${room.campus.label} · 완료되지 않은 사용 내역 ${usageCount}건", MSType.table, c.textSecondary)

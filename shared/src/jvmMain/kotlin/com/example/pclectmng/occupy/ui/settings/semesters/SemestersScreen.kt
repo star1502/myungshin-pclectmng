@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.settings.semesters
 
+import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
 import com.example.pclectmng.occupy.ui.settings.leftLine
 
 import com.example.pclectmng.occupy.format.short
@@ -23,8 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -80,7 +79,7 @@ fun SemestersScreen(appState: AppState) {
             }, icon = Lucide.plus)
         }
         Row(Modifier.weight(1f)) {
-            Column(Modifier.width(280.dp).fillMaxHeight().background(c.surfaceWindow).verticalScroll(rememberScrollState()).padding(MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
+            Column(Modifier.width(280.dp).fillMaxHeight().background(c.surfaceWindow).fadingVerticalScroll().padding(MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
                 semesters.forEach { sem ->
                     val on = draft == null && sem.id == selected
                     val status = when {
@@ -148,7 +147,7 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDone: (Semest
     val dirty = f.indices.count { f[it] != original[it] } + if (name != sem.name) 1 else 0
 
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
+        Column(Modifier.weight(1f).fadingVerticalScroll().padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
                 MSInput(name, { name = it }, Modifier.width(260.dp), invalid = name.isBlank())
                 Txt("이 학기의 사용 ${usageCount}건", MSType.table, c.textSecondary)

@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.booking
 
+import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -12,8 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -153,19 +152,19 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
         MSDivider(color = c.line)
         BoxWithConstraints(Modifier.weight(1f)) {
             // 창이 좁으면 입력란이 잘리지 않도록 확인 칸을 입력란 아래에 둔다.
-            if (maxWidth < 860.dp) Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            if (maxWidth < 860.dp) Column(Modifier.fillMaxWidth().fadingVerticalScroll()) {
                 Column(Modifier.fillMaxWidth().padding(MSSpace.xxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) {
                     BookingFields(form, rooms, programs, review)
                 }
                 MSDivider(color = c.line)
                 BookingPreview(review, conflictOthers, Modifier.fillMaxWidth())
             } else Row {
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) {
+                Column(Modifier.weight(1f).fadingVerticalScroll().padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) {
                     BookingFields(form, rooms, programs, review)
                 }
                 BookingPreview(
                     review, conflictOthers,
-                    Modifier.width(380.dp).fillMaxHeight().drawBehind { drawLine(c.line, Offset(0f, 0f), Offset(0f, size.height), 1f) }.verticalScroll(rememberScrollState()),
+                    Modifier.width(380.dp).fillMaxHeight().drawBehind { drawLine(c.line, Offset(0f, 0f), Offset(0f, size.height), 1f) }.fadingVerticalScroll(),
                 )
             }
         }

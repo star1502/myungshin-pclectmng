@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.start
 
+import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,7 +44,7 @@ import com.example.pclectmng.occupy.ui.common.MSSpace
 fun StartScreen(onOpen: (Path) -> Unit, onCreate: (Path) -> Unit, error: String?) {
     val c = LocalPalette.current
     var recent by remember { mutableStateOf(Recent.list()) }
-    Box(Modifier.fillMaxSize().background(c.surfaceWindow).verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().background(c.surfaceWindow).fadingVerticalScroll(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.width(600.dp).padding(top = 96.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(MSSpace.xxxl)) {
             Column(verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                 Txt("시작하기", MSType.title1)

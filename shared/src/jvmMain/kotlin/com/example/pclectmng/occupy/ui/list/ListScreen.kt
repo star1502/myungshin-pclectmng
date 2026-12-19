@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.ui.list
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.example.pclectmng.occupy.ui.common.scrollFade
 import com.example.pclectmng.occupy.ui.common.screenData
 import com.example.pclectmng.occupy.ui.common.tnum
 
@@ -251,7 +253,8 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
                 }
             }
         }
-        LazyColumn(Modifier.weight(1f)) {
+        val listState = rememberLazyListState()
+        LazyColumn(Modifier.weight(1f).scrollFade(listState), listState) {
             itemsIndexed(rows, key = { _, r -> r.usage.id }) { i, r ->
                 val u = r.usage
                 val isChecked = u.id in checked

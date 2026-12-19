@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.peek
 
+import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
 import com.example.pclectmng.occupy.ui.common.rememberApiRead
 import com.example.pclectmng.occupy.ui.common.ReadError
 import com.example.pclectmng.occupy.ui.common.tnum
@@ -13,8 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -101,7 +100,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
 
         //
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = MSSpace.xl, end = MSSpace.xl, bottom = MSSpace.xl),
+            Modifier.weight(1f).fadingVerticalScroll().padding(start = MSSpace.xl, end = MSSpace.xl, bottom = MSSpace.xl),
             verticalArrangement = Arrangement.spacedBy(MSSpace.xl),
         ) {
             // 강의실명+점유 시간+프로그램 이름
