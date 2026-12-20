@@ -19,11 +19,13 @@ import com.example.pclectmng.occupy.service.LocalOccupyApi
 import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.ui.App
 import com.example.pclectmng.occupy.ui.AppState
+import com.example.pclectmng.occupy.ui.OnUiThread
 import com.example.pclectmng.occupy.ui.View
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import org.jetbrains.skia.EncodedImageFormat
+import org.junit.Rule
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,6 +34,8 @@ import kotlin.test.assertIs
 
 @OptIn(ExperimentalComposeUiApi::class)
 class HolidayCalendarDisplayTest {
+    @get:Rule val ui = OnUiThread()
+
     private val holidayDate = LocalDate(2026, 10, 9) // 금요일(한글날)
 
     @Test

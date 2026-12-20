@@ -17,11 +17,13 @@ import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.ui.App
 import com.example.pclectmng.occupy.ui.AppState
+import com.example.pclectmng.occupy.ui.OnUiThread
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.Sheet
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import org.junit.Rule
 import java.nio.file.Path
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -34,6 +36,8 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalComposeUiApi::class)
 class UsageRevivalTest {
+    @get:Rule val ui = OnUiThread()
+
     private lateinit var service: OccupyService
     private lateinit var api: LocalOccupyApi
     private lateinit var semester: SemesterDTO

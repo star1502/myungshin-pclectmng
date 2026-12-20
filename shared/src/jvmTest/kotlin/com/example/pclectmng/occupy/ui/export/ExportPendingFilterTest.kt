@@ -15,6 +15,7 @@ import com.example.pclectmng.occupy.service.LocalOccupyApi
 import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.ui.App
 import com.example.pclectmng.occupy.ui.AppState
+import com.example.pclectmng.occupy.ui.OnUiThread
 import com.example.pclectmng.occupy.ui.Sheet
 import com.example.pclectmng.occupy.ui.common.PrintPalette
 import com.example.pclectmng.occupy.ui.week.MonthData
@@ -22,6 +23,7 @@ import com.example.pclectmng.occupy.ui.week.TermData
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import org.junit.Rule
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -32,6 +34,8 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalComposeUiApi::class)
 class ExportPendingFilterTest {
+    @get:Rule val ui = OnUiThread()
+
     @Test
     fun excludePendingOmitsPendingReservationsFromPrintSheetAndmatchesConfirmedOnlySheet() {
         OccupyService.openInMemory().use { db ->

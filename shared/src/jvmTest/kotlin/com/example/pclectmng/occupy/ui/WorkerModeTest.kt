@@ -10,6 +10,7 @@ import com.example.pclectmng.occupy.service.OccupyService
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import org.jetbrains.skia.EncodedImageFormat
+import org.junit.Rule
 import java.io.ByteArrayInputStream
 import java.nio.file.Files
 import java.nio.file.Path
@@ -33,6 +34,8 @@ import kotlin.test.fail
  */
 @OptIn(ExperimentalComposeUiApi::class)
 class WorkerModeTest {
+    @get:Rule val ui = OnUiThread()
+
     private val worker = Executors.newSingleThreadExecutor()
     private val posts = ConcurrentLinkedQueue<() -> Unit>()
     private lateinit var files: List<Path>

@@ -13,7 +13,9 @@ import com.example.pclectmng.occupy.seed.MessageScenarios
 import com.example.pclectmng.occupy.service.LocalOccupyApi
 import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.ui.AppState
+import com.example.pclectmng.occupy.ui.OnUiThread
 import kotlinx.datetime.LocalDate
+import org.junit.Rule
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,6 +23,8 @@ import kotlin.test.assertFalse
 
 @OptIn(ExperimentalComposeUiApi::class)
 class ConflictReadTest {
+    @get:Rule val ui = OnUiThread()
+
     @Test
     fun failedMoveOptionsAreDisplayedDifferentlyFromZeroFreeRooms() {
         OccupyService.openInMemory().use { db ->

@@ -21,10 +21,12 @@ import com.example.pclectmng.occupy.service.LocalOccupyApi
 import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.ui.App
 import com.example.pclectmng.occupy.ui.AppState
+import com.example.pclectmng.occupy.ui.OnUiThread
 import com.example.pclectmng.occupy.ui.Sheet
 import com.example.pclectmng.occupy.ui.View
 import com.example.pclectmng.occupy.ui.common.PeekWidth
 import org.jetbrains.skia.EncodedImageFormat
+import org.junit.Rule
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.AfterTest
@@ -41,6 +43,8 @@ import kotlin.test.assertTrue
  */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 class ListKeyboardTest {
+    @get:Rule val ui = OnUiThread()
+
     private val out = System.getenv("UI_SNAPSHOT_DIR")?.let { Path.of(it).also(Files::createDirectories) }
     private val db = OccupyService.openInMemory().also { Semester2026_2.load(it) }
     private val api = LocalOccupyApi(db)

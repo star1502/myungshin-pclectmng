@@ -15,10 +15,12 @@ import com.example.pclectmng.occupy.seed.MessageScenarios
 import com.example.pclectmng.occupy.service.LocalOccupyApi
 import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.ui.AppState
+import com.example.pclectmng.occupy.ui.OnUiThread
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.common.ApiRead
 import com.example.pclectmng.occupy.ui.common.rememberApiRead
 import kotlinx.datetime.LocalDate
+import org.junit.Rule
 import java.nio.file.Path
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -28,6 +30,8 @@ import kotlin.test.assertSame
 
 @OptIn(ExperimentalComposeUiApi::class)
 class DialogReadTest {
+    @get:Rule val ui = OnUiThread()
+
     private val db = OccupyService.openInMemory()
     private val api = LocalOccupyApi(db)
     private val ids = MessageScenarios.load(db, LocalDate(2026, 12, 18))

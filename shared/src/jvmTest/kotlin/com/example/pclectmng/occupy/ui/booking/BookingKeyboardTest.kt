@@ -24,10 +24,12 @@ import com.example.pclectmng.occupy.model.Campus
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.model.SemesterId
 import com.example.pclectmng.occupy.model.UsageType
+import com.example.pclectmng.occupy.ui.OnUiThread
 import com.example.pclectmng.occupy.ui.common.LocalKeyboardNav
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import org.jetbrains.skia.EncodedImageFormat
+import org.junit.Rule
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
@@ -41,6 +43,8 @@ import kotlin.test.assertEquals
  */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 class BookingKeyboardTest {
+    @get:Rule val ui = OnUiThread()
+
     private val out = System.getenv("UI_SNAPSHOT_DIR")?.let { Path.of(it).also(Files::createDirectories) }
     private val day = LocalDate(2026, 11, 3)
     private val semester = SemesterDTO(

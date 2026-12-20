@@ -5,11 +5,13 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
+import com.example.pclectmng.occupy.ui.OnUiThread
 import org.jetbrains.skia.Data
 import org.jetbrains.skia.Font
 import org.jetbrains.skia.FontMgr
 import org.jetbrains.skia.FontVariation
 import org.jetbrains.skia.Typeface
+import org.junit.Rule
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,6 +23,8 @@ import kotlin.test.assertTrue
  * 축이 적용되지 않으면 모든 굵기가 기본값(400)으로 그려져서 굵은 글자가 보통 글자와 같아진다.
  */
 class PretendardFontTest {
+    @get:Rule val ui = OnUiThread()
+
     private val sample = "Pretendard 2026-2 강의실 사용관리 09:00–12:50"
 
     private val typeface: Typeface by lazy {

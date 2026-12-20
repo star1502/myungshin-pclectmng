@@ -23,9 +23,11 @@ import com.example.pclectmng.occupy.seed.Semester2026_2.date
 import com.example.pclectmng.occupy.service.LocalOccupyApi
 import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.ui.AppState
+import com.example.pclectmng.occupy.ui.OnUiThread
 import com.example.pclectmng.occupy.ui.Sheet
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalTime
+import org.junit.Rule
 import java.nio.file.Path
 import java.util.concurrent.Executor
 import kotlin.test.AfterTest
@@ -38,6 +40,8 @@ import kotlin.test.assertTrue
 /** 예시 학기의 원래 신청과 중복을 그대로 둔 채 신청 수정 및 등록 경로를 검증한다. */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 class BookingRegressionTest {
+    @get:Rule val ui = OnUiThread()
+
     private val db = OccupyService.openInMemory()
     private val api = LocalOccupyApi(db, today = { date("2026-12-20") })
     private val ids = Semester2026_2.load(db).created

@@ -24,10 +24,12 @@ import com.example.pclectmng.occupy.service.LocalOccupyApi
 import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.ui.App
 import com.example.pclectmng.occupy.ui.AppState
+import com.example.pclectmng.occupy.ui.OnUiThread
 import com.example.pclectmng.occupy.ui.View
 import kotlinx.datetime.DayOfWeek
 import org.apache.poi.xssf.usermodel.XSSFWorkbook
 import org.jetbrains.skia.EncodedImageFormat
+import org.junit.Rule
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.AfterTest
@@ -44,6 +46,7 @@ import kotlin.test.assertTrue
  *  - UI_SNAPSHOT_DIR: 화면마다 PNG를 이 폴더에 남긴다.
  */
 class Semester2027_1SeedTest {
+    @get:Rule val ui = OnUiThread()
 
     private lateinit var file: Path
     private lateinit var db: OccupyService

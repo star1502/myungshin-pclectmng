@@ -25,11 +25,13 @@ import com.example.pclectmng.occupy.service.LocalOccupyApi
 import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.ui.App
 import com.example.pclectmng.occupy.ui.AppState
+import com.example.pclectmng.occupy.ui.OnUiThread
 import com.example.pclectmng.occupy.ui.Sheet
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.booking.UnresolvedConflictsDialog
 import com.example.pclectmng.occupy.seed.Semester2026_2
 import kotlinx.datetime.LocalDate
+import org.junit.Rule
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -41,6 +43,8 @@ import kotlin.test.assertNull
  */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 class DialogKeysTest {
+    @get:Rule val ui = OnUiThread()
+
     private fun ImageComposeScene.press(key: Key, shift: Boolean = false) {
         sendKeyEvent(KeyEvent(key, KeyEventType.KeyDown, isShiftPressed = shift))
         sendKeyEvent(KeyEvent(key, KeyEventType.KeyUp, isShiftPressed = shift))

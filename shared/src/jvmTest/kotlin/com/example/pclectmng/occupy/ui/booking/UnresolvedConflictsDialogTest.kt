@@ -6,7 +6,9 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
+import com.example.pclectmng.occupy.ui.OnUiThread
 import org.jetbrains.skia.EncodedImageFormat
+import org.junit.Rule
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
@@ -17,6 +19,8 @@ import kotlin.test.assertTrue
  * 사용 등록 시트 안의 상태로만 뜨는 창이라 따로 그린다. UI_SNAPSHOT_DIR을 주면 PNG를 남긴다.
  */
 class UnresolvedConflictsDialogTest {
+    @get:Rule val ui = OnUiThread()
+
     private val out = System.getenv("UI_SNAPSHOT_DIR")?.let { Path.of(it).also(Files::createDirectories) }
 
     @OptIn(ExperimentalComposeUiApi::class)

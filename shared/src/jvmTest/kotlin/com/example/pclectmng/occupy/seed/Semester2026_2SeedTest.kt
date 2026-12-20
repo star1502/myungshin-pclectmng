@@ -23,6 +23,7 @@ import com.example.pclectmng.occupy.seed.Semester2026_2.time
 import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.ui.App
 import com.example.pclectmng.occupy.ui.AppState
+import com.example.pclectmng.occupy.ui.OnUiThread
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.Sheet
 import com.example.pclectmng.occupy.ui.View
@@ -39,6 +40,7 @@ import kotlinx.datetime.plus
 import org.apache.poi.xssf.usermodel.XSSFCellStyle
 import org.apache.poi.xssf.usermodel.XSSFWorkbook
 import org.jetbrains.skia.EncodedImageFormat
+import org.junit.Rule
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.AfterTest
@@ -56,6 +58,7 @@ import kotlin.test.assertTrue
  * 넣은 결과(남긴 중복·무시한 중복·뺀 자료)는 build/seed-2026-2-report.txt, 사용 목록 Excel은 build/seed-2026-2-usages.xlsx에 쓴다.
  */
 class Semester2026_2SeedTest {
+    @get:Rule val ui = OnUiThread()
 
     private lateinit var file: Path
     private lateinit var db: OccupyService
