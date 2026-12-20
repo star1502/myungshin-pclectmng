@@ -1,71 +1,27 @@
 package com.example.pclectmng.occupy.ui.common
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.TooltipArea
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.focus.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.*
 import com.example.pclectmng.occupy.DTO.SemesterDTO
-import com.example.pclectmng.occupy.format.parseDate
-import com.example.pclectmng.occupy.format.today
-import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.DayOfWeek
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.isoDayNumber
-import kotlinx.datetime.minus
-import kotlinx.datetime.number
-import kotlinx.datetime.plus
+import com.example.pclectmng.occupy.format.*
+import kotlinx.datetime.*
 
 /** 열린 파일에 등록된 공휴일(날짜 → 이름). 달력과 시간표 머리글에서 공휴일을 표시할 때 쓴다. */
 val LocalHolidays = compositionLocalOf<Map<LocalDate, String>> { emptyMap() }
@@ -87,19 +43,12 @@ enum class NavUnit(val small: String, val big: String) {
  */
 @Composable
 fun DateNav(
-    unit: NavUnit,
-    onStep: (forward: Boolean, big: Boolean) -> Unit,
-    onToday: () -> Unit,
-    pickerOpen: Boolean,
-    onPickerOpen: (Boolean) -> Unit,
-    picker: @Composable () -> Unit,
+    unit: NavUnit, onStep: (forward: Boolean, big: Boolean) -> Unit, onToday: () -> Unit,
+    pickerOpen: Boolean, onPickerOpen: (Boolean) -> Unit, picker: @Composable () -> Unit,
 ) {
     val c = LocalPalette.current
     Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier.height(ControlHeight).clip(MSShape.md).background(c.surface)
-                .border(MSStroke.thin, c.lineStrong, MSShape.md),
-        ) {
+        Row(Modifier.height(ControlHeight).clip(MSShape.md).background(c.surface).border(MSStroke.thin, c.lineStrong, MSShape.md)) {
             NavCell(Lucide.chevronsLeft, null, "이전 ${unit.big} (Shift+←)") { onStep(false, true) }
             NavSeparator()
             NavCell(Lucide.chevronLeft, null, "이전 ${unit.small} (←)") { onStep(false, false) }
@@ -121,12 +70,7 @@ fun DateNav(
             }
             if (pickerOpen) {
                 val y = with(LocalDensity.current) { (ControlHeight + 6.dp).roundToPx() }
-                Popup(
-                    alignment = Alignment.TopStart,
-                    offset = IntOffset(0, y),
-                    onDismissRequest = { onPickerOpen(false) },
-                    properties = PopupProperties(focusable = true),
-                ) { picker() }
+                Popup(alignment = Alignment.TopStart, offset = IntOffset(0, y), onDismissRequest = { onPickerOpen(false) }, properties = PopupProperties(focusable = true)) { picker() }
             }
         }
     }
@@ -150,20 +94,42 @@ private fun NavCell(icon: ImageVector?, text: String?, tooltip: String, onClick:
 @Composable
 private fun NavSeparator() = Box(Modifier.width(1.dp).fillMaxHeight().background(LocalPalette.current.line))
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun WithTooltip(text: String, content: @Composable () -> Unit) {
-    TooltipArea(tooltip = { Tooltip(text) }, delayMillis = 500) { content() }
-}
-
 // ---------------------------------------------------------------------------
 //  MiniCalendar: 사이드바 아래(칸 22dp)와 달력 버튼 팝업(칸 32dp, 학기 주차 열·안내·단축키)
 // ---------------------------------------------------------------------------
 
+val WeekdayLabels = listOf("일", "월", "화", "수", "목", "금", "토")
+
 /** 달력에 그리는 6주(일요일 시작). [first]는 그 달 1일. */
-private fun gridDays(first: LocalDate): List<List<LocalDate>> {
+fun gridDays(first: LocalDate, trimTrailingWeeks: Boolean = false): List<List<LocalDate>> {
     val start = first.minus(first.dayOfWeek.isoDayNumber % 7, DateTimeUnit.DAY)
-    return (0 until 6).map { w -> (0 until 7).map { start.plus(w * 7 + it, DateTimeUnit.DAY) } }
+    return (0 until 6)
+        .map { w -> (0 until 7).map { start.plus(w * 7 + it, DateTimeUnit.DAY) } }
+        .let { weeks -> if (trimTrailingWeeks) weeks.filterIndexed { w, days -> w == 0 || days.first().month == first.month } else weeks }
+}
+
+@Composable
+fun WeekdayHeader(
+    modifier: Modifier = Modifier, style: TextStyle = MSType.caption, sundayDanger: Boolean = false,
+    cellModifier: @Composable RowScope.(index: Int) -> Modifier = { Modifier.weight(1f) },
+    leading: (@Composable RowScope.() -> Unit)? = null, align: TextAlign = TextAlign.Center,
+) {
+    val c = LocalPalette.current
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        leading?.invoke(this)
+        WeekdayLabels.forEachIndexed { i, w -> Txt(w, style, if (sundayDanger && i == 0) c.danger else c.textSecondary, cellModifier(i), align = align) }
+    }
+}
+
+@Composable
+fun dayTextColor(date: LocalDate, inMonth: Boolean = true, selected: Boolean = false, isHoliday: Boolean = false): Color {
+    val c = LocalPalette.current
+    return when {
+        selected -> c.textOnAccent
+        !inMonth -> c.textDisabled
+        isHoliday || date.dayOfWeek == DayOfWeek.SUNDAY -> c.danger
+        else -> c.text
+    }
 }
 
 private fun LocalDate.firstOfMonth() = LocalDate(year, month, 1)
@@ -177,11 +143,8 @@ fun monthTitle(d: LocalDate) = "${d.year}년 ${d.month.number}월"
  */
 @Composable
 fun MiniCalendar(
-    anchor: LocalDate,
-    range: ClosedRange<LocalDate>?,
-    onPick: (LocalDate) -> Unit,
-    modifier: Modifier = Modifier,
-    holidays: Map<LocalDate, String> = LocalHolidays.current,
+    anchor: LocalDate, range: ClosedRange<LocalDate>?, onPick: (LocalDate) -> Unit,
+    modifier: Modifier = Modifier, holidays: Map<LocalDate, String> = LocalHolidays.current,
 ) {
     var month by remember(anchor.year, anchor.month) { mutableStateOf(anchor.firstOfMonth()) }
     Column(modifier.fillMaxWidth().padding(start = MSSpace.xs, end = MSSpace.xs, top = MSSpace.md, bottom = MSSpace.xs), verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
@@ -201,13 +164,8 @@ fun MiniCalendar(
  */
 @Composable
 fun DatePickerPopup(
-    anchor: LocalDate,
-    range: ClosedRange<LocalDate>?,
-    semesters: List<SemesterDTO>,
-    unit: NavUnit,
-    hoverRows: Boolean,
-    onPick: (LocalDate) -> Unit,
-    onClose: () -> Unit,
+    anchor: LocalDate, range: ClosedRange<LocalDate>?, semesters: List<SemesterDTO>, unit: NavUnit,
+    hoverRows: Boolean, onPick: (LocalDate) -> Unit, onClose: () -> Unit,
     holidays: Map<LocalDate, String> = LocalHolidays.current,
 ) {
     val c = LocalPalette.current
@@ -229,8 +187,7 @@ fun DatePickerPopup(
     val requester = remember { FocusRequester() }
     Column(
         Modifier.width(312.dp).shadow(8.dp, MSShape.lg).background(c.surface, MSShape.lg)
-            .border(MSStroke.thin, c.line, MSShape.lg).clip(MSShape.lg)
-            .focusRequester(requester).focusable()
+            .border(MSStroke.thin, c.line, MSShape.lg).clip(MSShape.lg).focusRequester(requester).focusable()
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (e.key) {
@@ -252,13 +209,7 @@ fun DatePickerPopup(
         verticalArrangement = Arrangement.spacedBy(MSSpace.xs),
     ) {
         // 열면 포커스는 지금 보고 있는 날짜에(키보드로 바로 옮길 수 있게)
-        LaunchedEffect(Unit) {
-            try {
-                requester.requestFocus()
-            } catch (_: IllegalStateException) {
-                // 아직 화면에 붙지 않았으면 키보드 대신 마우스로 고르면 된다.
-            }
-        }
+        LaunchedEffect(Unit) { requester.tryFocus() }
         Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
             Txt(monthTitle(month), MSType.title3.copy(fontWeight = FontWeight.Bold).tnum(), modifier = Modifier.weight(1f).padding(start = MSSpace.xs), maxLines = 1)
             MSButton("오늘", { onPick(today()) }, kind = Btn.Plain, size = BtnSize.Sm)
@@ -276,24 +227,11 @@ fun DatePickerPopup(
             verticalArrangement = Arrangement.spacedBy(MSSpace.sm),
         ) {
             if (monthHolidays.isNotEmpty()) {
-                Txt(
-                    "공휴일 · " + monthHolidays.joinToString(", ") { "${it.key.day}일 ${it.value}" },
-                    MSType.caption.copy(fontWeight = FontWeight.Medium).tnum(),
-                    c.danger,
-                    maxLines = 2,
-                )
+                Txt("공휴일 · " + monthHolidays.joinToString(", ") { "${it.key.day}일 ${it.value}" }, MSType.caption.copy(fontWeight = FontWeight.Medium).tnum(), c.danger, maxLines = 2)
             }
             val seasonal = labels.any { it.startsWith("계절") }
-            Txt(
-                "날짜를 누르면 $target 이동해요." + if (seasonal) " 계절1·계절2는 계절학기 주차예요." else "",
-                MSType.caption.copy(fontWeight = FontWeight.Normal),
-                c.textSecondary,
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
-                verticalArrangement = Arrangement.spacedBy(MSSpace.xs),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
+            Txt("날짜를 누르면 $target 이동해요." + if (seasonal) " 계절1·계절2는 계절학기 주차예요." else "", MSType.caption.copy(fontWeight = FontWeight.Normal), c.textSecondary)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.xs), itemVerticalAlignment = Alignment.CenterVertically) {
                 KeyGroup("날짜", "←", "→")
                 KeyGroup("달", "PgUp", "PgDn")
                 KeyGroup("이동", "Enter")
@@ -315,10 +253,9 @@ private fun KeyGroup(text: String, vararg keys: String) {
 /** 24dp 아이콘 버튼(미니 달력 머리의 ‹ ›) */
 @Composable
 private fun SmallIconButton(icon: ImageVector, tooltip: String, onClick: () -> Unit) {
-    val c = LocalPalette.current
     WithTooltip(tooltip) {
         Box(Modifier.size(24.dp).interactive(onClick, MSShape.md), contentAlignment = Alignment.Center) {
-            Ic(icon, c.text, size = 14.dp)
+            Ic(icon, LocalPalette.current.text, size = 14.dp)
         }
     }
 }
@@ -329,13 +266,8 @@ private fun SmallIconButton(icon: ImageVector, tooltip: String, onClick: () -> U
  */
 @Composable
 private fun CalendarGrid(
-    month: LocalDate,
-    range: ClosedRange<LocalDate>?,
-    cell: Dp,
-    onPick: (LocalDate) -> Unit,
-    weekLabels: List<String>? = null,
-    hoverRows: Boolean = false,
-    focus: LocalDate? = null,
+    month: LocalDate, range: ClosedRange<LocalDate>?, cell: Dp, onPick: (LocalDate) -> Unit,
+    weekLabels: List<String>? = null, hoverRows: Boolean = false, focus: LocalDate? = null,
     holidays: Map<LocalDate, String> = emptyMap(),
 ) {
     val c = LocalPalette.current
@@ -344,36 +276,22 @@ private fun CalendarGrid(
     val dot = if (big) 28.dp else 22.dp
     val dayStyle = MSType.caption.copy(fontSize = if (big) 13.sp else 12.sp, fontWeight = FontWeight.Normal).tnum()
     Column(verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
-        Row(Modifier.fillMaxWidth().height(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (weekLabels != null) Txt("주차", MSType.caption.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold), c.textSecondary, Modifier.width(36.dp).padding(start = MSSpace.xxs))
-            listOf("일", "월", "화", "수", "목", "금", "토").forEach {
-                Txt(it, MSType.caption.copy(fontSize = 11.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold), c.textSecondary, Modifier.weight(1f), align = androidx.compose.ui.text.style.TextAlign.Center)
-            }
-        }
+        WeekdayHeader(
+            Modifier.fillMaxWidth().height(18.dp),
+            style = MSType.caption.copy(fontSize = 11.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold),
+            leading = weekLabels?.let { { Txt("주차", MSType.caption.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold), c.textSecondary, Modifier.width(36.dp).padding(start = MSSpace.xxs)) } },
+        )
         gridDays(month).forEachIndexed { r, week ->
             val rowSource = remember(month, r) { MutableInteractionSource() }
             val rowHovered by rowSource.collectIsHoveredAsState()
             Row(Modifier.fillMaxWidth().height(cell).hoverable(rowSource), verticalAlignment = Alignment.CenterVertically) {
-                if (weekLabels != null) {
-                    Txt(weekLabels[r], MSType.micro.tnum(), c.textSecondary, Modifier.width(36.dp).padding(start = MSSpace.xxs), maxLines = 1)
-                }
+                if (weekLabels != null) Txt(weekLabels[r], MSType.micro.tnum(), c.textSecondary, Modifier.width(36.dp).padding(start = MSSpace.xxs), maxLines = 1)
                 week.forEachIndexed { i, d ->
                     val inRange = range != null && d in range
                     val rowBand = hoverRows && rowHovered && !inRange
                     val round = dot / 2
-                    val bandShape = when {
-                        inRange -> RoundedCornerShape(
-                            topStart = if (d == range.start || i == 0) round else 0.dp,
-                            bottomStart = if (d == range.start || i == 0) round else 0.dp,
-                            topEnd = if (d == range.endInclusive || i == 6) round else 0.dp,
-                            bottomEnd = if (d == range.endInclusive || i == 6) round else 0.dp,
-                        )
-                        rowBand -> RoundedCornerShape(
-                            topStart = if (i == 0) round else 0.dp, bottomStart = if (i == 0) round else 0.dp,
-                            topEnd = if (i == 6) round else 0.dp, bottomEnd = if (i == 6) round else 0.dp,
-                        )
-                        else -> RoundedCornerShape(0.dp)
-                    }
+                    val startR = if ((inRange && (d == range.start || i == 0)) || (rowBand && i == 0)) round else 0.dp
+                    val endR = if ((inRange && (d == range.endInclusive || i == 6)) || (rowBand && i == 6)) round else 0.dp
                     val band = when {
                         inRange -> c.surfaceSelectedMuted
                         rowBand -> c.surfaceHover
@@ -394,30 +312,20 @@ private fun CalendarGrid(
                                         else -> Color.Transparent
                                     },
                                 )
-                                .then(if (d == focus) Modifier.border(MSStroke.thick, c.accent, CircleShape) else Modifier),
+                                .thenIf(d == focus) { border(MSStroke.thick, c.accent, CircleShape) },
                             contentAlignment = Alignment.Center,
                         ) {
                             Txt(
-                                "${d.day}",
-                                if (isToday) dayStyle.copy(fontWeight = FontWeight.Bold) else dayStyle,
-                                when {
-                                    isToday -> c.textOnAccent
-                                    out -> c.textDisabled
-                                    holiday != null || d.dayOfWeek == DayOfWeek.SUNDAY -> c.danger
-                                    else -> c.text
-                                },
-                                maxLines = 1,
+                                "${d.day}", if (isToday) dayStyle.copy(fontWeight = FontWeight.Bold) else dayStyle,
+                                dayTextColor(d, inMonth = !out, selected = isToday, isHoliday = holiday != null), maxLines = 1,
                             )
                         }
                     }
                     Box(
-                        Modifier.weight(1f).height(dot).background(band, bandShape)
-                            .hoverable(source).pointerHoverIcon(PointerIcon.Hand)
-                            .clickable(source, indication = null) { onPick(d) },
+                        Modifier.weight(1f).height(dot).background(band, RoundedCornerShape(startR, endR, endR, startR))
+                            .hoverable(source).pointerHoverIcon(PointerIcon.Hand).clickable(source, null) { onPick(d) },
                         contentAlignment = Alignment.Center,
-                    ) {
-                        if (holiday != null) WithTooltip("공휴일 · $holiday") { dayBox() } else dayBox()
-                    }
+                    ) { if (holiday != null) WithTooltip("공휴일 · $holiday") { dayBox() } else dayBox() }
                 }
             }
         }
@@ -427,12 +335,8 @@ private fun CalendarGrid(
 /** 직접 입력과 달력 선택을 함께 제공한다. */
 @Composable
 fun DateField(
-    value: String,
-    onChange: (String) -> Unit,
-    modifier: Modifier = Modifier.width(162.dp),
-    placeholder: String = "2026. 3. 2.",
-    invalid: Boolean = parseDate(value) == null,
-    inputModifier: Modifier = Modifier,
+    value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier.width(162.dp),
+    placeholder: String = "2026. 3. 2.", invalid: Boolean = parseDate(value) == null, inputModifier: Modifier = Modifier,
 ) {
     var open by remember { mutableStateOf(false) }
     val date = parseDate(value)
@@ -442,8 +346,18 @@ fun DateField(
             // 키보드로는 날짜를 바로 적으므로 달력 단추는 Tab으로 들르지 않는다.
             MSButton(null, { open = true }, icon = Lucide.calendarDays, kind = Btn.Quiet, size = BtnSize.Sm, tooltip = "날짜 선택", focusable = false)
             if (open) Popup(onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
-                DatePickerPopup(date ?: today(), date?.let { it..it }, emptyList(), NavUnit.Day, false,
-                    { open = false; onChange(it.input()) }, { open = false })
+                DatePickerPopup(
+                    date ?: today(),
+                    date?.let { it..it },
+                    emptyList(),
+                    NavUnit.Day,
+                    false,
+                    {
+                        open = false
+                        onChange(it.input())
+                    },
+                    { open = false },
+                )
             }
         }
     }
