@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.pointer.pointerInput
 import com.example.pclectmng.occupy.ui.common.tnum
@@ -293,6 +294,8 @@ private fun DayColumn(
     modifier: Modifier,
 ) {
     val c = LocalPalette.current
+    val currentOnEmpty by rememberUpdatedState(onEmpty)
+    val currentOnDragRange by rememberUpdatedState(onDragRange)
     var dragStartMinute by remember(date) { mutableStateOf<Int?>(null) }
     var dragEndMinute by remember(date) { mutableStateOf<Int?>(null) }
     fun yToMinute(y: Float, pxPerHour: Float): Int =
@@ -300,15 +303,15 @@ private fun DayColumn(
     BoxWithConstraints(
         modifier.fillMaxHeight()
             .then(
-                if (onEmpty == null) Modifier else Modifier.pointerInput(date, fromHour, hourHeight, onEmpty) {
+                if (onEmpty == null) Modifier else Modifier.pointerInput(date, fromHour, hourHeight) {
                     detectTapGestures { at ->
                         val minute = yToMinute(at.y, hourHeight.toPx())
-                        onEmpty(date, LocalTime(minute / 60, minute % 60))
+                        currentOnEmpty?.invoke(date, LocalTime(minute / 60, minute % 60))
                     }
                 },
             )
             .then(
-                if (onDragRange == null) Modifier else Modifier.pointerInput(date, fromHour, hourHeight, onDragRange) {
+                if (onDragRange == null) Modifier else Modifier.pointerInput(date, fromHour, hourHeight) {
                     detectDragGestures(
                         onDragStart = { at ->
                             val px = hourHeight.toPx()
@@ -328,7 +331,7 @@ private fun DayColumn(
                             if (a != null && b != null) {
                                 val lo = minOf(a, b)
                                 val hi = maxOf(maxOf(a, b) + 30, lo + 30).coerceAtMost(24 * 60 - 1)
-                                onDragRange(date, LocalTime(lo / 60, lo % 60), LocalTime(hi / 60, hi % 60))
+                                currentOnDragRange?.invoke(date, LocalTime(lo / 60, lo % 60), LocalTime(hi / 60, hi % 60))
                             }
                         },
                         onDragCancel = {
