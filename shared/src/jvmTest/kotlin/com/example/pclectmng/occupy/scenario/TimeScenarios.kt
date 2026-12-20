@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.scenario
 
+import com.example.pclectmng.occupy.ui.edit.CancelOption
+import com.example.pclectmng.occupy.api.EditRange
 import com.example.pclectmng.occupy.api.BookingRule
 
 import com.example.pclectmng.occupy.ui.common.input
@@ -87,7 +89,7 @@ fun timeScenarios(r: MutableList<Sc>) {
         }
         Env.common("T05").use { env ->
             val u = common(env)
-            env.deleteBlock(u, md("9/8"), 0).let { (d, ok) -> step("반복 블록 9/8 → 삭제 → 이 날만 삭제: ${d.callText()} → $ok") }
+            env.deleteBlock(u, md("9/8"), CancelOption.ONLY).let { (d, ok) -> step("반복 블록 9/8 → 삭제 → 이 날만 삭제: ${d.callText()} → $ok") }
             makeup(env, u)
             obs(env.describe(u))
             yes("9/8 빠짐", env.eff(u, md("9/8"), md("9/8")).isEmpty(), env.on(u, "9/8"))
@@ -96,7 +98,7 @@ fun timeScenarios(r: MutableList<Sc>) {
         }
         Env.common("T05f").use { env ->
             val u = common(env)
-            env.deleteBlock(u, md("9/8"), 0).let { (d, ok) -> step("(실패 재현) 9/8 이 날만 삭제: ${d.callText()} → $ok") }
+            env.deleteBlock(u, md("9/8"), CancelOption.ONLY).let { (d, ok) -> step("(실패 재현) 9/8 이 날만 삭제: ${d.callText()} → $ok") }
             addDated(env, "보강일 선점", listOf(listOf("9/12", "13:00", "15:00", "B")))
             val out = makeup(env, u)
             yes("(실패 재현) 두 번째 저장은 중복 경고로 저장 안 됨", out is FormOutcome.WarnShown, out.kind())
@@ -125,13 +127,13 @@ fun timeScenarios(r: MutableList<Sc>) {
     r.scenario("T07", "기준일부터 시간과 강의실 동시 변경", "앞 2회는 A 오전, 화·목 뒤 4회는 B 오후다. 시간만 바꾸면 A가 유지된다.") {
         Env.common("T07").use { env ->
             val u = common(env)
-            editSave("9/8 블록 → 지정한 날부터 9/8 → B 13:00–14:30", env.edit(u, md("9/8")).set(scope = 1, effective = md("9/8"), room = env.room("B").id, start = "13:00", end = "14:30"))
+            editSave("9/8 블록 → 지정한 날부터 9/8 → B 13:00–14:30", env.edit(u, md("9/8")).set(scope = EditRange.FROM, effective = md("9/8"), room = env.room("B").id, start = "13:00", end = "14:30"))
             eq("앞 2회 A 오전, 뒤 4회 B 오후",
                 listOf("9/1(화) A 09:00–10:30", "9/3(목) A 09:00–10:30", "9/8(화) B 13:00–14:30", "9/10(목) B 13:00–14:30", "9/15(화) B 13:00–14:30", "9/17(목) B 13:00–14:30"), env.times(u))
         }
         Env.common("T07b").use { env ->
             val u = common(env)
-            editSave("(시간만) 9/8부터 13:00–14:30", env.edit(u, md("9/8")).set(scope = 1, effective = md("9/8"), start = "13:00", end = "14:30"))
+            editSave("(시간만) 9/8부터 13:00–14:30", env.edit(u, md("9/8")).set(scope = EditRange.FROM, effective = md("9/8"), start = "13:00", end = "14:30"))
             dates("(시간만) A 유지", mds("9/1", "9/3", "9/8", "9/10", "9/15", "9/17"), env.datesAt(u, "A"))
         }
     }
@@ -173,14 +175,14 @@ fun timeScenarios(r: MutableList<Sc>) {
     fun Sc.t10setup(env: Env): RoomUsageId {
         val u = common(env)
         editSave("초기 상태: 9/8 하루만 B", env.edit(u, md("9/8")).set(room = env.room("B").id, note = "PC 점검"))
-        env.deleteBlock(u, md("9/10"), 0).let { (d, ok) -> step("초기 상태: 9/10 이 날만 삭제(휴강): ${d.callText()} → $ok") }
+        env.deleteBlock(u, md("9/10"), CancelOption.ONLY).let { (d, ok) -> step("초기 상태: 9/10 이 날만 삭제(휴강): ${d.callText()} → $ok") }
         return u
     }
 
     r.scenario("T10", "전체 시간 변경, 일시 이동 유지", "9/8은 B에서 새 시간, 나머지 4회는 A에서 새 시간. 9/10 휴강은 유지된다.") {
         Env.common("T10").use { env ->
             val u = t10setup(env)
-            val d = env.edit(u, md("9/15")).set(scope = 2, start = "11:00", end = "12:30")
+            val d = env.edit(u, md("9/15")).set(scope = EditRange.ALL, start = "11:00", end = "12:30")
             obs("9/15 블록의 전체 수정: ‘일시 변경된 일정도 새 값으로 통일’ 체크 상자 보임=${d.alignShown}, 체크 안 함")
             editSave("9/15 블록 → 반복 일정 전체 수정 → 11:00–12:30, 통일 해제", d)
             obs(env.describe(u))
@@ -189,7 +191,7 @@ fun timeScenarios(r: MutableList<Sc>) {
         }
         Env.common("T10x").use { env ->
             val u = t10setup(env)
-            val d = env.edit(u, md("9/8"), "B").set(scope = 2, start = "11:00", end = "12:30")
+            val d = env.edit(u, md("9/8"), "B").set(scope = EditRange.ALL, start = "11:00", end = "12:30")
             obs("(참고) 이동한 9/8 블록(B)에서 열면 강의실 초기값=${env.roomName(d.roomId)}; 강의실을 손대지 않고 전체 수정하면 ${d.callText()}")
             editSave("(참고) 9/8(B) 블록 → 반복 일정 전체 수정 → 11:00–12:30, 강의실 칸 그대로", d)
             obs("(참고) 결과 ${env.times(u)}")
@@ -200,7 +202,7 @@ fun timeScenarios(r: MutableList<Sc>) {
     r.scenario("T11", "전체 변경과 함께 일시 변경 정리", "9/8도 C로 통일되고 일시 변경 사유가 지워진다. 취소한 9/10은 살아나지 않아 5회다.") {
         Env.common("T11").use { env ->
             val u = t10setup(env)
-            editSave("9/15 블록 → 반복 일정 전체 수정 → C 11:00–12:30, 통일 체크", env.edit(u, md("9/15")).set(scope = 2, room = env.room("C").id, start = "11:00", end = "12:30", align = true))
+            editSave("9/15 블록 → 반복 일정 전체 수정 → C 11:00–12:30, 통일 체크", env.edit(u, md("9/15")).set(scope = EditRange.ALL, room = env.room("C").id, start = "11:00", end = "12:30", align = true))
             obs(env.describe(u))
             eq("모두 C 11:00–12:30 (9/8 포함), 9/10 없음",
                 listOf("9/1(화) C 11:00–12:30", "9/3(목) C 11:00–12:30", "9/8(화) C 11:00–12:30", "9/15(화) C 11:00–12:30", "9/17(목) C 11:00–12:30"), env.times(u))
@@ -214,7 +216,7 @@ fun timeScenarios(r: MutableList<Sc>) {
             val u = common(env)
             editSave("9/8 하루만 B", env.edit(u, md("9/8")).set(room = env.room("B").id))
             editSave("9/15 하루만 B", env.edit(u, md("9/15")).set(room = env.room("B").id))
-            editSave("9/8(B) 블록 → 지정한 날부터 9/8 → A 13:00–14:30", env.edit(u, md("9/8"), "B").set(scope = 1, effective = md("9/8"), room = env.room("A").id, start = "13:00", end = "14:30"))
+            editSave("9/8(B) 블록 → 지정한 날부터 9/8 → A 13:00–14:30", env.edit(u, md("9/8"), "B").set(scope = EditRange.FROM, effective = md("9/8"), room = env.room("A").id, start = "13:00", end = "14:30"))
             obs(env.describe(u))
             eq("9/8 A 새 시간, 9/15 B 새 시간",
                 listOf("9/1(화) A 09:00–10:30", "9/3(목) A 09:00–10:30", "9/8(화) A 13:00–14:30", "9/10(목) A 13:00–14:30", "9/15(화) B 13:00–14:30", "9/17(목) A 13:00–14:30"), env.times(u))
@@ -224,15 +226,15 @@ fun timeScenarios(r: MutableList<Sc>) {
     r.scenario("T13", "직접 입력한 적용 시작일이 휴강일", "유지. 지정일이 휴강한 날이면 그날의 휴강은 그대로 남고, 다음 사용일부터 새 시간이 적용된다.") {
         Env.common("T13").use { env ->
             val u = common(env)
-            env.deleteBlock(u, md("9/8"), 0).let { (d, ok) -> step("9/8 이 날만 삭제: ${d.callText()} → $ok") }
-            editSave("9/10 블록 → 지정한 날부터 → 적용 시작일 직접 입력 9/8 → 13:00–14:30", env.edit(u, md("9/10")).set(scope = 1, effective = md("9/8"), start = "13:00", end = "14:30"))
+            env.deleteBlock(u, md("9/8"), CancelOption.ONLY).let { (d, ok) -> step("9/8 이 날만 삭제: ${d.callText()} → $ok") }
+            editSave("9/10 블록 → 지정한 날부터 → 적용 시작일 직접 입력 9/8 → 13:00–14:30", env.edit(u, md("9/10")).set(scope = EditRange.FROM, effective = md("9/8"), start = "13:00", end = "14:30"))
             eq("9/8 휴강 유지", emptyList<String>(), env.on(u, "9/8"))
             eq("9/10부터 새 시간", listOf("A 13:00–14:30"), env.on(u, "9/10"))
         }
         Env.common("T13b").use { env ->
             val u = common(env)
-            env.deleteBlock(u, md("9/8"), 0).let { (d, ok) -> step("(대조) 9/8 이 날만 삭제: ${d.callText()} → $ok") }
-            editSave("(대조) 9/10 블록 → 지정한 날부터 9/10 → 13:00–14:30", env.edit(u, md("9/10")).set(scope = 1, effective = md("9/10"), start = "13:00", end = "14:30"))
+            env.deleteBlock(u, md("9/8"), CancelOption.ONLY).let { (d, ok) -> step("(대조) 9/8 이 날만 삭제: ${d.callText()} → $ok") }
+            editSave("(대조) 9/10 블록 → 지정한 날부터 9/10 → 13:00–14:30", env.edit(u, md("9/10")).set(scope = EditRange.FROM, effective = md("9/10"), start = "13:00", end = "14:30"))
             eq("(대조) 다음 사용일부터면 9/8 휴강 유지", emptyList<String>(), env.on(u, "9/8"))
         }
     }
@@ -242,7 +244,7 @@ fun timeScenarios(r: MutableList<Sc>) {
             val u = common(env)
             editSave("9/8 하루만 종료 10:00", env.edit(u, md("9/8")).set(end = "10:00"))
             val snap = env.snapshot()
-            val out = editSave("9/15 블록 → 반복 일정 전체 수정 → 10:30–12:00, 일시 변경 유지(통일 체크 안 함)", env.edit(u, md("9/15")).set(scope = 2, start = "10:30", end = "12:00"))
+            val out = editSave("9/15 블록 → 반복 일정 전체 수정 → 10:30–12:00, 일시 변경 유지(통일 체크 안 함)", env.edit(u, md("9/15")).set(scope = EditRange.ALL, start = "10:30", end = "12:00"))
             eq("변경 확인 비활성화 및 오류 날짜 표시", "${md("9/8").label()}의 시작, 종료 시간이 잘못되었습니다.", (out as? EditOutcome.Disabled)?.issue)
             eq("DB 그대로", true, env.snapshot() == snap)
         }
@@ -251,12 +253,12 @@ fun timeScenarios(r: MutableList<Sc>) {
     r.scenario("T15", "적용 시작일을 기간 밖으로 입력", "차단. 유효 범위는 일정 시작일～마지막 규칙상 사용일이다. 기간 안의 비수업일은 M06처럼 허용한다.") {
         Env.common("T15").use { env ->
             val u = common(env)
-            val issues = listOf("8/31", "9/1", "9/9", "9/17", "9/18").associateWith { d -> env.edit(u, md("9/8")).set(scope = 1, effective = md(d), room = env.room("B").id).issue }
+            val issues = listOf("8/31", "9/1", "9/9", "9/17", "9/18").associateWith { d -> env.edit(u, md("9/8")).set(scope = EditRange.FROM, effective = md(d), room = env.room("B").id).issue }
             obs("적용 시작일별 issue: $issues")
             eq("9/1 이전(8/31) 차단", "적용 시작일이 일정 기간을 벗어났습니다.", issues["8/31"], CODE)
             eq("마지막 사용일 다음 날(9/18) 차단", "적용 시작일이 일정 기간을 벗어났습니다.", issues["9/18"], CODE)
             eq("9/1·9/9·9/17 허용", listOf(null, null, null), listOf(issues["9/1"], issues["9/9"], issues["9/17"]), CODE)
-            val o = editSave("8/31 로 변경 확인", env.edit(u, md("9/8")).set(scope = 1, effective = md("8/31"), room = env.room("B").id))
+            val o = editSave("8/31 로 변경 확인", env.edit(u, md("9/8")).set(scope = EditRange.FROM, effective = md("8/31"), room = env.room("B").id))
             eq("변경 확인 꺼짐", "Disabled", o.kind().substringBefore("("))
         }
         note("issue 식은 EditDialogs.kt:81 (from !in occ.startDate..dates.last()). 서비스 직접 호출은 화면 경로가 아니라 하지 않았다.")
@@ -265,8 +267,8 @@ fun timeScenarios(r: MutableList<Sc>) {
     r.scenario("T16", "일부 기간이 이미 분리된 뒤 다시 전체 수정", "B 4회만 바뀐다. 앞서 분리된 A 2회까지 바꾸려면 신청 수정에서 두 줄을 고친다.") {
         Env.common("T16").use { env ->
             val u = common(env)
-            editSave("M05: 9/8부터 B", env.edit(u, md("9/8")).set(scope = 1, effective = md("9/8"), room = env.room("B").id))
-            editSave("B 의 9/10 블록 → 반복 일정 전체 수정 → 13:00–14:30", env.edit(u, md("9/10"), "B").set(scope = 2, start = "13:00", end = "14:30"))
+            editSave("M05: 9/8부터 B", env.edit(u, md("9/8")).set(scope = EditRange.FROM, effective = md("9/8"), room = env.room("B").id))
+            editSave("B 의 9/10 블록 → 반복 일정 전체 수정 → 13:00–14:30", env.edit(u, md("9/10"), "B").set(scope = EditRange.ALL, start = "13:00", end = "14:30"))
             eq("B 4회만 새 시간, A 2회 그대로",
                 listOf("9/1(화) A 09:00–10:30", "9/3(목) A 09:00–10:30", "9/8(화) B 13:00–14:30", "9/10(목) B 13:00–14:30", "9/15(화) B 13:00–14:30", "9/17(목) B 13:00–14:30"), env.times(u))
             val f = env.editForm(u)

@@ -7,13 +7,16 @@ import com.example.pclectmng.occupy.ui.common.input
 import com.example.pclectmng.occupy.DTO.cancelLabel
 
 import com.example.pclectmng.occupy.ui.edit.CancelAction
+import com.example.pclectmng.occupy.ui.edit.CancelChoices
+import com.example.pclectmng.occupy.ui.edit.CancelOption
+import com.example.pclectmng.occupy.ui.edit.ScheduleEditForm
+import com.example.pclectmng.occupy.ui.edit.ScheduleEditInput
+import com.example.pclectmng.occupy.ui.edit.canSave
 import com.example.pclectmng.occupy.ui.edit.loadCancelTarget
 import com.example.pclectmng.occupy.ui.edit.prepareCancel
 
 import com.example.pclectmng.occupy.api.EditRange
 import com.example.pclectmng.occupy.api.OverlapApproval
-
-import com.example.pclectmng.occupy.api.ScheduleEditRequest
 
 import com.example.pclectmng.occupy.api.BookingReview
 
@@ -29,7 +32,6 @@ import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.model.ClassroomId
-import com.example.pclectmng.occupy.model.ExceptionType
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.domain.check
@@ -99,7 +101,7 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
     var required by form::required
     var reason: String = ""
 
-    /** MainWindow의 rooms = db.classrooms() (App.kt:126) */
+    /** MainWindow의 rooms. App.kt의 MainWindow에서 screenData로 classrooms()를 읽는다. */
     val rooms: List<ClassroomDTO> get() = env.db.classrooms()
     val semester get() = form.semester
 
@@ -238,7 +240,7 @@ fun Env.editForm(id: RoomUsageId) = FormDriver(this, usage(id))
 fun FormOutcome.id(): RoomUsageId = (this as? FormOutcome.Saved)?.usageId ?: error("저장되지 않음: ${kind()}")
 
 // =====================================================================
-//  일정 수정 대화상자(ui/edit/EditDialogs.kt:57-156)
+//  일정 수정 대화상자(ui/edit/EditDialogs.kt의 EditDialog)
 // =====================================================================
 
 sealed interface EditOutcome {
@@ -257,39 +259,43 @@ fun EditOutcome.kind(): String = when (this) {
     is EditOutcome.Error -> "Error(‘$message’)"
 }
 
+/** 처음 값, 날짜 칸, 요청 생성, 중복 표시가 사라지는 기준에는 화면의 ScheduleEditForm을 쓴다. */
 class EditDriver(val env: Env, val t: PeekTarget) {
     val date: LocalDate = t.date!!
     val usage = env.db.findUsage(t.usageId)!!
     val occ: RoomOccupancyDTO = usage.roomOccupancies.first { it.id == t.occupancyId }
-    val current = occ.deltas.firstOrNull { date in it.startDate..it.endDate }
-    val dates = occ.occurrenceDates().toList()
-    val single = dates.size == 1
-    var start = (current?.newStartTime ?: occ.startTime).hm()
-    var end = (current?.newEndTime ?: occ.endTime).hm()
-    var roomId: ClassroomId = current?.newClassroomId ?: occ.classroomId
-    /** 0 하루만, 1 지정한 날부터, 2 반복 일정 전체 */
-    var scope = if (single) 2 else 0
-    var effective = date.input()
-    var align = false
-    var note = current?.reason.orEmpty()
+    private val form = ScheduleEditForm(occ, date)
+    val current = form.current
+    val dates = form.dates
+    val single = form.single
+    var start = form.initial.start
+    var end = form.initial.end
+    var roomId: ClassroomId = form.initial.roomId
+    /** 날짜 칸에 적힌 옮길 날짜 */
+    var targetDate = form.initial.targetDate
+    var scope: EditRange = form.initial.scope
+    var effective = form.initial.effective
+    var periodFrom = form.initial.periodFrom
+    var periodTo = form.initial.periodTo
+    var align = form.initial.align
+    var note = form.initial.note
 
     init {
-        // 시간표에 블록이 있는 날짜여야 연다(Peek.kt:209 canEditSchedule, 취소된 날은 블록이 없다).
+        // 시간표에 블록이 있는 날짜여야 연다(Peek.kt의 ‘일정 변경’ 버튼, 취소된 날은 블록이 없다).
         check(!usage.isCanceled) { "취소된 신청은 수정 버튼이 없음" }
         check(env.eff(usage.id, date, date).any { it.occupancyId == occ.id }) { "${date} 에 ${occ.id} 블록이 없음" }
     }
 
+    private val input get() = ScheduleEditInput(start, end, roomId, targetDate, scope, effective, periodFrom, periodTo, align, note)
+
     val st get() = parseTime(start)
     val et get() = parseTime(end)
-    val from get() = parseDate(effective)
+    val from get() = form.from(input)
     val newRoom get() = roomId != occ.classroomId
     val newTime get() = st != occ.startTime || et != occ.endTime
 
-    /** 대화상자에서 보내는 요청(EditDialogs.kt) */
-    fun request() = ScheduleEditRequest(
-        occ.id, date, EditRange.entries[scope], st, et, roomId, effectiveFrom = from.takeIf { scope == 1 },
-        alignModified = align, reason = note.takeIf { scope == 0 }, seen = occ,
-    )
+    /** 대화상자에서 보내는 요청(ScheduleEditForm.request) */
+    fun request() = form.request(input)
 
     /** 바꿀 수 있는지, 한 번 더 물어야 하는지는 OccupyApi에서 판단한다. */
     private fun review() = env.api.reviewScheduleEdit(request())
@@ -298,30 +304,41 @@ class EditDriver(val env: Env, val t: PeekTarget) {
 
     private var conflicts: List<ConflictDTO> = emptyList()
     private var conflictsKey: Any? = null
-    private fun key() = listOf(scope, st, et, roomId, effective, align)
 
-    /** remember(scope, st, et, roomId, effective, align): 값이 바뀌면 지난 중복 표시가 사라진다(EditDialogs.kt:84). */
-    fun shownConflicts(): List<ConflictDTO> = if (conflictsKey == key()) conflicts else emptyList()
+    /** 저장할 때 받은 중복. 화면과 같이 ScheduleEditInput.conflictKey()의 값이 바뀌면 사라진다. */
+    fun shownConflicts(): List<ConflictDTO> = if (conflictsKey == input.conflictKey()) conflicts else emptyList()
 
-    /** EditDialogs.kt:116-117 */
-    val enabled get() = issue == null && shownConflicts().isEmpty() && review().changed
+    /** 변경 확인 버튼이 켜지는지(ScheduleEditReview.canSave) */
+    val enabled get() = review().canSave(shownConflicts())
 
-    /** EditDialogs.kt:87 */
+    /** 정규수업의 강의실이나 날짜가 바뀌는지(확인 결과의 needsMoveConfirm). 화면에서는 확인 버튼 이름이 ‘정규수업 이동 확인’이 된다. */
     val movingClass get() = review().needsMoveConfirm
 
-    /** ‘일시 변경된 일정도 새 값으로 통일’ 체크 상자가 보이는지(EditDialogs.kt:137) */
-    val alignShown get() = !single && scope == 2 && occ.deltas.any { it.type == ExceptionType.MODIFY }
+    /** ‘일시 변경된 일정도 새 값으로 통일’ 체크 상자가 보이는지(ScheduleEditForm.alignShown) */
+    val alignShown get() = form.alignShown(scope)
 
-    fun set(start: String? = null, end: String? = null, room: ClassroomId? = null, scope: Int? = null, effective: LocalDate? = null, align: Boolean? = null, note: String? = null): EditDriver {
+    /**
+     * 대화상자의 칸을 고친다. [moveTo]는 날짜 칸, [period]는 ‘특정 기간만 일시 수정’의 적용 기간이다.
+     * 보이지 않는 칸을 고치려고 하면 예외가 난다.
+     */
+    fun set(
+        start: String? = null, end: String? = null, room: ClassroomId? = null, scope: EditRange? = null, effective: LocalDate? = null,
+        align: Boolean? = null, note: String? = null, moveTo: LocalDate? = null, period: Pair<LocalDate, LocalDate>? = null,
+    ): EditDriver {
         start?.let { this.start = it }; end?.let { this.end = it }; room?.let { roomId = it }
-        scope?.let { check(!single || it == 2) { "단발 일정은 범위 선택이 없음" }; this.scope = it }
+        scope?.let { check(!single || it == EditRange.ALL) { "단발 일정은 범위 선택이 없음" }; this.scope = it }
         effective?.let { this.effective = it.input() }
+        period?.let { check(this.scope == EditRange.PERIOD) { "기간 칸이 보이지 않음" }; periodFrom = it.first.input(); periodTo = it.second.input() }
+        moveTo?.let { check(form.canMoveDate(this.scope)) { "날짜 칸이 보이지 않음" }; targetDate = it.input() }
         align?.let { check(!it || alignShown) { "통일 체크 상자가 보이지 않음" }; this.align = it }
         note?.let { this.note = it }
         return this
     }
 
-    /** 변경 확인(EditDialogs.kt:110-118) → 정규수업이면 이동 확인 창(151-155) → saveChanges (88-106) */
+    /**
+     * 변경 확인 버튼 → EditDialog의 saveChanges.
+     * 정규수업을 옮길 때 [confirmMove]가 false면 저장하지 않는다. 화면에는 따로 묻는 창이 없고 버튼 이름만 ‘정규수업 이동 확인’으로 바뀐다.
+     */
     fun save(confirmMove: Boolean = true): EditOutcome {
         if (!enabled) return EditOutcome.Disabled(issue, "issue=$issue, 지난 중복 ${shownConflicts().size}, 바뀐 값 없음=${!review().changed}")
         if (movingClass && !confirmMove) return EditOutcome.MoveDeclined
@@ -330,14 +347,21 @@ class EditDriver(val env: Env, val t: PeekTarget) {
         return when {
             result == null -> EditOutcome.Error(env.state.error)
             result.isEmpty() -> EditOutcome.Saved
-            else -> { conflicts = result; conflictsKey = key(); EditOutcome.Conflicted(result) }
+            else -> { conflicts = result; conflictsKey = input.conflictKey(); EditOutcome.Conflicted(result) }
         }
     }
 
     /** 호출을 사람이 읽게: saveScheduleEdit(Only 9/8, room=B, …) */
     fun callText(): String {
-        val range = when (scope) { 0 -> "Only ${date.s()}"; 1 -> "From ${from?.s()}"; else -> "All" }
-        return "saveScheduleEdit($range, ${start}–${end}, room=${env.roomName(roomId)}, align=${align || single}, moveReason=${note.takeIf { scope == 0 }?.let { "‘$it’" }})"
+        val request = request()
+        val range = when (scope) {
+            EditRange.ONLY -> "Only ${date.s()}"
+            EditRange.FROM -> "From ${from?.s()}"
+            EditRange.ALL -> "All"
+            EditRange.PERIOD -> "Period ${from?.s()}~${request.effectiveTo?.s()}"
+        }
+        val moved = request.targetDate?.takeIf { it != date }?.let { " → ${it.s()}" }.orEmpty()
+        return "saveScheduleEdit($range$moved, ${start}–${end}, room=${env.roomName(roomId)}, align=${align || single}, moveReason=${request.reason?.let { "‘$it’" }})"
     }
 }
 
@@ -351,55 +375,72 @@ fun Env.block(usage: RoomUsageId, date: LocalDate, roomName: String? = null, sta
 fun Env.edit(usage: RoomUsageId, date: LocalDate, roomName: String? = null, start: String? = null) = EditDriver(this, block(usage, date, roomName, start))
 
 // =====================================================================
-//  삭제·신청 처리 대화상자(ui/edit/EditDialogs.kt:158-227)
+//  삭제·신청 처리 대화상자(ui/edit/EditDialogs.kt의 CancelDialog)
 // =====================================================================
 
+/** 기본 선택, 보이는 선택지, 제목, 동작 이름에는 화면의 CancelChoices를, 실행할 동작에는 prepareCancel을 쓴다. */
 class CancelDriver(val env: Env, val t: PeekTarget) {
     val usage = env.api.loadCancelTarget(t).getOrThrow()
-    val rule = usage.roomOccupancies.firstOrNull { it.id == t.occupancyId }
-    val date = t.date
-    val tile = rule != null && date != null
-    val repeated = rule != null && rule.occurrenceDates().take(2).count() > 1
-    val permanent = usage.onlyDeletable
-    val status = usage.cancelLabel
-    var option = if (tile && !repeated) 2 else if (!tile && permanent) 1 else 0
+    private val choices = CancelChoices(usage, t)
+    val rule = choices.rule
+    val date = choices.date
+    val tile = choices.tile
+    val repeated = choices.repeated
+    val permanent = choices.permanent
+    val status = choices.status
+    /** 고른 선택지. 처음에는 대화상자의 기본 선택이다. 기간 지정을 고르면 ‘특정 기간만 지정해 …’ 버튼을 누른 것과 같다. */
+    internal var option = choices.initial
+    var periodFrom = date?.input().orEmpty()
+    var periodTo = date?.input().orEmpty()
 
-    /** 보이는 선택지(EditDialogs.kt:184-199) */
+    val title get() = choices.title
+
+    /** 보이는 선택지의 제목. 기간 지정은 고른 뒤에만 들어 있다. */
     val options: List<String>
-        get() = if (tile) listOfNotNull(
-            "이 날만 삭제".takeIf { repeated }, "이 날부터 이후 일정 모두 삭제".takeIf { repeated },
-            if (repeated) "이 반복 일정 전체 삭제" else "이 일정 삭제",
-        ) else listOfNotNull("$status 처리".takeIf { !permanent }, "데이터베이스에서 영구 삭제")
+        get() = choices.options(periodShown = option == CancelOption.PERIOD).map(choices::label)
 
-    private val prepared = mutableMapOf<Int, CancelAction>()
-    private val selected get() = prepared.getOrPut(option) { env.api.prepareCancel(t, option, rule) }
+    private val prepared = mutableMapOf<List<Any?>, CancelAction>()
+    private val selected
+        get() = prepared.getOrPut(listOf(option, periodFrom, periodTo)) {
+            env.api.prepareCancel(t, option, rule, parseDate(periodFrom), parseDate(periodTo))
+        }
 
     /** 고른 선택지에서 대화상자에 표시된 경고. 삭제한 뒤에도 그때 보였던 값이 반환된다. */
     val lastWarning: Boolean get() = (selected as? CancelAction.Ready)?.removesUsage == true
 
-    val action get() = if (tile || option == 1) "삭제" else status
+    val action get() = choices.action(option)
 
-    /** ‘… 확인’(EditDialogs.kt:172-182). 성공하면 true */
+    /** ‘… 확인’ 버튼. 성공하면 true */
     fun confirm(): Boolean {
-        if (tile) check(option in (if (repeated) 0..2 else 2..2)) { "보이지 않는 선택지 $option" }
-        else check(option == 1 || !permanent) { "영구 삭제만 가능" }
+        check(option in choices.options(periodShown = true)) { "보이지 않는 선택지 $option" }
         env.state.error = null
         val ready = selected as? CancelAction.Ready ?: return false
         return env.state.writeNow("${usage.usageName} · $action 완료", ready.submit) != null
     }
 
-    fun callText(): String = if (tile) "deleteOccupancy(#${rule!!.id.value}, ${when (option) { 0 -> "Only ${date!!.s()}"; 1 -> "From ${date!!.s()}"; else -> "All" }})"
-    else if (option == 1) "deleteUsage(${usage.id.value})" else "cancelUsage(${usage.id.value})"
+    fun callText(): String = when (option) {
+        CancelOption.CANCEL_USAGE -> "cancelUsage(${usage.id.value})"
+        CancelOption.DELETE_USAGE -> "deleteUsage(${usage.id.value})"
+        else -> {
+            val scope = when (option) {
+                CancelOption.ONLY -> "Only ${date!!.s()}"
+                CancelOption.FROM -> "From ${date!!.s()}"
+                CancelOption.PERIOD -> "Period ${parseDate(periodFrom)?.s()}~${parseDate(periodTo)?.s()}"
+                else -> "All"
+            }
+            "deleteOccupancy(#${rule!!.id.value}, $scope)"
+        }
+    }
 }
 
-fun Env.deleteBlock(usage: RoomUsageId, date: LocalDate, option: Int, roomName: String? = null): Pair<CancelDriver, Boolean> {
+internal fun Env.deleteBlock(usage: RoomUsageId, date: LocalDate, option: CancelOption, roomName: String? = null): Pair<CancelDriver, Boolean> {
     val d = CancelDriver(this, block(usage, date, roomName))
     d.option = option
     return d to d.confirm()
 }
 
 /** 목록 상세(블록이 아닌 신청 단위)의 취소·삭제 */
-fun Env.usageAction(usage: RoomUsageId, option: Int? = null): Pair<CancelDriver, Boolean> {
+internal fun Env.usageAction(usage: RoomUsageId, option: CancelOption? = null): Pair<CancelDriver, Boolean> {
     val d = CancelDriver(this, PeekTarget(usage))
     option?.let { d.option = it }
     return d to d.confirm()

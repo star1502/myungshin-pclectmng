@@ -2,6 +2,8 @@ package com.example.pclectmng.occupy.scenario
 
 
 
+import com.example.pclectmng.occupy.ui.edit.CancelOption
+import com.example.pclectmng.occupy.api.EditRange
 import com.example.pclectmng.occupy.DTO.ProgramDTO
 import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.format.hm
@@ -59,18 +61,18 @@ fun listScenarios(r: MutableList<Sc>) {
         val res = mutableMapOf<String, Int>()
         Env.common("L03a").use { env ->
             val u = common(env)
-            editSave("M05: 9/8부터 B", env.edit(u, md("9/8")).set(scope = 1, effective = md("9/8"), room = env.room("B").id))
+            editSave("M05: 9/8부터 B", env.edit(u, md("9/8")).set(scope = EditRange.FROM, effective = md("9/8"), room = env.room("B").id))
             res["M05"] = ListView(env, false).rows(onlyMoved = true).size
             obs("M05 후 상세의 ‘반복’ 줄(Peek.kt:166-172): " + env.rules(u).joinToString(" / ") { "${env.roomName(it.classroomId)} ${it.startDate.s()}~${it.endDate.s()}" })
         }
         Env.common("L03b").use { env ->
             val u = common(env)
-            editSave("M08: 전체 B", env.edit(u, md("9/10")).set(scope = 2, room = env.room("B").id))
+            editSave("M08: 전체 B", env.edit(u, md("9/10")).set(scope = EditRange.ALL, room = env.room("B").id))
             res["M08"] = ListView(env, false).rows(onlyMoved = true).size
         }
         Env.common("L03c").use { env ->
             val u = common(env)
-            env.deleteBlock(u, md("9/8"), 0).let { (d, ok) -> step("S04: ${d.callText()} → $ok") }
+            env.deleteBlock(u, md("9/8"), CancelOption.ONLY).let { (d, ok) -> step("S04: ${d.callText()} → $ok") }
             res["S04"] = ListView(env, false).rows(onlyMoved = true).size
         }
         eq("세 경우 모두 ‘일시 변경만’ 0건", mapOf("M05" to 0, "M08" to 0, "S04" to 0), res, CODE)
@@ -92,7 +94,7 @@ fun listScenarios(r: MutableList<Sc>) {
     r.scenario("L05", "횟수가 다른 이유", "양식은 기본 일정 횟수를 센다. 공통 예제 휴강 1회면 양식 6회, 목록·실제 사용 5회다.") {
         Env.common("L05").use { env ->
             val u = common(env)
-            env.deleteBlock(u, md("9/8"), 0).let { (d, ok) -> step("9/8 이 날만 삭제: ${d.callText()} → $ok") }
+            env.deleteBlock(u, md("9/8"), CancelOption.ONLY).let { (d, ok) -> step("9/8 이 날만 삭제: ${d.callText()} → $ok") }
             val form = env.editForm(u).review().total
             val list = ListView(env, false).row(u)?.count
             eq("신청 수정 ‘저장 전 확인’ 6회 (BookingCheck.total = 규칙 날짜 수)", 6, form)
@@ -154,9 +156,9 @@ fun listScenarios(r: MutableList<Sc>) {
         Env.common("L09").use { env ->
             val u = addWeekly(env, "실습", "A", "9/1", "10/8", TUE_THU, "09:00", "10:30").id()
             editSave("9/8 하루만 B, 사유 ‘PC 점검’", env.edit(u, md("9/8")).set(room = env.room("B").id, note = "PC 점검"))
-            env.deleteBlock(u, md("9/10"), 0).let { (d, ok) -> step("9/10 이 날만 삭제: ${d.callText()} → $ok") }
+            env.deleteBlock(u, md("9/10"), CancelOption.ONLY).let { (d, ok) -> step("9/10 이 날만 삭제: ${d.callText()} → $ok") }
             val z = addDated(env, "취소된 행사", listOf(listOf("9/22", "13:00", "15:00", "C"))).id()
-            env.usageAction(z, 0).let { (d, ok) -> step("‘취소된 행사’ 사용 취소: ${d.callText()} → $ok") }
+            env.usageAction(z, CancelOption.CANCEL_USAGE).let { (d, ok) -> step("‘취소된 행사’ 사용 취소: ${d.callText()} → $ok") }
             val month = LocalDate(2026, 9, 1)
             val list = ListView(env, false, month)
             val rows = list.rows(withCanceled = true)

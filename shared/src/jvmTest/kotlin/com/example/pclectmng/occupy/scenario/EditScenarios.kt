@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.scenario
 
+import com.example.pclectmng.occupy.ui.edit.CancelOption
 import com.example.pclectmng.occupy.api.BookingDate
 
 import com.example.pclectmng.occupy.ui.common.input
@@ -186,7 +187,7 @@ fun editScenarios(r: MutableList<Sc>) {
         }
         Env.common("E08c").use { env ->
             val u = common(env)
-            env.deleteBlock(u, md("9/15"), 0).let { (d, ok) -> step("9/15 블록 → 삭제 → 이 날만 삭제: ${d.callText()} → $ok") }
+            env.deleteBlock(u, md("9/15"), CancelOption.ONLY).let { (d, ok) -> step("9/15 블록 → 삭제 → 이 날만 삭제: ${d.callText()} → $ok") }
             editSave("9/17 하루만 B", env.edit(u, md("9/17")).set(room = env.room("B").id))
             obs("단축 전 ${env.describe(u)}")
             val f = env.editForm(u); f.setRule(0) { it.copy(to = md("9/10").input()) }
@@ -401,7 +402,7 @@ fun editScenarios(r: MutableList<Sc>) {
         }
         Env.common("E18b").use { env ->
             val u = common(env)
-            env.deleteBlock(u, md("9/8"), 0).let { (d, ok) -> step("9/8 블록 → 삭제 → 이 날만 삭제: ${d.callText()} → $ok") }
+            env.deleteBlock(u, md("9/8"), CancelOption.ONLY).let { (d, ok) -> step("9/8 블록 → 삭제 → 이 날만 삭제: ${d.callText()} → $ok") }
             val f = env.editForm(u); f.type = UsageType.BLOCK
             val out = formSave("(하루 취소 있음) 신청 수정: 유형 → 대여불가", f)
             yes("차단", out is FormOutcome.Blocked || out is FormOutcome.Error, out.kind())

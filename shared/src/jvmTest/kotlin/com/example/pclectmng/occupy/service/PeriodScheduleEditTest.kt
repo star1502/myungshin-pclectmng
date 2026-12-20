@@ -16,6 +16,7 @@ import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.edit.CancelAction
+import com.example.pclectmng.occupy.ui.edit.CancelOption
 import com.example.pclectmng.occupy.ui.edit.prepareCancel
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -161,7 +162,7 @@ class PeriodScheduleEditTest {
             ),
         )
         val target = PeekTarget(usageId, rule().id, d("2026-04-06"))
-        val ready = assertIs<CancelAction.Ready>(api.prepareCancel(target, 3, rule(), d("2026-04-06"), d("2026-04-20")))
+        val ready = assertIs<CancelAction.Ready>(api.prepareCancel(target, CancelOption.PERIOD, rule(), d("2026-04-06"), d("2026-04-20")))
         assertFalse(ready.removesUsage)
         ready.submit(api)
 

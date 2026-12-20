@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.scenario
 
+import com.example.pclectmng.occupy.ui.edit.CancelOption
+import com.example.pclectmng.occupy.api.EditRange
 import com.example.pclectmng.occupy.ui.writeNow
 import com.example.pclectmng.occupy.ui.common.input
 
@@ -169,9 +171,9 @@ fun conflictScenarios(r: MutableList<Sc>) {
             fun probe(d: String, room: String) = FormDriver.dated(env, UsageType.NON_REGULAR_CLASS, "재사용", 10, "담당자", listOf(Triple(md(d), "09:00" to "10:30", env.room(room).id))).conflicts().size
             eq("A 9/8 비어 있음", 0, probe("9/8", "A"))
             eq("B 9/8 겹침", 1, probe("9/8", "B"))
-            env.deleteBlock(u, md("9/10"), 0).let { (d, ok) -> step("9/10 이 날만 삭제(휴강): ${d.callText()} → $ok") }
+            env.deleteBlock(u, md("9/10"), CancelOption.ONLY).let { (d, ok) -> step("9/10 이 날만 삭제(휴강): ${d.callText()} → $ok") }
             eq("휴강한 9/10 재사용 가능", 0, probe("9/10", "A"))
-            env.usageAction(u, 0).let { (d, ok) -> step("신청 전체 사용 취소: ${d.callText()} → $ok") }
+            env.usageAction(u, CancelOption.CANCEL_USAGE).let { (d, ok) -> step("신청 전체 사용 취소: ${d.callText()} → $ok") }
             eq("취소 후 9/15 재사용 가능", 0, probe("9/15", "A"))
         }
     }
@@ -274,7 +276,7 @@ fun conflictScenarios(r: MutableList<Sc>) {
             val (x, y) = openPair(env)
             val pair = env.pairOf(x, y)
             env.state.write { ignoreOverlap(pair.first, pair.second, "합반") }
-            env.deleteBlock(y, md("9/8"), 0).let { (d, ok) -> step("겹치던 9/8 은 한쪽을 휴강: ${d.callText()} → $ok") }
+            env.deleteBlock(y, md("9/8"), CancelOption.ONLY).let { (d, ok) -> step("겹치던 9/8 은 한쪽을 휴강: ${d.callText()} → $ok") }
             val ig = env.db.overlapIgnores().single()
             env.state.write("무시 사유 변경 완료") { ignoreOverlap(ig.occupancyId1, ig.occupancyId2, "합반 수업 (학과 협의)") }
             step("무시한 중복 → 사유 변경 확인 (ignoreOverlap upsert)")
@@ -316,7 +318,7 @@ fun conflictScenarios(r: MutableList<Sc>) {
         Env.common("C16").use { env ->
             val x = common(env)
             val y = addWeekly(env, "겹치는 실습", "A", "9/1", "9/17", TUE_THU, "10:00", "11:00", reason = "합반").id()
-            val out = editSave("‘실습’ 9/10 블록 → 지정한 날부터 9/10 → 09:00–10:45 (여전히 겹침)", env.edit(x, md("9/10")).set(scope = 1, effective = md("9/10"), end = "10:45"))
+            val out = editSave("‘실습’ 9/10 블록 → 지정한 날부터 9/10 → 09:00–10:45 (여전히 겹침)", env.edit(x, md("9/10")).set(scope = EditRange.FROM, effective = md("9/10"), end = "10:45"))
             obs("결과 ${out.kind()}: ${(out as? EditOutcome.Conflicted)?.conflicts?.joinToString { env.conflictText(it) + " (일정 ${it.occupancyId1.value}-${it.occupancyId2.value})" }}")
             obs("무시 기록 ${env.db.overlapIgnores().map { "${it.occupancyId1.value}-${it.occupancyId2.value}" }}, 원래 일정 #${env.rule(x).id.value}")
             yes("뒤쪽 새 일정의 겹침이 새 중복으로 보고됨(무시 승계 없음)", out is EditOutcome.Conflicted && out.conflicts.all { it.date >= md("9/10") }, out.kind())

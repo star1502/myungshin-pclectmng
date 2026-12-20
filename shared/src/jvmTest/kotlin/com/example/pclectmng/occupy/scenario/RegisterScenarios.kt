@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.scenario
 
+import com.example.pclectmng.occupy.ui.edit.CancelOption
 import com.example.pclectmng.occupy.api.BookingDate
 
 import com.example.pclectmng.occupy.api.BookingRule
@@ -328,7 +329,7 @@ fun registerScenarios(r: MutableList<Sc>) {
             val d = addDated(env, "신입생미래설계(001)", listOf(listOf("10/28", "12:00", "13:15", "명신관 104"), listOf("11/2", "12:00", "13:15", "명신관 104")), people = 37, user = "조호랑이").id()
             eq("별도 신청 4건", 4, setOf(a, b, c, d).size)
             eq("중복 없음", 0, env.db.conflicts().size)
-            val (cd, ok) = env.usageAction(b, 0)
+            val (cd, ok) = env.usageAction(b, CancelOption.CANCEL_USAGE)
             step("#24 목록 상세 → 취소·삭제 → ${cd.options} 중 ‘사용 취소 처리’ → ${cd.callText()} → $ok")
             val f = env.editForm(c); f.name = "신입생미래설계(002) 수정"
             formSave("#25 신청 수정: 사용 이름 변경", f)
