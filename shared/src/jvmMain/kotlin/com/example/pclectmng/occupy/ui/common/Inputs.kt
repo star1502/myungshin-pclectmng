@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -158,13 +159,14 @@ fun HelpText(text: String, color: Color, icon: ImageVector? = null) {
     }
 }
 
-/** 체크박스. checked = null이면 일부 선택(가로줄). */
+/** 체크박스. checked = null이면 일부 선택(가로줄). [focusable]이 false면 Tab으로 들르지 않는다(목록의 행마다 있는 체크 상자). */
 @Composable
-fun MSCheckbox(checked: Boolean?, onClick: () -> Unit, label: String? = null, enabled: Boolean = true) {
+fun MSCheckbox(checked: Boolean?, onClick: () -> Unit, label: String? = null, enabled: Boolean = true, focusable: Boolean = true) {
     val c = LocalPalette.current
     val on = checked != false
     Row(
         Modifier.heightIn(min = 24.dp).pointerHoverIcon(PointerIcon.Hand)
+            .then(if (focusable) Modifier else Modifier.focusProperties { canFocus = false })
             .clickable(remember { MutableInteractionSource() }, null, enabled = enabled, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(MSSpace.md),

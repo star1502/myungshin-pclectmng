@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -30,8 +31,7 @@ fun Modifier.scrollFade(state: ScrollableState, length: Dp = FadeLength): Modifi
         compositingStrategy = if (state.canScrollBackward || state.canScrollForward) CompositingStrategy.Offscreen else CompositingStrategy.Auto
     }.drawWithContent {
         drawContent()
-        // 영역이 낮으면 흐려지는 길이도 줄여서 가운데는 또렷하게 남긴다.
-        val h = minOf(length.toPx(), size.height / 3)
+        val h = fadeHeight(size.height, length)
         if (h <= 0f) return@drawWithContent
         // 끝에서 15%는 완전히 지우고, 나머지에서 서서히 또렷해진다.
         if (state.canScrollBackward) drawRect(
@@ -43,6 +43,9 @@ fun Modifier.scrollFade(state: ScrollableState, length: Dp = FadeLength): Modifi
             Offset(0f, size.height - h), Size(size.width, h), blendMode = BlendMode.DstIn,
         )
     }
+
+/** 높이가 [height]px인 영역에서 끝이 흐려지는 길이(px). 영역이 낮으면 흐려지는 길이도 줄여서 가운데는 또렷하게 남긴다. */
+internal fun Density.fadeHeight(height: Float, length: Dp = FadeLength): Float = minOf(length.toPx(), height / 3)
 
 /** 세로 스크롤 + 가려진 쪽 끝 흐리게. 화면의 모든 세로 스크롤 영역에 쓴다. */
 @Composable

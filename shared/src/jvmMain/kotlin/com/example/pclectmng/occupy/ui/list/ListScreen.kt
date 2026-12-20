@@ -1,6 +1,39 @@
 package com.example.pclectmng.occupy.ui.list
 
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.border
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isMetaPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.example.pclectmng.occupy.ui.common.fadeHeight
+import com.example.pclectmng.occupy.ui.common.keyboardNavTracking
+import com.example.pclectmng.occupy.ui.common.tryFocus
+import kotlinx.coroutines.launch
 import com.example.pclectmng.occupy.ui.common.scrollFade
 import com.example.pclectmng.occupy.ui.common.screenData
 import com.example.pclectmng.occupy.ui.common.tnum
@@ -87,6 +120,7 @@ import com.example.pclectmng.occupy.ui.common.semesterTitle
 import com.example.pclectmng.occupy.ui.common.timeRange
 import com.example.pclectmng.occupy.ui.common.weekly
 import com.example.pclectmng.occupy.ui.common.MSSpace
+import com.example.pclectmng.occupy.ui.common.MSStroke
 import com.example.pclectmng.occupy.ui.common.TableRowHeight
 import com.example.pclectmng.occupy.ui.common.TableHeadHeight
 
@@ -118,6 +152,8 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     var onlyMoved by remember(classes, semesterId) { mutableStateOf(false) }
     var withCanceled by remember(classes, semesterId) { mutableStateOf(false) }
     var checked by remember(classes, semesterId, month, appState.revision) { mutableStateOf(setOf<RoomUsageId>()) }
+    // 범위 선택(Shift)의 기준점. 현재 행은 상세 패널이 열린 행이다.
+    var anchor by remember(classes, semesterId) { mutableStateOf<RangeAnchor?>(null) }
 
     // 횟수·상태·중복 수는 목록 범위나 데이터가 바뀔 때만 읽고, 입력 중에는 같은 행을 다시 거른다.
     val all = appState.screenData(semesterId, classes, month) {
@@ -126,7 +162,14 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     val roomName = remember(rooms) { rooms.associate { it.id to it.name } }
     val filters = UsageListQuery(semesterId, classes, month, query, kinds, onlyConflicts, onlyMoved, withCanceled)
     val rows = remember(all, roomName, filters) { filters.filterRows(all, roomName) }
-    val visibleIds = rows.map { it.usage.id }.toSet()
+    val ids = rows.map { it.usage.id }
+    val visibleIds = ids.toSet()
+    val current = appState.peekWhat?.usageId
+    // 필터·검색·기간을 바꿔 기준점이나 현재 행이 보이지 않게 되면 기준점을 버린다.
+    SideEffect {
+        val a = anchor
+        if (a != null && (a.id !in visibleIds || current != null && current !in visibleIds)) anchor = null
+    }
     val outside = checked - visibleIds
     val selectedRows = all.filter { it.usage.id in checked }
     val cancelable = selectedRows.filterNot { it.usage.isCanceled }
@@ -149,7 +192,26 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
         onDispose { appState.listExport = null }
     }
 
-    Column(Modifier.fillMaxSize().background(c.surface)) {
+    /** 행을 누르거나 키를 누른 결과를 체크·기준점에 반영하고, 현재 행이 바뀌면 상세 패널도 그 행으로 옮긴다. */
+    fun select(change: ListSelection.() -> ListSelection): ListSelection {
+        val before = ListSelection(ids, checked, appState.peekWhat?.usageId, anchor)
+        val after = before.change()
+        checked = after.checked
+        anchor = after.anchor
+        if (after.current != before.current) appState.peekWhat = after.current?.let { PeekTarget(it) }
+        return after
+    }
+
+    val listFocus = remember { FocusRequester() }
+    var listFocused by remember { mutableStateOf(false) }
+    // 위쪽 입력칸·단추보다 목록에 포커스가 더 나중에 있었는지. 그랬으면 상세 패널이나 대화상자가 닫힌 뒤 포커스가 목록으로 돌아온다.
+    var listWasLast by remember { mutableStateOf(false) }
+    // 목록에서 키보드로 행을 옮기는 중인지. 그동안 현재 행에 포커스 테두리를 그린다.
+    var keyboardNav by remember { mutableStateOf(false) }
+    // 행·체크 상자를 누를 때 함께 누르고 있던 키. 누르는 순간에 정해지고 클릭에서 쓰인다.
+    var clickMode by remember { mutableStateOf(ClickMode.Plain) }
+
+    Column(Modifier.fillMaxSize().background(c.surface).onFocusChanged { if (it.hasFocus && !listFocused) listWasLast = false }) {
         FlowRow(Modifier.fillMaxWidth().padding(start = MSSpace.xxxl, end = MSSpace.xxxl, top = MSSpace.xs, bottom = MSSpace.lg), itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(MSSpace.sm), horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
             Column(Modifier.width(160.dp)) {
                 Txt(appState.view.title, MSType.title1)
@@ -259,7 +321,72 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
             }
         }
         val listState = rememberLazyListState()
-        LazyColumn(Modifier.weight(1f).scrollFade(listState), listState) {
+        val scope = rememberCoroutineScope()
+        val density = LocalDensity.current
+
+        /** 목록에 포커스가 있을 때의 키(엑셀처럼). 대화상자가 떠 있으면 처리하지 않는다. Tab(포커스 이동)과 Esc(창 단축키)는 여기서 처리하지 않는다. */
+        fun onListKey(e: KeyEvent): Boolean {
+            if (e.type != KeyEventType.KeyDown || appState.sheet != null || e.isAltPressed) return false
+            val ctrl = e.isCtrlPressed || e.isMetaPressed
+            val move = if (ctrl) null else when (e.key) {
+                Key.DirectionUp -> RowMove.Up
+                Key.DirectionDown -> RowMove.Down
+                Key.MoveHome -> RowMove.First
+                Key.MoveEnd -> RowMove.Last
+                Key.PageUp -> RowMove.PageUp(listState.pageRows())
+                Key.PageDown -> RowMove.PageDown(listState.pageRows())
+                else -> null
+            }
+            when {
+                move != null -> {
+                    val from = ids.indexOf(appState.peekWhat?.usageId)
+                    val to = ids.indexOf(select { move(move, extend = e.isShiftPressed) }.current)
+                    if (to >= 0) scope.launch {
+                        // 한 화면씩 옮기면 목록도 같은 만큼 넘겨 현재 행이 화면의 같은 자리에 남게 한다.
+                        if ((move is RowMove.PageUp || move is RowMove.PageDown) && from >= 0) {
+                            listState.scrollToItem((listState.firstVisibleItemIndex + to - from).coerceAtLeast(0), listState.firstVisibleItemScrollOffset)
+                        }
+                        listState.reveal(to, density)
+                    }
+                }
+                e.key == Key.Spacebar && !ctrl && !e.isShiftPressed -> select { toggleCurrent() }
+                e.key == Key.A && ctrl && !e.isShiftPressed -> select { checkAll() }
+                else -> return false
+            }
+            keyboardNav = true
+            return true
+        }
+
+        val shownCurrent = current?.takeIf { it in visibleIds }
+        // 행은 Tab으로 들르지 않는다. 목록 전체가 한 칸으로 포커스를 받고 ↑·↓로 행을 옮긴다.
+        LazyColumn(
+            Modifier.weight(1f)
+                .keyboardNavTracking { keyboardNav = it }
+                .pointerInput(Unit) {
+                    // 행·체크 상자의 클릭보다 먼저 실행된다. 함께 누른 키를 clickMode에 넣고 포커스를 목록으로 옮긴다.
+                    awaitPointerEventScope {
+                        while (true) {
+                            val e = awaitPointerEvent(PointerEventPass.Initial)
+                            if (e.type == PointerEventType.Press) {
+                                val keys = e.keyboardModifiers
+                                clickMode = ClickMode.of(shift = keys.isShiftPressed, ctrl = keys.isCtrlPressed || keys.isMetaPressed)
+                                listFocus.tryFocus()
+                            }
+                        }
+                    }
+                }
+                .focusRequester(listFocus)
+                .onFocusChanged {
+                    listFocused = it.isFocused
+                    if (it.isFocused) listWasLast = true
+                }
+                .onPreviewKeyEvent(::onListKey)
+                .focusable()
+                // 키보드로 들어왔는데 현재 행이 없으면 목록 전체에 테두리를 그린다.
+                .then(if (keyboardNav && listFocused && shownCurrent == null) Modifier.border(MSStroke.thick, c.accent) else Modifier)
+                .scrollFade(listState),
+            listState,
+        ) {
             itemsIndexed(rows, key = { _, r -> r.usage.id }) { i, r ->
                 val u = r.usage
                 val isChecked = u.id in checked
@@ -270,8 +397,11 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
                     else -> c.surface
                 }
                 val text = if (u.isCanceled) c.textSecondary else c.text
-                TableRow(Modifier.height(TableRowHeight).interactive({ appState.peekWhat = PeekTarget(u.id) }, RectangleShape, base)) {
-                    Box(Modifier.width(40.dp)) { MSCheckbox(isChecked, { checked = if (isChecked) checked - u.id else checked + u.id }) }
+                TableRow(
+                    Modifier.height(TableRowHeight).interactive({ select { click(u.id, clickMode) } }, RectangleShape, base, focusable = false)
+                        .then(if (active && keyboardNav && listFocused) Modifier.border(MSStroke.thick, c.accent) else Modifier),
+                ) {
+                    Box(Modifier.width(40.dp)) { MSCheckbox(isChecked, { select { tick(u.id, clickMode) } }, focusable = false) }
                     Box(Modifier.width(96.dp)) { MSTag(r.kind) }
                     Txt(u.usageName, MSType.table, text, Modifier.weight(2.2f), 1, if (u.isCanceled) TextDecoration.LineThrough else null)
                     Txt(listOfNotNull(u.userName, u.department).joinToString(" · "), MSType.table, text, Modifier.weight(1.4f), 1)
@@ -291,6 +421,18 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
                     }
                 }
             }
+        }
+        // 상세 패널이나 대화상자가 닫히면 그 안에 있던 포커스는 사라진다. 목록에 포커스가 마지막으로 있었으면 목록으로 되돌린다.
+        val peekOpen = appState.peekWhat != null
+        val sheetOpen = appState.sheet != null
+        LaunchedEffect(peekOpen, sheetOpen) {
+            if (sheetOpen || !listWasLast || listFocused) return@LaunchedEffect
+            withFrameNanos { }
+            if (listFocused || appState.sheet != null) return@LaunchedEffect
+            // 코드로 옮긴 포커스이므로 테두리를 그릴지는 그대로 둔다.
+            val keep = keyboardNav
+            listFocus.tryFocus()
+            keyboardNav = keep
         }
         MSDivider(color = c.line)
         val counts = rows.groupingBy { it.kind }.eachCount()
@@ -319,6 +461,25 @@ fun scheduleLabel(rules: List<RoomOccupancyDTO>): String {
     val repeating = rules.all { it.startDate != it.endDate }
     return if (sameTime != null && repeating) "${weekly(rules.flatMap { it.days }.distinct())} ${timeRange(sameTime.first, sameTime.second)}"
     else "일정 ${rules.size}개"
+}
+
+/** 한 화면에 다 보이는 행 수(PageUp·PageDown으로 옮기는 행 수). 적어도 1이다. */
+private fun LazyListState.pageRows(): Int = layoutInfo.let { info ->
+    info.visibleItemsInfo.count { it.offset >= info.viewportStartOffset && it.offset + it.size <= info.viewportEndOffset }
+}.coerceAtLeast(1)
+
+/** [index]번 행이 보이도록, 흐려지는 끝([scrollFade])에 걸리지 않을 만큼만 스크롤한다. 이미 또렷하게 보이면 그대로다. */
+private suspend fun LazyListState.reveal(index: Int, density: Density) {
+    if (layoutInfo.visibleItemsInfo.none { it.index == index }) scrollToItem(index)
+    val info = layoutInfo
+    val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return
+    val margin = density.fadeHeight((info.viewportEndOffset - info.viewportStartOffset).toFloat())
+    val above = item.offset - margin - info.viewportStartOffset
+    val below = item.offset + item.size + margin - info.viewportEndOffset
+    when {
+        above < 0 -> scrollBy(above)
+        below > 0 -> scrollBy(below)
+    }
 }
 
 @Composable

@@ -101,7 +101,7 @@ internal val LocalInputDialog = compositionLocalOf<DialogButtons?> { null }
 fun ProvideDialogButtons(buttons: DialogButtons, content: @Composable () -> Unit) =
     CompositionLocalProvider(LocalDialogButtons provides buttons, LocalKeyboardNav provides true, content = content)
 
-private fun FocusRequester.tryFocus(): Boolean = runCatching { requestFocus() }.getOrDefault(false)
+internal fun FocusRequester.tryFocus(): Boolean = runCatching { requestFocus() }.getOrDefault(false)
 
 /**
  * 팝업의 키보드 조작([buttons]는 그 팝업의 단추줄).
