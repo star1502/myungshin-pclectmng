@@ -22,7 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.ui.Recent
-import com.example.pclectmng.occupy.ui.chooseFile
+import com.example.pclectmng.occupy.ui.common.chooseFile
 import com.example.pclectmng.occupy.ui.common.Btn
 import com.example.pclectmng.occupy.ui.common.BtnSize
 import com.example.pclectmng.occupy.ui.common.MSBannerText

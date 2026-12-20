@@ -53,7 +53,7 @@ import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.View
-import com.example.pclectmng.occupy.ui.export.chooseExport
+import com.example.pclectmng.occupy.ui.common.chooseExport
 import com.example.pclectmng.occupy.ui.export.saveFile
 import com.example.pclectmng.occupy.ui.TimetableNav
 import com.example.pclectmng.occupy.ui.common.MSSegmented

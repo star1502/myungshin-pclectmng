@@ -18,6 +18,7 @@ import com.example.pclectmng.occupy.ui.common.tnum
 import com.example.pclectmng.occupy.ui.common.mondayOfWeek
 
 import com.example.pclectmng.occupy.ui.common.input
+import com.example.pclectmng.occupy.ui.common.chooseExport
 
 import com.example.pclectmng.occupy.format.hm
 
@@ -44,14 +45,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
@@ -68,7 +66,6 @@ import com.example.pclectmng.occupy.ui.common.MSCheckbox
 import com.example.pclectmng.occupy.ui.common.DateField
 import com.example.pclectmng.occupy.format.parseDate
 import kotlinx.datetime.daysUntil
-import java.nio.file.StandardCopyOption
 import com.example.pclectmng.occupy.ui.common.MSChip
 import com.example.pclectmng.occupy.ui.common.MSDivider
 import com.example.pclectmng.occupy.ui.common.MSModal
@@ -92,20 +89,13 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
-import org.jetbrains.skia.EncodedImageFormat
-import org.apache.pdfbox.pdmodel.PDDocument
-import org.apache.pdfbox.pdmodel.PDPage
-import org.apache.pdfbox.pdmodel.PDPageContentStream
-import org.apache.pdfbox.pdmodel.common.PDRectangle
-import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject
 import java.nio.file.Files
-import java.nio.file.Path
 import com.example.pclectmng.occupy.ui.common.MSStroke
 import com.example.pclectmng.occupy.ui.common.MSSpace
 
 // A4 가로(96dpi 기준 1123 × 794)
-private const val PageW = 1123
-private const val PageH = 794
+internal const val PageW = 1123
+internal const val PageH = 794
 
 /** 시작일부터 7일 단위로 나누되 선택한 기간 밖의 날짜는 인쇄하지 않는다. */
 internal fun printPeriods(start: LocalDate, end: LocalDate): List<ClosedRange<LocalDate>> {
@@ -430,88 +420,5 @@ fun PrintTermSheet(
                 Txt("출력 ${today().input()} ${nowTime().hm()}", MSType.printMeta.tnum(), c.textSecondary)
             }
         }
-    }
-}
-
-/** 한 장을 [scale] 배 해상도로 그린다. */
-@OptIn(ExperimentalComposeUiApi::class)
-fun renderSheet(scale: Float, portrait: Boolean = false, content: @Composable () -> Unit): org.jetbrains.skia.Image {
-    val scene = ImageComposeScene(((if (portrait) PageH else PageW) * scale).toInt(), ((if (portrait) PageW else PageH) * scale).toInt(), Density(scale), content = content)
-    try {
-        return scene.render()
-    } finally {
-        scene.close()
-    }
-}
-
-/** 한 장을 PNG로(2배 해상도 ≈ 192dpi). */
-fun renderPng(portrait: Boolean = false, content: @Composable () -> Unit): ByteArray =
-    renderSheet(2f, portrait, content).use { image ->
-        image.encodeToData(EncodedImageFormat.PNG)?.use { it.bytes } ?: error("PNG 변환 실패")
-    }
-
-internal fun chooseExport(name: String, extension: String): Path? {
-    val dialog = java.awt.FileDialog(null as java.awt.Frame?, "내보내기", java.awt.FileDialog.SAVE)
-    try {
-        dialog.file = "$name.$extension"
-        dialog.isVisible = true
-        val file = dialog.file ?: return null
-        return Path.of(dialog.directory, if (file.endsWith(".$extension", true)) file else "$file.$extension")
-    } finally {
-        dialog.dispose()
-    }
-}
-
-internal fun saveFile(target: Path, replace: Boolean = true, write: (Path) -> Unit) {
-    val temp = Files.createTempFile(target.toAbsolutePath().parent, ".pclect-", ".tmp")
-    try {
-        write(temp)
-        if (replace) Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING)
-        else Files.move(temp, target)
-    } finally {
-        Files.deleteIfExists(temp)
-    }
-}
-
-/**
- * 여러 파일을 한꺼번에 저장한다. 모두 임시 파일로 쓴 뒤에 제자리로 옮기므로, 쓰는 도중 실패하면(디스크가 가득 참 등)
- * 아무 파일도 생기거나 바뀌지 않는다. 첫 파일만 기존 파일을 바꿀 수 있고(저장 창에서 덮어쓰기를 확인한 파일) 나머지는 새 파일이어야 한다.
- * 옮기다 실패하면 이번에 만든 파일을 지운다. 기존 파일은 맨 마지막에 바꾸므로 그 전에 실패하면 그대로 남는다.
- */
-internal fun saveFiles(targets: List<Path>, write: (Int, Path) -> Unit) {
-    require(targets.isNotEmpty())
-    val temps = mutableListOf<Path>()
-    val placed = mutableListOf<Path>()
-    try {
-        targets.forEachIndexed { i, target ->
-            val temp = Files.createTempFile(target.toAbsolutePath().parent, ".pclect-", ".tmp").also(temps::add)
-            write(i, temp)
-        }
-        for (i in 1 until targets.size) {
-            Files.move(temps[i], targets[i])
-            placed.add(targets[i])
-        }
-        Files.move(temps[0], targets[0], StandardCopyOption.REPLACE_EXISTING)
-    } catch (e: Exception) {
-        placed.forEach { runCatching { Files.deleteIfExists(it) } }
-        throw e
-    } finally {
-        temps.forEach { runCatching { Files.deleteIfExists(it) } }
-    }
-}
-
-/** 미리보기와 같은 글꼴과 배치를 유지하도록 한 장씩 렌더링한다. */
-internal fun savePdf(path: Path, count: Int, portrait: Boolean, render: (Int) -> ByteArray) {
-    require(count > 0)
-    PDDocument().use { document ->
-        val a4 = PDRectangle.A4
-        val size = if (portrait) a4 else PDRectangle(a4.height, a4.width)
-        repeat(count) { i ->
-            val page = PDPage(size)
-            document.addPage(page)
-            val image = PDImageXObject.createFromByteArray(document, render(i), "page-$i")
-            PDPageContentStream(document, page).use { it.drawImage(image, 0f, 0f, size.width, size.height) }
-        }
-        document.save(path.toFile())
     }
 }

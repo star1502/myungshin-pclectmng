@@ -3,6 +3,7 @@ package com.example.pclectmng.occupy.ui
 import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
 import com.example.pclectmng.occupy.ui.common.screenData
 import com.example.pclectmng.occupy.ui.common.interactive
+import com.example.pclectmng.occupy.ui.common.chooseFile
 
 import com.example.pclectmng.occupy.format.hm
 
@@ -486,19 +487,6 @@ private fun NavItem(
             maxLines = 1,
         )
         trailing()
-    }
-}
-
-/** Windows 기본 파일 대화상자. */
-fun chooseFile(save: Boolean): Path? {
-    val dialog = java.awt.FileDialog(null as java.awt.Frame?, if (save) "새 파일 만들기" else "파일 열기", if (save) java.awt.FileDialog.SAVE else java.awt.FileDialog.LOAD)
-    try {
-        if (save) dialog.file = "강의실.sqlite"
-        dialog.isVisible = true
-        val name = dialog.file ?: return null
-        return Path.of(dialog.directory, if (save && !name.contains('.')) "$name.sqlite" else name)
-    } finally {
-        dialog.dispose()
     }
 }
 
