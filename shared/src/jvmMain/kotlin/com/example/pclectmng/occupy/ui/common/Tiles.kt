@@ -1,42 +1,22 @@
 package com.example.pclectmng.occupy.ui.common
 
-import com.example.pclectmng.occupy.format.hm
-
-import com.example.pclectmng.occupy.model.Kind
-
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.*
+import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
+import com.example.pclectmng.occupy.format.hm
+import com.example.pclectmng.occupy.model.*
+import com.example.pclectmng.occupy.ui.*
 import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalTime
 
@@ -72,47 +52,31 @@ private const val RelatedTextDarken = 0.2f
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Modifier.kindTile(
-    k: KindColors,
-    mark: TileMark = TileMark.None,
-    onClick: (() -> Unit)? = null,
-    shape: Shape = MSShape.sm,
-    onDoubleClick: (() -> Unit)? = null,
+    k: KindColors, mark: TileMark = TileMark.None, onClick: (() -> Unit)? = null,
+    shape: Shape = MSShape.sm, onDoubleClick: (() -> Unit)? = null,
 ): Modifier {
     val c = LocalPalette.current
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
     val click = when {
         onClick != null && onDoubleClick != null ->
-            Modifier.pointerHoverIcon(PointerIcon.Hand).combinedClickable(source, indication = null, onClick = onClick, onDoubleClick = onDoubleClick)
-        onClick != null ->
-            Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(source, indication = null, onClick = onClick)
+            Modifier.pointerHoverIcon(PointerIcon.Hand).combinedClickable(source, null, onClick = onClick, onDoubleClick = onDoubleClick)
+        onClick != null -> Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(source, null, onClick = onClick)
         else -> Modifier
     }
-    if (c.boxedTiles) return this.clip(shape).background(k.bg).border(MSStroke.thin, k.line, shape).hoverable(source).then(click)
+    if (c.boxedTiles) return clip(shape).background(k.bg).border(MSStroke.thin, k.line, shape).hoverable(source).then(click)
     val bg = when (mark) {
         TileMark.Picked -> k.strong
         TileMark.Related -> lerp(k.bg, k.strong, RelatedTint)
         TileMark.None -> k.bg
     }
-    return this.clip(shape).background(bg)
-        .then(
-            when (mark) {
-                TileMark.Picked -> Modifier.border(MSStroke.thick, c.brand, shape)
-                TileMark.Related -> Modifier.border(MSStroke.thin, c.brand, shape)
-                TileMark.None -> Modifier
-            },
-        )
+    return clip(shape).background(bg)
+        .thenIf(mark != TileMark.None) { border(if (mark == TileMark.Picked) MSStroke.thick else MSStroke.thin, c.brand, shape) }
         .drawBehind {
             drawRect(if (mark == TileMark.None) k.line else k.strong, size = Size(3.dp.toPx(), size.height))
             if (hovered && onClick != null && mark == TileMark.None) {
                 val w = 1.dp.toPx()
-                drawRoundRect(
-                    k.line,
-                    topLeft = Offset(w / 2, w / 2),
-                    size = Size(size.width - w, size.height - w),
-                    cornerRadius = CornerRadius(4.dp.toPx() - w / 2),
-                    style = Stroke(w),
-                )
+                drawRoundRect(k.line, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(4.dp.toPx() - w / 2), style = Stroke(w))
             }
         }
         .hoverable(source).then(click)
@@ -129,6 +93,19 @@ fun tileText(k: KindColors, mark: TileMark = TileMark.None): Color {
         TileMark.None -> k.fg
     }
 }
+
+data class TileVisual(val kind: Kind, val colors: KindColors, val mark: TileMark, val textColor: Color)
+
+@Composable
+fun resolveTileStyle(usageType: UsageType, isPending: Boolean, mark: TileMark = TileMark.None): TileVisual {
+    val kind = kindOf(usageType, isPending)
+    val colors = LocalPalette.current.of(kind)
+    return TileVisual(kind, colors, mark, tileText(colors, mark))
+}
+
+@Composable
+fun resolveTileStyle(o: EffectiveOccupancyDTO, selected: PeekTarget? = null, static: Boolean = false): TileVisual =
+    resolveTileStyle(o.usageType, o.isPending, if (static) TileMark.None else selected.markOf(o))
 
 /** 막대 3dp 뒤에 글자를 두는 왼쪽 여백(인쇄 상자는 양쪽이 같다) */
 @Composable
@@ -148,11 +125,8 @@ fun MSTag(kind: Kind, text: String = kind.tag, off: Boolean = false, legend: Boo
         contentAlignment = Alignment.Center,
     ) {
         Txt(
-            text,
-            MSType.caption.copy(fontWeight = if (kind == Kind.Regular && !legend) FontWeight.Bold else FontWeight.SemiBold),
-            if (off) p.textDisabled else k.fg,
-            maxLines = 1,
-            decoration = if (off) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
+            text, MSType.caption.copy(fontWeight = if (kind == Kind.Regular && !legend) FontWeight.Bold else FontWeight.SemiBold),
+            if (off) p.textDisabled else k.fg, maxLines = 1, decoration = if (off) TextDecoration.LineThrough else null,
         )
     }
 }
@@ -178,10 +152,7 @@ fun rememberNow(): LocalTime {
 @Composable
 fun NowPill(time: LocalTime, modifier: Modifier = Modifier) {
     val c = LocalPalette.current
-    Box(
-        modifier.height(18.dp).clip(MSShape.pill).background(c.gridNow).padding(horizontal = 5.dp),
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(modifier.height(18.dp).clip(MSShape.pill).background(c.gridNow).padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
         Txt(time.hm(), MSType.caption.copy(fontWeight = FontWeight.Bold).tnum(), c.textOnAccent, maxLines = 1)
     }
 }
