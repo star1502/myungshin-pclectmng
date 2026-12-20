@@ -115,10 +115,12 @@ fun layoutDay(
     minMinutes: Int = 0,
     moved: List<MovedSlot> = emptyList(),
 ): List<Placed> {
+    data class LayoutEntry(val o: EffectiveOccupancyDTO, val moved: MovedSlot? = null)
     // 숨긴 일정도 중복 판정에 포함하고, 화면의 칸만 보이는 일정끼리 나눈다.
     // 옮겨 간 자리는 칸만 차지하고 중복 판정에는 넣지 않는다.
-    val ghosts = moved.filter { kindOf(it.from.usageType, it.from.isPending) !in hidden }.associateBy { it.from }
-    val sorted = (items.filter { kindOf(it.usageType, it.isPending) !in hidden } + ghosts.keys).sortedWith(compareBy({ it.startTime }, { it.endTime }))
+    val visible = items.filter { kindOf(it.usageType, it.isPending) !in hidden }.map { LayoutEntry(it) }
+    val ghosts = moved.filter { kindOf(it.from.usageType, it.from.isPending) !in hidden }.map { LayoutEntry(it.from, it) }
+    val sorted = (visible + ghosts).sortedWith(compareBy({ it.o.startTime }, { it.o.endTime }))
     val conflict = mutableSetOf<RoomOccupancyId>()
     val ignoredIds = mutableSetOf<RoomOccupancyId>()
     items.forEachOverlap { a, b ->
@@ -128,21 +130,22 @@ fun layoutDay(
         target += b.occupancyId
     }
     val result = mutableListOf<Placed>()
-    val cluster = mutableListOf<Pair<EffectiveOccupancyDTO, Int>>()
+    val cluster = mutableListOf<Pair<LayoutEntry, Int>>()
     // 칸은 화면에 그려지는 끝으로 나눈다: 아주 짧은 사용은 최소 높이([minMinutes]분)만큼 차지한다.
     fun shownEnd(o: EffectiveOccupancyDTO) = maxOf(o.endTime.toSecondOfDay(), o.startTime.toSecondOfDay() + minMinutes * 60)
     val laneEnds = mutableListOf<Int>()
     var clusterEnd: Int? = null
     fun flush() {
-        cluster.forEach { (o, lane) ->
-            val ghost = ghosts.entries.firstOrNull { it.key === o }?.value
-            result += if (ghost != null) Placed(o, lane, laneEnds.size, conflict = false, ignored = false, moved = ghost)
+        cluster.forEach { (entry, lane) ->
+            val o = entry.o
+            result += if (entry.moved != null) Placed(o, lane, laneEnds.size, conflict = false, ignored = false, moved = entry.moved)
             else Placed(o, lane, laneEnds.size, o.occupancyId in conflict, o.occupancyId in ignoredIds && o.occupancyId !in conflict)
         }
         cluster.clear()
         laneEnds.clear()
     }
-    for (o in sorted) {
+    for (entry in sorted) {
+        val o = entry.o
         val start = o.startTime.toSecondOfDay()
         val end = shownEnd(o)
         if (clusterEnd != null && start >= clusterEnd) flush()
@@ -151,7 +154,7 @@ fun layoutDay(
             lane = laneEnds.size
             laneEnds += end
         } else laneEnds[lane] = end
-        cluster += o to lane
+        cluster += entry to lane
         clusterEnd = if (cluster.size == 1 || end > clusterEnd!!) end else clusterEnd
     }
     flush()
