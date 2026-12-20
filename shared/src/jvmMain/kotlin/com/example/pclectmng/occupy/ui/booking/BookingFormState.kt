@@ -331,6 +331,10 @@ internal class BookingFormState(
         perDate = perDate + (day to items.toMutableList().also { it[index] = value })
     }
 
+    /** 날짜 칸에 적은 글자를 읽을 수 없는지. 입력 중에도 오른쪽 미리보기에서 바로 알린다. */
+    val pendingDateInvalid: Boolean
+        get() = mode == 1 && dateText.isNotBlank() && typedDates() == null
+
     /** 날짜 칸에 적은 값은 Enter를 누르기 전에도 저장 전 확인에 포함한다. 기존 날짜의 개별 설정은 보존한다. */
     private fun datesForReview(): Map<LocalDate, List<BookingDate>> {
         if (mode != 1 || dateText.isBlank()) return perDate

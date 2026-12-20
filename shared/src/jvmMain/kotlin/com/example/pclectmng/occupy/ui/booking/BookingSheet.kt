@@ -122,7 +122,7 @@ private fun BookingContent(
     var reason by remember(occupancies, termId, type) { mutableStateOf("") }
 
     val total = review.total
-    val problems = review.problems
+    val problems = if (pendingDateInvalid) review.problems + "날짜를 읽지 못했어요. 9/3, 2026-09-03처럼 적어 주세요." else review.problems
     var detected by remember(review.conflicts, occupancies) { mutableStateOf<List<ConflictDTO>?>(null) }
     val conflicts = detected ?: review.conflicts
     val (grouped, conflictOthers) = appState.dialogData("중복 확인", conflicts, editing?.id) {
@@ -225,13 +225,13 @@ private fun BookingContent(
                     BookingFields(form, rooms, programs, review)
                 }
                 MSDivider(color = c.line)
-                BookingPreview(review, conflictOthers, Modifier.fillMaxWidth())
+                BookingPreview(review, problems, conflictOthers, Modifier.fillMaxWidth())
             } else Row {
                 Column(Modifier.weight(1f).fadingVerticalScroll().padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) {
                     BookingFields(form, rooms, programs, review)
                 }
                 BookingPreview(
-                    review, conflictOthers,
+                    review, problems, conflictOthers,
                     Modifier.width(380.dp).fillMaxHeight().drawBehind { drawLine(c.line, Offset(0f, 0f), Offset(0f, size.height), 1f) }.fadingVerticalScroll(),
                 )
             }
@@ -295,6 +295,7 @@ private fun BookingContent(
 @Composable
 private fun BookingPreview(
     review: BookingReview,
+    shownProblems: List<String>,
     conflictOthers: Map<RoomUsageDTO?, List<ConflictDTO>>,
     modifier: Modifier,
 ) = with(review) {
@@ -308,9 +309,9 @@ private fun BookingPreview(
             Txt("${total}회 · 일정 ${occupancies.size}개", MSType.title2.tnum())
             if (start != null && end != null) Txt("${period(start, end)} · 강의실 ${usedRooms.size}곳", MSType.table.tnum(), c.textSecondary)
         }
-        if (problems.isNotEmpty()) {
-            Txt("입력 오류 · ${problems.distinct().size}", MSType.caption, c.textSecondary)
-            problems.distinct().forEach { MSBannerText(Tone.Danger, it) }
+        if (shownProblems.isNotEmpty()) {
+            Txt("입력 오류 · ${shownProblems.distinct().size}", MSType.caption, c.textSecondary)
+            shownProblems.distinct().forEach { MSBannerText(Tone.Danger, it) }
         }
         if (conflictOthers.isNotEmpty()) {
             // 사용마다 겹치는 횟수. 새 일정끼리는 줄 수, 다른 사용과는 겹치는 날짜 수로 센다.

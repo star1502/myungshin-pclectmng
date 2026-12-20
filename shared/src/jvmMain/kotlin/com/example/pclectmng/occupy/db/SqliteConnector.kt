@@ -499,27 +499,38 @@ class SqliteConnector private constructor(private val connection: Connection, fi
                 val id = insertOccupancy(rule)
                 val source = splitSources[index] ?: return@forEachIndexed
                 for (x in changes.getValue(source)) {
-                    for (part in rule.keptDeltaPeriods(x.startDate..x.endDate, existing.getValue(source).days)) {
-                        insertException(x.copy(occupancyId = id, startDate = part.start, endDate = part.endInclusive))
+                    val adjusted = x.normalizedFor(rule) ?: continue
+                    for (part in rule.keptDeltaPeriods(adjusted.startDate..adjusted.endDate, existing.getValue(source).days)) {
+                        insertException(adjusted.copy(occupancyId = id, startDate = part.start, endDate = part.endInclusive))
                     }
                 }
             } else if (rule != existing.getValue(rule.id)) {
                 val before = existing.getValue(rule.id)
                 for (x in exceptionsOf(rule.id)) {
-                    val parts = rule.keptDeltaPeriods(x.startDate..x.endDate, before.days)
+                    val adjusted = x.normalizedFor(rule)
+                    val parts = adjusted?.let { rule.keptDeltaPeriods(it.startDate..it.endDate, before.days) }.orEmpty()
                     val kept = parts.firstOrNull()
                     if (kept == null) {
                         sql.execute("DELETE FROM room_occupancy_delta WHERE id = ?", x.id)
-                    } else if (x.startDate != kept.start || x.endDate != kept.endInclusive) {
-                        sql.execute("UPDATE room_occupancy_delta SET start_date = ?, end_date = ? WHERE id = ?", kept.start, kept.endInclusive, x.id)
+                    } else if (x.startDate != kept.start || x.endDate != kept.endInclusive || adjusted!!.newClassroomId != x.newClassroomId) {
+                        sql.execute(
+                            "UPDATE room_occupancy_delta SET start_date = ?, end_date = ?, new_classroom_id = ? WHERE id = ?",
+                            kept.start, kept.endInclusive, adjusted!!.newClassroomId, x.id,
+                        )
                     }
-                    for (part in parts.drop(1)) insertException(x.copy(startDate = part.start, endDate = part.endInclusive))
+                    for (part in parts.drop(1)) insertException(adjusted!!.copy(startDate = part.start, endDate = part.endInclusive))
                 }
                 updateOccupancy(rule)
             }
         }
         setUsagePeriod(old.id, start, end)
         old.id
+    }
+
+    /** 규칙의 강의실이 바뀌어 일시 변경의 강의실과 같아지면, 중복되는 강의실 변경을 걷어낸다(변경값이 남지 않으면 제거). */
+    private fun RoomOccupancyDeltaEntity.normalizedFor(rule: RoomOccupancyEntity): RoomOccupancyDeltaEntity? {
+        if (type != ExceptionType.MODIFY || newClassroomId != rule.classroomId) return this
+        return if (newStartTime == null && newEndTime == null) null else copy(newClassroomId = null)
     }
 
     /** 신청을 수정하기 전에 생길 중복을 미리 본다. 아무것도 저장하지 않는다. */

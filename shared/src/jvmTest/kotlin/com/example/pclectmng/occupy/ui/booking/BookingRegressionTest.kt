@@ -129,9 +129,17 @@ class BookingRegressionTest {
             scene.typeIn(2, "담당자")
             repeat(7) { scene.press(Key.Tab) }
             scene.typeIn(4, "8/29, 9/31")
+            assertTrue(
+                scene.nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.any { it.text == "날짜를 읽지 못했어요. 9/3, 2026-09-03처럼 적어 주세요." },
+                "잘못된 날짜 입력 직후 미리보기 오류 표시",
+            )
             scene.press(Key.Enter, ctrl = true)
             assertEquals(0, state.revision)
             scene.typeIn(4, "8/29, 9/12")
+            assertTrue(
+                scene.nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.none { it.text == "날짜를 읽지 못했어요. 9/3, 2026-09-03처럼 적어 주세요." },
+                "올바른 날짜로 고치면 미리보기 오류 제거",
+            )
             scene.press(Key.Enter, ctrl = true)
             assertNull(state.error)
             assertNull(state.sheet)
