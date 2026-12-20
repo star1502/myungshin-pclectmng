@@ -10,6 +10,8 @@ import com.example.pclectmng.occupy.DTO.semesterOf
 import com.example.pclectmng.occupy.DTO.weekOfTerm
 import com.example.pclectmng.occupy.model.Kind
 
+import com.example.pclectmng.occupy.DTO.ClassroomDTO
+import com.example.pclectmng.occupy.DTO.RoomFitDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.format.dayName
@@ -158,3 +160,18 @@ fun withRo(word: String): String {
     }
     return word + if (ro) "로" else "으로"
 }
+
+/** 강의실 선택 목록에 보여 주는 한 줄 표기. */
+fun classroomOptionLabel(room: ClassroomDTO, status: String? = null): String =
+    if (status.isNullOrEmpty()) "${room.name} · ${room.campus.label}" else "${room.name} · ${room.campus.label} · $status"
+
+fun classroomOptionLabel(room: ClassroomDTO, fit: RoomFitDTO?): String = classroomOptionLabel(
+    room,
+    when {
+        fit == null -> room.seatsLabel
+        !fit.isFree -> "사용 중 (${fit.busy.first().usageName})"
+        fit.tooSmall -> "정원 초과 · ${room.seatsLabel}"
+        fit.missingPrograms.isNotEmpty() -> "프로그램 부족 · ${room.seatsLabel}"
+        else -> "추천 · ${room.seatsLabel}"
+    },
+)
