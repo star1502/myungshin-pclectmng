@@ -111,7 +111,7 @@ class LocalOccupyApiTest {
         assertNotFound(TargetKind.SEMESTER) { api.saveSemester(semester.copy(id = SemesterId(999))) }
         assertNotFound(TargetKind.CLASSROOM) { api.saveClassroom(ClassroomDTO(id = ClassroomId(999), campus = Campus.CAMPUS_1, name = "A", capacity = 40, programs = emptyList()), emptyList()) }
         assertNotFound(TargetKind.PROGRAM) { api.renameProgram(ProgramId(999), "R") }
-        assertNotFound(TargetKind.OVERLAP_IGNORE) { api.unignoreOverlap(RoomOccupancyId(1), RoomOccupancyId(2)) }
+        assertNotFound(TargetKind.SUPPRESS_DUPLICATE) { api.unsuppressDuplicate(RoomOccupancyId(1), RoomOccupancyId(2)) }
         assertNotFound(TargetKind.USAGE) { api.cancelUsages(listOf(RoomUsageId(999))) }
         assertNotFound(TargetKind.USAGE) { api.deleteUsages(listOf(RoomUsageId(999))) }
         assertNotFound(TargetKind.USAGE) { api.confirmUsages(listOf(RoomUsageId(999))) }

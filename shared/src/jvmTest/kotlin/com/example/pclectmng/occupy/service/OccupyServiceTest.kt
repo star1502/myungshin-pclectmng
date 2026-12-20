@@ -113,9 +113,9 @@ class OccupyServiceTest {
         val second = usage("운영체제", DayOfWeek.MONDAY)
         assertEquals(16, service.previewUsageConflicts(second).size)
         assertIs<SaveResult.Conflicted>(service.createUsage(second))
-        val saved = assertIs<SaveResult.Saved<RoomUsageId>>(service.createUsage(second, overlapReason = "같은 교수"))
+        val saved = assertIs<SaveResult.Saved<RoomUsageId>>(service.createUsage(second, suppressReason = "같은 교수"))
         assertEquals(16, saved.ignoredConflicts.size)
-        assertEquals(1, service.overlapIgnores().size)
+        assertEquals(1, service.suppressDuplicateOccupancies().size)
     }
 
     @Test

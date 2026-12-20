@@ -16,7 +16,7 @@ interface OccupancySlot {
 fun OccupancySlot.overlapsTime(start: LocalTime, end: LocalTime): Boolean = startTime < end && start < endTime
 
 /** 강의실과 날짜가 같은 일정 중 겹치는 두 건을 작은 일정 ID부터 한 쌍씩 넘긴다. */
-internal fun <T : OccupancySlot> List<T>.forEachOverlap(visit: (T, T) -> Unit) {
+internal fun <T : OccupancySlot> List<T>.forEachDuplicate(visit: (T, T) -> Unit) {
     for (group in groupBy { it.classroomId to it.date }.values) {
         if (group.size < 2) continue
         val sorted = group.sortedBy { it.occupancyId }

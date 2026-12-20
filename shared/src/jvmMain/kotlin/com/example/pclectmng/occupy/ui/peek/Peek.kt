@@ -147,7 +147,7 @@ private fun PeekContent(appState: AppState, rooms: List<ClassroomDTO>, modifier:
                         MSButton("무시 확인", {
                             if (stale) return@MSButton
                             appState.write("중복 무시 사유 저장 완료") {
-                                ignoreOverlap(conflict.occupancyId1, conflict.occupancyId2, reason)
+                                suppressDuplicate(conflict.occupancyId1, conflict.occupancyId2, reason)
                             }
                         }, size = BtnSize.Sm, enabled = reason.isNotBlank())
                         MSButton("중복 상세", {

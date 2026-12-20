@@ -367,7 +367,7 @@ fun editScenarios(r: MutableList<Sc>) {
             dates("(대조) 9/8 변경이 사라져 B 6회", all6, env.datesAt(u, "B"))
             eq("(대조) 날짜별 변경 0개", 0, env.rules(u).sumOf { it.deltas.size })
         }
-        note("‘무시 이력’ 소실은 이 시나리오에서 따로 만들지 않았다(규칙 삭제 시 overlap_ignore 의 ON DELETE CASCADE; S14 에서 실행).")
+        note("‘무시 이력’ 소실은 이 시나리오에서 따로 만들지 않았다(규칙 삭제 시 suppress_duplicate_occupancy 의 ON DELETE CASCADE; S14 에서 실행).")
     }
 
     r.scenario("E17", "정규수업에서 일정 삭제 또는 방 교체", "정규수업 강의실 변경 확인이 뜬다. 돌아가면 저장되지 않는다. 원래 줄과 방을 유지한 채 방만 추가하면 이 확인은 뜨지 않는다.") {

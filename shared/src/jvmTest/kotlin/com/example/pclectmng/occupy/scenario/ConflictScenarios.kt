@@ -22,8 +22,8 @@ fun conflictScenarios(r: MutableList<Sc>) {
     fun Sc.openPair(env: Env, start: String = "10:00", end: String = "11:00", room: String = "A"): Pair<RoomUsageId, RoomUsageId> {
         val x = common(env)
         val y = addWeekly(env, "겹치는 실습", room, "9/1", "9/17", TUE_THU, start, end, reason = "준비").id()
-        env.db.overlapIgnores().forEach { env.db.unignoreOverlap(it.occupancyId1, it.occupancyId2) }
-        step("준비: 무시를 풀어 두 신청의 중복을 ‘처리할 중복’에 남김 (unignoreOverlap)")
+        env.db.suppressDuplicateOccupancies().forEach { env.db.unsuppressDuplicate(it.occupancyId1, it.occupancyId2) }
+        step("준비: 무시를 풀어 두 신청의 중복을 ‘처리할 중복’에 남김 (unsuppressDuplicate)")
         return x to y
     }
 
@@ -142,7 +142,7 @@ fun conflictScenarios(r: MutableList<Sc>) {
             val direct = runCatching { env.db.createUsage(src.copy(id = RoomUsageId(0), roomOccupancies = src.roomOccupancies.map { it.copy(id = RoomOccupancyId(0), deltas = emptyList()) }, usingPrograms = emptyList()), "  ") }
             obs("(서비스) 공백 사유 createUsage → ${direct.exceptionOrNull()?.message}")
             val ok = formSave("사유 ‘합반 수업’ 선택 → 무시하고 저장", f, reason = "합반 수업")
-            val ig = env.db.overlapIgnores()
+            val ig = env.db.suppressDuplicateOccupancies()
             obs("무시 기록 ${ig.map { "${it.occupancyId1.value}-${it.occupancyId2.value} ${it.reason}" }}")
             yes("저장됨", ok is FormOutcome.Saved, ok.kind())
             eq("새로 겹친 두 쌍 모두 같은 사유", listOf("합반 수업", "합반 수업"), ig.map { it.reason })
@@ -230,7 +230,7 @@ fun conflictScenarios(r: MutableList<Sc>) {
         Env.common("C12").use { env ->
             val reg = common(env, type = UsageType.REGULAR_CLASS, name = "정규 실습")
             val blk = addDated(env, "통제", listOf(listOf("9/8", "08:00", "22:00", "A")), type = UsageType.BLOCK, reason = "준비").id()
-            env.db.overlapIgnores().forEach { env.db.unignoreOverlap(it.occupancyId1, it.occupancyId2) }
+            env.db.suppressDuplicateOccupancies().forEach { env.db.unsuppressDuplicate(it.occupancyId1, it.occupancyId2) }
             val pair = env.pairOf(reg, blk)
             val (first, sides) = env.openConflict(pair, 0)
             val regSide = sides.single { it.usage.id == reg }; val blkSide = sides.single { it.usage.id == blk }
@@ -240,8 +240,8 @@ fun conflictScenarios(r: MutableList<Sc>) {
         }
         Env.common("C12t").use { env ->
             val (x, y) = openPair(env, "10:00", "11:00")
-            val prep = env.db.transaction { editOccupancy(env.rule(y).id, com.example.pclectmng.occupy.model.EditScope.OnlyDate(md("9/8")), com.example.pclectmng.occupy.db.ScheduleChange(startTime = hm("10:15"), endTime = hm("11:15")), overlapReason = "준비") }
-            env.db.overlapIgnores().forEach { env.db.unignoreOverlap(it.occupancyId1, it.occupancyId2) }
+            val prep = env.db.transaction { editOccupancy(env.rule(y).id, com.example.pclectmng.occupy.model.EditScope.OnlyDate(md("9/8")), com.example.pclectmng.occupy.db.ScheduleChange(startTime = hm("10:15"), endTime = hm("11:15")), suppressReason = "준비") }
+            env.db.suppressDuplicateOccupancies().forEach { env.db.unsuppressDuplicate(it.occupancyId1, it.occupancyId2) }
             step("준비(서비스 직접): ‘겹치는 실습’ 9/8 하루만 10:15–11:15, 사유로 저장 후 무시 해제 → ${prep::class.simpleName} (화면의 하루만 수정은 겹친 채 시간을 바꾸면 사유 입력 없이 차단되므로)")
             val pair = env.pairOf(x, y)
             val list = env.db.conflicts().filter { it.occupancyId1 == pair.first && it.occupancyId2 == pair.second }.sortedBy { it.date }
@@ -261,12 +261,12 @@ fun conflictScenarios(r: MutableList<Sc>) {
                 env.state.error = null
                 val ok = env.state.writeNow("무시") {
                     // ConflictsScreen.kt:315-316 / Peek.kt:117-119: 둘 다 같은 호출
-                    ignoreOverlap(pair.first, pair.second, "합반 수업")
+                    suppressDuplicate(pair.first, pair.second, "합반 수업")
                 } != null
-                step("[$via] 9/8 날짜를 고른 상태에서 사유 ‘합반 수업’ → 무시 확인: ignoreOverlap(${pair.first.value}, ${pair.second.value}) → $ok")
+                step("[$via] 9/8 날짜를 고른 상태에서 사유 ‘합반 수업’ → 무시 확인: suppressDuplicate(${pair.first.value}, ${pair.second.value}) → $ok")
                 eq("[$via] 겹침 전체(6일) 무시 → 처리할 중복 0", 0, env.db.conflicts().size)
                 eq("[$via] 시간표 양쪽 남음", "6/6", "${env.count(x)}/${env.count(y)}")
-                eq("[$via] 무시한 중복의 사유", listOf("합반 수업"), env.db.overlapIgnores().map { it.reason })
+                eq("[$via] 무시한 중복의 사유", listOf("합반 수업"), env.db.suppressDuplicateOccupancies().map { it.reason })
             }
         }
     }
@@ -275,14 +275,14 @@ fun conflictScenarios(r: MutableList<Sc>) {
         Env.common("C14").use { env ->
             val (x, y) = openPair(env)
             val pair = env.pairOf(x, y)
-            env.state.write { ignoreOverlap(pair.first, pair.second, "합반") }
+            env.state.write { suppressDuplicate(pair.first, pair.second, "합반") }
             env.deleteBlock(y, md("9/8"), CancelOption.ONLY).let { (d, ok) -> step("겹치던 9/8 은 한쪽을 휴강: ${d.callText()} → $ok") }
-            val ig = env.db.overlapIgnores().single()
-            env.state.write("무시 사유 변경 완료") { ignoreOverlap(ig.occupancyId1, ig.occupancyId2, "합반 수업 (학과 협의)") }
-            step("무시한 중복 → 사유 변경 확인 (ignoreOverlap upsert)")
-            eq("변경한 사유 저장", listOf("합반 수업 (학과 협의)"), env.db.overlapIgnores().map { it.reason })
-            env.state.write("중복 무시 해제 완료") { unignoreOverlap(ig.occupancyId1, ig.occupancyId2) }
-            step("무시 풀기 → 확인 (unignoreOverlap)")
+            val ig = env.db.suppressDuplicateOccupancies().single()
+            env.state.write("무시 사유 변경 완료") { suppressDuplicate(ig.occupancyId1, ig.occupancyId2, "합반 수업 (학과 협의)") }
+            step("무시한 중복 → 사유 변경 확인 (suppressDuplicate upsert)")
+            eq("변경한 사유 저장", listOf("합반 수업 (학과 협의)"), env.db.suppressDuplicateOccupancies().map { it.reason })
+            env.state.write("중복 무시 해제 완료") { unsuppressDuplicate(ig.occupancyId1, ig.occupancyId2) }
+            step("무시 풀기 → 확인 (unsuppressDuplicate)")
             dates("지금도 겹치는 날짜만 다시 나옴(9/8 제외)", mds("9/1", "9/3", "9/10", "9/15", "9/17"), env.db.conflicts().map { it.date }.sorted())
         }
     }
@@ -297,7 +297,7 @@ fun conflictScenarios(r: MutableList<Sc>) {
             val f2 = env.editForm(y); f2.setRule(0) { it.copy(start = "09:45") }
             val o2 = formSave("같은 쌍의 겹치는 시간 변경(10:00→09:45 시작)", f2)
             yes("시간 변경은 다시 검사(중복 창)", o2 is FormOutcome.WarnShown, o2.kind())
-            eq("실패(중복 창에서 돌아가기) 후 이전 사유 유지", listOf("합반"), env.db.overlapIgnores().map { it.reason })
+            eq("실패(중복 창에서 돌아가기) 후 이전 사유 유지", listOf("합반"), env.db.suppressDuplicateOccupancies().map { it.reason })
             val f3 = env.editForm(y); f3.setRule(0) { it.copy(to = md("9/24").input()) }
             val o3 = formSave("같은 쌍의 날짜만 연장(종료 9/24; 상대 ‘실습’은 9/17 까지라 새 겹침 없음)", f3)
             yes("기존과 같은 겹침만 남으면 재승인 없이 저장", o3 is FormOutcome.Saved && o3.reasonUsed == null, o3.kind())
@@ -310,7 +310,7 @@ fun conflictScenarios(r: MutableList<Sc>) {
             val f = env.editForm(y); f.setRule(0) { it.copy(to = md("9/24").input()) }
             val o = formSave("(새 날짜 중복) 종료 9/24로 연장 — 9/22 에 다른 사용과 겹침", f)
             yes("새 날짜의 중복은 다시 검사", o is FormOutcome.WarnShown, o.kind())
-            eq("이전 사유 유지", listOf("합반"), env.db.overlapIgnores().map { it.reason })
+            eq("이전 사유 유지", listOf("합반"), env.db.suppressDuplicateOccupancies().map { it.reason })
         }
     }
 
@@ -320,15 +320,15 @@ fun conflictScenarios(r: MutableList<Sc>) {
             val y = addWeekly(env, "겹치는 실습", "A", "9/1", "9/17", TUE_THU, "10:00", "11:00", reason = "합반").id()
             val out = editSave("‘실습’ 9/10 블록 → 지정한 날부터 9/10 → 09:00–10:45 (여전히 겹침)", env.edit(x, md("9/10")).set(scope = EditRange.FROM, effective = md("9/10"), end = "10:45"))
             obs("결과 ${out.kind()}: ${(out as? EditOutcome.Conflicted)?.conflicts?.joinToString { env.conflictText(it) + " (일정 ${it.occupancyId1.value}-${it.occupancyId2.value})" }}")
-            obs("무시 기록 ${env.db.overlapIgnores().map { "${it.occupancyId1.value}-${it.occupancyId2.value}" }}, 원래 일정 #${env.rule(x).id.value}")
+            obs("무시 기록 ${env.db.suppressDuplicateOccupancies().map { "${it.occupancyId1.value}-${it.occupancyId2.value}" }}, 원래 일정 #${env.rule(x).id.value}")
             yes("뒤쪽 새 일정의 겹침이 새 중복으로 보고됨(무시 승계 없음)", out is EditOutcome.Conflicted && out.conflicts.all { it.date >= md("9/10") }, out.kind())
-            val r2 = env.db.transaction { editOccupancy(env.rule(x).id, com.example.pclectmng.occupy.model.EditScope.From(md("9/10")), com.example.pclectmng.occupy.db.ScheduleChange(startTime = hm("09:00"), endTime = hm("10:45")), overlapReason = "합반") }
-            step("(서비스 직접, 사유 포함) editOccupancy(From 9/10, 09:00–10:45, overlapReason=‘합반’) → ${r2::class.simpleName}")
-            val ig = env.db.overlapIgnores().map { "${it.occupancyId1.value}-${it.occupancyId2.value}" }
+            val r2 = env.db.transaction { editOccupancy(env.rule(x).id, com.example.pclectmng.occupy.model.EditScope.From(md("9/10")), com.example.pclectmng.occupy.db.ScheduleChange(startTime = hm("09:00"), endTime = hm("10:45")), suppressReason = "합반") }
+            step("(서비스 직접, 사유 포함) editOccupancy(From 9/10, 09:00–10:45, suppressReason=‘합반’) → ${r2::class.simpleName}")
+            val ig = env.db.suppressDuplicateOccupancies().map { "${it.occupancyId1.value}-${it.occupancyId2.value}" }
             obs("사유로 저장한 뒤 무시 기록 $ig, 일정 ${env.rules(x).map { "#${it.id.value} ${it.startDate.s()}~${it.endDate.s()}" }}")
             eq("새 일정 쌍은 새 무시 기록으로 따로 남음(기존 기록 1 + 새 기록 1)", 2, ig.size)
         }
-        note("‘새 중복으로 처리’의 실제 모습: 화면의 ‘지정한 날부터 수정’에는 무시 사유 입력이 없어(EditDialogs.kt:95, overlapReason 미전달) 여전히 겹치는 분리는 Conflicted 로 저장 자체가 막힌다. 즉 처리할 중복 목록에 새로 올라가는 것이 아니라 대화상자에서 중복 목록이 표시되고 변경 확인이 꺼진다. 사유를 주는 경로(서비스 직접 호출)에서는 새 일정 쌍에 새 무시 기록이 따로 생겼다.")
+        note("‘새 중복으로 처리’의 실제 모습: 화면의 ‘지정한 날부터 수정’에는 무시 사유 입력이 없어(EditDialogs.kt:95, suppressReason 미전달) 여전히 겹치는 분리는 Conflicted 로 저장 자체가 막힌다. 즉 처리할 중복 목록에 새로 올라가는 것이 아니라 대화상자에서 중복 목록이 표시되고 변경 확인이 꺼진다. 사유를 주는 경로(서비스 직접 호출)에서는 새 일정 쌍에 새 무시 기록이 따로 생겼다.")
     }
 
     r.scenario("C17", "정규수업과 일회성 행사 충돌", "#68 12/16 명신관 105 행사 13:30–21:00과 기초통계방법및연구 13:30–14:45: 겹침 75분. 사유를 적어 무시하는 경우에도 두 블록은 남는다.") {
@@ -340,7 +340,7 @@ fun conflictScenarios(r: MutableList<Sc>) {
             val minutes = (minOf(one.endTime1, one.endTime2).toSecondOfDay() - maxOf(one.startTime1, one.startTime2).toSecondOfDay()) / 60
             eq("상대는 기초통계방법및연구", "기초통계방법및연구 (001분반)", env.db.findUsage(if (one.usageId1 == ev) one.usageId2 else one.usageId1)?.usageName)
             eq("겹침 75분 (ConflictsScreen.kt:212 식)", 75, minutes)
-            env.state.write { ignoreOverlap(one.occupancyId1, one.occupancyId2, "행사 협의") }
+            env.state.write { suppressDuplicate(one.occupancyId1, one.occupancyId2, "행사 협의") }
             step("중복 상세 → 사유 ‘행사 협의’ → 무시 확인")
             eq("무시 후에도 두 블록 남음", listOf("기초통계방법및연구 (001분반)", "첨단공학인의 밤"), env.at("명신관 105", md("12/16")).map { it.usageName }.filter { it in setOf("기초통계방법및연구 (001분반)", "첨단공학인의 밤") }.sorted())
         }

@@ -58,7 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
 import com.example.pclectmng.occupy.model.RoomOccupancyId
-import com.example.pclectmng.occupy.model.forEachOverlap
+import com.example.pclectmng.occupy.model.forEachDuplicate
 import com.example.pclectmng.occupy.ui.PeekTarget
 import com.example.pclectmng.occupy.ui.markOf
 import com.example.pclectmng.occupy.ui.common.MSDivider
@@ -124,7 +124,7 @@ fun layoutDay(
     val sorted = (visible + ghosts).sortedWith(compareBy({ it.o.startTime }, { it.o.endTime }))
     val conflict = mutableSetOf<RoomOccupancyId>()
     val ignoredIds = mutableSetOf<RoomOccupancyId>()
-    items.forEachOverlap { a, b ->
+    items.forEachDuplicate { a, b ->
         val pair = a.occupancyId to b.occupancyId
         val target = if (pair in ignored) ignoredIds else conflict
         target += a.occupancyId

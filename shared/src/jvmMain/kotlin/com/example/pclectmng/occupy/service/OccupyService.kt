@@ -147,17 +147,17 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
     /**
      * 장소사용 1건을 [RoomUsageDTO.roomOccupancies] 세부내역, [RoomUsageDTO.usingPrograms] 필요한 프로그램과 함께 저장한다.
      * 예외는 저장한 뒤에 걸 수 있으므로 각 세부내역의 [RoomOccupancyDTO.deltas]는 비어 있어야 한다.
-     * 새 중복이 생기면 [overlapReason]이 없을 때 저장하지 않고 [SaveResult.Conflicted]를 돌려준다.
-     * [allowOverlaps]면 사유 없이도 저장하고 새 중복은 처리되지 않은 채 남는다.
+     * 새 중복이 생기면 [suppressReason]이 없을 때 저장하지 않고 [SaveResult.Conflicted]를 돌려준다.
+     * [allowDuplicates]면 사유 없이도 저장하고 새 중복은 처리되지 않은 채 남는다.
      */
-    fun createUsage(usage: RoomUsageDTO, overlapReason: String? = null, allowOverlaps: Boolean = false): SaveResult<RoomUsageId> {
+    fun createUsage(usage: RoomUsageDTO, suppressReason: String? = null, allowDuplicates: Boolean = false): SaveResult<RoomUsageId> {
         require(usage.roomOccupancies.all { it.deltas.isEmpty() }) { "새 장소사용에는 예외를 넣을 수 없습니다. 저장한 뒤 추가하세요." }
         return db.createUsage(
             usage.toEntity(),
             usage.roomOccupancies.map { it.toEntity() },
             usage.usingPrograms.map { it.id }.toSet(),
-            overlapReason,
-            allowOverlaps,
+            suppressReason,
+            allowDuplicates,
         ).toDTO()
     }
 
@@ -173,11 +173,11 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
         db.updateUsageInfo(usage.toEntity(), usage.usingPrograms.map { it.id }.toSet())
 
     fun replaceUsage(
-        usage: RoomUsageDTO, overlapReason: String? = null, allowOverlaps: Boolean = false,
+        usage: RoomUsageDTO, suppressReason: String? = null, allowDuplicates: Boolean = false,
         splitSources: Map<Int, RoomOccupancyId> = emptyMap(),
     ) =
         db.replaceUsage(usage.toEntity(), usage.roomOccupancies.map { it.toEntity() },
-            usage.usingPrograms.map { it.id }.toSet(), overlapReason, allowOverlaps, splitSources).toDTO()
+            usage.usingPrograms.map { it.id }.toSet(), suppressReason, allowDuplicates, splitSources).toDTO()
 
     fun previewReplacement(usage: RoomUsageDTO, splitSources: Map<Int, RoomOccupancyId> = emptyMap()) =
         db.previewReplacement(usage.toEntity(), usage.roomOccupancies.map { it.toEntity() },
@@ -192,8 +192,8 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
 
     fun cancelUsage(usageId: RoomUsageId) = db.cancelUsage(usageId)
 
-    fun restoreUsage(usageId: RoomUsageId, overlapReason: String? = null): SaveResult<Unit> =
-        db.restoreUsage(usageId, overlapReason).toDTO()
+    fun restoreUsage(usageId: RoomUsageId, suppressReason: String? = null): SaveResult<Unit> =
+        db.restoreUsage(usageId, suppressReason).toDTO()
 
     fun confirmUsage(usageId: RoomUsageId) = db.confirmUsage(usageId)
 
@@ -215,10 +215,10 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
         occupancyId: RoomOccupancyId,
         scope: EditScope,
         change: ScheduleChange,
-        overlapReason: String? = null,
+        suppressReason: String? = null,
         alignModified: Boolean = false,
         resetFirst: Boolean = false,
-    ): SaveResult<Unit> = db.editOccupancy(occupancyId, scope, change, overlapReason, alignModified, resetFirst).toDTO()
+    ): SaveResult<Unit> = db.editOccupancy(occupancyId, scope, change, suppressReason, alignModified, resetFirst).toDTO()
 
     /**
      * 일정 수정 대화상자의 저장: [occ]를 [scope] 범위에서 적힌 값(시간·강의실)으로 맞춘다.
@@ -227,12 +227,12 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
      */
     fun saveScheduleEdit(
         occ: RoomOccupancyDTO, scope: EditScope, startTime: LocalTime, endTime: LocalTime, classroomId: ClassroomId,
-        alignModified: Boolean = false, overlapReason: String? = null, moveReason: String? = null,
+        alignModified: Boolean = false, suppressReason: String? = null, moveReason: String? = null,
     ): SaveResult<Unit> {
         if (startTime == occ.startTime && endTime == occ.endTime && classroomId == occ.classroomId) {
             when (scope) {
-                is EditScope.OnlyDate -> return restoreOccurrence(occ.id, scope.date, overlapReason)
-                is EditScope.Period -> return restoreExceptionsIn(occ.id, scope.from, scope.to, setOf(ExceptionType.MODIFY), overlapReason)
+                is EditScope.OnlyDate -> return restoreOccurrence(occ.id, scope.date, suppressReason)
+                is EditScope.Period -> return restoreExceptionsIn(occ.id, scope.from, scope.to, setOf(ExceptionType.MODIFY), suppressReason)
                 else -> Unit
             }
         }
@@ -242,7 +242,7 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
             endTime = endTime.takeIf { it != occ.endTime },
             reason = moveReason?.trim()?.ifEmpty { null },
         )
-        return editOccupancy(occ.id, scope, change, overlapReason, alignModified, resetFirst = true)
+        return editOccupancy(occ.id, scope, change, suppressReason, alignModified, resetFirst = true)
     }
 
     /** [occ]의 [sourceDate] 하루를 [targetDate] 날짜([classroomId], [startTime]~[endTime])로 옮긴다. */
@@ -254,7 +254,7 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
         endTime: LocalTime,
         classroomId: ClassroomId,
         reason: String? = null,
-        overlapReason: String? = null,
+        suppressReason: String? = null,
     ): SaveResult<Unit> = db.moveOccurrenceToDate(
         occupancyId = occ.id,
         sourceDate = sourceDate,
@@ -263,14 +263,14 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
         endTime = endTime,
         classroomId = classroomId,
         reason = reason,
-        overlapReason = overlapReason,
+        suppressReason = suppressReason,
     ).toDTO()
 
     /** 세부내역 [occupancyId]의 [date] 하루 사용분을 취소한다. 그 날짜에 이미 변경이 있으면 취소가 대신한다. */
     fun cancelOccurrence(occupancyId: RoomOccupancyId, date: LocalDate) = db.cancelOccurrence(occupancyId, date)
 
     /** 세부내역 [occupancyId]의 [date] 하루를 규칙대로 되돌린다. 그 날짜에 걸린 변경·취소를 걷는다. */
-    fun restoreOccurrence(occupancyId: RoomOccupancyId, date: LocalDate, overlapReason: String? = null) = db.restoreOccurrence(occupancyId, date, overlapReason).toDTO()
+    fun restoreOccurrence(occupancyId: RoomOccupancyId, date: LocalDate, suppressReason: String? = null) = db.restoreOccurrence(occupancyId, date, suppressReason).toDTO()
 
     /** 세부내역 [occupancyId]의 [from]~[to] 기간에서 [types] 예외를 걷어 규칙대로 되돌린다. */
     fun restoreExceptionsIn(
@@ -278,8 +278,8 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
         from: LocalDate,
         to: LocalDate,
         types: Set<ExceptionType> = ExceptionType.entries.toSet(),
-        overlapReason: String? = null,
-    ) = db.restoreExceptionsIn(occupancyId, from, to, types, overlapReason).toDTO()
+        suppressReason: String? = null,
+    ) = db.restoreExceptionsIn(occupancyId, from, to, types, suppressReason).toDTO()
 
     fun deleteException(exceptionId: RoomOccupancyDeltaId) = db.deleteException(exceptionId).toDTO()
 
@@ -302,14 +302,14 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
     fun conflicts(classroomId: ClassroomId? = null, from: LocalDate? = null, to: LocalDate? = null): List<ConflictDTO> =
         db.conflicts(classroomId, from, to).map { it.toDTO() }
 
-    fun allOverlaps(): List<ConflictDTO> = db.allOverlaps().map { it.toDTO() }
+    fun allDuplicates(): List<ConflictDTO> = db.allDuplicates().map { it.toDTO() }
 
-    fun overlapIgnores(): List<SuppressDuplicateOccupancyDTO> = db.overlapIgnores().map { it.toDTO() }
+    fun suppressDuplicateOccupancies(): List<SuppressDuplicateOccupancyDTO> = db.suppressDuplicateOccupancies().map { it.toDTO() }
 
     /** 두 세부내역의 중복 경고를 사유와 함께 무시한다. */
-    fun ignoreOverlap(ignore: SuppressDuplicateOccupancyDTO) = db.ignoreOverlap(ignore.toEntity())
+    fun suppressDuplicate(ignore: SuppressDuplicateOccupancyDTO) = db.suppressDuplicate(ignore.toEntity())
 
-    fun unignoreOverlap(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId) = db.unignoreOverlap(occupancyIdA, occupancyIdB)
+    fun unsuppressDuplicate(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId) = db.unsuppressDuplicate(occupancyIdA, occupancyIdB)
 
     // =====================================================================
     //  변환 도우미

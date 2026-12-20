@@ -105,7 +105,7 @@ private val IgnoreReasonPresets = listOf("해당일 휴강", "조기 종강", "�
 fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>) {
     val c = LocalPalette.current
     val (ignores, rules, usages) = appState.screenData(conflicts) {
-        val ignores = overlapIgnores()
+        val ignores = suppressDuplicateOccupancies()
         val rules = allOccupancies().associateBy { it.id }
         val ids = (conflicts.flatMap { listOf(it.usageId1, it.usageId2) } +
             ignores.flatMap { listOf(it.occupancyId1, it.occupancyId2) }.mapNotNull { rules[it]?.usageId }).distinct()
@@ -227,7 +227,7 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                     if (ig != null) {
                         val ids = ig.occupancyId1 to ig.occupancyId2
                         val dates = appState.screenData(ids) {
-                            allOverlaps().filter { it.occupancyId1 == ids.first && it.occupancyId2 == ids.second }.sortedBy { it.date }
+                            allDuplicates().filter { it.occupancyId1 == ids.first && it.occupancyId2 == ids.second }.sortedBy { it.date }
                         } ?: return@Box
                         val a = rules[ids.first]
                         val b = rules[ids.second]
@@ -273,12 +273,12 @@ private fun BulkBar(appState: AppState, open: Boolean, chosen: List<Pair<RoomOcc
             Spacer(Modifier.weight(1f))
             if (open) {
                 MSButton("${chosen.size}쌍 무시", {
-                    appState.write("중복 ${chosen.size}쌍이 무시됨", then = { clear(); appState.conflictPair = null }) { ignoreOverlaps(chosen, reason) }
+                    appState.write("중복 ${chosen.size}쌍이 무시됨", then = { clear(); appState.conflictPair = null }) { suppressDuplicates(chosen, reason) }
                 }, kind = Btn.Primary, size = BtnSize.Sm, enabled = reason.isNotBlank())
             } else {
                 MSButton("${chosen.size}쌍 무시 풀기", {
                     appState.sheet = com.example.pclectmng.occupy.ui.Sheet.Confirm("중복 무시 해제", "고른 ${chosen.size}쌍의 중복 경고를 다시 표시하시겠습니까?") {
-                        appState.write("중복 ${chosen.size}쌍 무시 해제 완료", then = { clear(); appState.conflictPair = null }) { unignoreOverlaps(chosen) }
+                        appState.write("중복 ${chosen.size}쌍 무시 해제 완료", then = { clear(); appState.conflictPair = null }) { unsuppressDuplicates(chosen) }
                     }
                 }, kind = Btn.Primary, size = BtnSize.Sm)
             }
@@ -513,7 +513,7 @@ private fun IgnorePanel(appState: AppState, ids: Pair<RoomOccupancyId, RoomOccup
             Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
                 MSInput(reason, { reason = it }, Modifier.weight(1f), placeholder = "사유 (예: 기말고사 대체로 이날 자료구조 수업 없음)")
                 MSButton("무시 확인", {
-                    appState.write("두 일정의 중복이 무시됨", then = { appState.conflictPair = null }) { ignoreOverlap(ids.first, ids.second, reason) }
+                    appState.write("두 일정의 중복이 무시됨", then = { appState.conflictPair = null }) { suppressDuplicate(ids.first, ids.second, reason) }
                 }, kind = Btn.Primary, enabled = reason.isNotBlank())
             }
         }
@@ -574,13 +574,13 @@ private fun IgnoredDetail(appState: AppState, ig: SuppressDuplicateOccupancyDTO,
         var reason by remember(ig) { mutableStateOf(ig.reason) }
         MSInput(reason, { reason = it }, Modifier.fillMaxWidth(), placeholder = "중복 무시 사유")
         MSButton("사유 변경 확인", {
-            appState.write("무시 사유 변경 완료") { ignoreOverlap(ig.occupancyId1, ig.occupancyId2, reason) }
+            appState.write("무시 사유 변경 완료") { suppressDuplicate(ig.occupancyId1, ig.occupancyId2, reason) }
         }, kind = Btn.Primary, enabled = reason.isNotBlank() && reason.trim() != ig.reason)
         Row {
             Spacer(Modifier.weight(1f))
             MSButton("무시 풀기", {
                 appState.sheet = com.example.pclectmng.occupy.ui.Sheet.Confirm("중복 무시 해제", "이 두 일정의 중복 경고를 다시 표시하시겠습니까?") {
-                    appState.write("중복 무시 해제 완료", then = { appState.conflictPair = null }) { unignoreOverlap(ig.occupancyId1, ig.occupancyId2) }
+                    appState.write("중복 무시 해제 완료", then = { appState.conflictPair = null }) { unsuppressDuplicate(ig.occupancyId1, ig.occupancyId2) }
                 }
             })
         }

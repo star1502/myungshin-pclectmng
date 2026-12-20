@@ -64,7 +64,7 @@ data class ScheduleChange(
 
 /**
  * 저장 결과.
- * 저장으로 새 중복이 생기면 경고해야 하므로, 무시 사유(overlapReason) 없이 호출했다면
+ * 저장으로 새 중복이 생기면 경고해야 하므로, 무시 사유(suppressReason) 없이 호출했다면
  * 아무것도 저장하지 않고 [Conflicted]를 돌려준다. 사유를 넣어 다시 호출하면 저장하고 중복 쌍을 무시 처리한다.
  */
 sealed interface SaveResult<out T> {
@@ -98,7 +98,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     private val schedules = OccupancyQueries(sql)
     private val referenceData = ReferenceData(sql)
     private val ruleRows = RuleRows(sql)
-    private val overlapGuard = OverlapGuard(sql, schedules)
+    private val duplicateGuard = DuplicateGuard(sql, schedules)
 
     /** 프로그램이 [close] 없이 끝날 때 연결을 닫는다. 메모리 DB는 파일이 없으므로 null. */
     private val shutdownHook: Thread? = file?.let { Thread(::closeConnection, "pclectmng-db-close ${it.fileName}") }
@@ -109,7 +109,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     companion object {
-        const val SCHEMA_VERSION = 9
+        const val SCHEMA_VERSION = 10
 
         /** 다른 프로그램이 파일을 쓰는 동안 잠금이 풀리기를 기다리는 시간(초) */
         const val BUSY_WAIT_SECONDS = 5
@@ -218,20 +218,20 @@ class SqliteConnector private constructor(private val connection: Connection, fi
 
     /**
      * 장소사용 1건과 세부내역들을 한 번에 저장한다. 저장된 장소사용 id를 돌려준다.
-     * 새 중복이 생기면 [overlapReason]이 없을 때 저장하지 않고 [SaveResult.Conflicted]를 돌려준다.
+     * 새 중복이 생기면 [suppressReason]이 없을 때 저장하지 않고 [SaveResult.Conflicted]를 돌려준다.
      * ([RoomOccupancyEntity.usageId]는 무시하고 새 장소사용 id로 채운다.)
      */
     fun createUsage(
         usage: RoomUsageEntity,
         occupancies: List<RoomOccupancyEntity>,
         programIds: Set<ProgramId> = emptySet(),
-        overlapReason: String? = null,
-        allowOverlaps: Boolean = false,
+        suppressReason: String? = null,
+        allowDuplicates: Boolean = false,
     ): SaveResult<RoomUsageId> {
         rule(usage.usageType != UsageType.BLOCK || !usage.isCanceled) { "대여불가는 취소로 등록할 수 없습니다." }
         require(usage.id.value == 0L) { "이미 저장된 장소사용입니다: ${usage.id}" }
         rule(occupancies.isNotEmpty()) { "세부내역이 하나 이상 필요합니다." }
-        return overlapGuard.saveCheckingOverlaps(overlapReason, usage.startDate, usage.endDate, allowOverlaps = allowOverlaps) {
+        return duplicateGuard.saveCheckingDuplicates(suppressReason, usage.startDate, usage.endDate, allowDuplicates = allowDuplicates) {
             val usageId = sql.insert(
                 """INSERT INTO room_usage (usage_type, is_pending, semester_id, applied_on, headcount, usage_name,
                                            user_name, applicant_name, department, user_contact, start_date, end_date, is_canceled, memo)
@@ -275,7 +275,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
             }
             found(sql.execute("UPDATE room_usage SET is_canceled = 1 WHERE id = ?", usageId), TargetKind.USAGE)
             sql.execute(
-                """DELETE FROM overlap_ignore
+                """DELETE FROM suppress_duplicate_occupancy
                     WHERE occupancy_id_1 IN (SELECT id FROM room_occupancy WHERE usage_id = ?)
                        OR occupancy_id_2 IN (SELECT id FROM room_occupancy WHERE usage_id = ?)""",
                 usageId, usageId,
@@ -284,10 +284,10 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     }
 
     /** 취소·폐강된 장소사용을 다시 활성화한다. 새 중복이 생기면 사유가 있어야 한다. */
-    fun restoreUsage(usageId: RoomUsageId, overlapReason: String? = null): SaveResult<Unit> {
+    fun restoreUsage(usageId: RoomUsageId, suppressReason: String? = null): SaveResult<Unit> {
         val usage = findUsage(usageId) ?: missing(TargetKind.USAGE)
         rule(usage.isCanceled) { "취소된 신청이 아닙니다: ‘${usage.usageName}’" }
-        return overlapGuard.saveCheckingOverlaps(overlapReason, usage.startDate, usage.endDate) {
+        return duplicateGuard.saveCheckingDuplicates(suppressReason, usage.startDate, usage.endDate) {
             found(sql.execute("UPDATE room_usage SET is_canceled = 0 WHERE id = ?", usageId), TargetKind.USAGE)
         }
     }
@@ -362,7 +362,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
                 val date = deletion.date
                 if (date < old.occurrenceDates().last()) {
                     // 일정은 그대로이고 하루만 빠지므로, 뒤쪽 규칙에도 무시 기록을 이어 둔다.
-                    overlapGuard.divideOverlapIgnores(id, ruleRows.splitOccupancy(old, date.plus(1, DateTimeUnit.DAY), ScheduleChange(days = old.days)))
+                    duplicateGuard.divideSuppressDuplicates(id, ruleRows.splitOccupancy(old, date.plus(1, DateTimeUnit.DAY), ScheduleChange(days = old.days)))
                 }
                 if (date == old.firstOccurrence) ruleRows.removeRule(id)
                 else ruleRows.shorten(id, date.minus(1, DateTimeUnit.DAY))
@@ -370,7 +370,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
             is RuleDeletion.CutPeriod -> {
                 val last = old.occurrenceDates().last()
                 if (deletion.to < last) {
-                    overlapGuard.divideOverlapIgnores(id, ruleRows.splitOccupancy(old, deletion.to.plus(1, DateTimeUnit.DAY), ScheduleChange(days = old.days)))
+                    duplicateGuard.divideSuppressDuplicates(id, ruleRows.splitOccupancy(old, deletion.to.plus(1, DateTimeUnit.DAY), ScheduleChange(days = old.days)))
                 }
                 if (deletion.from <= old.firstOccurrence) ruleRows.removeRule(id)
                 else ruleRows.shorten(id, deletion.from.minus(1, DateTimeUnit.DAY))
@@ -402,11 +402,11 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         usage: RoomUsageEntity,
         rules: List<RoomOccupancyEntity>,
         programs: Set<ProgramId>,
-        overlapReason: String? = null,
-        allowOverlaps: Boolean = false,
+        suppressReason: String? = null,
+        allowDuplicates: Boolean = false,
         splitSources: Map<Int, RoomOccupancyId> = emptyMap(),
-    ): SaveResult<RoomUsageId> = overlapGuard.saveCheckingOverlaps(
-        overlapReason, rules.minOfOrNull { it.startDate }, rules.maxOfOrNull { it.endDate }, allowOverlaps = allowOverlaps,
+    ): SaveResult<RoomUsageId> = duplicateGuard.saveCheckingDuplicates(
+        suppressReason, rules.minOfOrNull { it.startDate }, rules.maxOfOrNull { it.endDate }, allowDuplicates = allowDuplicates,
     ) {
         val old = findUsage(usage.id) ?: missing(TargetKind.USAGE)
         rule(!old.isCanceled || usage.usageType != UsageType.BLOCK) { "취소된 신청을 대여불가로 변경할 수 없습니다." }
@@ -470,7 +470,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         usage: RoomUsageEntity, rules: List<RoomOccupancyEntity>, programs: Set<ProgramId>,
         splitSources: Map<Int, RoomOccupancyId> = emptyMap(),
     ): List<ConflictView> =
-        overlapGuard.previewConflicts { replaceUsage(usage, rules, programs, splitSources = splitSources) }
+        duplicateGuard.previewConflicts { replaceUsage(usage, rules, programs, splitSources = splitSources) }
 
     /** 장소사용 [usageId]의 모든 세부내역에 걸린 예외. */
     fun exceptionsOfUsage(usageId: RoomUsageId): List<RoomOccupancyDeltaEntity> =
@@ -511,10 +511,10 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         occupancyId: RoomOccupancyId,
         scope: EditScope,
         change: ScheduleChange,
-        overlapReason: String? = null,
+        suppressReason: String? = null,
         alignModified: Boolean = false,
         resetFirst: Boolean = false,
-    ): SaveResult<Unit> = overlapGuard.saveCheckingOverlaps<Unit>(overlapReason) {
+    ): SaveResult<Unit> = duplicateGuard.saveCheckingDuplicates<Unit>(suppressReason) {
         val old = findOccupancy(occupancyId) ?: missing(TargetKind.OCCUPANCY)
         // 휴강한 날은 걷을 변경이 있는 사용일로 보지 않는다. 그날부터 바꾸는 수정으로 휴강이 풀려 수업이 다시 생기지 않게 한다.
         val canceled = exceptionsOf(old.id).filter { it.type == ExceptionType.CANCEL }
@@ -580,9 +580,9 @@ class SqliteConnector private constructor(private val connection: Connection, fi
      * 기간 단위 예외를 추가한다(예: 시험 주간 전체 취소, 공사 기간 동안 다른 강의실 사용).
      * 기간은 세부내역 기간 안이어야 하고, 같은 세부내역의 다른 예외와 겹칠 수 없다(트리거).
      */
-    fun addException(x: RoomOccupancyDeltaEntity, overlapReason: String? = null): SaveResult<RoomOccupancyDeltaId> {
+    fun addException(x: RoomOccupancyDeltaEntity, suppressReason: String? = null): SaveResult<RoomOccupancyDeltaId> {
         require(x.id.value == 0L) { "이미 저장된 예외입니다: ${x.id}" }
-        return overlapGuard.saveCheckingOverlaps(overlapReason, x.startDate, x.endDate) {
+        return duplicateGuard.saveCheckingDuplicates(suppressReason, x.startDate, x.endDate) {
             if (x.type == ExceptionType.CANCEL) {
                 val target = findOccupancy(x.occupancyId) ?: missing(TargetKind.OCCUPANCY)
                 rule(findUsage(target.usageId)?.usageType != UsageType.BLOCK) { "대여불가는 취소할 수 없습니다." }
@@ -605,9 +605,9 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         endTime: LocalTime,
         classroomId: ClassroomId,
         reason: String? = null,
-        overlapReason: String? = null,
-    ): SaveResult<Unit> = overlapGuard.saveCheckingOverlaps<Unit>(
-        overlapReason, minOf(sourceDate, targetDate), maxOf(sourceDate, targetDate),
+        suppressReason: String? = null,
+    ): SaveResult<Unit> = duplicateGuard.saveCheckingDuplicates<Unit>(
+        suppressReason, minOf(sourceDate, targetDate), maxOf(sourceDate, targetDate),
     ) {
         val old = findOccupancy(occupancyId) ?: missing(TargetKind.OCCUPANCY)
         val usage = findUsage(old.usageId) ?: missing(TargetKind.USAGE)
@@ -680,8 +680,8 @@ class SqliteConnector private constructor(private val connection: Connection, fi
      * 그 중복은 되돌린 뒤에도 처리할 중복에 남으므로, 시간 변경을 걷은 다음 강의실을 옮기는 순서로 풀 수 있다.
      * 그날 겹치지 않던 상대나 무시해 둔 상대와 겹치면 다른 저장과 같이 사유가 있어야 한다.
      */
-    fun restoreOccurrence(occupancyId: RoomOccupancyId, date: LocalDate, overlapReason: String? = null) =
-        overlapGuard.saveCheckingOverlaps<Unit>(overlapReason, date, date, keepUnresolved = true) {
+    fun restoreOccurrence(occupancyId: RoomOccupancyId, date: LocalDate, suppressReason: String? = null) =
+        duplicateGuard.saveCheckingDuplicates<Unit>(suppressReason, date, date, keepUnresolved = true) {
             val occupancy = findOccupancy(occupancyId) ?: missing(TargetKind.OCCUPANCY)
             ruleRows.clearExceptionOn(occupancy, date)
         }
@@ -692,14 +692,14 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         from: LocalDate,
         to: LocalDate,
         types: Set<ExceptionType> = ExceptionType.entries.toSet(),
-        overlapReason: String? = null,
-    ) = overlapGuard.saveCheckingOverlaps<Unit>(overlapReason, from, to, keepUnresolved = true) {
+        suppressReason: String? = null,
+    ) = duplicateGuard.saveCheckingDuplicates<Unit>(suppressReason, from, to, keepUnresolved = true) {
         rule(from <= to) { "기간의 시작일과 종료일을 확인하세요." }
         val occupancy = findOccupancy(occupancyId) ?: missing(TargetKind.OCCUPANCY)
         ruleRows.clearExceptionsIn(occupancy, from..to, types)
     }
 
-    fun deleteException(exceptionId: RoomOccupancyDeltaId) = overlapGuard.saveCheckingOverlaps<Unit>(null) {
+    fun deleteException(exceptionId: RoomOccupancyDeltaId) = duplicateGuard.saveCheckingDuplicates<Unit>(null) {
         found(sql.execute("DELETE FROM room_occupancy_delta WHERE id = ?", exceptionId), TargetKind.DATE_CHANGE)
     }
 
@@ -722,14 +722,14 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         schedules.conflicts(classroomId, from, to)
 
     /** 두 세부내역의 중복 경고를 사유와 함께 무시한다. */
-    fun ignoreOverlap(ignore: SuppressDuplicateOccupancyEntity) {
-        overlapGuard.ignoreOverlap(ignore)
+    fun suppressDuplicate(ignore: SuppressDuplicateOccupancyEntity) {
+        duplicateGuard.suppressDuplicate(ignore)
     }
 
-    fun overlapIgnores(): List<SuppressDuplicateOccupancyEntity> = schedules.overlapIgnores()
+    fun suppressDuplicateOccupancies(): List<SuppressDuplicateOccupancyEntity> = schedules.suppressDuplicateOccupancies()
 
     // 무시된 두 규칙도 다른 날짜 또는 시간에 새로 겹치면 다시 검토한다.
-    fun allOverlaps(): List<ConflictView> = schedules.overlaps()
+    fun allDuplicates(): List<ConflictView> = schedules.duplicates()
 
     // =====================================================================
     //  화면용 목록·수정(설정 화면, 사용 목록, 전체 현황)
@@ -786,11 +786,11 @@ class SqliteConnector private constructor(private val connection: Connection, fi
 
     internal fun effectiveOccupanciesFrom(from: LocalDate): List<EffectiveOccupancyView> = schedules.effective(from = from)
 
-    fun unignoreOverlap(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId) {
-        overlapGuard.unignoreOverlap(occupancyIdA, occupancyIdB)
+    fun unsuppressDuplicate(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId) {
+        duplicateGuard.unsuppressDuplicate(occupancyIdA, occupancyIdB)
     }
 
     /** 등록하기 전에 생길 중복을 미리 본다. 아무것도 저장하지 않는다. */
     fun previewUsageConflicts(usage: RoomUsageEntity, occupancies: List<RoomOccupancyEntity>): List<ConflictView> =
-        overlapGuard.previewConflicts { createUsage(usage, occupancies) }
+        duplicateGuard.previewConflicts { createUsage(usage, occupancies) }
 }

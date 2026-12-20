@@ -176,7 +176,7 @@ data class ScheduleEditReview(
  * [leaveUnresolved]면 사유 없이 저장하고, 그 중복은 무시 처리되지 않은 채 ‘처리할 중복’에 남는다(사용 등록·신청 수정에서만 쓴다).
  * [leave]는 [conflicts] 가운데 사유를 붙이지 않고 ‘처리할 중복’에 남길 것이다. [reason]은 나머지에만 기록된다(사용 등록·신청 수정에서만 쓴다).
  */
-data class OverlapApproval(
+data class ConflictApproval(
     val conflicts: List<ConflictDTO>,
     val reason: String,
     val leaveUnresolved: Boolean = false,

@@ -154,7 +154,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     val end = parseDate(to)
     val valid = start != null && end != null && start <= end
     val (ignored, holidays, semesters) = appState.dialogData("시간표 내보내기") {
-        Triple(overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet(), holidays().associate { it.date to it.name }, semesters())
+        Triple(suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet(), holidays().associate { it.date to it.name }, semesters())
     } ?: return
     val semester = semesters.firstOrNull { it.id == appState.semesterId }
     val rawBookings = appState.dialogData("시간표 내보내기", kind == 0, start, end) {

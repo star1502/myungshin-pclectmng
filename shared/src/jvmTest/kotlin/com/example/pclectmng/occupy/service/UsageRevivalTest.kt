@@ -9,7 +9,7 @@ import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.api.ApiError
 import com.example.pclectmng.occupy.api.ApiException
-import com.example.pclectmng.occupy.api.OverlapApproval
+import com.example.pclectmng.occupy.api.ConflictApproval
 import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.model.Campus
 import com.example.pclectmng.occupy.model.EditScope
@@ -103,11 +103,11 @@ class UsageRevivalTest {
         assertTrue(api.findUsage(firstId)!!.isCanceled)
 
         assertIs<SaveResult.Saved<Unit>>(
-            api.restoreUsage(firstId, approval = OverlapApproval(conflicted.conflicts, "분반 공동 사용"), seen = seen),
+            api.restoreUsage(firstId, approval = ConflictApproval(conflicted.conflicts, "분반 공동 사용"), seen = seen),
         )
         assertFalse(api.findUsage(firstId)!!.isCanceled)
         assertEquals(setOf(firstId, otherId), api.effectiveOccupancies(room101.id, d("2026-10-12"), d("2026-10-12")).map { it.usageId }.toSet())
-        assertEquals(listOf("분반 공동 사용"), api.overlapIgnores().map { it.reason })
+        assertEquals(listOf("분반 공동 사용"), api.suppressDuplicateOccupancies().map { it.reason })
 
         // 이미 활성 상태인 신청에 다시 restoreUsage를 부르면 거절된다.
         val err = assertFailsWith<ApiException> { api.restoreUsage(firstId) }
@@ -145,7 +145,7 @@ class UsageRevivalTest {
         assertIs<SaveResult.Saved<Unit>>(
             api.restoreCanceledOccurrence(
                 seen.id, d("2026-10-05"), d("2026-10-12"), seen = seen,
-                approval = OverlapApproval(conflicted.conflicts, "합반 진행"),
+                approval = ConflictApproval(conflicted.conflicts, "합반 진행"),
             ),
         )
         assertEquals(emptyList(), api.findUsage(classId)!!.roomOccupancies.single().deltas)

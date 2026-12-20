@@ -140,7 +140,7 @@ class SqliteConnectorTest {
     }
 
     @Test
-    fun overlapIsWarnedAndCanBeIgnoredWithReason() {
+    fun duplicateIsWarnedAndCanBeSuppressedWithReason() {
         createDbClass()
         val exam = usage("중간고사", "2026-04-20", "2026-04-20", UsageType.EXAM_RENTAL)
         val examRule = listOf(rule(DayOfWeek.MONDAY, room301, "11:00", "13:00", "2026-04-20", "2026-04-20"))
@@ -152,10 +152,10 @@ class SqliteConnectorTest {
         assertEquals(1, db.usagesOf(semester.id).size)
 
         // 사유를 넣어 저장 → 저장 + 무시 기록
-        val saved = assertIs<SaveResult.Saved<RoomUsageId>>(db.createUsage(exam, examRule, overlapReason = "시험 시간에 수업 공동 진행"))
+        val saved = assertIs<SaveResult.Saved<RoomUsageId>>(db.createUsage(exam, examRule, suppressReason = "시험 시간에 수업 공동 진행"))
         assertEquals(1, saved.ignoredConflicts.size)
         assertEquals(emptyList(), db.conflicts())
-        assertEquals("시험 시간에 수업 공동 진행", db.overlapIgnores().single().reason)
+        assertEquals("시험 시간에 수업 공동 진행", db.suppressDuplicateOccupancies().single().reason)
 
         // 장소사용 취소 → 사용현황에서 빠짐
         db.cancelUsage(saved.value)
@@ -284,7 +284,7 @@ class SqliteConnectorTest {
         val change = ScheduleChange(days = setOf(DayOfWeek.MONDAY), classroomId = room301.id)
         assertIs<SaveResult.Conflicted>(db.editOccupancy(tue.id, EditScope.All, change))
         assertEquals(tue, db.findOccupancy(tue.id))
-        assertIs<SaveResult.Saved<Unit>>(db.editOccupancy(tue.id, EditScope.All, change, overlapReason = "합반"))
+        assertIs<SaveResult.Saved<Unit>>(db.editOccupancy(tue.id, EditScope.All, change, suppressReason = "합반"))
         assertEquals(emptyList(), db.conflicts())
     }
 
@@ -484,8 +484,20 @@ class SqliteConnectorTest {
         assertFailsWith<SQLException> { DriverManager.getConnection(url).use { c -> c.createStatement().use { it.executeUpdate("INSERT INTO holiday VALUES ('2028-02-30', '없는 날짜')") } } }
         assertFailsWith<SQLException> { DriverManager.getConnection(url).use { c -> c.createStatement().use { it.executeUpdate("INSERT INTO holiday VALUES (NULL, '날짜 없음')") } } }
 
-        // 스키마 6으로 되돌린다: holiday 테이블이 없고 user_version = 6.
-        DriverManager.getConnection(url).use { c -> c.createStatement().use { it.executeUpdate("DROP TABLE holiday; PRAGMA user_version = 6;") } }
+        // 스키마 6으로 되돌린다: holiday 테이블이 없고, 중복 무시 테이블과 뷰가 옛 이름(overlap_ignore·v_overlap)이며 user_version = 6.
+        DriverManager.getConnection(url).use { c ->
+            c.createStatement().use {
+                it.executeUpdate(
+                    """DROP TABLE holiday;
+                       DROP VIEW v_conflict;
+                       DROP VIEW v_duplicate;
+                       DROP INDEX idx_suppress_duplicate_occupancy_second;
+                       ALTER TABLE suppress_duplicate_occupancy RENAME TO overlap_ignore;
+                       CREATE INDEX idx_overlap_ignore_second ON overlap_ignore (occupancy_id_2);
+                       PRAGMA user_version = 6;""",
+                )
+            }
+        }
 
         SqliteConnector.open(file).use { db ->
             val holidays = db.holidays()
@@ -530,7 +542,7 @@ class SqliteConnectorTest {
             assertEquals(listOf(2L, 9L), f.usagesOf(SemesterId(1)).map { it.id.value })
             assertEquals(listOf(4L), f.occupanciesOf(RoomUsageId(2)).map { it.id.value })
             assertEquals(listOf(6L), f.exceptionsOf(RoomOccupancyId(4)).map { it.id.value })
-            assertEquals(listOf(Triple(4L, 7L, "합반")), f.overlapIgnores().map { Triple(it.occupancyId1.value, it.occupancyId2.value, it.reason) })
+            assertEquals(listOf(Triple(4L, 7L, "합반")), f.suppressDuplicateOccupancies().map { Triple(it.occupancyId1.value, it.occupancyId2.value, it.reason) })
 
             // 가장 큰 번호를 지워도 새 행이 그 번호를 이어받지 않는다.
             f.deleteUsage(RoomUsageId(9))
@@ -571,16 +583,17 @@ class SqliteConnectorTest {
 
         assertEquals(listOf(listOf<Any?>(SqliteConnector.SCHEMA_VERSION)), rows(url, "PRAGMA user_version"))
         assertEquals(
-            listOf(listOf<Any?>("v_conflict"), listOf("v_effective_occupancy"), listOf("v_overlap")),
+            listOf(listOf<Any?>("v_conflict"), listOf("v_duplicate"), listOf("v_effective_occupancy")),
             rows(url, "SELECT name FROM sqlite_master WHERE type = 'view' ORDER BY name"),
         )
     }
 
     @Test
     fun schemaVersion2DatabaseGetsBlockTypeAndKeepsData() = withTempDb("v2.db") { file, url ->
-        fun snapshot() = listOf(
+        // 중복 무시 테이블은 스키마 10에서 overlap_ignore → suppress_duplicate_occupancy로 이름이 바뀌었다.
+        fun snapshot(suppressTable: String = "suppress_duplicate_occupancy") = listOf(
             schedule(url),
-            rows(url, "SELECT * FROM overlap_ignore ORDER BY 1, 2"),
+            rows(url, "SELECT * FROM $suppressTable ORDER BY 1, 2"),
             rows(url, "SELECT * FROM room_usage_program ORDER BY 1, 2"),
             rows(url, "SELECT id, occupancy_id, exception_type, start_date, end_date, new_start_time, new_end_time, new_classroom_id FROM room_occupancy_delta ORDER BY 1"),
         )
@@ -601,7 +614,7 @@ class SqliteConnectorTest {
                    INSERT INTO room_occupancy_delta (occupancy_id, exception_type, start_date, end_date) VALUES (1, 'CANCEL', '2026-03-09', '2026-03-09');""",
             )
         }
-        val before = snapshot()
+        val before = snapshot("overlap_ignore")
         // 스키마 2로 되돌린다: room_usage의 CHECK에서 'BLOCK'을 빼고 user_version = 2.
         DriverManager.getConnection(url).use { c ->
             c.createStatement().use {
@@ -695,7 +708,7 @@ class SqliteConnectorTest {
             assertEquals(listOf(d("2026-04-21"), d("2026-04-23")), f.exceptionsOf(RoomOccupancyId(1)).map { it.startDate })
             assertEquals(
                 listOf(Triple(1L, 3L, "합반"), Triple(5L, 7L, "월요일만 공동 진행")),
-                f.overlapIgnores().map { Triple(it.occupancyId1.value, it.occupancyId2.value, it.reason) },
+                f.suppressDuplicateOccupancies().map { Triple(it.occupancyId1.value, it.occupancyId2.value, it.reason) },
             )
             // 모은 규칙도 여느 규칙처럼 하루만 취소하고 되돌릴 수 있다.
             f.cancelOccurrence(RoomOccupancyId(1), d("2026-03-05"))
@@ -934,11 +947,11 @@ class SqliteConnectorTest {
     @Test
     fun previewAndSaveCheckEveryOccurrenceAndAdjacentTimes() {
         createDbClass()
-        val overlap = rule(DayOfWeek.MONDAY, room301, "11:55", "12:10")
-        val preview = db.previewUsageConflicts(usage("미리보기"), listOf(overlap))
+        val duplicate = rule(DayOfWeek.MONDAY, room301, "11:55", "12:10")
+        val preview = db.previewUsageConflicts(usage("미리보기"), listOf(duplicate))
         assertEquals(16, preview.size)
         assertEquals(1, db.usagesOf(semester.id).size)
-        val conflict = assertIs<SaveResult.Conflicted>(db.createUsage(usage("실제"), listOf(overlap)))
+        val conflict = assertIs<SaveResult.Conflicted>(db.createUsage(usage("실제"), listOf(duplicate)))
         assertEquals(preview.map { it.date }.sorted(), conflict.conflicts.map { it.date }.sorted())
         val adjacent = rule(DayOfWeek.MONDAY, room301, "12:00", "13:00")
         assertTrue(db.previewUsageConflicts(usage("연속"), listOf(adjacent)).isEmpty())
@@ -977,16 +990,16 @@ class SqliteConnectorTest {
         createDbClass()
         val exam = rule(DayOfWeek.MONDAY, room301, "11:00", "13:00")
         val id = assertIs<SaveResult.Saved<RoomUsageId>>(db.createUsage(
-            usage("시험"), listOf(exam), overlapReason = "합반"
+            usage("시험"), listOf(exam), suppressReason = "합반"
         )).value
         val rule = db.occupanciesOf(id).single()
         val date = d("2026-04-06")
         val result = db.editOccupancy(rule.id, EditScope.OnlyDate(date), ScheduleChange(startTime = t("10:15")))
         assertEquals(date, assertIs<SaveResult.Conflicted>(result).conflicts.single().date)
-        assertEquals("합반", db.overlapIgnores().single().reason)
+        assertEquals("합반", db.suppressDuplicateOccupancies().single().reason)
         assertTrue(db.exceptionsOf(rule.id).isEmpty())
-        db.ignoreOverlap(db.overlapIgnores().single().copy(reason = "공동 시험"))
-        assertEquals("공동 시험", db.overlapIgnores().single().reason)
+        db.suppressDuplicate(db.suppressDuplicateOccupancies().single().copy(reason = "공동 시험"))
+        assertEquals("공동 시험", db.suppressDuplicateOccupancies().single().reason)
     }
 
     @Test
@@ -998,32 +1011,32 @@ class SqliteConnectorTest {
     }
 
     @Test
-    fun cancelingUsageRemovesOnlyItsOverlapIgnores() {
+    fun cancelingUsageRemovesOnlyItsSuppressDuplicates() {
         createDbClass()
         val exam = assertIs<SaveResult.Saved<RoomUsageId>>(
-            db.createUsage(usage("시험"), listOf(rule(DayOfWeek.MONDAY, room301, "11:00", "13:00")), overlapReason = "합반"),
+            db.createUsage(usage("시험"), listOf(rule(DayOfWeek.MONDAY, room301, "11:00", "13:00")), suppressReason = "합반"),
         ).value
         assertIs<SaveResult.Saved<RoomUsageId>>(
-            db.createUsage(usage("특강"), listOf(rule(DayOfWeek.WEDNESDAY, room301, "11:00", "13:00")), overlapReason = "공동 진행"),
+            db.createUsage(usage("특강"), listOf(rule(DayOfWeek.WEDNESDAY, room301, "11:00", "13:00")), suppressReason = "공동 진행"),
         )
-        assertEquals(listOf("합반", "공동 진행"), db.overlapIgnores().map { it.reason })
+        assertEquals(listOf("합반", "공동 진행"), db.suppressDuplicateOccupancies().map { it.reason })
 
         db.cancelUsage(exam)
         // 취소한 신청의 무시 기록만 지워지고, 일정과 다른 쌍의 무시 기록은 남는다.
-        assertEquals(listOf("공동 진행"), db.overlapIgnores().map { it.reason })
+        assertEquals(listOf("공동 진행"), db.suppressDuplicateOccupancies().map { it.reason })
         assertEquals(1, db.occupanciesOf(exam).size)
         assertEquals(emptyList(), db.conflicts())
     }
 
     @Test
-    fun deletingOneDayOfBlockKeepsItsOverlapsIgnored() {
+    fun deletingOneDayOfBlockKeepsItsDuplicatesSuppressed() {
         createDbClass()
         // 월요일 3/2·3/9·3/16·3/23·3/30, 수업(09:00~12:00)과 매번 겹친다.
         val block = assertIs<SaveResult.Saved<RoomUsageId>>(
             db.createUsage(
                 usage("[대여불가] 공사", "2026-03-02", "2026-03-30", UsageType.BLOCK),
                 listOf(rule(DayOfWeek.MONDAY, room301, "11:00", "13:00", "2026-03-02", "2026-03-30")),
-                overlapReason = "공사 중 수업 진행",
+                suppressReason = "공사 중 수업 진행",
             ),
         ).value
         // 3/2 하루만 대여불가와 겹치는 시험
@@ -1031,24 +1044,24 @@ class SqliteConnectorTest {
             db.createUsage(
                 usage("시험", "2026-03-02", "2026-03-02", UsageType.EXAM_RENTAL),
                 listOf(rule(DayOfWeek.MONDAY, room301, "12:00", "14:00", "2026-03-02", "2026-03-02")),
-                overlapReason = "시험 감독",
+                suppressReason = "시험 감독",
             ),
         )
         val first = db.occupanciesOf(block).single()
-        assertEquals(listOf("공사 중 수업 진행", "시험 감독"), db.overlapIgnores().map { it.reason })
+        assertEquals(listOf("공사 중 수업 진행", "시험 감독"), db.suppressDuplicateOccupancies().map { it.reason })
 
         // 가운데 날짜 삭제: 규칙이 둘로 나뉘고, 뒤쪽 규칙에는 여전히 겹치는 수업과의 무시 기록만 이어진다.
         db.deleteOccupancy(first.id, EditScope.OnlyDate(d("2026-03-16")))
         val later = db.occupanciesOf(block).single { it.id != first.id }
         assertEquals(emptyList(), db.conflicts())
-        assertEquals(listOf("공사 중 수업 진행", "공사 중 수업 진행", "시험 감독"), db.overlapIgnores().map { it.reason }.sorted())
-        assertEquals(listOf("공사 중 수업 진행"), db.overlapIgnores().filter { later.id in listOf(it.occupancyId1, it.occupancyId2) }.map { it.reason })
+        assertEquals(listOf("공사 중 수업 진행", "공사 중 수업 진행", "시험 감독"), db.suppressDuplicateOccupancies().map { it.reason }.sorted())
+        assertEquals(listOf("공사 중 수업 진행"), db.suppressDuplicateOccupancies().filter { later.id in listOf(it.occupancyId1, it.occupancyId2) }.map { it.reason })
 
         // 첫 날짜 삭제: 앞쪽 규칙은 지워지고 3/9만 남은 새 규칙에 수업과의 무시 기록이 이어진다.
         db.deleteOccupancy(first.id, EditScope.OnlyDate(d("2026-03-02")))
         assertEquals(null, db.findOccupancy(first.id))
         assertEquals(emptyList(), db.conflicts())
-        assertEquals(listOf("공사 중 수업 진행", "공사 중 수업 진행"), db.overlapIgnores().map { it.reason })
+        assertEquals(listOf("공사 중 수업 진행", "공사 중 수업 진행"), db.suppressDuplicateOccupancies().map { it.reason })
     }
 
     @Test

@@ -10,7 +10,7 @@ import com.example.pclectmng.occupy.api.ApiException
 import com.example.pclectmng.occupy.api.BookingDate
 import com.example.pclectmng.occupy.api.BookingRequest
 import com.example.pclectmng.occupy.api.BookingRule
-import com.example.pclectmng.occupy.api.OverlapApproval
+import com.example.pclectmng.occupy.api.ConflictApproval
 import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.format.label
 import com.example.pclectmng.occupy.model.Campus
@@ -31,7 +31,7 @@ import kotlin.test.assertTrue
  * 중복을 한꺼번에 처리하는 호출: 겹친 날짜 모두 옮기기·휴강, 여러 쌍 무시·무시 풀기, 등록하면서 일부 중복만 사유로 무시하기.
  * 화요일 정규수업(A 09:00~10:15)과 12월 화요일 세 번(12/1·8·15) A를 쓰는 시험 대여가 겹친 상태에서 시작한다.
  */
-class BulkOverlapTest {
+class BulkDuplicateTest {
     private lateinit var service: OccupyService
     private lateinit var api: LocalOccupyApi
     private lateinit var a: ClassroomDTO
@@ -53,7 +53,7 @@ class BulkOverlapTest {
 
     private fun saveLeaving(request: BookingRequest): RoomUsageId {
         val conflicts = api.reviewBooking(request).conflicts
-        return assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(request, OverlapApproval(conflicts, "", leaveUnresolved = true))).value
+        return assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(request, ConflictApproval(conflicts, "", leaveUnresolved = true))).value
     }
 
     @BeforeTest
@@ -84,7 +84,7 @@ class BulkOverlapTest {
     }
 
     @Test
-    fun allOverlappingDaysMoveTogether() {
+    fun allDuplicateDaysMoveTogether() {
         assertEquals(listOf(b.id, c.id), api.moveOptions(lectureRule.id, examDays).free.map { it.id })
         val result = api.moveOccurrences(lectureRule.id, examDays, b.id, "기말 시험 기간")
         assertIs<SaveResult.Saved<Unit>>(result)
@@ -112,7 +112,7 @@ class BulkOverlapTest {
     }
 
     @Test
-    fun allOverlappingDaysCanBeCanceledTogether() {
+    fun allDuplicateDaysCanBeCanceledTogether() {
         api.cancelOccurrences(lectureRule.id, examDays)
         assertEquals(emptyList(), api.conflicts())
         assertEquals(emptyList(), roomsOn(examDays))
@@ -147,25 +147,25 @@ class BulkOverlapTest {
         saveLeaving(weekly(UsageType.NON_REGULAR_CLASS, "세미나", a, "2026-12-15", "2026-12-15", "11:00", "12:00"))
         val pairs = api.conflicts().map { it.occupancyId1 to it.occupancyId2 }.distinct()
         assertEquals(2, pairs.size)
-        api.ignoreOverlaps(pairs, " 협의 완료 ")
+        api.suppressDuplicates(pairs, " 협의 완료 ")
         assertEquals(emptyList(), api.conflicts())
-        assertEquals(listOf("협의 완료"), api.overlapIgnores().map { it.reason }.distinct())
+        assertEquals(listOf("협의 완료"), api.suppressDuplicateOccupancies().map { it.reason }.distinct())
 
         // 하나라도 없는 쌍이 섞이면 아무것도 풀지 않는다.
-        api.unignoreOverlap(pairs[0].first, pairs[0].second)
-        val e = assertFailsWith<ApiException> { api.unignoreOverlaps(pairs) }
+        api.unsuppressDuplicate(pairs[0].first, pairs[0].second)
+        val e = assertFailsWith<ApiException> { api.unsuppressDuplicates(pairs) }
         assertEquals(ApiError.NOT_FOUND, e.error)
-        assertEquals(1, api.overlapIgnores().size)
-        api.unignoreOverlaps(pairs.drop(1))
-        assertEquals(emptyList(), api.overlapIgnores())
+        assertEquals(1, api.suppressDuplicateOccupancies().size)
+        api.unsuppressDuplicates(pairs.drop(1))
+        assertEquals(emptyList(), api.suppressDuplicateOccupancies())
         assertEquals(4, api.conflicts().size)
 
-        assertEquals(ApiError.INVALID, assertFailsWith<ApiException> { api.ignoreOverlaps(emptyList(), "사유") }.error)
-        assertEquals(ApiError.INVALID, assertFailsWith<ApiException> { api.ignoreOverlaps(pairs, " ") }.error)
+        assertEquals(ApiError.INVALID, assertFailsWith<ApiException> { api.suppressDuplicates(emptyList(), "사유") }.error)
+        assertEquals(ApiError.INVALID, assertFailsWith<ApiException> { api.suppressDuplicates(pairs, " ") }.error)
     }
 
     @Test
-    fun aReasonCanCoverOnlyTheChosenOverlaps() {
+    fun aReasonCanCoverOnlyTheChosenConflicts() {
         // 12/15에 A를 통째로 막는 대여불가는 수업·시험과 모두 겹친다. 시험과의 중복만 사유로 무시하고 수업과의 중복은 남긴다.
         val request = BookingRequest(
             type = UsageType.BLOCK, semesterId = sem.id, name = "입학시험", headcount = "", user = "미기재", weekly = false,
@@ -175,12 +175,12 @@ class BulkOverlapTest {
         // 미리 본 중복에서 새 신청 쪽 번호는 저장할 때 정해지므로, 상대 쪽 번호로만 견준다.
         assertEquals(setOf(lecture, exam), seen.flatMap { listOf(it.usageId1, it.usageId2) }.filter { it == lecture || it == exam }.toSet())
         val withLecture: (ConflictDTO) -> Boolean = { it.usageId1 == lecture || it.usageId2 == lecture }
-        val result = api.saveBooking(request, OverlapApproval(seen, "시험 감독 협의", leave = seen.filter(withLecture)))
+        val result = api.saveBooking(request, ConflictApproval(seen, "시험 감독 협의", leave = seen.filter(withLecture)))
         val saved = assertIs<SaveResult.Saved<RoomUsageId>>(result)
 
         val open = api.conflicts().filter { it.usageId1 == saved.value || it.usageId2 == saved.value }
         assertEquals(listOf(lecture), open.map { if (it.usageId1 == saved.value) it.usageId2 else it.usageId1 })
-        val ignored = api.overlapIgnores().single()
+        val ignored = api.suppressDuplicateOccupancies().single()
         assertEquals("시험 감독 협의", ignored.reason)
         assertEquals(listOf(exam), saved.ignoredConflicts.map { if (it.usageId1 == saved.value) it.usageId2 else it.usageId1 })
         assertTrue(api.findUsage(exam)!!.roomOccupancies.any { it.id == ignored.occupancyId1 || it.id == ignored.occupancyId2 })

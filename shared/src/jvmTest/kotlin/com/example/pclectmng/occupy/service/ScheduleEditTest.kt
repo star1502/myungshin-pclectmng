@@ -135,17 +135,17 @@ class ScheduleEditTest {
                 ),
                 usingPrograms = emptyList(),
             ),
-            overlapReason = "임시",
+            suppressReason = "임시",
         )
         val other = service.findUsage(assertIs<SaveResult.Saved<RoomUsageId>>(created).value)!!.roomOccupancies.single()
-        if (unresolved) service.overlapIgnores().forEach { service.unignoreOverlap(it.occupancyId1, it.occupancyId2) }
+        if (unresolved) service.suppressDuplicateOccupancies().forEach { service.unsuppressDuplicate(it.occupancyId1, it.occupancyId2) }
         return other
     }
 
     private fun restore(date: String) = service.saveScheduleEdit(rules().single(), EditScope.OnlyDate(d(date)), t("09:00"), t("10:30"), room301.id)
 
     @Test
-    fun timeChangeCanBeUndoneWhileTheSameUnresolvedOverlapRemains() {
+    fun timeChangeCanBeUndoneWhileTheSameUnresolvedDuplicateRemains() {
         // 4/6만 10:00~11:30으로 늦춘 날이 10:00~12:00 특강과 겹쳐 처리할 중복에 올라 있다. 규칙 시간(09:00~10:30)도 특강과 겹친다.
         service.editOccupancy(rules().single().id, EditScope.OnlyDate(d("2026-04-06")), ScheduleChange(startTime = t("10:00"), endTime = t("11:30")))
         otherOn(room301, "10:00", "12:00")
@@ -156,14 +156,14 @@ class ScheduleEditTest {
         assertEquals(emptyList(), rules().single().deltas)
         // 중복은 그대로 처리할 중복에 남고, 무시 기록이 새로 생기지 않는다.
         assertEquals(listOf(t("09:00") to t("10:30")), service.conflicts().map { it.startTime1 to it.endTime1 })
-        assertEquals(emptyList(), service.overlapIgnores())
+        assertEquals(emptyList(), service.suppressDuplicateOccupancies())
         // 시간 변경을 걷었으므로 이제 그 날짜만 다른 강의실로 옮길 수 있다.
         assertIs<SaveResult.Saved<Unit>>(service.editOccupancy(rules().single().id, EditScope.OnlyDate(d("2026-04-06")), ScheduleChange(classroomId = room302.id, reason = "중복 해소")))
         assertEquals(emptyList(), service.conflicts())
     }
 
     @Test
-    fun undoingAChangeIsStillBlockedByAnOverlapThatWasNotThereOrWasIgnored() {
+    fun undoingAChangeIsStillBlockedByADuplicateThatWasNotThereOrWasIgnored() {
         // 302호로 옮겨 둔 4/6: 돌아갈 301호 자리에 그날 겹치지 않던 특강이 들어와 있으면 막는다.
         service.editOccupancy(rules().single().id, EditScope.OnlyDate(d("2026-04-06")), ScheduleChange(classroomId = room302.id))
         otherOn(room301, "09:30", "10:00")
@@ -172,7 +172,7 @@ class ScheduleEditTest {
     }
 
     @Test
-    fun undoingATimeChangeUnderAnIgnoredOverlapNeedsAReasonAgain() {
+    fun undoingATimeChangeUnderAnIgnoredDuplicateNeedsAReasonAgain() {
         // 무시해 둔 쌍은 겹치는 시간이 달라지면 다시 검토한다. 되돌릴 때도 같다.
         service.editOccupancy(rules().single().id, EditScope.OnlyDate(d("2026-04-06")), ScheduleChange(startTime = t("10:00"), endTime = t("11:30")))
         otherOn(room301, "10:00", "12:00", unresolved = false)

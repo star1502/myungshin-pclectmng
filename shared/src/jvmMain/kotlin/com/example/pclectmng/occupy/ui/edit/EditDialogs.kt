@@ -19,7 +19,7 @@ import com.example.pclectmng.occupy.ui.common.rememberApiRead
 import com.example.pclectmng.occupy.ui.common.rememberLoaded
 
 import com.example.pclectmng.occupy.api.EditRange
-import com.example.pclectmng.occupy.api.OverlapApproval
+import com.example.pclectmng.occupy.api.ConflictApproval
 import com.example.pclectmng.occupy.api.OccupyApi
 import com.example.pclectmng.occupy.api.SaveResult
 
@@ -120,7 +120,7 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
         }
         return "${r.name} · ${r.campus.label} · $status"
     }
-    fun saveChanges(approval: OverlapApproval? = null) {
+    fun saveChanges(approval: ConflictApproval? = null) {
         if (issue != null || !review.changed || (conflicts.isNotEmpty() && approval == null)) return
         appState.save("일정 변경 완료", then = { result ->
             conflicts = result
@@ -240,14 +240,14 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
             fun otherId(item: ConflictDTO) =
                 if (item.occupancyId1 == occ.id || item.usageId1 == t.usageId) item.usageId2 else item.usageId1
             val previous = ConflictLines(appState, conflicts, rooms, ::otherId) {
-                val ignored = overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet()
+                val ignored = suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet()
                 conflicts.all { (it.occupancyId1 to it.occupancyId2) in ignored }
             }
             if (previous == true) {
                 var reason by remember(conflicts) { mutableStateOf("") }
                 Txt("이미 무시한 중복입니다. 다시 무시하면 기존 사유가 바뀝니다.", MSType.table)
                 MSInput(reason, { reason = it }, Modifier.fillMaxWidth(), placeholder = "새 중복 무시 사유")
-                MSButton("다시 무시하고 저장", { saveChanges(OverlapApproval(conflicts, reason)) },
+                MSButton("다시 무시하고 저장", { saveChanges(ConflictApproval(conflicts, reason)) },
                     enabled = reason.isNotBlank() && issue == null && review.changed)
             }
         }
@@ -444,7 +444,7 @@ fun RestoreCanceledDialog(appState: AppState, sheet: Sheet.RestoreCanceled, room
 /**
  * 취소·폐강한 신청이나 휴강한 날짜를 되살리는 대화상자의 뼈대. 겹치는 일정이 있으면 저장되지 않고 그 일정들이 표시되며,
  * 사유를 적으면 중복을 무시하고 되살릴 수 있다. [resetOn]의 값이 하나라도 바뀌면 표시된 중복이 비워진다.
- * [restore]의 인자는 확인한 중복과 사유([OverlapApproval])다(처음 시도에서는 null).
+ * [restore]의 인자는 확인한 중복과 사유([ConflictApproval])다(처음 시도에서는 null).
  */
 @Composable
 private fun RestoreDialog(
@@ -456,11 +456,11 @@ private fun RestoreDialog(
     subtitle: String,
     description: String,
     done: String,
-    restore: OccupyApi.(OverlapApproval?) -> SaveResult<*>,
+    restore: OccupyApi.(ConflictApproval?) -> SaveResult<*>,
 ) {
     var conflicts by remember(*resetOn) { mutableStateOf<List<ConflictDTO>>(emptyList()) }
     var reason by remember(conflicts) { mutableStateOf("") }
-    fun submit(approval: OverlapApproval? = null) {
+    fun submit(approval: ConflictApproval? = null) {
         appState.save(done, then = { result ->
             conflicts = result
             if (result.isEmpty()) appState.sheet = null
@@ -474,7 +474,7 @@ private fun RestoreDialog(
         if (conflicts.isEmpty()) {
             MSButton("$action 확인", { submit() }, kind = Btn.Primary)
         } else {
-            MSButton("무시하고 $action", { submit(OverlapApproval(conflicts, reason)) }, kind = Btn.Primary, enabled = reason.isNotBlank())
+            MSButton("무시하고 $action", { submit(ConflictApproval(conflicts, reason)) }, kind = Btn.Primary, enabled = reason.isNotBlank())
         }
     }) {
         Txt(description, MSType.table)

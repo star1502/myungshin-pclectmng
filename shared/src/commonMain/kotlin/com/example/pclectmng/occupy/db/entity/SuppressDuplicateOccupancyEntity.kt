@@ -6,7 +6,7 @@ import com.example.pclectmng.occupy.model.*
 
 
 /**
- * 겹치는 장소사용 무시 Case(overlap_ignore).
+ * 겹치는 장소사용 무시 Case(suppress_duplicate_occupancy).
  * 같은 쌍이 두 번 저장되지 않도록 항상 occupancyId1 < occupancyId2이다. [of]로 만들면 순서를 맞춰 준다.
  */
 data class SuppressDuplicateOccupancyEntity(

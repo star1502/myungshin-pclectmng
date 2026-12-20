@@ -8,7 +8,7 @@ import com.example.pclectmng.occupy.api.ApiException
 import com.example.pclectmng.occupy.api.BookingDate
 import com.example.pclectmng.occupy.api.BookingRequest
 import com.example.pclectmng.occupy.api.BookingRule
-import com.example.pclectmng.occupy.api.OverlapApproval
+import com.example.pclectmng.occupy.api.ConflictApproval
 import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.model.Campus
 import com.example.pclectmng.occupy.model.EditScope
@@ -102,7 +102,7 @@ class ConfirmedScopeTest {
     }
 
     @Test
-    fun onlyTheOverlapsShownOnScreenAreIgnored() {
+    fun onlyTheConflictsShownOnScreenAreSuppressed() {
         val a = saved(oneDay("A", "2026-12-01", "08:00", "09:00"))
         val b = oneDay("B", "2026-12-01", "08:00", "12:00")
         // B의 양식에는 A와의 중복 1건이 보인다.
@@ -112,28 +112,28 @@ class ConfirmedScopeTest {
         val c = saved(oneDay("C", "2026-12-01", "10:00", "11:00"))
 
         // A와의 중복만 확인하고 사유를 썼다. C와의 중복은 본 적이 없으므로 저장하지 않고 두 건을 다시 보여 준다.
-        val again = assertIs<SaveResult.Conflicted>(api.saveBooking(b, OverlapApproval(shown, "합반")))
+        val again = assertIs<SaveResult.Conflicted>(api.saveBooking(b, ConflictApproval(shown, "합반")))
         assertEquals(setOf(a, c), again.conflicts.flatMap { listOf(it.usageId1, it.usageId2) }.filter { it == a || it == c }.toSet())
-        assertEquals(emptyList(), api.overlapIgnores())
+        assertEquals(emptyList(), api.suppressDuplicateOccupancies())
         assertEquals(listOf("A", "C"), api.allUsages().map { it.usageName }.sorted())
 
         // 두 건을 모두 확인하면 저장되고, 확인한 두 쌍만 무시된다.
-        val id = assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(b, OverlapApproval(again.conflicts, "합반"))).value
-        assertEquals(2, api.overlapIgnores().size)
-        assertTrue(api.overlapIgnores().all { it.reason == "합반" })
+        val id = assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(b, ConflictApproval(again.conflicts, "합반"))).value
+        assertEquals(2, api.suppressDuplicateOccupancies().size)
+        assertTrue(api.suppressDuplicateOccupancies().all { it.reason == "합반" })
         assertEquals(emptyList(), api.conflicts())
         assertEquals("B", api.findUsage(id)!!.usageName)
     }
 
     @Test
-    fun overlapsConfirmedOnScreenAreSavedWithTheReason() {
+    fun conflictsConfirmedOnScreenAreSavedWithTheReason() {
         saved(oneDay("A", "2026-12-01", "08:00", "09:00"))
         val b = oneDay("B", "2026-12-01", "08:00", "12:00")
         // 사유가 없으면 저장하지 않는다.
         val found = assertIs<SaveResult.Conflicted>(api.saveBooking(b))
-        assertIs<SaveResult.Conflicted>(api.saveBooking(b, OverlapApproval(found.conflicts, " ")))
-        assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(b, OverlapApproval(found.conflicts, "합반")))
-        assertEquals(listOf("합반"), api.overlapIgnores().map { it.reason })
+        assertIs<SaveResult.Conflicted>(api.saveBooking(b, ConflictApproval(found.conflicts, " ")))
+        assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(b, ConflictApproval(found.conflicts, "합반")))
+        assertEquals(listOf("합반"), api.suppressDuplicateOccupancies().map { it.reason })
     }
 
     @Test

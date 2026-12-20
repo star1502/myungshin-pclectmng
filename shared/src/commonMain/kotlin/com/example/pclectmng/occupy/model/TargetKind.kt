@@ -9,5 +9,5 @@ enum class TargetKind(val label: String) {
     USAGE("신청"),
     OCCUPANCY("일정"),
     DATE_CHANGE("날짜별 변경"),
-    OVERLAP_IGNORE("무시한 중복"),
+    SUPPRESS_DUPLICATE("무시한 중복"),
 }

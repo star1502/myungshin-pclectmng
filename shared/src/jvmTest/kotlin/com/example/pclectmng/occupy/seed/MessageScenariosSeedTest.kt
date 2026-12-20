@@ -5,7 +5,7 @@ import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.DTO.ClassroomProgramDTO
 import com.example.pclectmng.occupy.model.InstallType
 import com.example.pclectmng.occupy.api.ApiError
-import com.example.pclectmng.occupy.api.OverlapApproval
+import com.example.pclectmng.occupy.api.ConflictApproval
 import com.example.pclectmng.occupy.api.ApiException
 import com.example.pclectmng.occupy.api.BookingDate
 import com.example.pclectmng.occupy.api.BookingRequest
@@ -99,12 +99,12 @@ class MessageScenariosSeedTest {
     // ---------------------------------------------------------------------
 
     @Test
-    fun onlyTheTwoIntendedOverlapsAreLeft() {
+    fun onlyTheTwoIntendedConflictsAreLeft() {
         // ‘중복’ 화면에 남는 쌍은 H08 하나, 무시한 쌍은 H06 하나다.
         val open = api.conflicts()
         assertEquals(setOf(setOf(MessageScenarios.H08_CLASS, MessageScenarios.H08_RENTAL)), open.map { setOf(nameOf(it.usageId1), nameOf(it.usageId2)) }.toSet())
         assertEquals(listOf(date("2026-11-03"), date("2026-11-10")), open.map { it.date })
-        val ignored = api.overlapIgnores().single()
+        val ignored = api.suppressDuplicateOccupancies().single()
         assertEquals("공동 시험", ignored.reason)
         assertEquals(setOf(occ(MessageScenarios.H06_A).id, occ(MessageScenarios.H06_B).id), setOf(ignored.occupancyId1, ignored.occupancyId2))
     }
@@ -162,10 +162,10 @@ class MessageScenariosSeedTest {
     fun h06_onlyReviewedIgnoredConflictsCanBeApprovedAgain() {
         val request = edit(MessageScenarios.H06_A, "2026-11-04", EditRange.ONLY, "14:00-17:00")
         val found = assertIs<SaveResult.Conflicted>(api.saveScheduleEdit(request))
-        val approved = OverlapApproval(found.conflicts, "시험 시간 연장")
+        val approved = ConflictApproval(found.conflicts, "시험 시간 연장")
         assertIs<SaveResult.Conflicted>(api.saveScheduleEdit(request, approved.copy(conflicts = emptyList())))
         assertIs<SaveResult.Saved<Unit>>(api.saveScheduleEdit(request, approved))
-        assertTrue(api.overlapIgnores().any { it.reason == approved.reason })
+        assertTrue(api.suppressDuplicateOccupancies().any { it.reason == approved.reason })
         assertEquals("17:00", occ(MessageScenarios.H06_A).deltas.single().newEndTime.toString())
     }
 
@@ -210,7 +210,7 @@ class MessageScenariosSeedTest {
     }
 
     @Test
-    fun overlapCanBeLeftUnresolvedWithoutAReason() {
+    fun conflictCanBeLeftUnresolvedWithoutAReason() {
         val room = room(MessageScenarios.ANNEX_203).id
         fun form(name: String) = BookingFormState(api.semesters(), today, room, null).apply {
             this.name = name
@@ -221,10 +221,10 @@ class MessageScenariosSeedTest {
         val first = assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(form("먼저 등록").request())).value
         val request = form("겹치는 등록").request()
         val conflicts = assertIs<SaveResult.Conflicted>(api.saveBooking(request)).conflicts
-        val ignoresBefore = api.overlapIgnores()
+        val ignoresBefore = api.suppressDuplicateOccupancies()
         // 사유 없이 그대로 등록하면 저장되고, 중복은 무시 처리되지 않은 채 남는다.
-        val second = assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(request, OverlapApproval(conflicts, "", leaveUnresolved = true))).value
-        assertEquals(ignoresBefore, api.overlapIgnores())
+        val second = assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(request, ConflictApproval(conflicts, "", leaveUnresolved = true))).value
+        assertEquals(ignoresBefore, api.suppressDuplicateOccupancies())
         val left = api.conflicts().filter { setOf(it.usageId1, it.usageId2) == setOf(first, second) }
         assertEquals(listOf("2026-12-01", "2026-12-08"), left.map { it.date.toString() }.sorted())
     }
@@ -462,8 +462,8 @@ class MessageScenariosSeedTest {
     fun t08_theIgnoreWasAlreadyLiftedElsewhere() {
         val a = occ(MessageScenarios.H06_A).id
         val b = occ(MessageScenarios.H06_B).id
-        secondWindow { it.unignoreOverlap(a, b) }
-        assertEquals(ApiError.NOT_FOUND to "무시한 중복이 없습니다. 다른 곳에서 먼저 지웠을 수 있습니다.", rejected { api.unignoreOverlap(a, b) })
+        secondWindow { it.unsuppressDuplicate(a, b) }
+        assertEquals(ApiError.NOT_FOUND to "무시한 중복이 없습니다. 다른 곳에서 먼저 지웠을 수 있습니다.", rejected { api.unsuppressDuplicate(a, b) })
     }
 
     @Test

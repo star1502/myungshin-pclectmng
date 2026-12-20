@@ -17,7 +17,7 @@ class BookingFormStateTest {
     private val form = BookingFormState(emptyList(), day, ClassroomId(1), null)
 
     @Test
-    fun moveConfirmationPrecedesOverlapReasonAndBlocksRepeatedSubmission() {
+    fun moveConfirmationPrecedesSuppressReasonAndBlocksRepeatedSubmission() {
         fun unexpectedSave(): Unit = fail("확인을 마치기 전에 저장했습니다.")
         form.submit(true, movingClass = true, hasConflicts = true, ::unexpectedSave)
         assertEquals(BookingDialog.Move, form.dialog)

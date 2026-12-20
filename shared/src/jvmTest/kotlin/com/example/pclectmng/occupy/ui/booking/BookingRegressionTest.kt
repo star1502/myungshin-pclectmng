@@ -13,7 +13,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import com.example.pclectmng.occupy.DTO.effectiveOccupancies
-import com.example.pclectmng.occupy.api.OverlapApproval
+import com.example.pclectmng.occupy.api.ConflictApproval
 import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.model.EditScope
 import com.example.pclectmng.occupy.model.RoomUsageId
@@ -74,28 +74,28 @@ class BookingRegressionTest {
     }
 
     @Test
-    fun changedOverlapCanBeReopenedOrGivenANewReasonWithoutChangingUnrelatedPairs() {
+    fun changedConflictCanBeReopenedOrGivenANewReasonWithoutChangingUnrelatedPairs() {
         val youth = usage(28).id
         val exam = usage(40).id
-        val otherIgnores = api.overlapIgnores().toSet()
+        val otherIgnores = api.suppressDuplicateOccupancies().toSet()
         fun open() = api.conflicts().filter { setOf(it.usageId1, it.usageId2) == setOf(youth, exam) }
         val pairs = open().map { it.occupancyId1 to it.occupancyId2 }.distinct()
         assertEquals(3, pairs.size)
-        api.ignoreOverlaps(pairs, "이전 사유")
+        api.suppressDuplicates(pairs, "이전 사유")
         fun change(start: String) = edit(28).apply { updateRule(0, rules.single().copy(start = start)) }.request()
         val first = change("10:00")
         val seen = api.reviewBooking(first).conflicts
         assertEquals(8, seen.size)
         val keep = seen.filterNot { it.usageId1 == exam || it.usageId2 == exam }
-        val saved = assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(first, OverlapApproval(seen, "새 사유", leave = keep)))
+        val saved = assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(first, ConflictApproval(seen, "새 사유", leave = keep)))
         assertEquals(6, saved.ignoredConflicts.size)
-        assertEquals(3, api.overlapIgnores().count { it.reason == "새 사유" })
+        assertEquals(3, api.suppressDuplicateOccupancies().count { it.reason == "새 사유" })
         assertEquals(emptyList(), open())
         val second = change("11:00")
-        val approval = OverlapApproval(api.reviewBooking(second).conflicts, "", leaveUnresolved = true)
+        val approval = ConflictApproval(api.reviewBooking(second).conflicts, "", leaveUnresolved = true)
         assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(second, approval))
         assertEquals(6, open().size)
-        assertEquals(otherIgnores, api.overlapIgnores().toSet())
+        assertEquals(otherIgnores, api.suppressDuplicateOccupancies().toSet())
     }
 
     private fun ImageComposeScene.nodes(): List<SemanticsNode> {

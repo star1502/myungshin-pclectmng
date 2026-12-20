@@ -104,7 +104,7 @@ class ScenarioRunTest {
                 appendLine(env.describe(u.id) + " · 메모 ${u.memo} · 실제 ${env.count(u.id)}회")
             }
             appendLine()
-            appendLine("처리할 중복 ${env.db.conflicts().size}행, 무시 ${env.db.overlapIgnores().size}쌍")
+            appendLine("처리할 중복 ${env.db.conflicts().size}행, 무시 ${env.db.suppressDuplicateOccupancies().size}쌍")
         }
     }
 }

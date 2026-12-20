@@ -16,7 +16,7 @@ import com.example.pclectmng.occupy.ui.edit.loadCancelTarget
 import com.example.pclectmng.occupy.ui.edit.prepareCancel
 
 import com.example.pclectmng.occupy.api.EditRange
-import com.example.pclectmng.occupy.api.OverlapApproval
+import com.example.pclectmng.occupy.api.ConflictApproval
 
 import com.example.pclectmng.occupy.api.BookingReview
 
@@ -198,7 +198,7 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
         val approval = reason.trim().takeIf { cs.isNotEmpty() && it.isNotEmpty() }
         state.error = null
         val result = state.saveNow("‘${name.trim()}’ ${r.total}회 저장 완료") {
-            saveBooking(request(), approval?.let { OverlapApproval(cs, it) }).also { created = (it as? SaveResult.Saved<RoomUsageId>)?.value }
+            saveBooking(request(), approval?.let { ConflictApproval(cs, it) }).also { created = (it as? SaveResult.Saved<RoomUsageId>)?.value }
         }
         return when {
             result == null -> FormOutcome.Error(state.error)

@@ -113,9 +113,9 @@ interface OccupyApi {
     fun conflicts(classroomId: ClassroomId? = null, from: LocalDate? = null, to: LocalDate? = null): List<ConflictDTO>
 
     /** 무시한 것까지 포함한 모든 겹침 */
-    fun allOverlaps(): List<ConflictDTO>
+    fun allDuplicates(): List<ConflictDTO>
 
-    fun overlapIgnores(): List<SuppressDuplicateOccupancyDTO>
+    fun suppressDuplicateOccupancies(): List<SuppressDuplicateOccupancyDTO>
 
     /** 사용·수업 목록: 행마다 횟수·상태·중복 수를 계산하고 필터를 건다. */
     fun usageList(query: UsageListQuery): UsageListDTO
@@ -145,7 +145,7 @@ interface OccupyApi {
      * 지금 생기는 중복이 확인한 것과 같을 때만 그 사유로 무시하고 저장한다. 확인한 뒤 다른 곳에서 등록한 일정과의 중복이
      * 더 있으면 저장하지 않고 다시 [SaveResult.Conflicted]를 돌려준다.
      */
-    fun saveBooking(request: BookingRequest, approval: OverlapApproval? = null): SaveResult<RoomUsageId>
+    fun saveBooking(request: BookingRequest, approval: ConflictApproval? = null): SaveResult<RoomUsageId>
 
     /** 확정 전 예약을 확정한다. 이미 확정된 건은 그대로 둔다. 취소된 건이 섞여 있으면 [ApiError.INVALID]. */
     fun confirmUsages(ids: List<RoomUsageId>)
@@ -158,7 +158,7 @@ interface OccupyApi {
      * 취소되어 있던 동안 같은 자리에 다른 일정이 들어와 새 중복이 생기면 저장하지 않고 [SaveResult.Conflicted]를 돌려주며,
      * [approval]에 확인한 중복과 사유를 실으면 무시하고 복원한다.
      */
-    fun restoreUsage(id: RoomUsageId, approval: OverlapApproval? = null, seen: RoomUsageDTO? = null): SaveResult<Unit>
+    fun restoreUsage(id: RoomUsageId, approval: ConflictApproval? = null, seen: RoomUsageDTO? = null): SaveResult<Unit>
 
     /** 신청과 모든 일정·날짜별 변경·중복 무시 기록을 영구 삭제한다. */
     fun deleteUsages(ids: List<RoomUsageId>)
@@ -177,7 +177,7 @@ interface OccupyApi {
      * 일정 수정을 저장한다. [reviewScheduleEdit]에서 막히는 요청이면 [ApiError.INVALID].
      * 새 중복은 [SaveResult.Conflicted]로 돌려준다. 이미 무시한 쌍의 변경은 [approval]로 다시 확인할 수 있다.
      */
-    fun saveScheduleEdit(edit: ScheduleEditRequest, approval: OverlapApproval? = null): SaveResult<Unit>
+    fun saveScheduleEdit(edit: ScheduleEditRequest, approval: ConflictApproval? = null): SaveResult<Unit>
 
     /**
      * 겹친 일정 [occupancyId]의 [date] 하루만 [classroomId]로 옮긴다. [reason]은 필수다.
@@ -215,7 +215,7 @@ interface OccupyApi {
         from: LocalDate,
         to: LocalDate = from,
         seen: RoomOccupancyDTO? = null,
-        approval: OverlapApproval? = null,
+        approval: ConflictApproval? = null,
     ): SaveResult<Unit>
 
     /**
@@ -241,15 +241,15 @@ interface OccupyApi {
     // =====================================================================
 
     /** 두 일정의 중복 경고를 사유와 함께 무시한다. 이미 무시한 쌍이면 사유를 바꾼다. */
-    fun ignoreOverlap(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId, reason: String)
+    fun suppressDuplicate(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId, reason: String)
 
-    fun unignoreOverlap(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId)
+    fun unsuppressDuplicate(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId)
 
     /** 여러 일정 쌍의 중복을 같은 사유로 한꺼번에 무시한다. 이미 무시한 쌍이면 사유를 바꾼다. 고른 쌍이나 사유가 비었으면 [ApiError.INVALID]. */
-    fun ignoreOverlaps(pairs: List<Pair<RoomOccupancyId, RoomOccupancyId>>, reason: String)
+    fun suppressDuplicates(pairs: List<Pair<RoomOccupancyId, RoomOccupancyId>>, reason: String)
 
     /** 여러 쌍의 중복 무시를 한꺼번에 푼다. 하나라도 무시 기록이 없으면 아무것도 풀지 않고 [ApiError.NOT_FOUND]. */
-    fun unignoreOverlaps(pairs: List<Pair<RoomOccupancyId, RoomOccupancyId>>)
+    fun unsuppressDuplicates(pairs: List<Pair<RoomOccupancyId, RoomOccupancyId>>)
 
     // =====================================================================
     //  내보내기

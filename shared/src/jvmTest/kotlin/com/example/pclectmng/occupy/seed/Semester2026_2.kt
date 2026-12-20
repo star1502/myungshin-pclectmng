@@ -74,7 +74,7 @@ data class UsageSeed(
     val programs: List<String> = emptyList(),
     val memo: String? = null,
     /** 새 중복이 생길 것을 알고 넣는 경우의 무시 사유. null인데 중복이 생기면 넣지 않고 보고한다. */
-    val overlapReason: String? = null,
+    val suppressReason: String? = null,
     /** true면 사유로 저장한 뒤 무시를 풀어, 생긴 중복을 '중복' 화면에 남긴다. */
     val keepConflicts: Boolean = false,
     val canceled: Boolean = false,
@@ -120,11 +120,11 @@ class SeedLoader(
             startDate = occupancies.minOf { it.startDate }, endDate = occupancies.maxOf { it.endDate },
             memo = memo, roomOccupancies = occupancies, usingPrograms = seed.programs.map { programs.getValue(it) },
         )
-        when (val r = db.createUsage(usage, seed.overlapReason)) {
+        when (val r = db.createUsage(usage, seed.suppressReason)) {
             is SaveResult.Saved -> {
                 created[Semester2026_2.key(seed)] = r.value
                 if (r.ignoredConflicts.isNotEmpty() && seed.keepConflicts) {
-                    r.ignoredConflicts.map { it.occupancyId1 to it.occupancyId2 }.distinct().forEach { (a, b) -> db.unignoreOverlap(a, b) }
+                    r.ignoredConflicts.map { it.occupancyId1 to it.occupancyId2 }.distinct().forEach { (a, b) -> db.unsuppressDuplicate(a, b) }
                     kept += seed to r.ignoredConflicts
                 } else if (r.ignoredConflicts.isNotEmpty()) {
                     ignored += seed to r.ignoredConflicts
@@ -236,7 +236,7 @@ object Semester2026_2 {
         UsageSeed(
             no = null, type = REGULAR_CLASS, name = "$name (${section}분반)", user = prof, dept = null, headcount = null,
             contact = null, applied = date(REGULAR_APPLIED), slots = slots.toList().flatten(),
-            memo = "학수번호 $code-$section", overlapReason = reason,
+            memo = "학수번호 $code-$section", suppressReason = reason,
         )
 
     private fun term(room: String, days: String, time: String) = weekly(room, days, "9/1", "12/21", time)
@@ -327,7 +327,7 @@ object Semester2026_2 {
         no = no, type = type, name = name, user = prof, applicant = writer, dept = dept, headcount = headcount, contact = contact,
         applied = date(applied), slots = slots, programs = programs,
         memo = listOfNotNull("신청서 #$no", note).joinToString(" · "),
-        overlapReason = if (keep) SAME_TIMETABLE else null, keepConflicts = keep, canceled = canceled,
+        suppressReason = if (keep) SAME_TIMETABLE else null, keepConflicts = keep, canceled = canceled,
     )
 
     /** 실제로 겹치지만 자료에 함께 적혀 있어 그대로 넣는 경우의 저장 사유(저장한 뒤 무시를 푼다). */
@@ -539,7 +539,7 @@ object Semester2026_2 {
 
     private fun block(name: String, slots: List<Slot>, note: String? = null) = UsageSeed(
         no = null, type = BLOCK, name = name, user = UNKNOWN_USER, dept = null, headcount = null, contact = null,
-        applied = date(TIMETABLE_APPLIED), slots = slots, memo = note, overlapReason = SAME_TIMETABLE, keepConflicts = true,
+        applied = date(TIMETABLE_APPLIED), slots = slots, memo = note, suppressReason = SAME_TIMETABLE, keepConflicts = true,
     )
 
     val BLOCKS: List<UsageSeed> = listOf(

@@ -27,7 +27,7 @@ import com.example.pclectmng.occupy.api.BookingReview
 import com.example.pclectmng.occupy.api.DeleteOccupancyReview
 import com.example.pclectmng.occupy.api.EditRange
 import com.example.pclectmng.occupy.api.OccupyApi
-import com.example.pclectmng.occupy.api.OverlapApproval
+import com.example.pclectmng.occupy.api.ConflictApproval
 import com.example.pclectmng.occupy.api.RoomSearchQuery
 import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.api.ScheduleEditRequest
@@ -209,9 +209,9 @@ class LocalOccupyApi(
     override fun conflicts(classroomId: ClassroomId?, from: LocalDate?, to: LocalDate?): List<ConflictDTO> =
         call { conflicts(classroomId, from, to) }
 
-    override fun allOverlaps(): List<ConflictDTO> = call { allOverlaps() }
+    override fun allDuplicates(): List<ConflictDTO> = call { allDuplicates() }
 
-    override fun overlapIgnores(): List<SuppressDuplicateOccupancyDTO> = call { overlapIgnores() }
+    override fun suppressDuplicateOccupancies(): List<SuppressDuplicateOccupancyDTO> = call { suppressDuplicateOccupancies() }
 
     override fun usageList(query: UsageListQuery): UsageListDTO = call {
         val period = query.month?.let {
@@ -316,7 +316,7 @@ class LocalOccupyApi(
         )
     }
 
-    override fun saveBooking(request: BookingRequest, approval: OverlapApproval?): SaveResult<RoomUsageId> = call(ApiError.IN_USE to GONE_WHILE_BOOKING) {
+    override fun saveBooking(request: BookingRequest, approval: ConflictApproval?): SaveResult<RoomUsageId> = call(ApiError.IN_USE to GONE_WHILE_BOOKING) {
         val form = formOf(request)
         val programs = programs()
         // 양식을 여는 동안 다른 곳에서 지운 학기·프로그램을 가리키면, 빼고 저장하지 않고 거절한다.
@@ -363,7 +363,7 @@ class LocalOccupyApi(
         val leftPairs = now.filter { it.apartFrom(mine) in kept }.map { it.occupancyId1 to it.occupancyId2 }.toSet()
         val ignored = now.filter { it.apartFrom(mine) in approved && (it.occupancyId1 to it.occupancyId2) !in leftPairs }
         ignored.map { it.occupancyId1 to it.occupancyId2 }.distinct().forEach { (a, b) ->
-            ignoreOverlap(SuppressDuplicateOccupancyDTO.of(a, b, reason))
+            suppressDuplicate(SuppressDuplicateOccupancyDTO.of(a, b, reason))
         }
         SaveResult.Saved(saved.value, ignored)
     }
@@ -375,7 +375,7 @@ class LocalOccupyApi(
         ids.forEach { cancelUsage(it) }
     }
 
-    override fun restoreUsage(id: RoomUsageId, approval: OverlapApproval?, seen: RoomUsageDTO?): SaveResult<Unit> = call {
+    override fun restoreUsage(id: RoomUsageId, approval: ConflictApproval?, seen: RoomUsageDTO?): SaveResult<Unit> = call {
         val usage = findUsage(id) ?: notFound(TargetKind.USAGE)
         if (seen != null && !usage.unchangedSince(seen)) invalid(USAGE_CHANGED)
         if (!usage.isCanceled) invalid("취소된 신청이 아닙니다.")
@@ -435,7 +435,7 @@ class LocalOccupyApi(
         review.copy(roomFits = roomFits)
     }
 
-    override fun saveScheduleEdit(edit: ScheduleEditRequest, approval: OverlapApproval?): SaveResult<Unit> = call {
+    override fun saveScheduleEdit(edit: ScheduleEditRequest, approval: ConflictApproval?): SaveResult<Unit> = call {
         val (usage, occ) = load(edit.occupancyId)
         // 수정 창을 연 뒤 다른 곳에서 고친 일정은, 창에 채워져 있던 옛 값으로 되돌리지 않도록 거절한다.
         if (occ != edit.seen) invalid(SCHEDULE_CHANGED)
@@ -454,19 +454,19 @@ class LocalOccupyApi(
                 endTime = edit.endTime!!,
                 classroomId = edit.classroomId,
                 reason = edit.reason,
-                overlapReason = reason,
+                suppressReason = reason,
             )
         } else {
             saveScheduleEdit(
                 occ, checkNotNull(edit.scope()), edit.startTime!!, edit.endTime!!, edit.classroomId,
                 alignModified = edit.dropsModified(occ),
                 moveReason = edit.reason.takeIf { edit.range == EditRange.ONLY || edit.range == EditRange.PERIOD },
-                overlapReason = reason,
+                suppressReason = reason,
             )
         }
         val result = apply(null)
         if (result !is SaveResult.Conflicted || approval == null) return@call result
-        val ignored = overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet()
+        val ignored = suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet()
         if (result.conflicts.any { (it.occupancyId1 to it.occupancyId2) !in ignored }) {
             invalid("기존 중복 무시 내역이 변경되었습니다. 중복을 다시 확인하세요.")
         }
@@ -560,7 +560,7 @@ class LocalOccupyApi(
         from: LocalDate,
         to: LocalDate,
         seen: RoomOccupancyDTO?,
-        approval: OverlapApproval?,
+        approval: ConflictApproval?,
     ): SaveResult<Unit> = call {
         if (from > to) invalid("기간의 시작일과 종료일을 확인하세요.")
         val (usage, rule) = load(occupancyId)
@@ -599,25 +599,25 @@ class LocalOccupyApi(
     //  중복 무시
     // =====================================================================
 
-    override fun ignoreOverlap(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId, reason: String) = call {
+    override fun suppressDuplicate(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId, reason: String) = call {
         if (reason.isBlank()) invalid("무시 사유를 입력하세요.")
-        ignoreOverlap(SuppressDuplicateOccupancyDTO.of(occupancyIdA, occupancyIdB, reason.trim()))
+        suppressDuplicate(SuppressDuplicateOccupancyDTO.of(occupancyIdA, occupancyIdB, reason.trim()))
     }
 
-    override fun unignoreOverlap(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId) = call { unignoreOverlap(occupancyIdA, occupancyIdB) }
+    override fun unsuppressDuplicate(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId) = call { unsuppressDuplicate(occupancyIdA, occupancyIdB) }
 
-    override fun ignoreOverlaps(pairs: List<Pair<RoomOccupancyId, RoomOccupancyId>>, reason: String) = call {
+    override fun suppressDuplicates(pairs: List<Pair<RoomOccupancyId, RoomOccupancyId>>, reason: String) = call {
         if (pairs.isEmpty()) invalid("무시할 중복을 고르세요.")
         if (reason.isBlank()) invalid("무시 사유를 입력하세요.")
         pairs.map { (a, b) -> minOf(a, b) to maxOf(a, b) }.distinct().forEach { (a, b) ->
-            ignoreOverlap(SuppressDuplicateOccupancyDTO.of(a, b, reason.trim()))
+            suppressDuplicate(SuppressDuplicateOccupancyDTO.of(a, b, reason.trim()))
         }
     }
 
-    override fun unignoreOverlaps(pairs: List<Pair<RoomOccupancyId, RoomOccupancyId>>) = call {
+    override fun unsuppressDuplicates(pairs: List<Pair<RoomOccupancyId, RoomOccupancyId>>) = call {
         if (pairs.isEmpty()) invalid("무시를 풀 중복을 고르세요.")
         // 하나라도 없으면 예외가 나서 앞서 푼 쌍도 되돌려진다.
-        pairs.map { (a, b) -> minOf(a, b) to maxOf(a, b) }.distinct().forEach { (a, b) -> unignoreOverlap(a, b) }
+        pairs.map { (a, b) -> minOf(a, b) to maxOf(a, b) }.distinct().forEach { (a, b) -> unsuppressDuplicate(a, b) }
     }
 
     // =====================================================================

@@ -92,7 +92,7 @@ fun statusScenarios(r: MutableList<Sc>) {
             eq("지난 예약은 자동 확정·취소 안 됨", "pending=true 취소=false", env.usage(past).let { "pending=${it.isPending} 취소=${it.isCanceled}" })
             eq("상태 칸 ‘확정 안 됨’", "확정 안 됨", lv.status(lv.row(past)!!), CODE)
             addDated(env, "겹침", listOf(listOf("9/8", "09:00", "10:00", "B")), reason = "확인")
-            env.db.overlapIgnores().forEach { env.db.unignoreOverlap(it.occupancyId1, it.occupancyId2) }
+            env.db.suppressDuplicateOccupancies().forEach { env.db.unsuppressDuplicate(it.occupancyId1, it.occupancyId2) }
             val lv2 = ListView(env, false)
             eq("중복이 있으면 ‘중복 n’이 우선(ListScreen.kt:271-274)", "중복 1", lv2.status(lv2.row(past)!!), CODE)
         }
@@ -292,14 +292,14 @@ fun statusScenarios(r: MutableList<Sc>) {
             val u = common(env)
             val z = addWeekly(env, "상대", "A", "9/1", "9/17", TUE_THU, "10:00", "11:00", reason = "합반").id()
             editSave("9/8 하루만 09:00–10:00", env.edit(u, md("9/8")).set(end = "10:00"))
-            obs("삭제 전: ${env.describe(u)} · 무시 ${env.db.overlapIgnores().size}쌍")
+            obs("삭제 전: ${env.describe(u)} · 무시 ${env.db.suppressDuplicateOccupancies().size}쌍")
             val uRules = env.rules(u).map { it.id }.toSet()
             val c = CancelDriver(env, com.example.pclectmng.occupy.ui.PeekTarget(u)); c.option = CancelOption.DELETE_USAGE
             val ok = c.confirm()
             step("블록 ⋯ → 신청 전체 처리 → 데이터베이스에서 영구 삭제 → 확인: ${c.callText()} → $ok")
             eq("신청 없음", null, env.db.findUsage(u))
             eq("일정·예외 없음", 0, env.db.allOccupancies().count { it.usageId == u || it.id in uRules })
-            eq("중복 무시 연결 없음", 0, env.db.overlapIgnores().size)
+            eq("중복 무시 연결 없음", 0, env.db.suppressDuplicateOccupancies().size)
             eq("취소 포함 목록에도 없음", listOf(z), ListView(env, false).rows(withCanceled = true).map { it.usage.id }, CODE)
             yes("복구 기능 없음(OccupyService 에 되살리는 메서드 없음)", serviceMethods.none { "undelete" in it.lowercase() || "recover" in it.lowercase() }, serviceMethods.filter { "delete" in it.lowercase() }.sorted())
         }

@@ -119,7 +119,7 @@ fun listScenarios(r: MutableList<Sc>) {
         Env.common("L07").use { env ->
             val x = common(env)
             val y = addWeekly(env, "겹치는 실습", "A", "9/1", "9/17", TUE_THU, "10:00", "11:00", reason = "준비").id()
-            env.db.overlapIgnores().forEach { env.db.unignoreOverlap(it.occupancyId1, it.occupancyId2) }
+            env.db.suppressDuplicateOccupancies().forEach { env.db.unsuppressDuplicate(it.occupancyId1, it.occupancyId2) }
             val z = addDated(env, "무시한 상대", listOf(listOf("9/8", "09:30", "10:00", "A")), reason = "합반").id()
             val list = ListView(env, false)
             obs("중복 행 ${env.db.conflicts().size}, 상태: ${list.rows().map { "${it.usage.usageName} ${list.status(it)}" }}")

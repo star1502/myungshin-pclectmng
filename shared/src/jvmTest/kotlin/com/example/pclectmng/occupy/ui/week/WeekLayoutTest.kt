@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 
 class WeekLayoutTest {
     @Test
-    fun hidingTheOtherKindChangesWidthButKeepsOverlapStatus() {
+    fun hidingTheOtherKindChangesWidthButKeepsDuplicateStatus() {
         val lecture = EffectiveOccupancyDTO(
             RoomOccupancyId(1), RoomUsageId(1), LocalDate(2026, 11, 3), ClassroomId(1),
             LocalTime(10, 0), LocalTime(12, 0), null, UsageType.REGULAR_CLASS, "수업", "교수", null, 25, false,

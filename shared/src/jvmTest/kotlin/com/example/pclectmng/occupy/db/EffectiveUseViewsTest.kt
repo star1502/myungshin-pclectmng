@@ -14,7 +14,7 @@ import kotlin.test.assertTrue
 
 /**
  * 앱은 실제 사용일과 겹침을 Kotlin 한 곳([com.example.pclectmng.occupy.model.effectiveDates])에서 계산하고,
- * 스키마의 뷰 v_effective_occupancy·v_overlap·v_conflict는 같은 내용을 SQL로 들여다보는 용도로만 남아 있다.
+ * 스키마의 뷰 v_effective_occupancy·v_duplicate·v_conflict는 같은 내용을 SQL로 들여다보는 용도로만 남아 있다.
  * 둘이 어긋나면 SQL로 본 것과 앱이 보여 주는 것이 달라지므로, 2026-2 예시 데이터 전체에서 결과가 같은지 대조한다.
  */
 class EffectiveUseViewsTest {
@@ -123,7 +123,7 @@ class EffectiveUseViewsTest {
     }
 
     @Test
-    fun overlapsAndConflictsMatchTheViews() {
+    fun duplicatesAndConflictsMatchTheViews() {
         val columns = arrayOf(
             "classroom_id", "occurrence_date", "occupancy_id_1", "usage_id_1", "start_time_1", "end_time_1",
             "occupancy_id_2", "usage_id_2", "start_time_2", "end_time_2",
@@ -134,11 +134,11 @@ class EffectiveUseViewsTest {
                 "${it.occupancyId2.value}", "${it.usageId2.value}", hm(it.startTime2), hm(it.endTime2),
             )
         }
-        val overlaps = rows(db.allOverlaps())
+        val duplicates = rows(db.allDuplicates())
         val conflicts = rows(db.conflicts())
-        assertTrue(overlaps.isNotEmpty() && conflicts.size < overlaps.size, "겹침과 무시한 겹침이 모두 있어야 한다: ${overlaps.size}, ${conflicts.size}")
-        assertEquals(view("v_overlap", *columns), overlaps.toSet())
+        assertTrue(duplicates.isNotEmpty() && conflicts.size < duplicates.size, "겹침과 무시한 겹침이 모두 있어야 한다: ${duplicates.size}, ${conflicts.size}")
+        assertEquals(view("v_duplicate", *columns), duplicates.toSet())
         assertEquals(view("v_conflict", *columns), conflicts.toSet())
-        assertEquals(overlaps.size, overlaps.toSet().size)
+        assertEquals(duplicates.size, duplicates.toSet().size)
     }
 }

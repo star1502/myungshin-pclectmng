@@ -13,7 +13,7 @@ import com.example.pclectmng.occupy.model.ProgramId
 import com.example.pclectmng.occupy.model.RoomOccupancyId
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.effectiveDates
-import com.example.pclectmng.occupy.model.forEachOverlap
+import com.example.pclectmng.occupy.model.forEachDuplicate
 import com.example.pclectmng.occupy.model.ruleDates
 import kotlinx.datetime.LocalDate
 
@@ -62,15 +62,15 @@ internal class OccupancyQueries(private val sql: SqliteSession) {
     fun allExceptions(): List<RoomOccupancyDeltaEntity> =
         sql.query("SELECT * FROM room_occupancy_delta ORDER BY start_date, id") { it.toOccupancyException() }
 
-    fun overlapIgnores(): List<SuppressDuplicateOccupancyEntity> =
-        sql.query("SELECT * FROM overlap_ignore ORDER BY occupancy_id_1, occupancy_id_2") {
+    fun suppressDuplicateOccupancies(): List<SuppressDuplicateOccupancyEntity> =
+        sql.query("SELECT * FROM suppress_duplicate_occupancy ORDER BY occupancy_id_1, occupancy_id_2") {
             SuppressDuplicateOccupancyEntity(RoomOccupancyId(it.getLong("occupancy_id_1")), RoomOccupancyId(it.getLong("occupancy_id_2")), it.getString("reason"))
         }
 
     /**
      * 취소되지 않은 모든 신청의 실제 사용(날짜 → 시작 시각 → 세부내역순). [from]~[to]를 주면 그 기간만 펼친다.
      * 규칙을 날짜로 펼치고 예외를 적용하는 일은 화면용 계산과 같은 [effectiveDates]에서 한다.
-     * (스키마의 뷰 v_effective_occupancy·v_overlap·v_conflict는 같은 내용을 SQL로 볼 수 있게 남겨 둔 것이고, 앱에서는 읽지 않는다.)
+     * (스키마의 뷰 v_effective_occupancy·v_duplicate·v_conflict는 같은 내용을 SQL로 볼 수 있게 남겨 둔 것이고, 앱에서는 읽지 않는다.)
      */
     fun effective(from: LocalDate? = null, to: LocalDate? = null, classroomId: ClassroomId? = null): List<EffectiveOccupancyView> {
         if (from != null && to != null && from > to) return emptyList()
@@ -118,20 +118,20 @@ internal class OccupancyQueries(private val sql: SqliteSession) {
      * 같은 강의실·같은 날짜에 시간이 조금이라도 겹치는 실제 사용의 쌍(무시한 쌍 포함).
      * 날짜 → 강의실 → 세부내역순이고, 쌍은 항상 occupancyId1 < occupancyId2다. 끝 시각이 다음의 시작 시각과 같으면 겹치지 않는다.
      */
-    fun overlaps(from: LocalDate? = null, to: LocalDate? = null, classroomId: ClassroomId? = null): List<ConflictView> =
+    fun duplicates(from: LocalDate? = null, to: LocalDate? = null, classroomId: ClassroomId? = null): List<ConflictView> =
         buildList {
-            effective(from, to, classroomId).forEachOverlap { a, b ->
+            effective(from, to, classroomId).forEachDuplicate { a, b ->
                 add(ConflictView(a.classroomId, a.date, a.occupancyId, a.usageId, a.startTime, a.endTime, b.occupancyId, b.usageId, b.startTime, b.endTime))
             }
         }.sortedWith(compareBy({ it.date }, { it.classroomId.value }, { it.occupancyId1 }, { it.occupancyId2 }))
 
     /** 무시 처리되지 않은 중복. 인자를 주면 그 강의실/기간으로 좁힌다. */
     fun conflicts(classroomId: ClassroomId? = null, from: LocalDate? = null, to: LocalDate? = null): List<ConflictView> =
-        unignored(overlaps(from, to, classroomId))
+        unignored(duplicates(from, to, classroomId))
 
-    fun unignored(overlaps: Collection<ConflictView>): List<ConflictView> {
-        if (overlaps.isEmpty()) return emptyList()
-        val ignored = overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet()
-        return overlaps.filter { (it.occupancyId1 to it.occupancyId2) !in ignored }
+    fun unignored(duplicates: Collection<ConflictView>): List<ConflictView> {
+        if (duplicates.isEmpty()) return emptyList()
+        val ignored = suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet()
+        return duplicates.filter { (it.occupancyId1 to it.occupancyId2) !in ignored }
     }
 }

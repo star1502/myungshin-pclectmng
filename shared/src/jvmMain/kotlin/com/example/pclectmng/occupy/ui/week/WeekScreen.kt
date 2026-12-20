@@ -99,7 +99,7 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
     val data = appState.screenData(room.id, monday) {
         WeekData(
             occurrences = effectiveOccupancies(room.id, monday, monday.plus(6, DateTimeUnit.DAY)),
-            ignored = overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet(),
+            ignored = suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet(),
             semesters = semesters(),
             programCount = room.programs.size,
             moved = movedAway(this, room, rooms, monday, monday.plus(6, DateTimeUnit.DAY)),

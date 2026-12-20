@@ -208,7 +208,7 @@ CREATE INDEX idx_room_occupancy_delta_classroom ON room_occupancy_delta (new_cla
 --   두 세부내역(occupancy)의 중복 경고를 사유와 함께 무시한다.
 --   쌍의 중복 저장을 막기 위해 occupancy_id_1 < occupancy_id_2로 정규화한다.
 -- ---------------------------------------------------------------------
-CREATE TABLE overlap_ignore (
+CREATE TABLE suppress_duplicate_occupancy (
     occupancy_id_1 INTEGER NOT NULL REFERENCES room_occupancy (id) ON DELETE CASCADE,
     occupancy_id_2 INTEGER NOT NULL REFERENCES room_occupancy (id) ON DELETE CASCADE,
     reason         TEXT    NOT NULL CHECK (length(trim(reason)) > 0),   -- 사유메모(필수)
@@ -217,7 +217,7 @@ CREATE TABLE overlap_ignore (
     CHECK (occupancy_id_1 < occupancy_id_2)
 ) STRICT;
 
-CREATE INDEX idx_overlap_ignore_second ON overlap_ignore (occupancy_id_2);
+CREATE INDEX idx_suppress_duplicate_occupancy_second ON suppress_duplicate_occupancy (occupancy_id_2);
 
 
 -- =====================================================================
@@ -379,7 +379,7 @@ SELECT e.occupancy_id,
 
 -- 같은 강의실·같은 날짜에 시간이 겹치는 발생분 쌍(경고를 무시한 쌍도 저장 검사에 포함).
 --   occupancy_id_1 < occupancy_id_2로 한 쌍당 한 행만 나온다.
-CREATE VIEW v_overlap AS
+CREATE VIEW v_duplicate AS
 SELECT a.classroom_id,
        a.occurrence_date,
        a.occupancy_id AS occupancy_id_1,
@@ -399,9 +399,9 @@ SELECT a.classroom_id,
    AND a.start_time      < b.end_time;
 
 CREATE VIEW v_conflict AS
-SELECT o.* FROM v_overlap o
- WHERE NOT EXISTS (SELECT 1 FROM overlap_ignore i
+SELECT o.* FROM v_duplicate o
+ WHERE NOT EXISTS (SELECT 1 FROM suppress_duplicate_occupancy i
                     WHERE i.occupancy_id_1 = o.occupancy_id_1
                       AND i.occupancy_id_2 = o.occupancy_id_2);
 
-PRAGMA user_version = 9;
+PRAGMA user_version = 10;

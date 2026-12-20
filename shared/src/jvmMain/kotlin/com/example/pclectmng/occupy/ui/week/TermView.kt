@@ -206,7 +206,7 @@ fun termSubtitle(s: SemesterDTO, part: TermPart): String {
 fun loadTerm(api: com.example.pclectmng.occupy.api.OccupyApi, room: ClassroomDTO, range: ClosedRange<LocalDate>) = TermData(
     occurrences = api.effectiveOccupancies(room.id, range.start, range.endInclusive),
     conflicts = api.conflicts(room.id, range.start, range.endInclusive),
-    ignored = api.overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet(),
+    ignored = api.suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet(),
 )
 
 @Composable

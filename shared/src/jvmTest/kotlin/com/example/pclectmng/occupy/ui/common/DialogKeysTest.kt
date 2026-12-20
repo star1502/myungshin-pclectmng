@@ -169,7 +169,7 @@ class DialogKeysTest {
     }
 
     @Test
-    fun openingAnOverlapWarningDoesNotAcceptItOnEnter() {
+    fun openingAConflictWarningDoesNotAcceptItOnEnter() {
         val pressed = mutableListOf<String>()
         val scene = ImageComposeScene(1440, 900, Density(1f)) {
             Box(Modifier.fillMaxSize()) {

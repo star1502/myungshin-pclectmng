@@ -117,10 +117,10 @@ object MessageScenarios {
         fun <T> SaveResult<T>.saved(what: String): SaveResult.Saved<T> =
             this as? SaveResult.Saved ?: error("$what: 예상하지 못한 중복 $this")
 
-        /** 사용 1건을 넣는다. [overlapReason]이 없는데 중복이 생기면 데이터가 잘못 짜인 것이므로 실패한다. */
+        /** 사용 1건을 넣는다. [suppressReason]이 없는데 중복이 생기면 데이터가 잘못 짜인 것이므로 실패한다. */
         fun add(
             name: String, type: UsageType, slots: List<Slot>, headcount: Int = 20, user: String = "담당자", dept: String? = null,
-            pending: Boolean = false, overlapReason: String? = null, memo: String? = null,
+            pending: Boolean = false, suppressReason: String? = null, memo: String? = null,
         ): RoomUsageDTO {
             val occupancies = slots.map { s ->
                 RoomOccupancyDTO(
@@ -134,18 +134,18 @@ object MessageScenarios {
                 startDate = occupancies.minOf { it.startDate }, endDate = occupancies.maxOf { it.endDate },
                 roomOccupancies = occupancies, usingPrograms = emptyList(),
             )
-            val id = createUsage(usage, overlapReason).saved(name).value
+            val id = createUsage(usage, suppressReason).saved(name).value
             created[name] = id
             return findUsage(id)!!
         }
 
         /** [usage]의 하나뿐인 일정에서 [day] 하루의 시간이나 강의실을 바꾼다. */
-        fun RoomUsageDTO.changeDay(day: String, range: String, room: String? = null, reason: String, overlapReason: String? = null) {
+        fun RoomUsageDTO.changeDay(day: String, range: String, room: String? = null, reason: String, suppressReason: String? = null) {
             val occ = roomOccupancies.single()
             val (st, et) = range.split("-").let { (a, b) -> time(a) to time(b) }
             saveScheduleEdit(
                 occ, EditScope.OnlyDate(date(day)), st, et, room?.let { rooms.getValue(it).id } ?: occ.classroomId,
-                overlapReason = overlapReason, moveReason = reason,
+                suppressReason = suppressReason, moveReason = reason,
             ).saved("$usageName $day")
         }
 
@@ -164,7 +164,7 @@ object MessageScenarios {
 
         // H06: 같은 강의실·같은 시간의 시험 대여 두 건. 사유를 달아 무시해 둔 중복이다.
         add(H06_A, EXAM_RENTAL, weekly(R101, "수", "10/7", "11/25", "14:00-16:00"), dept = "교양교육원")
-        add(H06_B, EXAM_RENTAL, weekly(R101, "수", "10/7", "11/25", "14:00-16:00"), dept = "교양교육원", overlapReason = "공동 시험")
+        add(H06_B, EXAM_RENTAL, weekly(R101, "수", "10/7", "11/25", "14:00-16:00"), dept = "교양교육원", suppressReason = "공동 시험")
 
         // H07: 하루(11/6)를 휴강 처리한 반복 대여. 취소 기록이 남는다.
         add(H07, NON_REGULAR_CLASS, weekly(R103, "금", "10/9", "11/27", "10:00-12:00"), dept = "통계학과").also {
@@ -175,10 +175,10 @@ object MessageScenarios {
         val lecture = add(H08_CLASS, REGULAR_CLASS, weekly(R102, "화", "10/6", "11/24", "10:00-12:00"), headcount = 25, user = "김교수")
         val rental = add(
             H08_RENTAL, NON_REGULAR_CLASS, weekly(R102, "화", "11/3", "11/10", "11:00-13:00"), headcount = 30, dept = "취업지원센터",
-            overlapReason = "예제 데이터 준비",
+            suppressReason = "예제 데이터 준비",
         )
-        rental.changeDay("2026-11-10", "11:30-13:00", reason = "앞 수업 연장", overlapReason = "예제 데이터 준비")
-        unignoreOverlap(lecture.roomOccupancies.single().id, rental.roomOccupancies.single().id)
+        rental.changeDay("2026-11-10", "11:30-13:00", reason = "앞 수업 연장", suppressReason = "예제 데이터 준비")
+        unsuppressDuplicate(lecture.roomOccupancies.single().id, rental.roomOccupancies.single().id)
 
         // H10: 다른 강의실로 옮기면 H01과 화요일마다 겹치는 정규수업.
         add(H10, REGULAR_CLASS, weekly(R103, "화", "10/6", "11/24", "09:30-11:00"), user = "박교수")

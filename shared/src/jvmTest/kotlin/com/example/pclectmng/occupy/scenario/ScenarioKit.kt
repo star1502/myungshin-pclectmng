@@ -245,7 +245,7 @@ class Env(val file: Path, val db: OccupyService, val tag: String = "", private v
         db.use {
             if (autoDump && sc != null) {
                 db.allUsages().forEach { u -> sc.obs("[최종 상태 $tag] ${describe(u.id)} · 실제 ${count(u.id)}회 · 배치 ${placement(u.id)}") }
-                sc.obs("[최종 상태 $tag] 처리할 중복 ${db.conflicts().size}행, 무시 ${db.overlapIgnores().map { "${it.occupancyId1.value}-${it.occupancyId2.value} ‘${it.reason}’" }}")
+                sc.obs("[최종 상태 $tag] 처리할 중복 ${db.conflicts().size}행, 무시 ${db.suppressDuplicateOccupancies().map { "${it.occupancyId1.value}-${it.occupancyId2.value} ‘${it.reason}’" }}")
             }
         }
     }
@@ -316,7 +316,7 @@ class Env(val file: Path, val db: OccupyService, val tag: String = "", private v
             appendLine("${u.copy(roomOccupancies = emptyList(), usingPrograms = emptyList())} programs=${u.usingPrograms.map { it.name }}")
             u.roomOccupancies.forEach { appendLine("  $it") }
         }
-        appendLine("ignores=${db.overlapIgnores()}")
+        appendLine("ignores=${db.suppressDuplicateOccupancies()}")
         appendLine("installs=${db.classroomPrograms().sortedBy { it.classroomId.value * 1000 + it.programId.value }}")
     }
 

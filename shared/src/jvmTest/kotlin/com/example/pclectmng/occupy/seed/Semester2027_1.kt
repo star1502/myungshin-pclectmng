@@ -63,7 +63,7 @@ object Semester2027_1 {
         UsageSeed(
             no = null, type = REGULAR_CLASS, name = "$name (${section}분반)", user = prof, dept = null, headcount = null,
             contact = null, applied = date(APPLIED), slots = slots.toList().flatten(),
-            memo = "학정번호 $code-$section", overlapReason = reason,
+            memo = "학정번호 $code-$section", suppressReason = reason,
         )
 
     /** 개강일~종강일 매주 [days] 요일의 [time] */

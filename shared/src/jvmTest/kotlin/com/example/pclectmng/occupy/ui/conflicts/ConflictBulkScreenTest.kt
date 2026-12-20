@@ -15,7 +15,7 @@ import com.example.pclectmng.occupy.api.BookingDate
 import com.example.pclectmng.occupy.api.BookingRequest
 import com.example.pclectmng.occupy.api.BookingRule
 import com.example.pclectmng.occupy.api.EditRange
-import com.example.pclectmng.occupy.api.OverlapApproval
+import com.example.pclectmng.occupy.api.ConflictApproval
 import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.api.ScheduleEditRequest
 import com.example.pclectmng.occupy.model.Campus
@@ -114,7 +114,7 @@ class ConflictBulkScreenTest {
                 scene.click("${pairs.size}쌍 무시")
                 assertEquals(emptyList(), api.conflicts())
                 // 예시 데이터에 처음부터 있던 무시(백주년 504 토요일 수업)는 그대로 두고, 고른 쌍에만 사유가 붙는다.
-                assertEquals(pairs.keys, api.overlapIgnores().filter { it.reason == "합반 수업" }.map { it.occupancyId1 to it.occupancyId2 }.toSet())
+                assertEquals(pairs.keys, api.suppressDuplicateOccupancies().filter { it.reason == "합반 수업" }.map { it.occupancyId1 to it.occupancyId2 }.toSet())
             } finally {
                 scene.close()
             }
@@ -157,7 +157,7 @@ class ConflictBulkScreenTest {
             )
             val preview = api.reviewBooking(req2).conflicts
             assertEquals(1, preview.size)
-            assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(req2, OverlapApproval(preview, "", leaveUnresolved = true)))
+            assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(req2, ConflictApproval(preview, "", leaveUnresolved = true)))
 
             val state = AppState(api, Path.of("test.db"))
             val scene = ImageComposeScene(1440, 900, Density(1f)) { ConflictsScreen(state, api.classrooms(), api.conflicts()) }
