@@ -10,11 +10,13 @@ import com.example.pclectmng.occupy.service.OccupyService
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import org.jetbrains.skia.EncodedImageFormat
+import java.io.ByteArrayInputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import javax.imageio.ImageIO
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -189,5 +191,67 @@ class WorkerModeTest {
         assertEquals(direct.also { it.day = d("2026-12-25") }.semesterId, async.semesterId)
         hold.countDown()
         settle()
+    }
+
+    @Test
+    fun switchingTilesKeepsPeekPanelAndGridLayoutStableWhileLoading() {
+        val room = direct.api.classrooms().first { it.name == "명신관 301 PC실" }
+        val occurrences = direct.api.effectiveOccupancies(room.id, d("2026-12-14"), d("2026-12-20"))
+        val first = occurrences.first()
+        val second = occurrences.first { it.occupancyId != first.occupancyId || it.date != first.date }
+        val targetA = PeekTarget(first.usageId, first.occupancyId, first.date)
+        val targetB = PeekTarget(second.usageId, second.occupancyId, second.date)
+
+        fun renderPngBytes(scene: ImageComposeScene, time: Long): ByteArray =
+            checkNotNull(scene.render(time).encodeToData(EncodedImageFormat.PNG)).bytes
+
+        fun regionPixels(png: ByteArray, xRange: IntRange, yRange: IntRange): IntArray {
+            val image = ImageIO.read(ByteArrayInputStream(png))
+            val out = IntArray(xRange.count() * yRange.count())
+            var idx = 0
+            for (y in yRange) {
+                for (x in xRange) out[idx++] = image.getRGB(x, y)
+            }
+            return out
+        }
+
+        async.day = d("2026-12-16")
+        async.go(View.Week, room.id)
+        async.peekWhat = targetA
+        val scene = ImageComposeScene(1600, 900, Density(1f)) { App(async, {}) }
+        try {
+            var time = 0L
+            settle { scene.render(time); time += 16_000_000 }
+            val settledA = renderPngBytes(scene, time)
+
+            // 작업 스레드를 멈춰 두고 다른 타일로 전환한다.
+            // 새 상세가 올 때까지 오른쪽 상세 패널(폭 360dp)이 사라지거나 빈 화면으로 깜빡이지 않아야 한다.
+            val hold = CountDownLatch(1)
+            worker.execute { hold.await() }
+            async.peekWhat = targetB
+            time += 16_000_000
+            val duringSwitch = renderPngBytes(scene, time)
+
+            val peekX = 1260 until 1600
+            val peekY = 60 until 900
+            assertContentEquals(
+                regionPixels(settledA, peekX, peekY),
+                regionPixels(duringSwitch, peekX, peekY),
+                "타일 전환 중 상세 패널이 사라지거나 빈 화면으로 깜빡였습니다.",
+            )
+
+            hold.countDown()
+            settle { scene.render(time); time += 16_000_000 }
+            val settledB = renderPngBytes(scene, time)
+
+            direct.day = d("2026-12-16")
+            direct.go(View.Week, room.id)
+            direct.peekWhat = targetB
+            async.savedAt = direct.savedAt
+            val expectedB = shot(direct, 1600, 900, wait = false)
+            assertContentEquals(expectedB, settledB, "타일 전환이 끝난 뒤 화면이 동기 렌더링과 다릅니다.")
+        } finally {
+            scene.close()
+        }
     }
 }
