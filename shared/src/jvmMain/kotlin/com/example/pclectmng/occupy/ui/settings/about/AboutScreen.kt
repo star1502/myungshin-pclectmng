@@ -1,46 +1,15 @@
 package com.example.pclectmng.occupy.ui.settings.about
 
-import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.*
+import androidx.compose.ui.unit.*
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.ui.AppState
-import com.example.pclectmng.occupy.ui.common.screenData
-import com.example.pclectmng.occupy.ui.common.Btn
-import com.example.pclectmng.occupy.ui.common.BtnSize
-import com.example.pclectmng.occupy.ui.common.MSBannerText
-import com.example.pclectmng.occupy.ui.common.MSButton
-import com.example.pclectmng.occupy.ui.common.MSDivider
-import com.example.pclectmng.occupy.ui.common.MSPanel
-import com.example.pclectmng.occupy.ui.common.MSType
-import com.example.pclectmng.occupy.ui.common.DlRow
-import com.example.pclectmng.occupy.ui.common.Head
-import com.example.pclectmng.occupy.ui.common.LocalPalette
-import com.example.pclectmng.occupy.ui.common.Lucide
-import com.example.pclectmng.occupy.ui.common.SectionTitle
-import com.example.pclectmng.occupy.ui.common.TableHeadHeight
-import com.example.pclectmng.occupy.ui.common.TableRowHeight
-import com.example.pclectmng.occupy.ui.common.Tone
-import com.example.pclectmng.occupy.ui.common.Txt
+import com.example.pclectmng.occupy.ui.common.*
 import java.awt.Desktop
-import java.awt.Toolkit
-import java.awt.datatransfer.StringSelection
 import java.nio.file.Files
-import com.example.pclectmng.occupy.ui.common.MSSpace
 
 const val AppVersion = "1.0.0"
 
@@ -48,7 +17,6 @@ const val AppVersion = "1.0.0"
 private const val MakerName = "신윤아"
 private const val MakerAffiliation = "교육대학원 컴퓨터교육전공 26 · 2026학년도 2학기 조교"
 private val MakerContacts = listOf("이메일" to "yunashin@sookmyung.ac.kr", "Github" to "https://www.github.com/star1502")
-
 private val OpenSource = listOf(
     Triple("Compose Multiplatform", "화면", "Apache License 2.0"),
     Triple("SQLite", "데이터 저장", "Public Domain"),
@@ -63,7 +31,6 @@ private val OpenSource = listOf(
 fun AboutScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
     val about = appState.screenData { about() } ?: return
-    val usageCount = about.usageCount
     val size = Files.size(appState.file)
     val env = "${System.getProperty("os.name")} · Java ${System.getProperty("java.version")}"
     val version = "강의실 사용관리 $AppVersion · 파일 형식 v${about.schemaVersion} · $env"
@@ -74,10 +41,7 @@ fun AboutScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                     Txt("강의실 사용관리", MSType.title1)
                     Txt("버전 $AppVersion · 파일 형식 v${about.schemaVersion}", MSType.table, c.textSecondary)
                 }
-                MSButton("버전 정보 복사", {
-                    Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(version), null)
-                    appState.toast = "버전 정보가 복사됨"
-                }, icon = Lucide.copy)
+                MSButton("버전 정보 복사", { copyWithToast(appState, version, "버전 정보가 복사됨") }, icon = Lucide.copy)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
                 MSPanel(Modifier.weight(1f)) {
@@ -91,10 +55,7 @@ fun AboutScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                             DlRow(k) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
                                     Txt(v, MSType.table)
-                                    MSButton(null, {
-                                        Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(v), null)
-                                        appState.toast = "${if (k == "이메일") "이메일 주소" else k}가 복사됨"
-                                    }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.copy, tooltip = "$k 복사")
+                                    MSButton(null, { copyWithToast(appState, v, "${if (k == "이메일") "이메일 주소" else k}가 복사됨") }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.copy, tooltip = "$k 복사")
                                 }
                             }
                         }
@@ -110,7 +71,7 @@ fun AboutScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                                 MSButton("폴더 열기", { Desktop.getDesktop().open(appState.file.toAbsolutePath().parent.toFile()) }, kind = Btn.Plain, size = BtnSize.Sm)
                             }
                         }
-                        DlRow("파일 크기", "${"%.1f".format(size / 1024.0 / 1024.0)}MB · 사용 ${usageCount}건 · 강의실 ${rooms.size}곳")
+                        DlRow("파일 크기", "${"%.1f".format(size / 1024.0 / 1024.0)}MB · 사용 ${about.usageCount}건 · 강의실 ${rooms.size}곳")
                         DlRow("실행 환경", env)
                     }
                 }
@@ -120,7 +81,9 @@ fun AboutScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                     SectionTitle("이 프로그램에 쓰인 오픈소스")
                     Spacer(Modifier.height(MSSpace.sm))
                     Row(Modifier.fillMaxWidth().height(TableHeadHeight), verticalAlignment = Alignment.CenterVertically) {
-                        Head("이름", Modifier.weight(1f)); Head("쓰인 곳", Modifier.weight(1f)); Head("라이선스", Modifier.weight(1f))
+                        Head("이름", Modifier.weight(1f))
+                        Head("쓰인 곳", Modifier.weight(1f))
+                        Head("라이선스", Modifier.weight(1f))
                     }
                     OpenSource.forEach { (name, use, license) ->
                         MSDivider()

@@ -1,70 +1,18 @@
 package com.example.pclectmng.occupy.ui.settings.semesters
 
-import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
-import com.example.pclectmng.occupy.ui.settings.leftLine
-
-import com.example.pclectmng.occupy.format.short
-
-import com.example.pclectmng.occupy.ui.common.screenData
-import com.example.pclectmng.occupy.ui.common.interactive
-
-import com.example.pclectmng.occupy.ui.common.input
-
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import com.example.pclectmng.occupy.DTO.SemesterDTO
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.*
+import com.example.pclectmng.occupy.DTO.*
+import com.example.pclectmng.occupy.format.*
 import com.example.pclectmng.occupy.ui.AppState
-import com.example.pclectmng.occupy.ui.common.Btn
-import com.example.pclectmng.occupy.ui.common.BtnSize
-import com.example.pclectmng.occupy.ui.common.MSBannerText
-import com.example.pclectmng.occupy.ui.common.MSButton
-import com.example.pclectmng.occupy.ui.common.MSEmpty
-import com.example.pclectmng.occupy.ui.common.MSInput
-import com.example.pclectmng.occupy.ui.common.MSPanel
-import com.example.pclectmng.occupy.ui.common.MSType
-import com.example.pclectmng.occupy.ui.common.LocalPalette
-import com.example.pclectmng.occupy.ui.common.Lucide
-import com.example.pclectmng.occupy.ui.common.Tone
-import com.example.pclectmng.occupy.ui.common.Txt
-import com.example.pclectmng.occupy.format.dayName
-import com.example.pclectmng.occupy.format.parseDate
-import com.example.pclectmng.occupy.DTO.semesterOf
-import com.example.pclectmng.occupy.ui.common.termLabel
-import com.example.pclectmng.occupy.format.today
-import com.example.pclectmng.occupy.ui.settings.DetailFooter
-import com.example.pclectmng.occupy.ui.settings.SettingsHeader
-import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.LocalDate
-import com.example.pclectmng.occupy.ui.common.DateField
-import com.example.pclectmng.occupy.ui.common.MSDialog
-import kotlinx.datetime.daysUntil
-import kotlinx.datetime.number
-import kotlinx.datetime.plus
-import com.example.pclectmng.occupy.ui.common.MSStroke
-import com.example.pclectmng.occupy.ui.common.MSSpace
-import com.example.pclectmng.occupy.ui.common.MSShape
+import com.example.pclectmng.occupy.ui.common.*
+import kotlinx.datetime.*
+
+private fun SemesterDTO.dateInputs() = listOf(regularStartDate, regularEndDate, vacationStartDate, vacationEndDate, seasonalStartDate, seasonalEndDate).map { it.input() }
 
 @Composable
 fun SemestersScreen(appState: AppState) {
@@ -73,13 +21,13 @@ fun SemestersScreen(appState: AppState) {
     var draft by remember { mutableStateOf<SemesterDTO?>(null) }
     var selected by remember { mutableStateOf(semesterOf(semesters, today())?.id ?: semesters.firstOrNull()?.id) }
     Column(Modifier.fillMaxSize().background(c.surface)) {
-        SettingsHeader("학기", "${semesters.size}개 학기") {
-            MSButton("학기 추가", {
-                appState.read({ suggestNextSemester() }) { draft = it }
-            }, icon = Lucide.plus)
-        }
-        Row(Modifier.weight(1f)) {
-            Column(Modifier.width(280.dp).fillMaxHeight().background(c.surfaceWindow).fadingVerticalScroll().padding(MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
+        ScreenHeader("학기", inlineSubtitle = "${semesters.size}개 학기", controls = {
+            MSButton("학기 추가", { appState.read({ suggestNextSemester() }) { draft = it } }, icon = Lucide.plus)
+        })
+        MasterDetailSplit(
+            Modifier.weight(1f), listWidth = 280.dp, listBackground = c.surfaceWindow,
+            listModifier = Modifier.fadingVerticalScroll().padding(MSSpace.md), listArrangement = Arrangement.spacedBy(MSSpace.xxs),
+            list = {
                 semesters.forEach { sem ->
                     val on = draft == null && sem.id == selected
                     val status = when {
@@ -88,7 +36,16 @@ fun SemestersScreen(appState: AppState) {
                         else -> "지금 · ${termLabel(sem, today()).substringAfter(" · ")}"
                     }
                     Column(
-                        Modifier.fillMaxWidth().interactive({ draft = null; selected = sem.id }, MSShape.md, if (on) c.surfaceSelected else androidx.compose.ui.graphics.Color.Transparent, if (on) c.surfaceSelected else c.surfaceHover)
+                        Modifier.fillMaxWidth()
+                            .interactive(
+                                {
+                                    draft = null
+                                    selected = sem.id
+                                },
+                                MSShape.md,
+                                if (on) c.surfaceSelected else Color.Transparent,
+                                if (on) c.surfaceSelected else c.surfaceHover,
+                            )
                             .padding(horizontal = MSSpace.md, vertical = 5.dp),
                     ) {
                         Txt(sem.name, MSType.bodyStrong, if (on) c.textOnAccent else c.text, maxLines = 1)
@@ -96,14 +53,11 @@ fun SemestersScreen(appState: AppState) {
                     }
                 }
                 if (semesters.isEmpty()) MSEmpty(
-                    "학기가 없어요",
-                    "‘학기 추가’로 첫 학기를 만들어 주세요.",
-                    icon = Lucide.calendarRange,
-                    actionLabel = "학기 추가",
-                    onAction = { appState.read({ suggestNextSemester() }) { draft = it } },
+                    "학기가 없어요", "‘학기 추가’로 첫 학기를 만들어 주세요.", icon = Lucide.calendarRange,
+                    actionLabel = "학기 추가", onAction = { appState.read({ suggestNextSemester() }) { draft = it } },
                 )
-            }
-            Box(Modifier.weight(1f).fillMaxHeight().leftLine(c.line)) {
+            },
+            detail = {
                 (draft ?: semesters.firstOrNull { it.id == selected })?.let { sem ->
                     key(sem.id, appState.revision) {
                         SemesterDetail(appState, sem) { saved ->
@@ -112,8 +66,8 @@ fun SemestersScreen(appState: AppState) {
                         }
                     }
                 }
-            }
-        }
+            },
+        )
     }
 }
 
@@ -124,32 +78,17 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDone: (Semest
     var deleting by remember { mutableStateOf(false) }
     val usageCount = appState.screenData(sem.id) { usagesOf(sem.id, includeCanceled = true).size } ?: return
     var name by remember { mutableStateOf(sem.name) }
-    val fields = remember {
-        mutableStateOf(
-            listOf(sem.regularStartDate, sem.regularEndDate, sem.vacationStartDate, sem.vacationEndDate, sem.seasonalStartDate, sem.seasonalEndDate)
-                .map { it.input() },
-        )
-    }
-    var f by fields
+    val original = sem.dateInputs()
+    var f by remember { mutableStateOf(original) }
     fun set(i: Int, v: String) { f = f.toMutableList().also { it[i] = v } }
     val d = f.map { parseDate(it) }
     val invalid = f.indices.filter { d[it] == null }
     val candidate = runCatching {
-        SemesterDTO(
-            id = sem.id,
-            name = name.trim(),
-            regularStartDate = d[0]!!,
-            regularEndDate = d[1]!!,
-            seasonalStartDate = d[4]!!,
-            seasonalEndDate = d[5]!!,
-            vacationStartDate = d[2]!!,
-            vacationEndDate = d[3]!!,
-        ).also {
+        SemesterDTO(sem.id, name.trim(), d[0]!!, d[1]!!, d[4]!!, d[5]!!, d[2]!!, d[3]!!).also {
             require(it.regularEndDate < it.seasonalStartDate) { "계절학기 시작일은 정규학기 종료일 이후로 지정하세요." }
             require(it.seasonalEndDate < it.vacationStartDate) { "방학 시작일은 계절학기 종료일 이후로 지정하세요." }
         }
     }
-    val original = listOf(sem.regularStartDate, sem.regularEndDate, sem.vacationStartDate, sem.vacationEndDate, sem.seasonalStartDate, sem.seasonalEndDate).map { it.input() }
     val dirty = f.indices.count { f[it] != original[it] } + if (name != sem.name) 1 else 0
 
     Column(Modifier.fillMaxSize()) {
@@ -161,11 +100,7 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDone: (Semest
             listOf("정규학기" to 0, "계절학기" to 4, "방학" to 2).forEach { (label, i) ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                     Txt(label, MSType.tableStrong, modifier = Modifier.width(72.dp))
-                    DateField(f[i], { set(i, it) })
-                    d[i]?.let { Txt("(${dayName(it.dayOfWeek)})", MSType.table, c.textSecondary) }
-                    Txt("–", MSType.table, c.textSecondary)
-                    DateField(f[i + 1], { set(i + 1, it) })
-                    d[i + 1]?.let { Txt("(${dayName(it.dayOfWeek)})", MSType.table, c.textSecondary) }
+                    DateRangeInputs(f[i], { set(i, it) }, f[i + 1], { set(i + 1, it) }, showDayNames = true)
                 }
             }
             candidate.getOrNull()?.let { SemesterTimeline(it) }
@@ -173,16 +108,23 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDone: (Semest
         }
         DetailFooter(
             dirty = if (adding) dirty + 1 else dirty,
-            onRevert = { if (adding) onDone(null) else { name = sem.name; f = original } },
+            onRevert = {
+                if (adding) onDone(null)
+                else {
+                    name = sem.name
+                    f = original
+                }
+            },
             saveLabel = "저장 확인",
             onSave = {
                 val sm = candidate.getOrThrow()
-                appState.write("학기 저장 완료", then = {
-                    appState.selectSemester(it)
-                    onDone(it)
-                }) {
-                    saveSemester(sm)
-                }
+                appState.write(
+                    "학기 저장 완료",
+                    then = {
+                        appState.selectSemester(it)
+                        onDone(it)
+                    },
+                ) { saveSemester(sm) }
             },
             canSave = (adding || dirty > 0) && candidate.isSuccess && invalid.isEmpty(),
         ) {
@@ -190,17 +132,18 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDone: (Semest
             if (usageCount > 0) Txt("신청 내역이 있는 학기는 삭제할 수 없습니다.", MSType.caption, c.textSecondary)
         }
     }
-    if (deleting) MSDialog("‘${sem.name}’ 학기를 삭제하시겠습니까?", footer = {
-        MSButton("닫기", { deleting = false })
-        MSButton("삭제 확인", {
-            appState.write("학기 삭제 완료", then = {
-                if (appState.semesterId == sem.id) appState.read({ semesters() }) { appState.semesterId = it.firstOrNull()?.id }
-                onDone(null)
-            }) {
-                deleteSemester(sem.id)
-            }
-        }, kind = Btn.Danger)
-    })
+    if (deleting) MSConfirmDialog(
+        "‘${sem.name}’ 학기를 삭제하시겠습니까?", confirmLabel = "삭제 확인", cancelLabel = "닫기", confirmKind = Btn.Danger, onDismiss = { deleting = false },
+        onConfirm = {
+            appState.write(
+                "학기 삭제 완료",
+                then = {
+                    if (appState.semesterId == sem.id) appState.read({ semesters() }) { appState.semesterId = it.firstOrNull()?.id }
+                    onDone(null)
+                },
+            ) { deleteSemester(sem.id) }
+        },
+    )
 }
 
 /** 정규학기·방학·계절학기를 달 축 위에 막대로 */
@@ -210,28 +153,20 @@ private fun SemesterTimeline(sm: SemesterDTO) {
     val start = LocalDate(sm.regularStartDate.year, sm.regularStartDate.month.number, 1)
     val lastDay = listOf(sm.regularEndDate, sm.vacationEndDate, sm.seasonalEndDate).max()
     val end = LocalDate(lastDay.year, lastDay.month.number, 1).plus(1, DateTimeUnit.MONTH)
-    val total = start.daysUntil(end).toFloat()
     MSPanel(Modifier.fillMaxWidth()) {
         BoxWithConstraints(Modifier.fillMaxWidth().height(150.dp).padding(MSSpace.xl)) {
-            fun x(d: LocalDate): Dp = maxWidth * (start.daysUntil(d) / total)
+            val axis = HorizontalAxis(0f, start.daysUntil(end).toFloat(), maxWidth)
+            fun x(d: LocalDate): Dp = axis.x(start.daysUntil(d).toFloat())
             var m = start
             while (m < end) {
                 Box(Modifier.offset(x = x(m)).width(1.dp).fillMaxHeight().background(c.lineSubtle))
                 Txt("${m.month.number}월", MSType.caption, c.textSecondary, Modifier.offset(x = x(m) + 4.dp))
                 m = m.plus(1, DateTimeUnit.MONTH)
             }
-            @Composable
-            fun bar(a: LocalDate, b: LocalDate, row: Int, label: String, filled: Boolean) {
-                Box(
-                    Modifier.offset(x = x(a), y = 24.dp + 30.dp * row).width(x(b.plus(1, DateTimeUnit.DAY)) - x(a)).height(22.dp)
-                        .background(if (filled) c.accent else c.surfaceSelectedMuted, MSShape.sm)
-                        .border(MSStroke.thin, if (filled) c.accent else c.lineStrong, MSShape.sm).padding(horizontal = MSSpace.sm),
-                    contentAlignment = Alignment.CenterStart,
-                ) { Txt(label, MSType.caption, if (filled) c.textOnAccent else c.text, maxLines = 1) }
+            listOf(Triple(sm.regularStartDate to sm.regularEndDate, 0, "정규학기" to true), Triple(sm.vacationStartDate to sm.vacationEndDate, 2, "방학" to false), Triple(sm.seasonalStartDate to sm.seasonalEndDate, 1, "계절학기" to false)).forEach { (span, row, style) ->
+                val sx = x(span.first)
+                TimelineBar(sx, 24.dp + 30.dp * row, x(span.second.plus(1, DateTimeUnit.DAY)) - sx, 22.dp, style.first, style.second)
             }
-            bar(sm.regularStartDate, sm.regularEndDate, 0, "정규학기", true)
-            bar(sm.vacationStartDate, sm.vacationEndDate, 2, "방학", false)
-            bar(sm.seasonalStartDate, sm.seasonalEndDate, 1, "계절학기", false)
             val t = today()
             if (t in start..end) {
                 Box(Modifier.offset(x = x(t)).width(2.dp).fillMaxHeight().background(c.danger))

@@ -1,56 +1,15 @@
 package com.example.pclectmng.occupy.ui.settings.programs
 
-import com.example.pclectmng.occupy.ui.common.fadingVerticalScroll
-import com.example.pclectmng.occupy.ui.settings.leftLine
-
-import com.example.pclectmng.occupy.ui.common.screenData
-import com.example.pclectmng.occupy.ui.common.tnum
-
-import com.example.pclectmng.occupy.ui.common.input
-
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.model.InstallType
-import com.example.pclectmng.occupy.ui.AppState
-import com.example.pclectmng.occupy.ui.common.Btn
-import com.example.pclectmng.occupy.ui.common.MSButton
-import com.example.pclectmng.occupy.ui.common.MSDialog
-import com.example.pclectmng.occupy.ui.common.MSDivider
-import com.example.pclectmng.occupy.ui.common.MSEmpty
-import com.example.pclectmng.occupy.ui.common.MSInput
-import com.example.pclectmng.occupy.ui.common.MSType
-import com.example.pclectmng.occupy.ui.common.Head
-import com.example.pclectmng.occupy.ui.common.HelpText
-import com.example.pclectmng.occupy.ui.common.LocalPalette
-import com.example.pclectmng.occupy.ui.common.Lucide
-import com.example.pclectmng.occupy.ui.common.PeekWidth
-import com.example.pclectmng.occupy.ui.common.Txt
-import com.example.pclectmng.occupy.ui.common.quoted
-import com.example.pclectmng.occupy.ui.common.withRo
-import com.example.pclectmng.occupy.ui.settings.Cell
-import com.example.pclectmng.occupy.ui.settings.HeadRow
-import com.example.pclectmng.occupy.ui.settings.ListRow
-import com.example.pclectmng.occupy.ui.settings.SettingsHeader
-import com.example.pclectmng.occupy.ui.common.MSSpace
-import com.example.pclectmng.occupy.ui.common.SearchFieldWidth
+import com.example.pclectmng.occupy.ui.*
+import com.example.pclectmng.occupy.ui.common.*
 
 @Composable
 fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
@@ -63,23 +22,28 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     var query by remember { mutableStateOf("") }
     var newName by remember { mutableStateOf<String?>(null) }
     val shown = programs.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
+    val current = programs.firstOrNull { it.id == selected }
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
-        SettingsHeader("프로그램", "${programs.size}개") {
+        ScreenHeader("프로그램", inlineSubtitle = "${programs.size}개", controls = {
             MSInput(query, { query = it }, Modifier.width(SearchFieldWidth), placeholder = "프로그램 찾기", leading = Lucide.search)
             MSButton("프로그램 추가", { newName = "" }, icon = Lucide.plus)
-        }
-        Row(Modifier.weight(1f)) {
-            Column(Modifier.weight(1f).fillMaxHeight()) {
+        })
+        MasterDetailSplit(
+            Modifier.weight(1f), detailWidth = PeekWidth, showDetail = current != null,
+            list = {
                 HeadRow {
-                    Head("프로그램", Modifier.weight(1f)); Head("강의실", Modifier.width(56.dp), TextAlign.End); Head("구분", Modifier.width(120.dp))
-                    Head("필요한 사용", Modifier.width(80.dp), TextAlign.End); Head("마지막 설치", Modifier.width(100.dp))
+                    Head("프로그램", Modifier.weight(1f))
+                    Head("강의실", Modifier.width(56.dp), TextAlign.End)
+                    Head("구분", Modifier.width(120.dp))
+                    Head("필요한 사용", Modifier.width(80.dp), TextAlign.End)
+                    Head("마지막 설치", Modifier.width(100.dp))
                 }
                 Column(Modifier.weight(1f).fadingVerticalScroll()) {
                     shown.forEachIndexed { i, p ->
                         val ins = installs.filter { it.programId == p.id }
                         val user = ins.count { it.installType == InstallType.USER_INSTALLED }
-                        ListRow(i, p.id == selected, { selected = p.id }) {
+                        TableRow(i, p.id == selected, { selected = p.id }) {
                             Cell(p.name, Modifier.weight(1f), strong = true)
                             Cell("${ins.size}", Modifier.width(56.dp), align = TextAlign.End)
                             Cell(
@@ -96,19 +60,15 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                         }
                     }
                     if (programs.isEmpty()) MSEmpty(
-                        "프로그램이 없어요",
-                        "‘프로그램 추가’로 강의실에 설치된 프로그램을 등록해 주세요.",
-                        Modifier.fillMaxWidth(),
-                        icon = Lucide.monitor,
-                        actionLabel = "프로그램 추가",
-                        onAction = { newName = "" },
+                        "프로그램이 없어요", "‘프로그램 추가’로 강의실에 설치된 프로그램을 등록해 주세요.",
+                        Modifier.fillMaxWidth(), icon = Lucide.monitor, actionLabel = "프로그램 추가", onAction = { newName = "" },
                     )
                 }
-            }
-            val p = programs.firstOrNull { it.id == selected }
-            if (p != null) {
+            },
+            detail = {
+                val p = current ?: return@MasterDetailSplit
                 key(p.id, appState.revision) {
-                    Column(Modifier.width(PeekWidth).fillMaxHeight().leftLine(c.line)) {
+                    Column(Modifier.fillMaxSize()) {
                         var rename by remember { mutableStateOf(p.name) }
                         val ins = installs.filter { it.programId == p.id }
                         val needed = needing.filter { u -> !u.isCanceled && u.usingPrograms.any { it.id == p.id } }
@@ -141,31 +101,30 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                                 MSInput(rename, { rename = it }, Modifier.weight(1f))
                                 MSButton("변경 확인", { appState.write("프로그램 이름이 ‘${rename.trim()}’${withRo(rename.trim()).removePrefix(rename.trim())} 변경됨") { renameProgram(p.id, rename) } }, enabled = rename.isNotBlank() && rename.trim() != p.name)
                                 MSButton("삭제…", {
-                                    appState.sheet = com.example.pclectmng.occupy.ui.Sheet.Confirm("프로그램 삭제", "‘${p.name}’ 프로그램을 삭제하시겠습니까?") {
-                                        appState.write("프로그램 삭제 완료", then = { selected = null }) { deleteProgram(p.id) }
-                                    }
+                                    appState.sheet = Sheet.Confirm("프로그램 삭제", "‘${p.name}’ 프로그램을 삭제하시겠습니까?") { appState.write("프로그램 삭제 완료", then = { selected = null }) { deleteProgram(p.id) } }
                                 }, kind = Btn.DangerWeak, enabled = ins.isEmpty() && needed.isEmpty())
                             }
-                            if (ins.isNotEmpty() || needed.isNotEmpty()) {
-                                Txt("이 프로그램을 설치한 강의실이나 필요로 하는 사용이 있어서 지우기가 막혀 있어요.", MSType.caption, c.textSecondary)
-                            }
+                            if (ins.isNotEmpty() || needed.isNotEmpty()) Txt("이 프로그램을 설치한 강의실이나 필요로 하는 사용이 있어서 지우기가 막혀 있어요.", MSType.caption, c.textSecondary)
                         }
                     }
                 }
-            }
-        }
+            },
+        )
     }
     newName?.let { value ->
-        MSDialog("새 프로그램의 이름을 써 주세요", "같은 프로그램이 두 이름으로 나뉘지 않도록, 이미 있는 이름과 비슷한지 확인해 주세요.", footer = {
-            Spacer(Modifier.weight(1f))
-            MSButton("닫기", { newName = null })
-            MSButton("추가 확인", {
-                appState.write("${quoted(value.trim(), "이", "가")} 프로그램 목록에 추가됨", then = {
-                    selected = it.id
-                    newName = null
-                }) { addProgram(value) }
-            }, kind = Btn.Primary, enabled = value.isNotBlank())
-        }) {
+        MSConfirmDialog(
+            "새 프로그램의 이름을 써 주세요", "같은 프로그램이 두 이름으로 나뉘지 않도록, 이미 있는 이름과 비슷한지 확인해 주세요.",
+            confirmLabel = "추가 확인", cancelLabel = "닫기", confirmEnabled = value.isNotBlank(), spacerBeforeButtons = true, onDismiss = { newName = null },
+            onConfirm = {
+                appState.write(
+                    "${quoted(value.trim(), "이", "가")} 프로그램 목록에 추가됨",
+                    then = {
+                        selected = it.id
+                        newName = null
+                    },
+                ) { addProgram(value) }
+            },
+        ) {
             MSInput(value, { newName = it }, Modifier.fillMaxWidth(), placeholder = "예: Python 3.12")
             val similar = programs.filter { value.isNotBlank() && (it.name.contains(value.trim(), true) || value.trim().contains(it.name, true)) }
             if (similar.isNotEmpty()) HelpText("비슷한 이름 있음: ${similar.joinToString(", ") { it.name }}", c.warningText, Lucide.triangleAlert)
