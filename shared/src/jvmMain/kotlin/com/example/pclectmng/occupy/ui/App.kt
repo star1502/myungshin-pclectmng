@@ -132,7 +132,7 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit, onCreate: (Path) -> U
             if (pinned) Sidebar(appState, rooms, conflicts, onOpen, onCreate) { appState.toggleSidebar(true) }
             else NavigationRail(appState, wide)
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                TopBar(appState, rooms, showMenu = false, onMenu = { appState.toggleSidebar(wide) })
+                TopBar(appState, rooms)
                 Row(Modifier.weight(1f)) {
                     Box(Modifier.weight(1f).fillMaxHeight()) { Body(appState, rooms, conflicts, compact) }
                     if (wide && appState.peekWhat != null) Peek(appState, rooms, Modifier.width(PeekWidth).fillMaxHeight())
@@ -220,7 +220,7 @@ private fun Body(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun TopBar(appState: AppState, rooms: List<ClassroomDTO>, showMenu: Boolean, onMenu: () -> Unit) {
+private fun TopBar(appState: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
     val room = rooms.firstOrNull { it.id == appState.roomId }
     val path: List<String> = when (appState.view) {
@@ -236,7 +236,6 @@ private fun TopBar(appState: AppState, rooms: List<ClassroomDTO>, showMenu: Bool
         appState.returnToOverview?.let { date ->
             MSButton("전체 현황", { appState.day = date; appState.go(View.Overview) }, kind = Btn.Plain, icon = Lucide.chevronLeft, size = BtnSize.Sm)
         }
-        if (showMenu) MSButton(null, onMenu, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.panelLeftOpen, tooltip = "사이드바 열기 (Ctrl+\\)")
         path.forEachIndexed { i, part ->
             if (i > 0) Txt("/", MSType.table, c.textSecondary)
             Txt(part, if (i == path.lastIndex) MSType.tableStrong else MSType.table, if (i == path.lastIndex) c.text else c.textSecondary, maxLines = 1)
