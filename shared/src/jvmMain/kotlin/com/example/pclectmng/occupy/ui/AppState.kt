@@ -36,12 +36,10 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.plus
-import java.nio.file.Files
 import java.nio.file.Path
 import androidx.compose.runtime.snapshots.Snapshot
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.prefs.Preferences
 import javax.swing.SwingUtilities
 
 enum class View(val title: String) {
@@ -418,19 +416,4 @@ private fun sentenceOf(e: Throwable): String = when (e) {
     is ApiException -> e.message
     is Exception -> "변경 내용 저장 안 됨. (${e.message})"
     else -> throw e
-}
-
-/** 최근에 연 파일(시작 화면) */
-object Recent {
-    private val prefs = Preferences.userRoot().node("pclectmng")
-
-    fun list(): List<Path> = prefs.get("recent", "").lines().filter { it.isNotBlank() }.map { Path.of(it) }
-
-    fun add(path: Path) = save(listOf(path.toAbsolutePath()) + list().filter { it != path.toAbsolutePath() })
-
-    fun remove(path: Path) = save(list().filter { it != path })
-
-    fun exists(path: Path) = Files.exists(path)
-
-    private fun save(paths: List<Path>) = prefs.put("recent", paths.take(8).joinToString("\n"))
 }
