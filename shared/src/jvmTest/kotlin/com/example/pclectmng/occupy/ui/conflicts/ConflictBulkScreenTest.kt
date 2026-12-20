@@ -3,19 +3,37 @@ package com.example.pclectmng.occupy.ui.conflicts
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
+import com.example.pclectmng.occupy.DTO.ClassroomDTO
+import com.example.pclectmng.occupy.DTO.SemesterDTO
+import com.example.pclectmng.occupy.api.BookingDate
+import com.example.pclectmng.occupy.api.BookingRequest
+import com.example.pclectmng.occupy.api.BookingRule
+import com.example.pclectmng.occupy.api.EditRange
+import com.example.pclectmng.occupy.api.OverlapApproval
+import com.example.pclectmng.occupy.api.SaveResult
+import com.example.pclectmng.occupy.api.ScheduleEditRequest
+import com.example.pclectmng.occupy.model.Campus
+import com.example.pclectmng.occupy.model.RoomUsageId
+import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.seed.Semester2026_2
 import com.example.pclectmng.occupy.service.LocalOccupyApi
 import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.ui.AppState
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import org.jetbrains.skia.EncodedImageFormat
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
@@ -93,6 +111,60 @@ class ConflictBulkScreenTest {
                 assertEquals(emptyList(), api.conflicts())
                 // 예시 데이터에 처음부터 있던 무시(백주년 504 토요일 수업)는 그대로 두고, 고른 쌍에만 사유가 붙는다.
                 assertEquals(pairs.keys, api.overlapIgnores().filter { it.reason == "합반 수업" }.map { it.occupancyId1 to it.occupancyId2 }.toSet())
+            } finally {
+                scene.close()
+            }
+        }
+    }
+
+    @Test
+    fun searchingByTemporarilyMovedRoomFindsTheConflictPair() {
+        OccupyService.openInMemory().use { db ->
+            val api = LocalOccupyApi(db)
+            val sem = api.saveSemester(
+                SemesterDTO(
+                    name = "2026-2",
+                    regularStartDate = LocalDate(2026, 9, 1), regularEndDate = LocalDate(2026, 12, 21),
+                    seasonalStartDate = LocalDate(2026, 12, 22), seasonalEndDate = LocalDate(2027, 1, 13),
+                    vacationStartDate = LocalDate(2027, 1, 14), vacationEndDate = LocalDate(2027, 2, 28),
+                ),
+            )
+            val roomA = api.saveClassroom(ClassroomDTO(campus = Campus.CAMPUS_1, name = "A실", capacity = 30, programs = emptyList()), emptyList())
+            val roomB = api.saveClassroom(ClassroomDTO(campus = Campus.CAMPUS_1, name = "B실", capacity = 30, programs = emptyList()), emptyList())
+            val target = LocalDate(2026, 9, 8)
+            val id1 = assertIs<SaveResult.Saved<RoomUsageId>>(
+                api.saveBooking(
+                    BookingRequest(
+                        type = UsageType.NON_REGULAR_CLASS, semesterId = sem.id, name = "원래수업", headcount = "20", user = "담당자",
+                        weekly = true, from = "2026-09-01", to = "2026-09-15",
+                        rules = listOf(BookingRule(days = setOf(DayOfWeek.TUESDAY), start = "09:00", end = "11:00", rooms = listOf(roomA.id))),
+                    ),
+                ),
+            ).value
+            val rule1 = api.findUsage(id1)!!.roomOccupancies.single()
+            assertIs<SaveResult.Saved<Unit>>(
+                api.saveScheduleEdit(
+                    ScheduleEditRequest(rule1.id, target, EditRange.ONLY, LocalTime(9, 0), LocalTime(11, 0), roomB.id, reason = "임시 이동", seen = rule1),
+                ),
+            )
+            val req2 = BookingRequest(
+                type = UsageType.NON_REGULAR_CLASS, semesterId = sem.id, name = "기존B실수업", headcount = "20", user = "담당자2",
+                weekly = false, dates = mapOf(target to listOf(BookingDate("09:00", "11:00", roomB.id))),
+            )
+            val preview = api.reviewBooking(req2).conflicts
+            assertEquals(1, preview.size)
+            assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(req2, OverlapApproval(preview, "", leaveUnresolved = true)))
+
+            val state = AppState(api, Path.of("test.db"))
+            val scene = ImageComposeScene(1440, 900, Density(1f)) { ConflictsScreen(state, api.classrooms(), api.conflicts()) }
+            try {
+                scene.render()
+                val search = scene.nodes().first { it.config.contains(SemanticsActions.SetText) }
+                assertTrue(search.config[SemanticsActions.SetText].action!!.invoke(AnnotatedString("B실")))
+                scene.render()
+                scene.render()
+                assertTrue(scene.has("보이는 1쌍 모두 고르기"))
+                assertTrue(scene.has("원래수업"))
             } finally {
                 scene.close()
             }

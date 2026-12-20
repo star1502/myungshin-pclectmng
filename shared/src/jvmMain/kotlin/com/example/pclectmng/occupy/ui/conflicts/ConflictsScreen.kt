@@ -115,16 +115,21 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
     var query by remember { mutableStateOf("") }
     var checked by remember { mutableStateOf(setOf<Pair<RoomOccupancyId, RoomOccupancyId>>()) }
     val roomName = rooms.associate { it.id to it.name }
-    fun matches(ids: Pair<RoomOccupancyId, RoomOccupancyId>): Boolean {
+    fun matches(ids: Pair<RoomOccupancyId, RoomOccupancyId>, conflictRooms: List<ClassroomId> = emptyList()): Boolean {
         val q = query.trim()
         if (q.isEmpty()) return true
-        val room = rules[ids.first]?.let { roomName[it.classroomId] }
-        return listOfNotNull(usageOf(ids.first)?.usageName, usageOf(ids.second)?.usageName, room).any { it.contains(q, ignoreCase = true) }
+        val roomIds = (conflictRooms + listOfNotNull(ids.first, ids.second).flatMap { id ->
+            val r = rules[id] ?: return@flatMap emptyList()
+            listOf(r.classroomId) + r.deltas.mapNotNull { it.newClassroomId }
+        }).distinct()
+        val roomNames = roomIds.mapNotNull { roomName[it] }
+        return (listOfNotNull(usageOf(ids.first)?.usageName, usageOf(ids.second)?.usageName) + roomNames)
+            .any { it.contains(q, ignoreCase = true) }
     }
 
     val allOpen = conflicts.groupBy { it.occupancyId1 to it.occupancyId2 }.map { (k, v) -> Pair2(k, v.sortedBy { it.date }) }
         .sortedBy { it.dates.first().date }
-    val open = allOpen.filter { matches(it.ids) }
+    val open = allOpen.filter { matches(it.ids, it.dates.map { d -> d.classroomId }) }
     val shownIgnores = ignores.filter { matches(it.occupancyId1 to it.occupancyId2) }
     val shown = if (tab == 0) open.map { it.ids } else shownIgnores.map { it.occupancyId1 to it.occupancyId2 }
     // 목록에서 사라졌거나 찾기로 가려진 쌍은 처리하지 않는다.
