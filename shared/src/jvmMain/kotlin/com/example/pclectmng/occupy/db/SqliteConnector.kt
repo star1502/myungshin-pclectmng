@@ -501,7 +501,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
      * - [EditScope.From]:  규칙을 from 전날까지로 줄이고 from부터의 새 규칙을 만든다. from이 휴강한 날이면 그 휴강은 남는다.
      *                      from 이후의 예외는 새 규칙으로 옮긴다. 중복 무시 기록은 옮기지 않으므로 새 규칙의 중복은 다시 경고된다.
      *                      from 이전에 사용 날짜가 없으면 [EditScope.All]과 같다.
-     * - [EditScope.Only]:  그 날짜의 사용분을 ‘규칙의 값 + [change]’로 만드는 MODIFY 예외를 둔다.
+     * - [EditScope.OnlyDate]:  그 날짜의 사용분을 ‘규칙의 값 + [change]’로 만드는 MODIFY 예외를 둔다.
      *                      그 날짜에 이미 예외(변경·취소)가 있으면 새 예외가 대신한다. [change]는 규칙의 값을 기준으로 적는다.
      *                      요일은 바꿀 수 없다(취소 후 새 세부내역 추가).
      *
@@ -630,7 +630,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
             )
         } else {
             if (usage.usageType == UsageType.BLOCK) {
-                deleteOccupancy(old.id, EditScope.Only(sourceDate))
+                deleteOccupancy(old.id, EditScope.OnlyDate(sourceDate))
             } else {
                 ruleRows.clearExceptionOn(old, sourceDate)
                 ruleRows.insertException(RoomOccupancyDeltaEntity.cancel(old.id, sourceDate).copy(reason = cleanReason))

@@ -626,7 +626,7 @@ object Semester2026_2 {
         val change = ScheduleChange(startTime = time("11:00"), endTime = time("14:00"))
         val monWed = mobile.roomOccupancies.single()
         listOf("11/30", "12/7", "12/14", "11/25", "12/2", "12/9").forEach { d ->
-            check(editOccupancy(monWed.id, EditScope.Only(md(d)), change) is SaveResult.Saved) { "모바일로배우는영상제작 $d 변경이 중복으로 막혔습니다" }
+            check(editOccupancy(monWed.id, EditScope.OnlyDate(md(d)), change) is SaveResult.Saved) { "모바일로배우는영상제작 $d 변경이 중복으로 막혔습니다" }
         }
         // 신청서 #63: 16주차(12/21 월) 정규수업이 진행되지 않음
         cancelOccurrence(monWed.id, date("2026-12-21"))

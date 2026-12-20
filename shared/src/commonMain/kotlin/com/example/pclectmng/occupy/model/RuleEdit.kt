@@ -74,7 +74,7 @@ fun ruleEditOf(
     alignModified: Boolean,
     resetFirst: Boolean,
 ): RuleEdit = when (scope) {
-    is EditScope.Only -> RuleEdit.OneDay(scope.date)
+    is EditScope.OnlyDate -> RuleEdit.OneDay(scope.date)
     is EditScope.Period -> RuleEdit.Period(scope.from, scope.to)
     EditScope.All -> RuleEdit.Whole(dropModified = alignModified, clearDay = null)
     is EditScope.From -> {

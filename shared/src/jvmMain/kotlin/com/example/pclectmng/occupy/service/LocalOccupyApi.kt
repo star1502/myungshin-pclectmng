@@ -483,7 +483,7 @@ class LocalOccupyApi(
         if (!rule.heldOn(date)) invalid("선택한 날짜에 일정이 없습니다.")
         if (usage.usageType == UsageType.BLOCK) invalid("대여불가는 다른 강의실로 옮길 수 없습니다.")
         saveScheduleEdit(
-            rule, EditScope.Only(date), delta?.newStartTime ?: rule.startTime, delta?.newEndTime ?: rule.endTime,
+            rule, EditScope.OnlyDate(date), delta?.newStartTime ?: rule.startTime, delta?.newEndTime ?: rule.endTime,
             classroomId, moveReason = reason.trim(),
         )
     }
@@ -507,7 +507,7 @@ class LocalOccupyApi(
                 days.forEach { date ->
                     val delta = rule.deltas.firstOrNull { date in it.startDate..it.endDate }
                     val moved = saveScheduleEdit(
-                        rule, EditScope.Only(date), delta?.newStartTime ?: rule.startTime, delta?.newEndTime ?: rule.endTime,
+                        rule, EditScope.OnlyDate(date), delta?.newStartTime ?: rule.startTime, delta?.newEndTime ?: rule.endTime,
                         classroomId, moveReason = reason.trim(),
                     )
                     if (moved is SaveResult.Conflicted) found += moved.conflicts

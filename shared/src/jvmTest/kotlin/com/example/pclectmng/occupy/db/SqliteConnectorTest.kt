@@ -167,7 +167,7 @@ class SqliteConnectorTest {
         val usageId = createDbClass()
         val wed = db.occupanciesOf(usageId).single { DayOfWeek.WEDNESDAY in it.days }
 
-        db.editOccupancy(wed.id, EditScope.Only(d("2026-04-22")), ScheduleChange(classroomId = room302.id))
+        db.editOccupancy(wed.id, EditScope.OnlyDate(d("2026-04-22")), ScheduleChange(classroomId = room302.id))
         db.cancelOccurrence(wed.id, d("2026-04-29"))
 
         assertTrue(db.weekEffectiveOccupancies(room301.id, d("2026-04-22")).none { it.dayOfWeek == DayOfWeek.WEDNESDAY })
@@ -178,7 +178,7 @@ class SqliteConnectorTest {
 
         // 사용 날짜가 아닌 날은 바꿀 수 없다.
         assertFailsWith<IllegalArgumentException> {
-            db.editOccupancy(wed.id, EditScope.Only(d("2026-04-23")), ScheduleChange(startTime = t("10:00")))
+            db.editOccupancy(wed.id, EditScope.OnlyDate(d("2026-04-23")), ScheduleChange(startTime = t("10:00")))
         }
     }
 
@@ -189,8 +189,8 @@ class SqliteConnectorTest {
         fun on(room: ClassroomEntity, date: String) = db.effectiveOccupancies(room.id, d(date), d(date)).filter { it.occupancyId == wed.id }
 
         // 302호로 옮긴 날의 시간을 다시 바꾸면 새 변경이 대신한다: 값은 규칙 기준이라 강의실은 301호로 돌아온다.
-        db.editOccupancy(wed.id, EditScope.Only(d("2026-04-22")), ScheduleChange(classroomId = room302.id))
-        db.editOccupancy(wed.id, EditScope.Only(d("2026-04-22")), ScheduleChange(startTime = t("10:00")))
+        db.editOccupancy(wed.id, EditScope.OnlyDate(d("2026-04-22")), ScheduleChange(classroomId = room302.id))
+        db.editOccupancy(wed.id, EditScope.OnlyDate(d("2026-04-22")), ScheduleChange(startTime = t("10:00")))
         assertEquals(emptyList(), on(room302, "2026-04-22"))
         assertEquals(t("10:00") to t("12:00"), on(room301, "2026-04-22").single().let { it.startTime to it.endTime })
 
@@ -746,7 +746,7 @@ class SqliteConnectorTest {
 
         // 하루만 취소·변경하면 그 날짜에만 걸린다.
         db.cancelOccurrence(rule.id, d("2026-03-05"))
-        db.editOccupancy(rule.id, EditScope.Only(d("2026-03-10")), ScheduleChange(classroomId = room302.id))
+        db.editOccupancy(rule.id, EditScope.OnlyDate(d("2026-03-10")), ScheduleChange(classroomId = room302.id))
         assertEquals(listOf(d("2026-03-03")), db.weekEffectiveOccupancies(room301.id, d("2026-03-04")).map { it.date })
         assertEquals(listOf(d("2026-03-12")), db.weekEffectiveOccupancies(room301.id, d("2026-03-11")).map { it.date })
         assertEquals(listOf(d("2026-03-10")), db.weekEffectiveOccupancies(room302.id, d("2026-03-11")).map { it.date })
@@ -761,7 +761,7 @@ class SqliteConnectorTest {
 
         // 하루치 변경으로는 요일을 옮길 수 없고, 기간에 없는 요일 묶음은 만들 수 없다.
         assertFailsWith<IllegalArgumentException> {
-            db.editOccupancy(after.id, EditScope.Only(d("2026-03-16")), ScheduleChange(days = setOf(DayOfWeek.TUESDAY)))
+            db.editOccupancy(after.id, EditScope.OnlyDate(d("2026-03-16")), ScheduleChange(days = setOf(DayOfWeek.TUESDAY)))
         }
         assertFailsWith<IllegalArgumentException> { rule(tueThu, room301, "09:00", "10:00", "2026-03-02", "2026-03-02") }
         assertFailsWith<IllegalArgumentException> { rule(emptySet(), room301, "09:00", "10:00") }
@@ -805,14 +805,14 @@ class SqliteConnectorTest {
         val id = assertIs<SaveResult.Saved<RoomUsageId>>(db.createUsage(usage("A"), listOf(rule(DayOfWeek.MONDAY,room301,"09:00","11:00")))).value
         val r = db.occupanciesOf(id).single()
         val date = d("2026-03-09")
-        db.editOccupancy(r.id, EditScope.Only(date), ScheduleChange(classroomId=room302.id, reason="공사"))
+        db.editOccupancy(r.id, EditScope.OnlyDate(date), ScheduleChange(classroomId=room302.id, reason="공사"))
         assertEquals("공사", db.exceptionsOf(r.id).single().reason)
         val b = rule(DayOfWeek.MONDAY, room301, "09:00","10:00","2026-03-09","2026-03-09")
         assertIs<SaveResult.Saved<RoomUsageId>>(db.createUsage(usage("B"), listOf(b)))
         assertIs<SaveResult.Conflicted>(db.restoreOccurrence(r.id,date))
         assertEquals("공사", db.exceptionsOf(r.id).single().reason)
         assertEquals(r.id, db.effectiveOccupancies(room302.id,date,date).single().occupancyId)
-        assertIs<SaveResult.Saved<Unit>>(db.editOccupancy(r.id, EditScope.Only(date),
+        assertIs<SaveResult.Saved<Unit>>(db.editOccupancy(r.id, EditScope.OnlyDate(date),
             ScheduleChange(classroomId = room302.id, endTime = t("10:30"))))
         assertEquals(t("10:30"), db.effectiveOccupancies(room302.id, date, date).single().endTime)
         assertEquals(emptyList(),db.conflicts())
@@ -825,7 +825,7 @@ class SqliteConnectorTest {
         val a = db.occupanciesOf(id).single()
         assertFailsWith<IllegalArgumentException> { db.cancelOccurrence(a.id, d("2026-03-09")) }
         assertFailsWith<IllegalArgumentException> { db.addException(RoomOccupancyDeltaEntity.cancel(a.id, d("2026-03-09"))) }
-        db.deleteOccupancy(a.id,EditScope.Only(d("2026-03-09")))
+        db.deleteOccupancy(a.id,EditScope.OnlyDate(d("2026-03-09")))
         assertEquals(emptyList(),db.allExceptions())
         assertEquals(0,db.weekEffectiveOccupancies(room301.id,d("2026-03-09")).size)
         assertEquals(1,db.weekEffectiveOccupancies(room301.id,d("2026-03-16")).size)
@@ -867,7 +867,7 @@ class SqliteConnectorTest {
             val usageId = assertIs<SaveResult.Saved<RoomUsageId>>(db.createUsage(u, rules)).value
             for (r in db.occupanciesOf(usageId)) {
                 val dates = r.occurrenceDates().toList()
-                val scopes = dates.map { EditScope.Only(it) } + dates.map { EditScope.From(it) } +
+                val scopes = dates.map { EditScope.OnlyDate(it) } + dates.map { EditScope.From(it) } +
                     EditScope.From(d("2026-03-01")) + EditScope.All
                 for (scope in scopes) {
                     val warned = db.deleteOccupancyRemovesUsage(r.id, scope)
@@ -896,7 +896,7 @@ class SqliteConnectorTest {
         db.cancelOccurrence(r.id, d("2026-04-20"))
         val deltas = db.exceptionsOf(r.id)
         val froms = r.occurrenceDates().toList() + d("2026-03-03") + d("2026-03-24")
-        val scopes = listOf(EditScope.All, EditScope.Only(d("2026-03-16"))) + froms.map { EditScope.From(it) }
+        val scopes = listOf(EditScope.All, EditScope.OnlyDate(d("2026-03-16"))) + froms.map { EditScope.From(it) }
         var checked = 0
         for (scope in scopes) for (align in listOf(false, true)) for (reset in listOf(false, true)) {
             // 저장할 때와 같이 휴강한 날은 걷을 변경이 있는 사용일로 보지 않는다.
@@ -906,7 +906,7 @@ class SqliteConnectorTest {
                 plan.followingParts(x.startDate..x.endDate, x.type).map { Triple(x.type, it.start, it.endInclusive) }
             }.toSet()
             val actual = tryAndUndo {
-                val change = if (scope is EditScope.Only) ScheduleChange(classroomId = room302.id) else ScheduleChange(startTime = t("08:00"))
+                val change = if (scope is EditScope.OnlyDate) ScheduleChange(classroomId = room302.id) else ScheduleChange(startTime = t("08:00"))
                 assertIs<SaveResult.Saved<Unit>>(db.editOccupancy(r.id, scope, change, alignModified = align, resetFirst = reset))
                 // 하루만 수정은 일정의 값이 그대로이므로 새 값을 따르는 규칙이 없다.
                 db.occupanciesOf(usageId).filter { it.startTime == t("08:00") }
@@ -924,7 +924,7 @@ class SqliteConnectorTest {
     fun deleteWarningRefusesLikeDelete() {
         val usageId = createDbClass()
         val monday = db.occupanciesOf(usageId).first()
-        for (scope in listOf(EditScope.Only(d("2026-03-03")), EditScope.From(d("2026-06-20")))) {
+        for (scope in listOf(EditScope.OnlyDate(d("2026-03-03")), EditScope.From(d("2026-06-20")))) {
             val warned = assertFailsWith<RuleViolation> { db.deleteOccupancyRemovesUsage(monday.id, scope) }
             val deleted = assertFailsWith<RuleViolation> { db.deleteOccupancy(monday.id, scope) }
             assertEquals(deleted.message, warned.message)
@@ -952,7 +952,7 @@ class SqliteConnectorTest {
         val original = db.findUsage(id)!!
         val rules = db.occupanciesOf(id)
         val first = rules.first()
-        db.editOccupancy(first.id, EditScope.Only(first.firstOccurrence), ScheduleChange(classroomId = room302.id))
+        db.editOccupancy(first.id, EditScope.OnlyDate(first.firstOccurrence), ScheduleChange(classroomId = room302.id))
         val exceptions = db.allExceptions()
         val updated = original.copy(usageName = "수정", memo = "메모")
         val newRules = rules.map { it.copy(endTime = t("11:00")) }
@@ -981,7 +981,7 @@ class SqliteConnectorTest {
         )).value
         val rule = db.occupanciesOf(id).single()
         val date = d("2026-04-06")
-        val result = db.editOccupancy(rule.id, EditScope.Only(date), ScheduleChange(startTime = t("10:15")))
+        val result = db.editOccupancy(rule.id, EditScope.OnlyDate(date), ScheduleChange(startTime = t("10:15")))
         assertEquals(date, assertIs<SaveResult.Conflicted>(result).conflicts.single().date)
         assertEquals("합반", db.overlapIgnores().single().reason)
         assertTrue(db.exceptionsOf(rule.id).isEmpty())
@@ -1038,14 +1038,14 @@ class SqliteConnectorTest {
         assertEquals(listOf("공사 중 수업 진행", "시험 감독"), db.overlapIgnores().map { it.reason })
 
         // 가운데 날짜 삭제: 규칙이 둘로 나뉘고, 뒤쪽 규칙에는 여전히 겹치는 수업과의 무시 기록만 이어진다.
-        db.deleteOccupancy(first.id, EditScope.Only(d("2026-03-16")))
+        db.deleteOccupancy(first.id, EditScope.OnlyDate(d("2026-03-16")))
         val later = db.occupanciesOf(block).single { it.id != first.id }
         assertEquals(emptyList(), db.conflicts())
         assertEquals(listOf("공사 중 수업 진행", "공사 중 수업 진행", "시험 감독"), db.overlapIgnores().map { it.reason }.sorted())
         assertEquals(listOf("공사 중 수업 진행"), db.overlapIgnores().filter { later.id in listOf(it.occupancyId1, it.occupancyId2) }.map { it.reason })
 
         // 첫 날짜 삭제: 앞쪽 규칙은 지워지고 3/9만 남은 새 규칙에 수업과의 무시 기록이 이어진다.
-        db.deleteOccupancy(first.id, EditScope.Only(d("2026-03-02")))
+        db.deleteOccupancy(first.id, EditScope.OnlyDate(d("2026-03-02")))
         assertEquals(null, db.findOccupancy(first.id))
         assertEquals(emptyList(), db.conflicts())
         assertEquals(listOf("공사 중 수업 진행", "공사 중 수업 진행"), db.overlapIgnores().map { it.reason })
@@ -1062,9 +1062,9 @@ class SqliteConnectorTest {
         val id = assertIs<SaveResult.Saved<RoomUsageId>>(db.createUsage(u, rules)).value
         assertEquals(3, db.occupanciesOf(id).size)
         val target = db.occupanciesOf(id).first { it.classroomId == room302.id }
-        assertIs<SaveResult.Conflicted>(db.editOccupancy(target.id, EditScope.Only(d(day)), ScheduleChange(classroomId = room301.id)))
+        assertIs<SaveResult.Conflicted>(db.editOccupancy(target.id, EditScope.OnlyDate(d(day)), ScheduleChange(classroomId = room301.id)))
         assertEquals(1, db.effectiveOccupancies(room302.id, d(day), d(day)).size)
-        db.deleteOccupancy(target.id, EditScope.Only(d(day)))
+        db.deleteOccupancy(target.id, EditScope.OnlyDate(d(day)))
         assertEquals(null, db.findOccupancy(target.id))
         assertEquals(2, db.occupanciesOf(id).size)
     }

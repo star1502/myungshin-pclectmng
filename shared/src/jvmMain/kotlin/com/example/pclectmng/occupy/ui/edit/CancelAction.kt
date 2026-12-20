@@ -2,7 +2,6 @@ package com.example.pclectmng.occupy.ui.edit
 
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
-import com.example.pclectmng.occupy.DTO.cancelLabel
 import com.example.pclectmng.occupy.api.ApiException
 import com.example.pclectmng.occupy.api.OccupyApi
 import com.example.pclectmng.occupy.model.EditScope
@@ -66,7 +65,7 @@ internal fun OccupyApi.prepareCancel(
         }
     } else {
         val scope = when (option) {
-            CancelOption.ONLY -> EditScope.Only(date)
+            CancelOption.ONLY -> EditScope.OnlyDate(date)
             CancelOption.FROM -> EditScope.From(date)
             CancelOption.ALL -> EditScope.All
             CancelOption.PERIOD -> {

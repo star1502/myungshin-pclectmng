@@ -126,7 +126,7 @@ class PeriodScheduleEditTest {
     @Test
     fun periodModifyPreservesExistingCanceledDaysInsideThePeriod() {
         // 4/13 하루를 먼저 휴강 처리한 뒤 4/6~4/20 기간을 302호로 일시 이동하면 4/13 휴강은 그대로 유지된다.
-        api.deleteOccupancy(rule().id, EditScope.Only(d("2026-04-13")))
+        api.deleteOccupancy(rule().id, EditScope.OnlyDate(d("2026-04-13")))
         val current = rule()
         val req = ScheduleEditRequest(
             occupancyId = current.id,

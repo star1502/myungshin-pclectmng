@@ -214,7 +214,7 @@ fun moveScenarios(r: MutableList<Sc>) {
             dates("두 날짜만 B", mds("9/8", "9/10"), env.datesAt(u, "B"))
             dates("나머지 A (9/15부터 복귀)", mds("9/1", "9/3", "9/15", "9/17"), env.datesAt(u, "A"))
             check("기간 일시 이동 메뉴 없음: 수정 범위는 하루만/지정한 날부터/전체 세 가지(EditDialogs.kt:89-93, 128-139), OccupyService 에 기간 예외 추가 메서드 없음(SqliteConnector.addException 은 화면에서 부르지 않음)",
-                true, "EditScope = All | From | Only (SqliteConnector.kt:42-51)", CODE)
+                true, "EditScope = All | From | OnlyDate (SqliteConnector.kt:42-51)", CODE)
         }
     }
 

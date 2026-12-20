@@ -144,7 +144,7 @@ object MessageScenarios {
             val occ = roomOccupancies.single()
             val (st, et) = range.split("-").let { (a, b) -> time(a) to time(b) }
             saveScheduleEdit(
-                occ, EditScope.Only(date(day)), st, et, room?.let { rooms.getValue(it).id } ?: occ.classroomId,
+                occ, EditScope.OnlyDate(date(day)), st, et, room?.let { rooms.getValue(it).id } ?: occ.classroomId,
                 overlapReason = overlapReason, moveReason = reason,
             ).saved("$usageName $day")
         }
@@ -168,7 +168,7 @@ object MessageScenarios {
 
         // H07: 하루(11/6)를 휴강 처리한 반복 대여. 취소 기록이 남는다.
         add(H07, NON_REGULAR_CLASS, weekly(R103, "금", "10/9", "11/27", "10:00-12:00"), dept = "통계학과").also {
-            deleteOccupancy(it.roomOccupancies.single().id, EditScope.Only(date("2026-11-06")))
+            deleteOccupancy(it.roomOccupancies.single().id, EditScope.OnlyDate(date("2026-11-06")))
         }
 
         // H08: 정규수업과 대여가 11/3·11/10에 겹친다. 11/10은 대여 쪽 시간이 바뀌어 있다. 무시를 풀어 ‘중복’ 화면에 남긴다.

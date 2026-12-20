@@ -418,7 +418,7 @@ class UiSmokeTest {
         add(usage("ITQ 자격시험 대비반", "한지수", "한국생산성본부", 30, UsageType.EXTERNAL_RENTAL, from = "2026-12-14", to = "2026-12-14"), once("프라임관 205", "2026-12-14", "15:30", "17:00"), reason = "시험 일정 확인 중")
 
         // 날짜별 변경 1건, 무시한 중복 1건은 남기고, 중복 2건은 처리할 것으로 둔다.
-        db.editOccupancy(db.occupanciesOf(python).first { DayOfWeek.TUESDAY in it.days }.id, EditScope.Only(d("2026-12-15")), ScheduleChange(classroomId = r.getValue("명신관 302 PC실").id))
+        db.editOccupancy(db.occupanciesOf(python).first { DayOfWeek.TUESDAY in it.days }.id, EditScope.OnlyDate(d("2026-12-15")), ScheduleChange(classroomId = r.getValue("명신관 302 PC실").id))
         db.overlapIgnores().filter { ig -> db.occupanciesOf(webExam).none { it.id == ig.occupancyId1 || it.id == ig.occupancyId2 } }
             .forEach { db.unignoreOverlap(it.occupancyId1, it.occupancyId2) }
         check(db.overlapIgnores().size == 1 && db.occupanciesOf(web).isNotEmpty())

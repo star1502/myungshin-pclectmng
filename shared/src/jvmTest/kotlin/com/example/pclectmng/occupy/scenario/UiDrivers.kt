@@ -351,11 +351,11 @@ class EditDriver(val env: Env, val t: PeekTarget) {
         }
     }
 
-    /** 호출을 사람이 읽게: saveScheduleEdit(Only 9/8, room=B, …) */
+    /** 호출을 사람이 읽게: saveScheduleEdit(OnlyDate 9/8, room=B, …) */
     fun callText(): String {
         val request = request()
         val range = when (scope) {
-            EditRange.ONLY -> "Only ${date.s()}"
+            EditRange.ONLY -> "OnlyDate ${date.s()}"
             EditRange.FROM -> "From ${from?.s()}"
             EditRange.ALL -> "All"
             EditRange.PERIOD -> "Period ${from?.s()}~${request.effectiveTo?.s()}"
@@ -423,7 +423,7 @@ class CancelDriver(val env: Env, val t: PeekTarget) {
         CancelOption.DELETE_USAGE -> "deleteUsage(${usage.id.value})"
         else -> {
             val scope = when (option) {
-                CancelOption.ONLY -> "Only ${date!!.s()}"
+                CancelOption.ONLY -> "OnlyDate ${date!!.s()}"
                 CancelOption.FROM -> "From ${date!!.s()}"
                 CancelOption.PERIOD -> "Period ${parseDate(periodFrom)?.s()}~${parseDate(periodTo)?.s()}"
                 else -> "All"

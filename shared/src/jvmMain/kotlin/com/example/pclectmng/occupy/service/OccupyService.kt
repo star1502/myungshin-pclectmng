@@ -231,14 +231,14 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
     ): SaveResult<Unit> {
         if (startTime == occ.startTime && endTime == occ.endTime && classroomId == occ.classroomId) {
             when (scope) {
-                is EditScope.Only -> return restoreOccurrence(occ.id, scope.date, overlapReason)
+                is EditScope.OnlyDate -> return restoreOccurrence(occ.id, scope.date, overlapReason)
                 is EditScope.Period -> return restoreExceptionsIn(occ.id, scope.from, scope.to, setOf(ExceptionType.MODIFY), overlapReason)
                 else -> Unit
             }
         }
         val change = ScheduleChange(
             classroomId = classroomId.takeIf { it != occ.classroomId },
-            startTime = startTime.takeIf { it != occ.startTime || (scope !is EditScope.Only && scope !is EditScope.Period) },
+            startTime = startTime.takeIf { it != occ.startTime || (scope !is EditScope.OnlyDate && scope !is EditScope.Period) },
             endTime = endTime.takeIf { it != occ.endTime },
             reason = moveReason?.trim()?.ifEmpty { null },
         )

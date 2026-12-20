@@ -31,7 +31,7 @@ class RuleEditTest {
 
     @Test
     fun scopeDecidesWhatHappensToTheRule() {
-        assertEquals(RuleEdit.OneDay(d("2026-03-09")), ruleEditOf(EditScope.Only(d("2026-03-09")), first, ::mondays, alignModified = true, resetFirst = true))
+        assertEquals(RuleEdit.OneDay(d("2026-03-09")), ruleEditOf(EditScope.OnlyDate(d("2026-03-09")), first, ::mondays, alignModified = true, resetFirst = true))
         assertEquals(RuleEdit.Whole(dropModified = true, clearDay = null), ruleEditOf(EditScope.All, first, ::mondays, alignModified = true, resetFirst = true))
         // 첫 사용일부터는 나누지 않는다. 그날이 사용일이면 그날의 변경을 먼저 걷는다.
         assertEquals(RuleEdit.Whole(dropModified = false, clearDay = first), ruleEditOf(EditScope.From(first), first, ::mondays, alignModified = true, resetFirst = true))

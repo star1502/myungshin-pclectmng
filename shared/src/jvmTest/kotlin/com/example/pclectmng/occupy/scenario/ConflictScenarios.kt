@@ -192,7 +192,7 @@ fun conflictScenarios(r: MutableList<Sc>) {
             eq("추천(정원·프로그램 충족) 방이 먼저", listOf("B", "C", "D"), ySide.candidates.map { it.name }, CODE)
             eq("D 는 추천 아님(정원 10 < 20명)", false, env.room("D") in ySide.suitable, CODE)
             val res = env.applyConflictMove(ySide, first.date, env.room("B"), "분반 이동")
-            step("이 날짜만 이동하는 사유 ‘분반 이동’, 대상 B → 적용: editOccupancy(#${ySide.rule.id.value}, Only ${first.date.s()}, classroom=B, reason) → ${res?.let { if (it.isEmpty()) "Saved" else "Conflicted" }}")
+            step("이 날짜만 이동하는 사유 ‘분반 이동’, 대상 B → 적용: editOccupancy(#${ySide.rule.id.value}, OnlyDate ${first.date.s()}, classroom=B, reason) → ${res?.let { if (it.isEmpty()) "Saved" else "Conflicted" }}")
             // ConflictsScreen.kt:264-269: 저장되면 목적지 주간 시간표와 상세를 연다.
             if (res != null && res.isEmpty()) { env.state.day = first.date; env.state.go(View.Week, env.room("B").id); env.state.monthView = false; env.state.peekWhat = PeekTarget(y, ySide.rule.id, first.date) }
             eq("이동 후 화면: 주간 시간표·B·9/8 상세", "Week/B/9/8(화)/${y.value}", "${env.state.view}/${env.roomName(env.state.roomId)}/${env.state.day.s()}/${env.state.peekWhat?.usageId?.value}", CODE)
@@ -240,7 +240,7 @@ fun conflictScenarios(r: MutableList<Sc>) {
         }
         Env.common("C12t").use { env ->
             val (x, y) = openPair(env, "10:00", "11:00")
-            val prep = env.db.transaction { editOccupancy(env.rule(y).id, com.example.pclectmng.occupy.model.EditScope.Only(md("9/8")), com.example.pclectmng.occupy.db.ScheduleChange(startTime = hm("10:15"), endTime = hm("11:15")), overlapReason = "준비") }
+            val prep = env.db.transaction { editOccupancy(env.rule(y).id, com.example.pclectmng.occupy.model.EditScope.OnlyDate(md("9/8")), com.example.pclectmng.occupy.db.ScheduleChange(startTime = hm("10:15"), endTime = hm("11:15")), overlapReason = "준비") }
             env.db.overlapIgnores().forEach { env.db.unignoreOverlap(it.occupancyId1, it.occupancyId2) }
             step("준비(서비스 직접): ‘겹치는 실습’ 9/8 하루만 10:15–11:15, 사유로 저장 후 무시 해제 → ${prep::class.simpleName} (화면의 하루만 수정은 겹친 채 시간을 바꾸면 사유 입력 없이 차단되므로)")
             val pair = env.pairOf(x, y)

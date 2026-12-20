@@ -163,7 +163,7 @@ class ConfirmedScopeTest {
         val day = d("2026-12-08")
         fun rule() = api.findUsage(id)!!.roomOccupancies.single()
         fun changeTo(end: LocalTime, reason: String) = assertIs<SaveResult.Saved<Unit>>(
-            service.saveScheduleEdit(rule(), EditScope.Only(day), LocalTime(9, 0), end, room.id, moveReason = reason),
+            service.saveScheduleEdit(rule(), EditScope.OnlyDate(day), LocalTime(9, 0), end, room.id, moveReason = reason),
         )
         changeTo(LocalTime(10, 30), "연장")
         // [원래대로] 확인 창을 연다: 종료 10:30, 사유 ‘연장’이 보인다.
@@ -186,7 +186,7 @@ class ConfirmedScopeTest {
         val id = saved(tuesdays("세미나"))
         fun rules() = api.findUsage(id)!!.roomOccupancies
         val canceledDay = d("2026-12-08")
-        api.deleteOccupancy(rules().single().id, EditScope.Only(canceledDay))
+        api.deleteOccupancy(rules().single().id, EditScope.OnlyDate(canceledDay))
         assertEquals(4, daysOf(id).size)
 
         // 12월 15일 블록에서 ‘지정한 날부터 수정’을 고르고, 적용 시작일에 휴강한 12월 8일을 적는다.

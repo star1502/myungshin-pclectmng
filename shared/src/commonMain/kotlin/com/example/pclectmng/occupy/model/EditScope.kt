@@ -11,7 +11,7 @@ sealed interface EditScope {
     data class From(val from: LocalDate) : EditScope
 
     /** [date] 하루의 사용분만 바꾼다. MODIFY 예외를 추가한다. */
-    data class Only(val date: LocalDate) : EditScope
+    data class OnlyDate(val date: LocalDate) : EditScope
 
     /** [from]부터 [to]까지 기간의 사용분만 바꾼다(일시 변경·기간 휴강·기간 삭제). */
     data class Period(val from: LocalDate, val to: LocalDate) : EditScope

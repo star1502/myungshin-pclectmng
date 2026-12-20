@@ -67,7 +67,7 @@ private fun rememberActive(usage: RoomUsageDTO, occ: RoomOccupancyDTO) = usage.e
 
 /** 요청의 수정 범위. 지정한 날부터·기간 지정인데 날짜가 없으면 null이다. */
 fun ScheduleEditRequest.scope(): EditScope? = when (range) {
-    EditRange.ONLY -> EditScope.Only(date)
+    EditRange.ONLY -> EditScope.OnlyDate(date)
     EditRange.FROM -> effectiveFrom?.let { EditScope.From(it) }
     EditRange.ALL -> EditScope.All
     EditRange.PERIOD -> if (effectiveFrom != null && effectiveTo != null) EditScope.Period(effectiveFrom, effectiveTo) else null

@@ -47,7 +47,7 @@ internal fun deletionOf(rule: RoomOccupancyEntity, scope: EditScope, type: Usage
     val first = rule.firstOccurrence
     val last = rule.occurrenceDates().last()
     return when {
-        scope is EditScope.Only && !rule.occursOn(scope.date) -> violation("선택한 날짜에 일정이 없습니다.")
+        scope is EditScope.OnlyDate && !rule.occursOn(scope.date) -> violation("선택한 날짜에 일정이 없습니다.")
         scope is EditScope.Period -> {
             if (scope.from > scope.to) violation("기간의 시작일과 종료일을 확인하세요.")
             if (scope.from < rule.startDate || scope.to > last) violation("선택한 기간이 일정 기간을 벗어났습니다.")
@@ -61,7 +61,7 @@ internal fun deletionOf(rule: RoomOccupancyEntity, scope: EditScope, type: Usage
             }
         }
         scope is EditScope.From && scope.from > last -> violation("삭제할 일정이 없습니다.")
-        scope is EditScope.Only && first != last ->
+        scope is EditScope.OnlyDate && first != last ->
             if (type == UsageType.BLOCK) RuleDeletion.CutDay(scope.date) else RuleDeletion.CancelDay(scope.date)
         scope is EditScope.From && scope.from > first -> RuleDeletion.ShortenTo(scope.from.minus(1, DateTimeUnit.DAY))
         else -> RuleDeletion.Remove

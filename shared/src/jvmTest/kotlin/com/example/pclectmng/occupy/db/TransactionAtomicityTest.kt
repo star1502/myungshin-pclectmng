@@ -135,7 +135,7 @@ class TransactionAtomicityTest {
     fun editFromRollsBackNewRuleWhenMovingExceptionFails() {
         val mon = db.occupanciesOf(createUsage(DayOfWeek.MONDAY)).single()
         // 3/23 하루만 시작 10:00(끝은 원래 10:30)
-        assertIs<SaveResult.Saved<Unit>>(db.editOccupancy(mon.id, EditScope.Only(d("2026-03-23")), ScheduleChange(startTime = t("10:00"))))
+        assertIs<SaveResult.Saved<Unit>>(db.editOccupancy(mon.id, EditScope.OnlyDate(d("2026-03-23")), ScheduleChange(startTime = t("10:00"))))
         // 3/16부터 끝을 09:30으로: 새 규칙을 넣은 뒤, 3/23 예외를 옮기는 UPDATE가 트리거에 걸린다(10:00 >= 09:30).
         assertRolledBack { db.editOccupancy(mon.id, EditScope.From(d("2026-03-16")), ScheduleChange(endTime = t("09:30"))) }
     }
