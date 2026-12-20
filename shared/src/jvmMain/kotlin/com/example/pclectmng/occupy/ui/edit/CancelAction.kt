@@ -91,7 +91,7 @@ internal class CancelChoices(usage: RoomUsageDTO, target: PeekTarget) {
 
     /** 시간표의 타일(일정과 날짜)에서 열었는지. 아니면 신청 전체가 처리 대상이다. */
     val tile = rule != null && date != null
-    val repeated = rule != null && rule.occurrenceDates().take(2).count() > 1
+    val repeated = rule != null && rule.isRepeated
 
     /** 기록을 남기는 취소 없이 영구 삭제만 할 수 있는 신청 */
     val permanent = usage.onlyDeletable

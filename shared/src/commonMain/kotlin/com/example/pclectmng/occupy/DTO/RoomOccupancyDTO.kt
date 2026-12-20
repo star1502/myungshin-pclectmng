@@ -38,6 +38,10 @@ data class RoomOccupancyDTO(
         requireRule(days, startDate, endDate, startTime, endTime)
         require(headcount == null || headcount > 0) { "headcount 는 1 이상이어야 합니다: $headcount" }
     }
+
+    /** [date]에 이 일정이 실제로 있는지. 규칙상 사용 날짜이고 그날을 덮는 휴강([ExceptionType.CANCEL])이 없는 날이다. */
+    fun heldOn(date: LocalDate): Boolean =
+        occursOn(date) && deltas.none { it.type == ExceptionType.CANCEL && date in it.startDate..it.endDate }
 }
 
 /**

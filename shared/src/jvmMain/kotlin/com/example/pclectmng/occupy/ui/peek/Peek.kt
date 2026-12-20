@@ -274,7 +274,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
             }
             val tile = shown.occupancyId != null && shown.date != null
             if (tile && !u.isCanceled) {
-                val repeated = peekTarget.rules.find { it.id == shown.occupancyId }?.occurrenceDates()?.take(2)?.count() == 2
+                val repeated = peekTarget.rules.find { it.id == shown.occupancyId }?.isRepeated == true
                 val remove = when {
                     u.usageType == UsageType.BLOCK -> "일정 삭제"
                     repeated -> "휴강·삭제"

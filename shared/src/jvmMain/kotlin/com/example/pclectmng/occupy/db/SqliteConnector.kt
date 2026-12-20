@@ -682,7 +682,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         rule(old.occursOn(sourceDate)) { "선택한 날짜에 일정이 없습니다." }
         rule(startTime < endTime) { "종료 시간은 시작 시간보다 늦어야 합니다." }
         val cleanReason = reason?.trim()?.ifEmpty { null }
-        val single = old.occurrenceDates().take(2).count() == 1
+        val single = !old.isRepeated
         setUsagePeriod(usage.id, minOf(usage.startDate, targetDate), maxOf(usage.endDate, targetDate))
         if (single) {
             clearExceptionOn(old, sourceDate)

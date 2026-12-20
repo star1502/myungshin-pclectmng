@@ -55,6 +55,9 @@ interface WeeklyRule {
     /** 규칙상 모든 사용 날짜(예외 미적용). */
     fun occurrenceDates(): Sequence<LocalDate> = ruleDates(days, startDate, endDate)
 
+    /** 규칙상 사용 날짜가 둘 이상인 반복 일정인지(예외 미적용). 아니면 한 번뿐인 일정이다. */
+    val isRepeated: Boolean get() = occurrenceDates().take(2).count() > 1
+
     /** [date]가 이 규칙의 사용 날짜인지. */
     fun occursOn(date: LocalDate): Boolean = date.dayOfWeek in days && date >= startDate && date <= endDate
 }

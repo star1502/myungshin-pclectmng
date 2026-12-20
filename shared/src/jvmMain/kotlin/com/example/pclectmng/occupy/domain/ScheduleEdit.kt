@@ -28,7 +28,7 @@ fun reviewScheduleEdit(usage: RoomUsageDTO, occ: RoomOccupancyDTO, edit: Schedul
     val to = edit.effectiveTo
     val newRoom = edit.classroomId != occ.classroomId
     val newTime = st != occ.startTime || et != occ.endTime
-    val single = occ.occurrenceDates().take(2).count() == 1
+    val single = !occ.isRepeated
     val canMoveDate = edit.range == EditRange.ONLY || single
     val movingDate = canMoveDate && edit.targetDate != null && edit.targetDate != edit.date
     val active = rememberActive(usage, occ)
@@ -78,7 +78,7 @@ fun ScheduleEditRequest.scope(): EditScope? = when (range) {
  * 한 번뿐인 일정은 날짜별 변경을 남기지 않고 일정 자체를 바꾼다.
  */
 fun ScheduleEditRequest.dropsModified(occ: RoomOccupancyDTO): Boolean =
-    alignModified || occ.occurrenceDates().take(2).count() == 1
+    alignModified || !occ.isRepeated
 
 /**
  * [edit]를 저장한 뒤에도 남아서 새 시간을 따르게 되는 날짜별 변경. 기간은 저장한 뒤의 기간이다.
@@ -87,10 +87,7 @@ fun ScheduleEditRequest.dropsModified(occ: RoomOccupancyDTO): Boolean =
 private fun changesKeptBy(occ: RoomOccupancyDTO, edit: ScheduleEditRequest): List<RoomOccupancyDeltaDTO> {
     val scope = edit.scope() ?: return emptyList()
     // 휴강한 날의 휴강은 걷지 않는다(저장할 때와 같다).
-    val held: (kotlinx.datetime.LocalDate) -> Boolean = { day ->
-        occ.occursOn(day) && occ.deltas.none { it.type == ExceptionType.CANCEL && day in it.startDate..it.endDate }
-    }
-    val plan = ruleEditOf(scope, occ.firstOccurrence, held, alignModified = edit.dropsModified(occ), resetFirst = true)
+    val plan = ruleEditOf(scope, occ.firstOccurrence, occ::heldOn, alignModified = edit.dropsModified(occ), resetFirst = true)
     return occ.deltas.flatMap { x ->
         plan.followingParts(x.startDate..x.endDate, x.type).map { x.copy(startDate = it.start, endDate = it.endInclusive) }
     }

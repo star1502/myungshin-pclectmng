@@ -233,11 +233,7 @@ class LocalOccupyApi(
     }
 
     override fun findRooms(query: RoomSearchQuery): List<RoomFitDTO> = call {
-        // 멀리 떨어진 두 날짜 사이의 학기까지 펼치지 않도록 같은 달 안에서만 묶는다.
-        val dates = query.dates.toSet()
-        val occupancies = dates.sorted().groupBy { it.year to it.month }.values.flatMap { days ->
-            effectiveOccupanciesBetween(days.first(), days.last()).filter { it.date in dates }
-        }
+        val occupancies = busyOn(query.dates.distinct().sorted())
         fitRooms(classrooms(query.campus), query.minCapacity, query.programs, occupancies, query.start..<query.end)
     }
 
@@ -253,7 +249,7 @@ class LocalOccupyApi(
         decideMoveOptions(usage, rule, days, classrooms(), busyOn(days))
     }
 
-    /** [days] 날짜들의 모든 실제 사용. 달마다 한 번씩 읽는다. */
+    /** [days] 날짜들의 모든 실제 사용. 멀리 떨어진 두 날짜 사이의 학기까지 펼치지 않도록 같은 달 안에서만 묶어 달마다 한 번씩 읽는다. */
     private fun OccupyService.busyOn(days: List<LocalDate>): List<EffectiveOccupancyDTO> {
         val wanted = days.toSet()
         return days.groupBy { it.year to it.month }.values.flatMap { month ->
@@ -410,7 +406,7 @@ class LocalOccupyApi(
         val usage = findUsage(usageId) ?: notFound(TargetKind.USAGE)
         val rule = usage.roomOccupancies.firstOrNull { it.id == occupancyId } ?: notFound(TargetKind.OCCUPANCY)
         if (usage.isCanceled) invalid("취소된 신청의 일정은 수정할 수 없습니다.")
-        if (!rule.occursOn(date) || rule.deltas.any { it.type == ExceptionType.CANCEL && date in it.startDate..it.endDate }) {
+        if (!rule.heldOn(date)) {
             invalid("선택한 날짜에 일정이 없습니다.")
         }
         ScheduleEditTarget(usage.usageName, rule, date)
@@ -423,7 +419,7 @@ class LocalOccupyApi(
         val st = edit.startTime
         val et = edit.endTime
         if (st == null || et == null || st >= et) return@call review
-        val single = occ.occurrenceDates().take(2).count() == 1
+        val single = !occ.isRepeated
         val dates: List<LocalDate> = when (edit.range) {
             EditRange.ONLY -> listOfNotNull(edit.targetDate ?: edit.date)
             EditRange.PERIOD -> {
@@ -434,13 +430,7 @@ class LocalOccupyApi(
             EditRange.FROM -> edit.effectiveFrom?.let { f -> usage.effectiveOccupancies(occ).map { it.date }.filter { it >= f }.toList() }.orEmpty()
             EditRange.ALL -> if (single) listOfNotNull(edit.targetDate ?: edit.date) else usage.effectiveOccupancies(occ).map { it.date }.toList()
         }.distinct().sorted()
-        val others = if (dates.isEmpty()) emptyList() else {
-            val dateSet = dates.toSet()
-            dates.groupBy { it.year to it.month }.values.flatMap { monthDays ->
-                effectiveOccupanciesBetween(monthDays.first(), monthDays.last())
-                    .filter { it.date in dateSet && it.occupancyId != occ.id }
-            }
-        }
+        val others = busyOn(dates).filter { it.occupancyId != occ.id }
         val roomFits = fitRooms(
             classrooms(),
             occ.headcount ?: usage.headcount ?: 0,
@@ -457,7 +447,7 @@ class LocalOccupyApi(
         if (occ != edit.seen) invalid(SCHEDULE_CHANGED)
         decideScheduleEdit(usage, occ, edit).issue?.let { invalid(it) }
         if (usage.isCanceled) invalid("취소된 신청의 일정은 수정할 수 없습니다.")
-        val single = occ.occurrenceDates().take(2).count() == 1
+        val single = !occ.isRepeated
         val targetDate = edit.targetDate
         val movingDate = (edit.range == EditRange.ONLY || single) && targetDate != null && targetDate != edit.date
         // 범위와 일시 변경을 지우는지는 저장 전 검사(decideScheduleEdit)와 같은 함수로 정한다.
@@ -496,7 +486,7 @@ class LocalOccupyApi(
         if (reason.isBlank()) invalid("이 날짜만 이동하는 사유를 입력하세요.")
         if (usage.isCanceled) invalid("취소된 신청의 일정은 옮길 수 없습니다.")
         val delta = rule.deltas.firstOrNull { date in it.startDate..it.endDate }
-        if (!rule.occursOn(date) || delta?.type == ExceptionType.CANCEL) invalid("선택한 날짜에 일정이 없습니다.")
+        if (!rule.heldOn(date)) invalid("선택한 날짜에 일정이 없습니다.")
         if (usage.usageType == UsageType.BLOCK) invalid("대여불가는 다른 강의실로 옮길 수 없습니다.")
         saveScheduleEdit(
             rule, EditScope.Only(date), delta?.newStartTime ?: rule.startTime, delta?.newEndTime ?: rule.endTime,
@@ -512,7 +502,7 @@ class LocalOccupyApi(
         if (usage.isCanceled) invalid("취소된 신청의 일정은 옮길 수 없습니다.")
         if (usage.usageType == UsageType.BLOCK) invalid("대여불가는 다른 강의실로 옮길 수 없습니다.")
         days.forEach { date ->
-            if (!rule.occursOn(date) || rule.deltas.any { it.type == ExceptionType.CANCEL && date in it.startDate..it.endDate }) {
+            if (!rule.heldOn(date)) {
                 invalid("${date.label()}에 일정이 없습니다.")
             }
         }
@@ -542,9 +532,9 @@ class LocalOccupyApi(
         val (usage, rule) = load(occupancyId)
         if (usage.isCanceled) invalid("취소된 신청의 일정은 휴강할 수 없습니다.")
         if (usage.usageType == UsageType.BLOCK) invalid("대여불가는 휴강할 수 없습니다.")
-        if (rule.occurrenceDates().take(2).count() < 2) invalid("반복하지 않는 일정은 휴강할 수 없습니다. 일정 삭제나 사용 취소를 쓰세요.")
+        if (!rule.isRepeated) invalid("반복하지 않는 일정은 휴강할 수 없습니다. 일정 삭제나 사용 취소를 쓰세요.")
         days.forEach { date ->
-            if (!rule.occursOn(date) || rule.deltas.any { it.type == ExceptionType.CANCEL && date in it.startDate..it.endDate }) {
+            if (!rule.heldOn(date)) {
                 invalid("${date.label()}에 일정이 없습니다.")
             }
         }
