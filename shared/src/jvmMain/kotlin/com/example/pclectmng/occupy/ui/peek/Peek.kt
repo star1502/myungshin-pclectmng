@@ -9,6 +9,7 @@ import com.example.pclectmng.occupy.ui.common.ruleLabel
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -66,8 +67,8 @@ import com.example.pclectmng.occupy.ui.common.MSSpace
 fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
     val c = LocalPalette.current
     val t = appState.peekWhat ?: return
-    // 다른 신청을 고르면 앞서 보던 신청의 내용을 남기지 않는다.
-    val read = appState.rememberApiRead(t, rooms, resetOn = t) { loadPeek(appState, t, rooms) }
+    // 다른 일정을 고르더라도 새 상세가 올 때까지 패널 폭과 이전 내용을 유지해 시간표가 깜빡이지 않게 한다.
+    val read = appState.rememberApiRead(t, rooms) { loadPeek(appState, t, rooms) }
     if (read.error != null) {
         Column(modifier.background(c.surface).padding(MSSpace.lg)) {
             ReadError(read)
@@ -75,12 +76,21 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
         }
         return
     }
-    if (read.loading) return
+    if (read.loading) {
+        // 처음 열릴 때도 패널 폭을 바로 잡아 시간표가 두 번 다시 배치되지 않게 한다.
+        Box(
+            modifier.shadow(16.dp).background(c.surface)
+                .drawBehind { drawLine(c.line, Offset(0f, 0f), Offset(0f, size.height), 1f) },
+        ) {}
+        return
+    }
     val peekTarget = read.value
     if (peekTarget == null) {
         appState.peekWhat = null
         return
     }
+    val shown = peekTarget.target
+    val stale = shown != t
     val u = peekTarget.usage
     val kind = kindOf(u.usageType, u.isPending)
     val room = rooms.firstOrNull { it.id == peekTarget.roomId }
@@ -114,7 +124,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
             peekTarget.conflicts.forEach { (conflict, other) ->
                 val subject = if (kind == Kind.Regular) "이 수업이" else "이 사용이"
                 val otherKind = kindOf(other.usageType, other.isPending)
-                val mine = conflict.occupancyId1 == t.occupancyId
+                val mine = conflict.occupancyId1 == shown.occupancyId
                 val (os, oe) = if (mine) conflict.startTime2 to conflict.endTime2 else conflict.startTime1 to conflict.endTime1
                 ConflictCard("$subject ${quoted(other.usageName, "과", "와")} 겹침") {
                     Txt("${otherKind.tag} · ${timeRange(os, oe)}", MSType.table.tnum())
@@ -123,11 +133,13 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                     MSInput(reason, { reason = it }, Modifier.fillMaxWidth(), placeholder = "중복 무시 사유")
                     Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                         MSButton("무시 확인", {
+                            if (stale) return@MSButton
                             appState.write("중복 무시 사유 저장 완료") {
                                 ignoreOverlap(conflict.occupancyId1, conflict.occupancyId2, reason)
                             }
                         }, size = BtnSize.Sm, enabled = reason.isNotBlank())
                         MSButton("중복 상세", {
+                            if (stale) return@MSButton
                             appState.conflictPair = conflict.occupancyId1 to conflict.occupancyId2
                             appState.go(View.Conflicts)
                         }, kind = Btn.Plain, size = BtnSize.Sm)
@@ -140,6 +152,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
             }
             if (changeCount > 0) {
                 MSButton("일시 변경 내역 전체 보기 (${changeCount}건)", {
+                    if (stale) return@MSButton
                     appState.sheet = Sheet.Changes(listOf(u.id))
                 }, Modifier.fillMaxWidth())
             }
@@ -156,6 +169,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                             val dateText = if (delta.startDate == delta.endDate) delta.startDate.label() else period(delta.startDate, delta.endDate)
                             val original = "${rooms.firstOrNull { it.id == rule.classroomId }?.name} · ${timeRange(rule.startTime, rule.endTime)}"
                             MSButton("원래대로", {
+                                if (stale) return@MSButton
                                 appState.sheet = Sheet.Confirm(
                                     "원래대로 되돌리기",
                                     "‘${u.usageName}’ $dateText 일정을 되돌리시겠습니까?\n" +
@@ -165,7 +179,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                                 ) {
                                     appState.save("$dateText 일정이 원래대로 복원됨", then = { conflicts ->
                                         // 보고 있던 블록을 되돌렸으면 시간표를 원래 강의실로 바꾼다.
-                                        if (conflicts.isEmpty() && t.occupancyId == rule.id && t.date != null && t.date in delta.startDate..delta.endDate) {
+                                        if (conflicts.isEmpty() && shown.occupancyId == rule.id && shown.date != null && shown.date in delta.startDate..delta.endDate) {
                                             appState.roomId = rule.classroomId
                                         }
                                         if (conflicts.isNotEmpty()) appState.read({
@@ -193,6 +207,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                         }
                         if (!u.isCanceled) {
                             MSButton("휴강 해제", {
+                                if (stale) return@MSButton
                                 appState.sheet = Sheet.RestoreCanceled(u.id, rule.id, delta.startDate, delta.endDate)
                             }, size = BtnSize.Sm)
                         }
@@ -215,7 +230,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                 DlRow("연락처", phone(u.userContact))
                 DlRow("인원") {
                     // 강의실에 배정한 인원이 있으면 그 인원을, 없으면 신청의 사용 인원을 정원과 비교한다.
-                    val assigned = peekTarget.rules.firstOrNull { it.id == t.occupancyId }?.headcount
+                    val assigned = peekTarget.rules.firstOrNull { it.id == shown.occupancyId }?.headcount
                     val need = assigned ?: u.headcount
                     val over = room != null && need != null && need > room.usableSeats
                     Txt(
@@ -251,22 +266,23 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
         Column(Modifier.fillMaxWidth().padding(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
             if (u.isPending && !u.isCanceled) {
                 MSButton("예약 확정", {
+                    if (stale) return@MSButton
                     appState.sheet = Sheet.Confirm("예약 확정", "‘${u.usageName}’ 예약을 확정하시겠습니까?") {
                         appState.write("예약 확정 완료") { confirmUsages(listOf(u.id)) }
                     }
                 }, Modifier.fillMaxWidth(), kind = Btn.Primary)
             }
-            val tile = t.occupancyId != null && t.date != null
+            val tile = shown.occupancyId != null && shown.date != null
             if (tile && !u.isCanceled) {
-                val repeated = peekTarget.rules.find { it.id == t.occupancyId }?.occurrenceDates()?.take(2)?.count() == 2
+                val repeated = peekTarget.rules.find { it.id == shown.occupancyId }?.occurrenceDates()?.take(2)?.count() == 2
                 val remove = when {
                     u.usageType == UsageType.BLOCK -> "일정 삭제"
                     repeated -> "휴강·삭제"
                     else -> "취소·삭제"
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-                    MSButton("일정 변경", { appState.sheet = Sheet.Edit(t) }, Modifier.weight(1f))
-                    MSButton(remove, { appState.sheet = Sheet.Cancel(t) }, Modifier.weight(1f))
+                    MSButton("일정 변경", { if (!stale) appState.sheet = Sheet.Edit(shown) }, Modifier.weight(1f))
+                    MSButton(remove, { if (!stale) appState.sheet = Sheet.Cancel(shown) }, Modifier.weight(1f))
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
@@ -276,17 +292,17 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
                         UsageType.BLOCK -> "대여불가 전체 수정"
                         else -> "대여 전체 수정"
                     }
-                    MSButton(edit, { appState.sheet = Sheet.EditInfo(u.id) }, Modifier.weight(1f))
+                    MSButton(edit, { if (!stale) appState.sheet = Sheet.EditInfo(u.id) }, Modifier.weight(1f))
                 } else if (u.usageType != UsageType.BLOCK) {
                     val restore = if (u.usageType == UsageType.REGULAR_CLASS) "폐강 해제" else "사용 취소 해제"
-                    MSButton(restore, { appState.sheet = Sheet.RestoreUsage(u.id) }, Modifier.weight(1f))
+                    MSButton(restore, { if (!stale) appState.sheet = Sheet.RestoreUsage(u.id) }, Modifier.weight(1f))
                 }
                 val label = when {
                     u.onlyDeletable -> "전체 영구 삭제"
                     u.usageType == UsageType.REGULAR_CLASS -> "전체 폐강·삭제"
                     else -> "전체 취소·삭제"
                 }
-                MSButton(label, { appState.sheet = Sheet.Cancel(PeekTarget(u.id)) }, Modifier.weight(1f), kind = Btn.DangerWeak)
+                MSButton(label, { if (!stale) appState.sheet = Sheet.Cancel(PeekTarget(u.id)) }, Modifier.weight(1f), kind = Btn.DangerWeak)
             }
         }
     }
@@ -294,6 +310,7 @@ fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
 
 // 시각표에서, 강의실 타일 하나 눌러서 오른쪽에 나오는 Occupancy Data
 private class PeekData(
+    val target: PeekTarget,
     val usage: RoomUsageDTO,
     val roomId: ClassroomId?,
     val rules: List<com.example.pclectmng.occupy.DTO.RoomOccupancyDTO>,
@@ -333,6 +350,7 @@ private fun loadPeek(s: AppState, t: PeekTarget, rooms: List<ClassroomDTO>): Pee
     val semesters = db.semesters()
     val date = t.date ?: usage.startDate
     return PeekData(
+        target = t,
         usage = usage,
         roomId = roomId,
         rules = rules,
