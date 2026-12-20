@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,9 +51,11 @@ import com.example.pclectmng.occupy.ui.common.DlRow
 import com.example.pclectmng.occupy.ui.common.HelpText
 import com.example.pclectmng.occupy.ui.common.Ic
 import com.example.pclectmng.occupy.model.Kind
+import com.example.pclectmng.occupy.ui.common.LocalKeyboardNav
 import com.example.pclectmng.occupy.ui.common.LocalPalette
 import com.example.pclectmng.occupy.ui.common.Lucide
 import com.example.pclectmng.occupy.ui.common.Txt
+import com.example.pclectmng.occupy.ui.common.keyboardNavTracking
 import com.example.pclectmng.occupy.model.kindOf
 import com.example.pclectmng.occupy.format.label
 import com.example.pclectmng.occupy.format.period
@@ -62,9 +65,18 @@ import com.example.pclectmng.occupy.ui.common.termKind
 import com.example.pclectmng.occupy.ui.common.timeRange
 import com.example.pclectmng.occupy.ui.common.MSSpace
 
-/** 블록·행을 고르면 오른쪽에 열리는 상세. Esc로 닫는다. */
+/** 블록·행을 고르면 오른쪽에 열리는 상세. Esc로 닫는다. 목록에서 Tab으로 들어와 단추 사이를 Tab으로 옮기고 Enter·Space로 누른다. */
 @Composable
 fun Peek(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
+    // Tab으로 들어오거나 안에서 Tab을 누르면 포커스 테두리를 그리고, 마우스를 누르면 지운다.
+    var keyboardNav by remember { mutableStateOf(false) }
+    CompositionLocalProvider(LocalKeyboardNav provides keyboardNav) {
+        PeekContent(appState, rooms, modifier.keyboardNavTracking { keyboardNav = it })
+    }
+}
+
+@Composable
+private fun PeekContent(appState: AppState, rooms: List<ClassroomDTO>, modifier: Modifier) {
     val c = LocalPalette.current
     val t = appState.peekWhat ?: return
     // 다른 일정을 고르더라도 새 상세가 올 때까지 패널 폭과 이전 내용을 유지해 시간표가 깜빡이지 않게 한다.

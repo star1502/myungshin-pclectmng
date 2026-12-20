@@ -19,11 +19,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -32,8 +34,16 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -77,6 +87,34 @@ fun Txt(
  * 마우스로 누를 때에도 포커스가 옮겨지므로, 늘 그리면 누른 버튼마다 테두리가 남는다. 사용 등록 양식에서 Tab을 누르면 켜지고 마우스를 누르면 꺼진다.
  */
 val LocalKeyboardNav = compositionLocalOf { false }
+
+/**
+ * 이 칸 안에서 키보드로 옮겨 다니는 중인지([LocalKeyboardNav]에 넣을 값)가 정해질 때마다 [onChange]가 불린다.
+ * 마우스를 누르면 false, 마우스를 누르지 않았는데 포커스가 들어오거나(Tab) 안에서 Tab을 누르면 true다.
+ */
+@Composable
+fun Modifier.keyboardNavTracking(onChange: (Boolean) -> Unit): Modifier {
+    val change by rememberUpdatedState(onChange)
+    // 마우스로 누르는 동안 들어온 포커스는 키보드로 옮긴 것이 아니다. 화면에 그리는 값이 아니어서 State로 두지 않는다.
+    val pressing = remember { BooleanArray(1) }
+    return this.pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                when (awaitPointerEvent(PointerEventPass.Initial).type) {
+                    PointerEventType.Press -> {
+                        pressing[0] = true
+                        change(false)
+                    }
+                    PointerEventType.Release -> pressing[0] = false
+                }
+            }
+        }
+    }.onFocusChanged { if (it.hasFocus && !pressing[0]) change(true) }
+        .onPreviewKeyEvent { e ->
+            if (e.type == KeyEventType.KeyDown && e.key == Key.Tab) change(true)
+            false
+        }
+}
 
 /** [show]일 때 [shape] 바깥으로 2dp 띄워 포커스 테두리를 그린다. 강조색 바탕 위에서도 보이도록 칸 바깥에 그린다. */
 fun Modifier.focusRing(show: Boolean, shape: Shape, color: Color): Modifier = if (!show) this else drawWithContent {
