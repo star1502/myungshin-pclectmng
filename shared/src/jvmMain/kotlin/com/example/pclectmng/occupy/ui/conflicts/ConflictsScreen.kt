@@ -89,13 +89,16 @@ import com.example.pclectmng.occupy.ui.common.MSSpace
 import com.example.pclectmng.occupy.ui.common.MSShape
 
 /** 일정 쌍 하나의 중복(여러 날짜에 걸칠 수 있다) */
-private class Pair2(val ids: Pair<RoomOccupancyId, RoomOccupancyId>, val dates: List<ConflictDTO>)
+private class ConflictPair(val ids: Pair<RoomOccupancyId, RoomOccupancyId>, val dates: List<ConflictDTO>)
 
 /**
  * 겹친 두 일정 중 한쪽. [start]·[end]는 겹친 날짜의 실제 시간이다. 그 날짜에 변경이 걸려 있으면 규칙의 시간과 다르다.
  * [days]는 이 일정이 상대 사용([other])의 어느 일정과든 겹친 날짜 모두다. 상대가 요일마다 줄을 나눈 신청이면 쌍 하나의 날짜보다 많다.
  */
 private class Side(val rule: RoomOccupancyDTO, val usage: RoomUsageDTO, val start: LocalTime, val end: LocalTime, val other: RoomUsageDTO, val days: List<LocalDate>)
+
+/** 중복을 무시할 때 고를 수 있는 사유 예시. 여러 쌍을 한꺼번에 무시할 때와 한 쌍을 무시할 때 같은 목록을 쓴다. */
+private val IgnoreReasonPresets = listOf("해당일 휴강", "조기 종강", "합반 수업", "공동 시험")
 
 /** 중복: 처리할 것·무시한 것 */
 @Composable
@@ -127,7 +130,7 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
             .any { it.contains(q, ignoreCase = true) }
     }
 
-    val allOpen = conflicts.groupBy { it.occupancyId1 to it.occupancyId2 }.map { (k, v) -> Pair2(k, v.sortedBy { it.date }) }
+    val allOpen = conflicts.groupBy { it.occupancyId1 to it.occupancyId2 }.map { (k, v) -> ConflictPair(k, v.sortedBy { it.date }) }
         .sortedBy { it.dates.first().date }
     val open = allOpen.filter { matches(it.ids, it.dates.map { d -> d.classroomId }) }
     val shownIgnores = ignores.filter { matches(it.occupancyId1 to it.occupancyId2) }
@@ -231,7 +234,7 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                         val ua = usageOf(ids.first)
                         val ub = usageOf(ids.second)
                         if (dates.isNotEmpty() && a != null && b != null && ua != null && ub != null) {
-                            OpenDetail(appState, rooms, Pair2(ids, dates), a, b, ua, ub, ig)
+                            OpenDetail(appState, rooms, ConflictPair(ids, dates), a, b, ua, ub, ig)
                         } else IgnoredDetail(appState, ig, ua, ub)
                     }
                 }
@@ -257,7 +260,7 @@ private fun BulkBar(appState: AppState, open: Boolean, chosen: List<Pair<RoomOcc
         Txt(if (times != null) "고른 중복 ${chosen.size}쌍 · ${times}회" else "고른 무시 ${chosen.size}쌍", MSType.tableStrong)
         if (open) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
-                listOf("해당일 휴강", "조기 종강", "합반 수업", "공동 시험").forEach { preset ->
+                IgnoreReasonPresets.forEach { preset ->
                     MSChip(preset, reason == preset, { reason = if (reason == preset) "" else preset })
                 }
             }
@@ -305,7 +308,7 @@ private fun PairCard(on: Boolean, checked: Boolean, onCheck: () -> Unit, room: S
 
 @Composable
 private fun OpenDetail(
-    appState: AppState, rooms: List<ClassroomDTO>, p: Pair2, a: RoomOccupancyDTO, b: RoomOccupancyDTO, ua: RoomUsageDTO, ub: RoomUsageDTO,
+    appState: AppState, rooms: List<ClassroomDTO>, p: ConflictPair, a: RoomOccupancyDTO, b: RoomOccupancyDTO, ua: RoomUsageDTO, ub: RoomUsageDTO,
     ignored: SuppressDuplicateOccupancyDTO? = null,
     /** ‘겹친 날짜 모두’를 셀 때 보는 중복. 처리할 중복이면 그 전부, 무시한 중복이면 이 쌍의 겹침이다. */
     related: List<ConflictDTO> = p.dates,
@@ -375,8 +378,7 @@ private fun OpenDetail(
                         } ?: return@details
                         if (options.blocked != MoveBlock.BLOCK_USAGE) key(rule.id, first, every) {
                             val free = options.free
-                            val candidates = options.free
-                            val suitable = options.free.filter { it.id in options.suitable }
+                            val suitable = free.filter { it.id in options.suitable }
                             Txt(
                                 (if (every) "겹친 날짜 모두 비어 있는 강의실" else "이 일정 시간에 빈 강의실") + " ${free.size}곳 · 정원과 프로그램 충족 ${suitable.size}곳",
                                 MSType.caption, c.textSecondary,
@@ -384,7 +386,7 @@ private fun OpenDetail(
                             if (free.isNotEmpty()) {
                                 var destination by remember { mutableStateOf<ClassroomId?>(null) }
                                 var note by remember { mutableStateOf("") }
-                                val target = candidates.find { it.id == destination }
+                                val target = free.find { it.id == destination }
                                 fun applyMove() {
                                     val r = target ?: return
                                     if (every) {
@@ -413,13 +415,13 @@ private fun OpenDetail(
                                 }
                                 MSInput(note, { note = it }, Modifier.fillMaxWidth(), placeholder = if (every) "겹친 날짜를 모두 옮기는 사유" else "이 날짜만 이동하는 사유")
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-                                    MSSelect(target?.name ?: "강의실 옮기기", candidates.map {
+                                    MSSelect(target?.name ?: "강의실 옮기기", free.map {
                                         "${it.name} · ${it.campus.label} · ${it.seatsLabel}" + when {
                                             it in suitable -> " · 추천"
                                             it.usableSeats < (rule.headcount ?: u.headcount ?: 0) -> " · 정원 초과"
                                             else -> " · 프로그램 부족"
                                         }
-                                    }, { destination = candidates[it].id }, Modifier.weight(1f))
+                                    }, { destination = free[it].id }, Modifier.weight(1f))
                                     MSButton(if (every) "${days.size}회 적용" else "적용", {
                                         if (options.needsConfirm && target != null) {
                                             appState.sheet = com.example.pclectmng.occupy.ui.Sheet.Confirm(
@@ -472,7 +474,7 @@ private fun OpenDetail(
                     Txt("사유 입력 후 무시", MSType.title3)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
-                    listOf("해당일 휴강", "조기 종강", "합반 수업", "공동 시험").forEach { preset ->
+                    IgnoreReasonPresets.forEach { preset ->
                         MSChip(preset, reason == preset, { reason = if (reason == preset) "" else preset })
                     }
                 }
