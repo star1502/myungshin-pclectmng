@@ -317,7 +317,6 @@ private fun OpenDetail(
     var index by remember(p.ids, p.dates) { mutableStateOf(0) }
     val first = p.dates[index]
     val date = first.date
-    var reason by remember(p.ids) { mutableStateOf("") }
     val room = rooms.firstOrNull { it.id == first.classroomId }
     val overlapMinutes = (minOf(first.endTime1, first.endTime2).toSecondOfDay() - maxOf(first.startTime1, first.startTime2).toSecondOfDay()) / 60
     // 상대 사용과 여러 날 겹친 일정은 그 날짜 모두를 한꺼번에 옮기거나 휴강할 수 있다.
@@ -350,140 +349,172 @@ private fun OpenDetail(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
             sides.forEach { side ->
-                val rule = side.rule
-                val u = side.usage
-                val days = side.days
-                val every = allDays && days.size > 1
-                val daysText = days.take(3).joinToString(", ") { it.short() } + if (days.size > 3) " 외 ${days.size - 3}일" else ""
-                MSPanel(Modifier.weight(1f)) {
-                    Column(Modifier.padding(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.ml)) details@{
-                        MSTag(kindOf(u.usageType, u.isPending))
-                        Txt(u.usageName, MSType.title3)
-                        DlRow("일정") {
-                            Column {
-                                Txt(rule.ruleLabel(), MSType.table.tnum())
-                                Txt("${period(rule.startDate, rule.endDate)} · ${rule.occurrenceDates().count()}회", MSType.table.tnum(), c.textSecondary)
+                SideCard(appState, side, first, allDays, Modifier.weight(1f))
+            }
+        }
+        if (ignored == null) IgnorePanel(appState, p.ids)
+    }
+}
+
+/**
+ * 겹친 두 일정 중 한쪽([side])의 카드: 신청 정보와, 그 일정을 다른 강의실로 옮기거나 휴강·삭제하는 칸.
+ * [allDays]이고 상대와 여러 날 겹쳤으면 겹친 날짜 모두가, 아니면 [first]의 날짜만 대상이다.
+ */
+@Composable
+private fun SideCard(appState: AppState, side: Side, first: ConflictDTO, allDays: Boolean, modifier: Modifier) {
+    val c = LocalPalette.current
+    val date = first.date
+    val rule = side.rule
+    val u = side.usage
+    val days = side.days
+    val every = allDays && days.size > 1
+    val daysText = days.take(3).joinToString(", ") { it.short() } + if (days.size > 3) " 외 ${days.size - 3}일" else ""
+    MSPanel(modifier) {
+        Column(Modifier.padding(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.ml)) details@{
+            MSTag(kindOf(u.usageType, u.isPending))
+            Txt(u.usageName, MSType.title3)
+            DlRow("일정") {
+                Column {
+                    Txt(rule.ruleLabel(), MSType.table.tnum())
+                    Txt("${period(rule.startDate, rule.endDate)} · ${rule.occurrenceDates().count()}회", MSType.table.tnum(), c.textSecondary)
+                }
+            }
+            DlRow("사용자", listOfNotNull(u.userName, u.department).joinToString(" · "))
+            u.applicantName?.let { DlRow("신청서 작성자", it) }
+            DlRow("연락처", phone(u.userContact))
+            DlRow("인원", (rule.headcount ?: u.headcount)?.let { "${it}명" } ?: "미기재")
+            Txt(
+                if (every) "${quoted(side.other.usageName, "과", "와")} 겹친 ${days.size}회 · $daysText" else "${date.label()} · ${timeRange(side.start, side.end)}",
+                MSType.tableStrong,
+            )
+            val options = appState.screenData(rule.id, if (every) days else date) {
+                if (every) moveOptions(rule.id, days) else moveOptions(rule.id, date)
+            } ?: return@details
+            if (options.blocked != MoveBlock.BLOCK_USAGE) key(rule.id, first, every) {
+                val free = options.free
+                val suitable = free.filter { it.id in options.suitable }
+                Txt(
+                    (if (every) "겹친 날짜 모두 비어 있는 강의실" else "이 일정 시간에 빈 강의실") + " ${free.size}곳 · 정원과 프로그램 충족 ${suitable.size}곳",
+                    MSType.caption, c.textSecondary,
+                )
+                if (free.isNotEmpty()) MovePanel(appState, side, date, every, daysText, free, suitable, options.needsConfirm)
+                if (!every) {
+                    MSButton("이 날짜 삭제…", {
+                        appState.sheet = com.example.pclectmng.occupy.ui.Sheet.Cancel(com.example.pclectmng.occupy.ui.PeekTarget(u.id, rule.id, date))
+                    }, size = BtnSize.Sm)
+                } else {
+                    // 여러 날 겹치면 반복 일정이다. 그 날짜들만 휴강하고 다른 날짜는 그대로 둔다.
+                    MSButton("겹친 ${days.size}회 모두 휴강…", {
+                        appState.sheet = com.example.pclectmng.occupy.ui.Sheet.Confirm(
+                            "겹친 날짜를 모두 휴강하시겠습니까?",
+                            "${u.usageName} · $daysText\n다른 날짜의 일정은 그대로 유지됩니다.",
+                        ) {
+                            appState.write("${u.usageName} · ${days.size}회 휴강 완료", then = { appState.conflictPair = null }) {
+                                cancelOccurrences(rule.id, days)
                             }
                         }
-                        DlRow("사용자", listOfNotNull(u.userName, u.department).joinToString(" · "))
-                        u.applicantName?.let { DlRow("신청서 작성자", it) }
-                        DlRow("연락처", phone(u.userContact))
-                        DlRow("인원", (rule.headcount ?: u.headcount)?.let { "${it}명" } ?: "미기재")
-                        Txt(
-                            if (every) "${quoted(side.other.usageName, "과", "와")} 겹친 ${days.size}회 · $daysText" else "${date.label()} · ${timeRange(side.start, side.end)}",
-                            MSType.tableStrong,
-                        )
-                        val options = appState.screenData(rule.id, if (every) days else date) {
-                            if (every) moveOptions(rule.id, days) else moveOptions(rule.id, date)
-                        } ?: return@details
-                        if (options.blocked != MoveBlock.BLOCK_USAGE) key(rule.id, first, every) {
-                            val free = options.free
-                            val suitable = free.filter { it.id in options.suitable }
-                            Txt(
-                                (if (every) "겹친 날짜 모두 비어 있는 강의실" else "이 일정 시간에 빈 강의실") + " ${free.size}곳 · 정원과 프로그램 충족 ${suitable.size}곳",
-                                MSType.caption, c.textSecondary,
-                            )
-                            if (free.isNotEmpty()) {
-                                var destination by remember { mutableStateOf<ClassroomId?>(null) }
-                                var note by remember { mutableStateOf("") }
-                                val target = free.find { it.id == destination }
-                                fun applyMove() {
-                                    val r = target ?: return
-                                    if (every) {
-                                        appState.save("${u.usageName} ${days.size}회 → ${r.name}", then = { errors ->
-                                            if (errors.isEmpty()) appState.conflictPair = null
-                                            else appState.error = "겹치는 날짜가 있어 아무 날짜도 옮기지 않았습니다.\n" + errors.joinToString("\n") {
-                                                "${it.date.label()} · ${timeRange(it.startTime1, it.endTime1)} / ${timeRange(it.startTime2, it.endTime2)} 중복"
-                                            }
-                                        }) {
-                                            moveOccurrences(rule.id, days, r.id, note)
-                                        }
-                                        return
-                                    }
-                                    appState.save("${date.label()} · ${u.usageName} → ${r.name}", then = { errors ->
-                                        if (errors.isEmpty()) {
-                                            appState.day = date
-                                            appState.go(com.example.pclectmng.occupy.ui.View.Week, r.id)
-                                            appState.monthView = false
-                                            appState.peekWhat = com.example.pclectmng.occupy.ui.PeekTarget(u.id, rule.id, date)
-                                        } else appState.error = errors.joinToString("\n") {
-                                            "${it.date.label()} · ${timeRange(it.startTime1, it.endTime1)} / ${timeRange(it.startTime2, it.endTime2)} 중복"
-                                        }
-                                    }) {
-                                        moveOccurrence(rule.id, date, r.id, note)
-                                    }
-                                }
-                                MSInput(note, { note = it }, Modifier.fillMaxWidth(), placeholder = if (every) "겹친 날짜를 모두 옮기는 사유" else "이 날짜만 이동하는 사유")
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-                                    MSSelect(target?.name ?: "강의실 옮기기", free.map {
-                                        "${it.name} · ${it.campus.label} · ${it.seatsLabel}" + when {
-                                            it in suitable -> " · 추천"
-                                            it.usableSeats < (rule.headcount ?: u.headcount ?: 0) -> " · 정원 초과"
-                                            else -> " · 프로그램 부족"
-                                        }
-                                    }, { destination = free[it].id }, Modifier.weight(1f))
-                                    MSButton(if (every) "${days.size}회 적용" else "적용", {
-                                        if (options.needsConfirm && target != null) {
-                                            appState.sheet = com.example.pclectmng.occupy.ui.Sheet.Confirm(
-                                                "정규수업을 이동하시겠습니까?",
-                                                if (every) "${u.usageName} · ${quoted(side.other.usageName, "과", "와")} 겹친 ${days.size}회($daysText) → ${target.name}"
-                                                else "${u.usageName} · ${date.label()} · ${timeRange(side.start, side.end)} → ${target.name}",
-                                                ::applyMove,
-                                            )
-                                        } else applyMove()
-                                    }, enabled = target != null && note.isNotBlank(), kind = Btn.Primary, size = BtnSize.Sm)
-                                }
-                                if (target != null && target !in suitable) {
-                                    val need = rule.headcount ?: u.headcount ?: 0
-                                    if (need > target.usableSeats) {
-                                        val broken = if (target.brokenSeats > 0) "(고장 PC ${target.brokenSeats}대 제외 ${target.usableSeats}명)" else ""
-                                        Txt("정원 초과 · 신청 ${need}명 / 정원 ${target.capacity}명$broken", MSType.tableStrong, c.warningText)
-                                    }
-                                    target.note?.let { Txt("${target.name} 운영 메모: $it", MSType.table, c.warningText) }
-                                    val missing = u.usingPrograms.filter { required -> target.programs.none { it.id == required.id } }
-                                    if (missing.isNotEmpty()) {
-                                        Txt("미설치 프로그램 · ${missing.joinToString { it.name }}", MSType.table, c.warningText)
-                                    }
-                                }
-                            }
-                            if (!every) {
-                                MSButton("이 날짜 삭제…", {
-                                    appState.sheet = com.example.pclectmng.occupy.ui.Sheet.Cancel(com.example.pclectmng.occupy.ui.PeekTarget(u.id, rule.id, date))
-                                }, size = BtnSize.Sm)
-                            } else {
-                                // 여러 날 겹치면 반복 일정이다. 그 날짜들만 휴강하고 다른 날짜는 그대로 둔다.
-                                MSButton("겹친 ${days.size}회 모두 휴강…", {
-                                    appState.sheet = com.example.pclectmng.occupy.ui.Sheet.Confirm(
-                                        "겹친 날짜를 모두 휴강하시겠습니까?",
-                                        "${u.usageName} · $daysText\n다른 날짜의 일정은 그대로 유지됩니다.",
-                                    ) {
-                                        appState.write("${u.usageName} · ${days.size}회 휴강 완료", then = { appState.conflictPair = null }) {
-                                            cancelOccurrences(rule.id, days)
-                                        }
-                                    }
-                                }, size = BtnSize.Sm)
-                            }
-                        }
-                    }
+                    }, size = BtnSize.Sm)
                 }
             }
         }
-        if (ignored == null) MSPanel(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.ml)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
-                    Txt("사유 입력 후 무시", MSType.title3)
+    }
+}
+
+/**
+ * 빈 강의실([free]) 중 하나로 일정을 옮기는 칸. 사유를 적어야 옮길 수 있다. [every]면 상대와 겹친 날짜 모두를, 아니면 [date]만 옮긴다.
+ * [suitable]은 정원과 프로그램을 충족하는 강의실이다. [needsConfirm]이면 옮기기 전에 확인 창이 뜬다.
+ */
+@Composable
+private fun MovePanel(
+    appState: AppState, side: Side, date: LocalDate, every: Boolean, daysText: String,
+    free: List<ClassroomDTO>, suitable: List<ClassroomDTO>, needsConfirm: Boolean,
+) {
+    val c = LocalPalette.current
+    val rule = side.rule
+    val u = side.usage
+    val days = side.days
+    var destination by remember { mutableStateOf<ClassroomId?>(null) }
+    var note by remember { mutableStateOf("") }
+    val target = free.find { it.id == destination }
+    fun applyMove() {
+        val r = target ?: return
+        if (every) {
+            appState.save("${u.usageName} ${days.size}회 → ${r.name}", then = { errors ->
+                if (errors.isEmpty()) appState.conflictPair = null
+                else appState.error = "겹치는 날짜가 있어 아무 날짜도 옮기지 않았습니다.\n" + errors.joinToString("\n") {
+                    "${it.date.label()} · ${timeRange(it.startTime1, it.endTime1)} / ${timeRange(it.startTime2, it.endTime2)} 중복"
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
-                    IgnoreReasonPresets.forEach { preset ->
-                        MSChip(preset, reason == preset, { reason = if (reason == preset) "" else preset })
-                    }
+            }) {
+                moveOccurrences(rule.id, days, r.id, note)
+            }
+            return
+        }
+        appState.save("${date.label()} · ${u.usageName} → ${r.name}", then = { errors ->
+            if (errors.isEmpty()) {
+                appState.day = date
+                appState.go(com.example.pclectmng.occupy.ui.View.Week, r.id)
+                appState.monthView = false
+                appState.peekWhat = com.example.pclectmng.occupy.ui.PeekTarget(u.id, rule.id, date)
+            } else appState.error = errors.joinToString("\n") {
+                "${it.date.label()} · ${timeRange(it.startTime1, it.endTime1)} / ${timeRange(it.startTime2, it.endTime2)} 중복"
+            }
+        }) {
+            moveOccurrence(rule.id, date, r.id, note)
+        }
+    }
+    MSInput(note, { note = it }, Modifier.fillMaxWidth(), placeholder = if (every) "겹친 날짜를 모두 옮기는 사유" else "이 날짜만 이동하는 사유")
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+        MSSelect(target?.name ?: "강의실 옮기기", free.map {
+            "${it.name} · ${it.campus.label} · ${it.seatsLabel}" + when {
+                it in suitable -> " · 추천"
+                it.usableSeats < (rule.headcount ?: u.headcount ?: 0) -> " · 정원 초과"
+                else -> " · 프로그램 부족"
+            }
+        }, { destination = free[it].id }, Modifier.weight(1f))
+        MSButton(if (every) "${days.size}회 적용" else "적용", {
+            if (needsConfirm && target != null) {
+                appState.sheet = com.example.pclectmng.occupy.ui.Sheet.Confirm(
+                    "정규수업을 이동하시겠습니까?",
+                    if (every) "${u.usageName} · ${quoted(side.other.usageName, "과", "와")} 겹친 ${days.size}회($daysText) → ${target.name}"
+                    else "${u.usageName} · ${date.label()} · ${timeRange(side.start, side.end)} → ${target.name}",
+                    ::applyMove,
+                )
+            } else applyMove()
+        }, enabled = target != null && note.isNotBlank(), kind = Btn.Primary, size = BtnSize.Sm)
+    }
+    if (target != null && target !in suitable) {
+        val need = rule.headcount ?: u.headcount ?: 0
+        if (need > target.usableSeats) {
+            val broken = if (target.brokenSeats > 0) "(고장 PC ${target.brokenSeats}대 제외 ${target.usableSeats}명)" else ""
+            Txt("정원 초과 · 신청 ${need}명 / 정원 ${target.capacity}명$broken", MSType.tableStrong, c.warningText)
+        }
+        target.note?.let { Txt("${target.name} 운영 메모: $it", MSType.table, c.warningText) }
+        val missing = u.usingPrograms.filter { required -> target.programs.none { it.id == required.id } }
+        if (missing.isNotEmpty()) {
+            Txt("미설치 프로그램 · ${missing.joinToString { it.name }}", MSType.table, c.warningText)
+        }
+    }
+}
+
+/** 처리할 중복 한 쌍([ids])을 사유와 함께 무시하는 칸. [ids]가 바뀌면 적던 사유가 비워진다. */
+@Composable
+private fun IgnorePanel(appState: AppState, ids: Pair<RoomOccupancyId, RoomOccupancyId>) {
+    var reason by remember(ids) { mutableStateOf("") }
+    MSPanel(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.ml)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
+                Txt("사유 입력 후 무시", MSType.title3)
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
+                IgnoreReasonPresets.forEach { preset ->
+                    MSChip(preset, reason == preset, { reason = if (reason == preset) "" else preset })
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
-                    MSInput(reason, { reason = it }, Modifier.weight(1f), placeholder = "사유 (예: 기말고사 대체로 이날 자료구조 수업 없음)")
-                    MSButton("무시 확인", {
-                        appState.write("두 일정의 중복이 무시됨", then = { appState.conflictPair = null }) { ignoreOverlap(p.ids.first, p.ids.second, reason) }
-                    }, kind = Btn.Primary, enabled = reason.isNotBlank())
-                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
+                MSInput(reason, { reason = it }, Modifier.weight(1f), placeholder = "사유 (예: 기말고사 대체로 이날 자료구조 수업 없음)")
+                MSButton("무시 확인", {
+                    appState.write("두 일정의 중복이 무시됨", then = { appState.conflictPair = null }) { ignoreOverlap(ids.first, ids.second, reason) }
+                }, kind = Btn.Primary, enabled = reason.isNotBlank())
             }
         }
     }
