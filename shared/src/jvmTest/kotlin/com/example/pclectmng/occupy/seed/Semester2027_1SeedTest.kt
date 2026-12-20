@@ -130,9 +130,9 @@ class Semester2027_1SeedTest {
 
         // 남은 중복은 없고, 무시한 것은 백주년 504 토요일 오후 수업 1쌍(토요일 16번)뿐이다.
         assertEquals(emptyList(), db.conflicts())
-        assertEquals(listOf(16), report.ignored.map { it.second.size })
-        val ignore = db.suppressDuplicateOccupancies().single()
-        assertTrue("토요일 오후 수업이 2개" in ignore.reason)
+        assertEquals(listOf(16), report.suppressed.map { it.second.size })
+        val suppression = db.suppressDuplicateOccupancies().single()
+        assertTrue("토요일 오후 수업이 2개" in suppression.reason)
     }
 
     @Test

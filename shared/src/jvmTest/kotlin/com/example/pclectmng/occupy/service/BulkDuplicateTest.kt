@@ -142,7 +142,7 @@ class BulkDuplicateTest {
     }
 
     @Test
-    fun manyPairsAreIgnoredAndUnignoredInOneGo() {
+    fun manyPairsAreSuppressedAndUnsuppressedInOneGo() {
         // 12/15 11시에 A를 쓰는 세미나를 둔다. 시험과 한 쌍이 더 겹쳐, 수업×시험(3일)과 합쳐 두 쌍이다.
         saveLeaving(weekly(UsageType.NON_REGULAR_CLASS, "세미나", a, "2026-12-15", "2026-12-15", "11:00", "12:00"))
         val pairs = api.conflicts().map { it.occupancyId1 to it.occupancyId2 }.distinct()
@@ -180,9 +180,9 @@ class BulkDuplicateTest {
 
         val open = api.conflicts().filter { it.usageId1 == saved.value || it.usageId2 == saved.value }
         assertEquals(listOf(lecture), open.map { if (it.usageId1 == saved.value) it.usageId2 else it.usageId1 })
-        val ignored = api.suppressDuplicateOccupancies().single()
-        assertEquals("시험 감독 협의", ignored.reason)
-        assertEquals(listOf(exam), saved.ignoredConflicts.map { if (it.usageId1 == saved.value) it.usageId2 else it.usageId1 })
-        assertTrue(api.findUsage(exam)!!.roomOccupancies.any { it.id == ignored.occupancyId1 || it.id == ignored.occupancyId2 })
+        val suppressed = api.suppressDuplicateOccupancies().single()
+        assertEquals("시험 감독 협의", suppressed.reason)
+        assertEquals(listOf(exam), saved.suppressedConflicts.map { if (it.usageId1 == saved.value) it.usageId2 else it.usageId1 })
+        assertTrue(api.findUsage(exam)!!.roomOccupancies.any { it.id == suppressed.occupancyId1 || it.id == suppressed.occupancyId2 })
     }
 }

@@ -101,7 +101,7 @@ fun legendLabel(kind: Kind) = if (kind == Kind.NonRegular || kind == Kind.Extern
 // ---------------------------------------------------------------------------
 
 /** 하루 열 안에서 자리 잡은 블록 */
-class Placed(val o: EffectiveOccupancyDTO, val lane: Int, val lanes: Int, val conflict: Boolean, val ignored: Boolean, val moved: MovedSlot? = null)
+class Placed(val o: EffectiveOccupancyDTO, val lane: Int, val lanes: Int, val conflict: Boolean, val suppressed: Boolean, val moved: MovedSlot? = null)
 
 /**
  * 다른 강의실이나 다른 시간으로 옮겨 간 일정이 원래 있던 자리. [from]은 원래 시간·강의실로 되돌려 적은 발생분이고,
@@ -111,7 +111,7 @@ class MovedSlot(val from: EffectiveOccupancyDTO, val to: String)
 
 fun layoutDay(
     items: List<EffectiveOccupancyDTO>,
-    ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>,
+    suppressed: Set<Pair<RoomOccupancyId, RoomOccupancyId>>,
     hidden: Set<Kind> = emptySet(),
     minMinutes: Int = 0,
     moved: List<MovedSlot> = emptyList(),
@@ -123,10 +123,10 @@ fun layoutDay(
     val ghosts = moved.filter { kindOf(it.from.usageType, it.from.isPending) !in hidden }.map { LayoutEntry(it.from, it) }
     val sorted = (visible + ghosts).sortedWith(compareBy({ it.o.startTime }, { it.o.endTime }))
     val conflict = mutableSetOf<RoomOccupancyId>()
-    val ignoredIds = mutableSetOf<RoomOccupancyId>()
+    val suppressedIds = mutableSetOf<RoomOccupancyId>()
     items.forEachDuplicate { a, b ->
         val pair = a.occupancyId to b.occupancyId
-        val target = if (pair in ignored) ignoredIds else conflict
+        val target = if (pair in suppressed) suppressedIds else conflict
         target += a.occupancyId
         target += b.occupancyId
     }
@@ -139,8 +139,8 @@ fun layoutDay(
     fun flush() {
         cluster.forEach { (entry, lane) ->
             val o = entry.o
-            result += if (entry.moved != null) Placed(o, lane, laneEnds.size, conflict = false, ignored = false, moved = entry.moved)
-            else Placed(o, lane, laneEnds.size, o.occupancyId in conflict, o.occupancyId in ignoredIds && o.occupancyId !in conflict)
+            result += if (entry.moved != null) Placed(o, lane, laneEnds.size, conflict = false, suppressed = false, moved = entry.moved)
+            else Placed(o, lane, laneEnds.size, o.occupancyId in conflict, o.occupancyId in suppressedIds && o.occupancyId !in conflict)
         }
         cluster.clear()
         laneEnds.clear()
@@ -178,7 +178,7 @@ private val MinBlockPrint = 16.dp
 fun WeekGrid(
     days: List<LocalDate>,
     occurrences: List<EffectiveOccupancyDTO>,
-    ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>,
+    suppressed: Set<Pair<RoomOccupancyId, RoomOccupancyId>>,
     selected: PeekTarget?,
     onSelect: ((EffectiveOccupancyDTO) -> Unit)?,
     modifier: Modifier = Modifier,
@@ -200,7 +200,7 @@ fun WeekGrid(
     val minMinutes = kotlin.math.ceil(minBlock / hourHeight * 60).toInt()
     val movedByDay = moved.groupBy { it.from.date }
     val byDay = (occurrences.map { it.date } + movedByDay.keys).distinct().associateWith { d ->
-        layoutDay(occurrences.filter { it.date == d }, ignored, hidden, minMinutes, movedByDay[d].orEmpty())
+        layoutDay(occurrences.filter { it.date == d }, suppressed, hidden, minMinutes, movedByDay[d].orEmpty())
     }
     val hours = hourRange(byDay.values.flatten().map { it.o })
     val now = if (print) null else rememberNow()
@@ -442,7 +442,7 @@ private fun Block(p: Placed, mark: TileMark, print: Boolean, onClick: (() -> Uni
         val metaStyle = (if (print) MSType.printMeta else MSType.blockMeta).tnum().copy(color = fg)
         val title = buildAnnotatedString {
             if (print && p.conflict) append("[중복] ")
-            if (print && p.ignored) append("[무시] ")
+            if (print && p.suppressed) append("[무시] ")
             if (print && o.isModified) append("(일시적으로 변경됨) ")
             withStyle(SpanStyle(fontSize = if (print) 10.sp else 11.sp, fontWeight = FontWeight.Bold)) { if (!(print && kind == Kind.NonRegular)) append(kind.prefix) }
             append(o.usageName)
@@ -469,10 +469,10 @@ fun who(o: EffectiveOccupancyDTO): String = if (kindOf(o.usageType, o.isPending)
 
 @Composable
 private fun Flags(p: Placed) {
-    if (!p.conflict && !p.ignored && !p.o.isModified) return
+    if (!p.conflict && !p.suppressed && !p.o.isModified) return
     Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
         if (p.conflict) Flag("중복", warning = true)
-        if (p.ignored) Flag("무시")
+        if (p.suppressed) Flag("무시")
         if (p.o.isModified) Flag("(일시적으로 변경됨)")
     }
 }

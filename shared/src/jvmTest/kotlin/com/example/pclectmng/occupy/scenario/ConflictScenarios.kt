@@ -142,10 +142,10 @@ fun conflictScenarios(r: MutableList<Sc>) {
             val direct = runCatching { env.db.createUsage(src.copy(id = RoomUsageId(0), roomOccupancies = src.roomOccupancies.map { it.copy(id = RoomOccupancyId(0), deltas = emptyList()) }, usingPrograms = emptyList()), "  ") }
             obs("(서비스) 공백 사유 createUsage → ${direct.exceptionOrNull()?.message}")
             val ok = formSave("사유 ‘합반 수업’ 선택 → 무시하고 저장", f, reason = "합반 수업")
-            val ig = env.db.suppressDuplicateOccupancies()
-            obs("무시 기록 ${ig.map { "${it.occupancyId1.value}-${it.occupancyId2.value} ${it.reason}" }}")
+            val suppressions = env.db.suppressDuplicateOccupancies()
+            obs("무시 기록 ${suppressions.map { "${it.occupancyId1.value}-${it.occupancyId2.value} ${it.reason}" }}")
             yes("저장됨", ok is FormOutcome.Saved, ok.kind())
-            eq("새로 겹친 두 쌍 모두 같은 사유", listOf("합반 수업", "합반 수업"), ig.map { it.reason })
+            eq("새로 겹친 두 쌍 모두 같은 사유", listOf("합반 수업", "합반 수업"), suppressions.map { it.reason })
         }
     }
 
@@ -277,11 +277,11 @@ fun conflictScenarios(r: MutableList<Sc>) {
             val pair = env.pairOf(x, y)
             env.state.write { suppressDuplicate(pair.first, pair.second, "합반") }
             env.deleteBlock(y, md("9/8"), CancelOption.ONLY).let { (d, ok) -> step("겹치던 9/8 은 한쪽을 휴강: ${d.callText()} → $ok") }
-            val ig = env.db.suppressDuplicateOccupancies().single()
-            env.state.write("무시 사유 변경 완료") { suppressDuplicate(ig.occupancyId1, ig.occupancyId2, "합반 수업 (학과 협의)") }
+            val suppression = env.db.suppressDuplicateOccupancies().single()
+            env.state.write("무시 사유 변경 완료") { suppressDuplicate(suppression.occupancyId1, suppression.occupancyId2, "합반 수업 (학과 협의)") }
             step("무시한 중복 → 사유 변경 확인 (suppressDuplicate upsert)")
             eq("변경한 사유 저장", listOf("합반 수업 (학과 협의)"), env.db.suppressDuplicateOccupancies().map { it.reason })
-            env.state.write("중복 무시 해제 완료") { unsuppressDuplicate(ig.occupancyId1, ig.occupancyId2) }
+            env.state.write("중복 무시 해제 완료") { unsuppressDuplicate(suppression.occupancyId1, suppression.occupancyId2) }
             step("무시 풀기 → 확인 (unsuppressDuplicate)")
             dates("지금도 겹치는 날짜만 다시 나옴(9/8 제외)", mds("9/1", "9/3", "9/10", "9/15", "9/17"), env.db.conflicts().map { it.date }.sorted())
         }
@@ -324,9 +324,9 @@ fun conflictScenarios(r: MutableList<Sc>) {
             yes("뒤쪽 새 일정의 겹침이 새 중복으로 보고됨(무시 승계 없음)", out is EditOutcome.Conflicted && out.conflicts.all { it.date >= md("9/10") }, out.kind())
             val r2 = env.db.transaction { editOccupancy(env.rule(x).id, com.example.pclectmng.occupy.model.EditScope.From(md("9/10")), com.example.pclectmng.occupy.db.ScheduleChange(startTime = hm("09:00"), endTime = hm("10:45")), suppressReason = "합반") }
             step("(서비스 직접, 사유 포함) editOccupancy(From 9/10, 09:00–10:45, suppressReason=‘합반’) → ${r2::class.simpleName}")
-            val ig = env.db.suppressDuplicateOccupancies().map { "${it.occupancyId1.value}-${it.occupancyId2.value}" }
-            obs("사유로 저장한 뒤 무시 기록 $ig, 일정 ${env.rules(x).map { "#${it.id.value} ${it.startDate.s()}~${it.endDate.s()}" }}")
-            eq("새 일정 쌍은 새 무시 기록으로 따로 남음(기존 기록 1 + 새 기록 1)", 2, ig.size)
+            val suppressions = env.db.suppressDuplicateOccupancies().map { "${it.occupancyId1.value}-${it.occupancyId2.value}" }
+            obs("사유로 저장한 뒤 무시 기록 $suppressions, 일정 ${env.rules(x).map { "#${it.id.value} ${it.startDate.s()}~${it.endDate.s()}" }}")
+            eq("새 일정 쌍은 새 무시 기록으로 따로 남음(기존 기록 1 + 새 기록 1)", 2, suppressions.size)
         }
         note("‘새 중복으로 처리’의 실제 모습: 화면의 ‘지정한 날부터 수정’에는 무시 사유 입력이 없어(EditDialogs.kt:95, suppressReason 미전달) 여전히 겹치는 분리는 Conflicted 로 저장 자체가 막힌다. 즉 처리할 중복 목록에 새로 올라가는 것이 아니라 대화상자에서 중복 목록이 표시되고 변경 확인이 꺼진다. 사유를 주는 경로(서비스 직접 호출)에서는 새 일정 쌍에 새 무시 기록이 따로 생겼다.")
     }

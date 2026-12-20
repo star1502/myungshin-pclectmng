@@ -99,7 +99,7 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
     val data = appState.screenData(room.id, monday) {
         WeekData(
             occurrences = effectiveOccupancies(room.id, monday, monday.plus(6, DateTimeUnit.DAY)),
-            ignored = suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet(),
+            suppressed = suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet(),
             semesters = semesters(),
             programCount = room.programs.size,
             moved = movedAway(this, room, rooms, monday, monday.plus(6, DateTimeUnit.DAY)),
@@ -173,7 +173,7 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
                 days = days,
                 occurrences = data.occurrences,
                 hidden = hidden,
-                ignored = data.ignored,
+                suppressed = data.suppressed,
                 moved = if (appState.hideMoved) emptyList() else data.moved,
                 selected = appState.peekWhat,
                 onSelect = { appState.peekWhat = PeekTarget(it.usageId, it.occupancyId, it.date) },
@@ -195,7 +195,7 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
 
 private class WeekData(
     val occurrences: List<EffectiveOccupancyDTO>,
-    val ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>,
+    val suppressed: Set<Pair<RoomOccupancyId, RoomOccupancyId>>,
     val semesters: List<com.example.pclectmng.occupy.DTO.SemesterDTO>,
     val programCount: Int,
     val moved: List<MovedSlot>,
@@ -210,7 +210,7 @@ private fun DayList(appState: AppState, days: List<LocalDate>, data: WeekData, h
     val c = LocalPalette.current
     val holidays = LocalHolidays.current
     val day = appState.day
-    val items = layoutDay(data.occurrences.filter { it.date == day }, data.ignored, hidden).sortedBy { it.o.startTime }
+    val items = layoutDay(data.occurrences.filter { it.date == day }, data.suppressed, hidden).sortedBy { it.o.startTime }
     Column(Modifier.fillMaxSize().fadingVerticalScroll().padding(horizontal = MSSpace.xl, vertical = MSSpace.lg), verticalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
         Row(
             Modifier.fillMaxWidth().background(c.surfaceWindow, MSShape.md).border(MSStroke.thin, c.line, MSShape.md).padding(MSSpace.xxs),
@@ -264,7 +264,7 @@ private fun DayList(appState: AppState, days: List<LocalDate>, data: WeekData, h
                     Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
                         MSTag(kind)
                         if (p.conflict) MSBadge("중복", Badge.Warning, Lucide.triangleAlert)
-                        if (p.ignored) MSBadge("무시한 중복", Badge.Muted)
+                        if (p.suppressed) MSBadge("무시한 중복", Badge.Muted)
                         if (o.isModified) MSBadge("(일시적으로 변경됨)", Badge.Neutral)
                     }
                     Txt(o.usageName, MSType.bodyStrong.copy(fontWeight = FontWeight.Bold), fg)

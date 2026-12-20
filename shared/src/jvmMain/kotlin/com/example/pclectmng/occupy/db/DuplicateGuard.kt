@@ -13,11 +13,11 @@ import kotlinx.datetime.LocalDate
  * 둘 다 [SqliteConnector.transaction]과 같은 세션의 트랜잭션 안에서 실행된다.
  */
 internal class DuplicateGuard(private val sql: SqliteSession, private val schedules: OccupancyQueries) {
-    fun suppressDuplicate(ignore: SuppressDuplicateOccupancyEntity) {
+    fun suppressDuplicate(suppression: SuppressDuplicateOccupancyEntity) {
         sql.execute(
             """INSERT INTO suppress_duplicate_occupancy (occupancy_id_1, occupancy_id_2, reason) VALUES (?, ?, ?)
                ON CONFLICT (occupancy_id_1, occupancy_id_2) DO UPDATE SET reason = excluded.reason""",
-            ignore.occupancyId1, ignore.occupancyId2, ignore.reason,
+            suppression.occupancyId1, suppression.occupancyId2, suppression.reason,
         )
     }
 
@@ -40,13 +40,13 @@ internal class DuplicateGuard(private val sql: SqliteSession, private val schedu
                 else -> null
             }
         }.toSet()
-        for (ig in schedules.suppressDuplicateOccupancies()) {
+        for (suppression in schedules.suppressDuplicateOccupancies()) {
             val partner = when (from) {
-                ig.occupancyId1 -> ig.occupancyId2
-                ig.occupancyId2 -> ig.occupancyId1
+                suppression.occupancyId1 -> suppression.occupancyId2
+                suppression.occupancyId2 -> suppression.occupancyId1
                 else -> continue
             }
-            if (partner in duplicatePartners) suppressDuplicate(SuppressDuplicateOccupancyEntity.of(to, partner, ig.reason))
+            if (partner in duplicatePartners) suppressDuplicate(SuppressDuplicateOccupancyEntity.of(to, partner, suppression.reason))
         }
     }
 
@@ -72,7 +72,7 @@ internal class DuplicateGuard(private val sql: SqliteSession, private val schedu
         return try {
             sql.transaction {
                 val before = schedules.duplicates(from, to).toSet()
-                val unresolved = if (keepUnresolved) schedules.unignored(before).map { it.pairOnDate() }.toSet() else emptySet()
+                val unresolved = if (keepUnresolved) schedules.unsuppressed(before).map { it.pairOnDate() }.toSet() else emptySet()
                 val value = block()
                 val introduced = schedules.duplicates(from, to).filterNot { it in before || it.pairOnDate() in unresolved }
                 if (introduced.isNotEmpty() && suppressReason == null) {
@@ -80,8 +80,8 @@ internal class DuplicateGuard(private val sql: SqliteSession, private val schedu
                     // 기존에 무시한 쌍에 새 겹침이 생겨 다시 확인한 경우에도 이번 선택을 따른다.
                     // 일부에만 사유를 남기는 요청은 이 트랜잭션 안에서 고른 쌍의 사유를 다시 기록한다.
                     val reopened = introduced.map { it.occupancyId1 to it.occupancyId2 }.toSet()
-                    for (ig in schedules.suppressDuplicateOccupancies()) {
-                        if (ig.occupancyId1 to ig.occupancyId2 in reopened) unsuppressDuplicate(ig.occupancyId1, ig.occupancyId2)
+                    for (suppression in schedules.suppressDuplicateOccupancies()) {
+                        if (suppression.occupancyId1 to suppression.occupancyId2 in reopened) unsuppressDuplicate(suppression.occupancyId1, suppression.occupancyId2)
                     }
                     return@transaction SaveResult.Saved(value, emptyList())
                 }

@@ -139,9 +139,9 @@ class Semester2026_2SeedTest {
             others.groupingBy { c -> names(c).map { it.usageName }.toSet() }.eachCount(),
         )
         // 무시한 것은 504 토요일 수업 2쌍뿐
-        val ignores = db.suppressDuplicateOccupancies()
-        assertEquals(2, ignores.size)
-        assertTrue(ignores.all { "토요일에 수업 2개씩" in it.reason })
+        val suppressions = db.suppressDuplicateOccupancies()
+        assertEquals(2, suppressions.size)
+        assertTrue(suppressions.all { "토요일에 수업 2개씩" in it.reason })
     }
 
     // ---------------------------------------------------------------------
@@ -302,10 +302,10 @@ class Semester2026_2SeedTest {
         // 인쇄용 주간표(흑백): 블록 주간
         val monday = date("2026-11-16")
         val week = db.effectiveOccupancies(room(M103).id, monday, date("2026-11-21"))
-        val ignored = db.suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet()
+        val suppressed = db.suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet()
         val term = termLabel(db.semesters(), (0..5).map { monday.plus(it, DateTimeUnit.DAY) })
         assertEquals("2026-2 · 11–12주차", term)
-        val print = renderPng { PrintSheet(room(M103), monday, week, ignored, term, "", PrintPalette) }
+        val print = renderPng { PrintSheet(room(M103), monday, week, suppressed, term, "", PrintPalette) }
         assertTrue(print.isNotEmpty())
         out?.let { Files.write(it.resolve("s24-print-m103-block.png"), print) }
     }
@@ -397,8 +397,8 @@ class Semester2026_2SeedTest {
             appendLine("== '중복' 화면에 남긴 중복 (${report.kept.sumOf { it.second.size }})")
             report.kept.forEach { (s, cs) -> appendLine("* ${key(s)} — ${cs.size}"); cs.forEach { appendLine(line(it)) } }
             appendLine()
-            appendLine("== 사유로 무시한 중복 (${report.ignored.sumOf { it.second.size }})")
-            report.ignored.forEach { (s, cs) -> appendLine("* ${key(s)} — ${cs.size} [${s.suppressReason}]") }
+            appendLine("== 사유로 무시한 중복 (${report.suppressed.sumOf { it.second.size }})")
+            report.suppressed.forEach { (s, cs) -> appendLine("* ${key(s)} — ${cs.size} [${s.suppressReason}]") }
             appendLine()
             appendLine("== 넣지 않은 자료")
             Semester2026_2.EXCLUDED.forEach { appendLine("* $it") }

@@ -161,17 +161,17 @@ fun Head(text: String, modifier: Modifier, align: TextAlign = TextAlign.Start) {
 }
 
 @Composable
-fun ConflictCard(title: String, ignored: Boolean = false, content: @Composable () -> Unit) {
+fun ConflictCard(title: String, suppressed: Boolean = false, content: @Composable () -> Unit) {
     val c = LocalPalette.current
     val shape = MSShape.lg
-    Column(Modifier.fillMaxWidth().background(c.surface, shape).border(MSStroke.thin, if (ignored) c.line else c.warningStrong, shape)) {
+    Column(Modifier.fillMaxWidth().background(c.surface, shape).border(MSStroke.thin, if (suppressed) c.line else c.warningStrong, shape)) {
         Row(
-            Modifier.fillMaxWidth().background(if (ignored) c.surfaceWindow else c.warningTint, RoundedCornerShape(topStart = MSRadius.lg, topEnd = MSRadius.lg))
+            Modifier.fillMaxWidth().background(if (suppressed) c.surfaceWindow else c.warningTint, RoundedCornerShape(topStart = MSRadius.lg, topEnd = MSRadius.lg))
                 .padding(horizontal = MSSpace.lg, vertical = MSSpace.ml),
             horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Ic(Lucide.triangleAlert, if (ignored) c.textSecondary else c.warningStrong)
+            Ic(Lucide.triangleAlert, if (suppressed) c.textSecondary else c.warningStrong)
             Txt(title, MSType.bodyStrong, modifier = Modifier.weight(1f))
         }
         Column(Modifier.padding(MSSpace.lg), verticalArrangement = Arrangement.spacedBy(MSSpace.md)) { content() }

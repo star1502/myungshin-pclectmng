@@ -316,7 +316,7 @@ class Env(val file: Path, val db: OccupyService, val tag: String = "", private v
             appendLine("${u.copy(roomOccupancies = emptyList(), usingPrograms = emptyList())} programs=${u.usingPrograms.map { it.name }}")
             u.roomOccupancies.forEach { appendLine("  $it") }
         }
-        appendLine("ignores=${db.suppressDuplicateOccupancies()}")
+        appendLine("suppressions=${db.suppressDuplicateOccupancies()}")
         appendLine("installs=${db.classroomPrograms().sortedBy { it.classroomId.value * 1000 + it.programId.value }}")
     }
 

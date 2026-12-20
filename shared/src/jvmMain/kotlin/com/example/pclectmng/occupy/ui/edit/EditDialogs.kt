@@ -240,8 +240,8 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
             fun otherId(item: ConflictDTO) =
                 if (item.occupancyId1 == occ.id || item.usageId1 == t.usageId) item.usageId2 else item.usageId1
             val previous = ConflictLines(appState, conflicts, rooms, ::otherId) {
-                val ignored = suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet()
-                conflicts.all { (it.occupancyId1 to it.occupancyId2) in ignored }
+                val suppressed = suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet()
+                conflicts.all { (it.occupancyId1 to it.occupancyId2) in suppressed }
             }
             if (previous == true) {
                 var reason by remember(conflicts) { mutableStateOf("") }

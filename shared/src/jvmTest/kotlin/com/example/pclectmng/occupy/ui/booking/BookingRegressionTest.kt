@@ -77,7 +77,7 @@ class BookingRegressionTest {
     fun changedConflictCanBeReopenedOrGivenANewReasonWithoutChangingUnrelatedPairs() {
         val youth = usage(28).id
         val exam = usage(40).id
-        val otherIgnores = api.suppressDuplicateOccupancies().toSet()
+        val otherSuppressions = api.suppressDuplicateOccupancies().toSet()
         fun open() = api.conflicts().filter { setOf(it.usageId1, it.usageId2) == setOf(youth, exam) }
         val pairs = open().map { it.occupancyId1 to it.occupancyId2 }.distinct()
         assertEquals(3, pairs.size)
@@ -88,14 +88,14 @@ class BookingRegressionTest {
         assertEquals(8, seen.size)
         val keep = seen.filterNot { it.usageId1 == exam || it.usageId2 == exam }
         val saved = assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(first, ConflictApproval(seen, "새 사유", leave = keep)))
-        assertEquals(6, saved.ignoredConflicts.size)
+        assertEquals(6, saved.suppressedConflicts.size)
         assertEquals(3, api.suppressDuplicateOccupancies().count { it.reason == "새 사유" })
         assertEquals(emptyList(), open())
         val second = change("11:00")
         val approval = ConflictApproval(api.reviewBooking(second).conflicts, "", leaveUnresolved = true)
         assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(second, approval))
         assertEquals(6, open().size)
-        assertEquals(otherIgnores, api.suppressDuplicateOccupancies().toSet())
+        assertEquals(otherSuppressions, api.suppressDuplicateOccupancies().toSet())
     }
 
     private fun ImageComposeScene.nodes(): List<SemanticsNode> {

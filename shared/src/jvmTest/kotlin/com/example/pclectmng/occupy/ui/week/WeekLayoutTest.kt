@@ -31,11 +31,11 @@ class WeekLayoutTest {
         assertEquals(rental, visible.o)
         assertEquals(1, visible.lanes)
         assertTrue(visible.conflict)
-        assertFalse(visible.ignored)
+        assertFalse(visible.suppressed)
 
-        val ignored = layoutDay(items, setOf(lecture.occupancyId to rental.occupancyId), setOf(Kind.Regular)).single()
-        assertFalse(ignored.conflict)
-        assertTrue(ignored.ignored)
+        val suppressed = layoutDay(items, setOf(lecture.occupancyId to rental.occupancyId), setOf(Kind.Regular)).single()
+        assertFalse(suppressed.conflict)
+        assertTrue(suppressed.suppressed)
     }
 
     @Test

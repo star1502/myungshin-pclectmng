@@ -307,7 +307,7 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
     fun suppressDuplicateOccupancies(): List<SuppressDuplicateOccupancyDTO> = db.suppressDuplicateOccupancies().map { it.toDTO() }
 
     /** 두 세부내역의 중복 경고를 사유와 함께 무시한다. */
-    fun suppressDuplicate(ignore: SuppressDuplicateOccupancyDTO) = db.suppressDuplicate(ignore.toEntity())
+    fun suppressDuplicate(suppression: SuppressDuplicateOccupancyDTO) = db.suppressDuplicate(suppression.toEntity())
 
     fun unsuppressDuplicate(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId) = db.unsuppressDuplicate(occupancyIdA, occupancyIdB)
 
@@ -335,7 +335,7 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
     }
 
     private fun <T> DbSaveResult<T>.toDTO(): SaveResult<T> = when (this) {
-        is DbSaveResult.Saved -> SaveResult.Saved(value, ignoredConflicts.map { it.toDTO() })
+        is DbSaveResult.Saved -> SaveResult.Saved(value, suppressedConflicts.map { it.toDTO() })
         is DbSaveResult.Conflicted -> SaveResult.Conflicted(conflicts.map { it.toDTO() })
     }
 }

@@ -294,11 +294,11 @@ class UiSmokeTest {
         val termSheet = renderPng { com.example.pclectmng.occupy.ui.export.PrintTermSheet(state, room301, com.example.pclectmng.occupy.ui.week.loadTerm(state.api, room301, regular), regular, "2026학년도 2학기 · 정규학기", ScreenPalette) }
         out?.let { Files.write(it.resolve("15-print-term.png"), termSheet) }
         val week = state.api.effectiveOccupanciesBetween(d("2026-12-14"), d("2026-12-19")).filter { it.classroomId == room301.id }
-        val ignored = state.api.suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet()
-        val print = renderPng { PrintSheet(room301, d("2026-12-14"), week, ignored, "2026학년도 2학기 · 16주차", "", PrintPalette) }
+        val suppressed = state.api.suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet()
+        val print = renderPng { PrintSheet(room301, d("2026-12-14"), week, suppressed, "2026학년도 2학기 · 16주차", "", PrintPalette) }
         out?.let { Files.write(it.resolve("15-print.png"), print) }
         // 컬러로 내보내면 화면과 같은 Apple 캘린더 모양 블록
-        val color = renderPng { PrintSheet(room301, d("2026-12-14"), week, ignored, "2026학년도 2학기 · 16주차", "", ScreenPalette) }
+        val color = renderPng { PrintSheet(room301, d("2026-12-14"), week, suppressed, "2026학년도 2학기 · 16주차", "", ScreenPalette) }
         out?.let { Files.write(it.resolve("15-print-color.png"), color) }
         listOf(View.Overview, View.List, View.Conflicts, View.Rooms, View.Programs, View.Semesters, View.About, View.Holidays).forEachIndexed { i, v ->
             state.go(v)
@@ -419,7 +419,7 @@ class UiSmokeTest {
 
         // 날짜별 변경 1건, 무시한 중복 1건은 남기고, 중복 2건은 처리할 것으로 둔다.
         db.editOccupancy(db.occupanciesOf(python).first { DayOfWeek.TUESDAY in it.days }.id, EditScope.OnlyDate(d("2026-12-15")), ScheduleChange(classroomId = r.getValue("명신관 302 PC실").id))
-        db.suppressDuplicateOccupancies().filter { ig -> db.occupanciesOf(webExam).none { it.id == ig.occupancyId1 || it.id == ig.occupancyId2 } }
+        db.suppressDuplicateOccupancies().filter { suppression -> db.occupanciesOf(webExam).none { it.id == suppression.occupancyId1 || it.id == suppression.occupancyId2 } }
             .forEach { db.unsuppressDuplicate(it.occupancyId1, it.occupancyId2) }
         check(db.suppressDuplicateOccupancies().size == 1 && db.occupanciesOf(web).isNotEmpty())
     }

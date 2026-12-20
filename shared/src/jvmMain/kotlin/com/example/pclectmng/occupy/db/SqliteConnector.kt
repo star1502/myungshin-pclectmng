@@ -68,7 +68,7 @@ data class ScheduleChange(
  * 아무것도 저장하지 않고 [Conflicted]를 돌려준다. 사유를 넣어 다시 호출하면 저장하고 중복 쌍을 무시 처리한다.
  */
 sealed interface SaveResult<out T> {
-    data class Saved<T>(val value: T, val ignoredConflicts: List<ConflictView>) : SaveResult<T>
+    data class Saved<T>(val value: T, val suppressedConflicts: List<ConflictView>) : SaveResult<T>
     data class Conflicted(val conflicts: List<ConflictView>) : SaveResult<Nothing>
 }
 
@@ -722,8 +722,8 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         schedules.conflicts(classroomId, from, to)
 
     /** 두 세부내역의 중복 경고를 사유와 함께 무시한다. */
-    fun suppressDuplicate(ignore: SuppressDuplicateOccupancyEntity) {
-        duplicateGuard.suppressDuplicate(ignore)
+    fun suppressDuplicate(suppression: SuppressDuplicateOccupancyEntity) {
+        duplicateGuard.suppressDuplicate(suppression)
     }
 
     fun suppressDuplicateOccupancies(): List<SuppressDuplicateOccupancyEntity> = schedules.suppressDuplicateOccupancies()

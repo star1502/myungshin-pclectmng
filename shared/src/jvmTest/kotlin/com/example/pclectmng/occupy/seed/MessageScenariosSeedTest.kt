@@ -104,9 +104,9 @@ class MessageScenariosSeedTest {
         val open = api.conflicts()
         assertEquals(setOf(setOf(MessageScenarios.H08_CLASS, MessageScenarios.H08_RENTAL)), open.map { setOf(nameOf(it.usageId1), nameOf(it.usageId2)) }.toSet())
         assertEquals(listOf(date("2026-11-03"), date("2026-11-10")), open.map { it.date })
-        val ignored = api.suppressDuplicateOccupancies().single()
-        assertEquals("공동 시험", ignored.reason)
-        assertEquals(setOf(occ(MessageScenarios.H06_A).id, occ(MessageScenarios.H06_B).id), setOf(ignored.occupancyId1, ignored.occupancyId2))
+        val suppressed = api.suppressDuplicateOccupancies().single()
+        assertEquals("공동 시험", suppressed.reason)
+        assertEquals(setOf(occ(MessageScenarios.H06_A).id, occ(MessageScenarios.H06_B).id), setOf(suppressed.occupancyId1, suppressed.occupancyId2))
     }
 
     @Test
@@ -159,7 +159,7 @@ class MessageScenariosSeedTest {
     }
 
     @Test
-    fun h06_onlyReviewedIgnoredConflictsCanBeApprovedAgain() {
+    fun h06_onlyReviewedSuppressedConflictsCanBeApprovedAgain() {
         val request = edit(MessageScenarios.H06_A, "2026-11-04", EditRange.ONLY, "14:00-17:00")
         val found = assertIs<SaveResult.Conflicted>(api.saveScheduleEdit(request))
         val approved = ConflictApproval(found.conflicts, "시험 시간 연장")
@@ -170,7 +170,7 @@ class MessageScenariosSeedTest {
     }
 
     @Test
-    fun h06_touchingAnIgnoredPairAsksAgain() {
+    fun h06_touchingASuppressedPairAsksAgain() {
         val day = assertIs<SaveResult.Conflicted>(api.saveScheduleEdit(edit(MessageScenarios.H06_A, "2026-11-04", EditRange.ONLY, "14:00-17:00")))
         assertEquals(listOf(date("2026-11-04")), day.conflicts.map { it.date })
 
@@ -221,10 +221,10 @@ class MessageScenariosSeedTest {
         val first = assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(form("먼저 등록").request())).value
         val request = form("겹치는 등록").request()
         val conflicts = assertIs<SaveResult.Conflicted>(api.saveBooking(request)).conflicts
-        val ignoresBefore = api.suppressDuplicateOccupancies()
+        val suppressionsBefore = api.suppressDuplicateOccupancies()
         // 사유 없이 그대로 등록하면 저장되고, 중복은 무시 처리되지 않은 채 남는다.
         val second = assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(request, ConflictApproval(conflicts, "", leaveUnresolved = true))).value
-        assertEquals(ignoresBefore, api.suppressDuplicateOccupancies())
+        assertEquals(suppressionsBefore, api.suppressDuplicateOccupancies())
         val left = api.conflicts().filter { setOf(it.usageId1, it.usageId2) == setOf(first, second) }
         assertEquals(listOf("2026-12-01", "2026-12-08"), left.map { it.date.toString() }.sorted())
     }
@@ -459,7 +459,7 @@ class MessageScenariosSeedTest {
     }
 
     @Test
-    fun t08_theIgnoreWasAlreadyLiftedElsewhere() {
+    fun t08_theSuppressionWasAlreadyLiftedElsewhere() {
         val a = occ(MessageScenarios.H06_A).id
         val b = occ(MessageScenarios.H06_B).id
         secondWindow { it.unsuppressDuplicate(a, b) }

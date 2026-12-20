@@ -95,14 +95,14 @@ enum class TermPart(val label: String) {
 /**
  * 학기 보기의 블록 하나: 한 일정이 한 요일의 같은 시간에 쓰이는 날짜들.
  * [weekly]면 기간 내내 매주(공휴일 제외) 있어 날짜를 적지 않는다.
- * [conflict]는 처리하지 않은 중복이 있는 날짜가 있는지, [ignored]는 무시한 중복만 있는지다.
+ * [conflict]는 처리하지 않은 중복이 있는 날짜가 있는지, [suppressed]는 무시한 중복만 있는지다.
  */
 class TermItem(
     val sample: EffectiveOccupancyDTO,
     val dates: List<LocalDate>,
     val weekly: Boolean,
     val conflict: Boolean,
-    val ignored: Boolean,
+    val suppressed: Boolean,
 ) {
     val day: DayOfWeek get() = sample.date.dayOfWeek
     val start: LocalTime get() = sample.startTime
@@ -115,12 +115,12 @@ fun termItems(
     range: ClosedRange<LocalDate>,
     holidays: Set<LocalDate>,
     conflicts: List<ConflictDTO>,
-    ignoredPairs: Set<Pair<RoomOccupancyId, RoomOccupancyId>>,
+    suppressedPairs: Set<Pair<RoomOccupancyId, RoomOccupancyId>>,
 ): List<TermItem> {
     val open = mutableSetOf<Pair<RoomOccupancyId, LocalDate>>()
     val settled = mutableSetOf<Pair<RoomOccupancyId, LocalDate>>()
     conflicts.forEach { cf ->
-        val target = if ((cf.occupancyId1 to cf.occupancyId2) in ignoredPairs || (cf.occupancyId2 to cf.occupancyId1) in ignoredPairs) settled else open
+        val target = if ((cf.occupancyId1 to cf.occupancyId2) in suppressedPairs || (cf.occupancyId2 to cf.occupancyId1) in suppressedPairs) settled else open
         target += cf.occupancyId1 to cf.date
         target += cf.occupancyId2 to cf.date
     }
@@ -137,7 +137,7 @@ fun termItems(
             dates = dates,
             weekly = expected.size >= 2 && dates.containsAll(expected),
             conflict = hasOpen,
-            ignored = !hasOpen && dates.any { (id to it) in settled },
+            suppressed = !hasOpen && dates.any { (id to it) in settled },
         )
     }.sortedWith(compareBy({ it.day.isoDayNumber }, { it.start }, { it.end }, { it.dates.first() }))
 }
@@ -190,7 +190,7 @@ private val TermMinLane = 76.dp
 class TermData(
     val occurrences: List<EffectiveOccupancyDTO>,
     val conflicts: List<ConflictDTO>,
-    val ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>,
+    val suppressed: Set<Pair<RoomOccupancyId, RoomOccupancyId>>,
 )
 
 private val TermHour = 64.dp
@@ -206,7 +206,7 @@ fun termSubtitle(s: SemesterDTO, part: TermPart): String {
 fun loadTerm(api: com.example.pclectmng.occupy.api.OccupyApi, room: ClassroomDTO, range: ClosedRange<LocalDate>) = TermData(
     occurrences = api.effectiveOccupancies(room.id, range.start, range.endInclusive),
     conflicts = api.conflicts(room.id, range.start, range.endInclusive),
-    ignored = api.suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet(),
+    suppressed = api.suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet(),
 )
 
 @Composable
@@ -233,7 +233,7 @@ fun TermBody(
     // 대여불가는 하루 종일 여러 날을 막는 일이 많아 격자에 그리지 않고 위쪽 ‘기간 일정’에 모은다.
     val blocks = shown.filter { it.usageType == UsageType.BLOCK }.groupBy { it.usageId }.values
         .map { group -> Triple(group.first(), group.minOf { it.date }, group.maxOf { it.date }) }.sortedBy { it.second }
-    val items = termItems(shown.filter { it.usageType != UsageType.BLOCK }, range, holidays.keys, data.conflicts, data.ignored)
+    val items = termItems(shown.filter { it.usageType != UsageType.BLOCK }, range, holidays.keys, data.conflicts, data.suppressed)
         .filter { !hidePast || it.weekly || it.dates.last() >= todayDate }
     val closed = holidays.filterKeys { it in range }.toSortedMap()
 
@@ -353,7 +353,7 @@ private fun TermColumn(appState: AppState, clusters: List<List<Pair<TermItem, In
                         .kindTile(k, mark, if (print) null else ({ open(item) }))
                         .padding(start = tilePaddingStart(), end = MSSpace.xs, top = MSSpace.xxs),
                 ) {
-                    if (item.conflict) MSBadge("중복", Badge.Warning) else if (item.ignored) MSBadge("무시", Badge.Muted)
+                    if (item.conflict) MSBadge("중복", Badge.Warning) else if (item.suppressed) MSBadge("무시", Badge.Muted)
                     if (!item.weekly) Txt(termDates(item.dates), MSType.micro.tnum(), fg, maxLines = 1)
                     Txt(o.usageName, MSType.blockTitle.copy(fontWeight = if (item.weekly) FontWeight.Bold else FontWeight.SemiBold), fg, maxLines = if (height > 60.dp) 2 else 1)
                     if (height > 44.dp) Txt(timeRange(item.start, item.end), MSType.micro.tnum(), fg, maxLines = 1)

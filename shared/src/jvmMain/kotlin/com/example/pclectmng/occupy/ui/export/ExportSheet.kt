@@ -153,7 +153,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     val start = parseDate(from)
     val end = parseDate(to)
     val valid = start != null && end != null && start <= end
-    val (ignored, holidays, semesters) = appState.dialogData("시간표 내보내기") {
+    val (suppressed, holidays, semesters) = appState.dialogData("시간표 내보내기") {
         Triple(suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet(), holidays().associate { it.date to it.name }, semesters())
     } ?: return
     val semester = semesters.firstOrNull { it.id == appState.semesterId }
@@ -200,13 +200,13 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
             return
         }
         if (kind == 2 && term != null) {
-            PrintTermSheet(appState, item.room, TermData(filterExportBookings(term.occurrences, excludePending), term.conflicts, term.ignored), item.range,
+            PrintTermSheet(appState, item.room, TermData(filterExportBookings(term.occurrences, excludePending), term.conflicts, term.suppressed), item.range,
                 "${semester?.name.orEmpty()} · ${part.label}", palette, portrait, holidays)
             return
         }
         if (kind != 0) return
         val list = bookings[item.room.id].orEmpty().filter { it.date in item.range }
-        PrintSheet(item.room, item.range.start, list, ignored, "", "", if (mono) PrintPalette else ScreenPalette,
+        PrintSheet(item.room, item.range.start, list, suppressed, "", "", if (mono) PrintPalette else ScreenPalette,
             last = item.range.endInclusive, portrait = portrait, holidays = holidays, excludePending = excludePending)
     }
 
@@ -277,7 +277,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                 }
                 // 저장할 그림과 같은 방법으로 그려서 보여 준다.
                 val room = pages.getOrNull(page)
-                val preview = remember(room, mono, portrait, excludePending, bookings, ignored, kind, months, terms) { room?.let { r -> renderSheet(1f, portrait) { sheet(r) }.use { it.toComposeImageBitmap() } } }
+                val preview = remember(room, mono, portrait, excludePending, bookings, suppressed, kind, months, terms) { room?.let { r -> renderSheet(1f, portrait) { sheet(r) }.use { it.toComposeImageBitmap() } } }
                 Box(Modifier.size(if (portrait) 294.dp else 420.dp, if (portrait) 416.dp else 297.dp).background(Color.White).border(MSStroke.thin, c.line)) {
                     if (preview != null) Image(preview, "시간표 미리보기", Modifier.fillMaxSize())
                 }
@@ -331,7 +331,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
 
 /** 인쇄용 시간표 한 장(A4, 여백 10mm). [palette]가 PrintPalette면 흑백. */
 @Composable
-fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupancyDTO>, ignored: Set<Pair<RoomOccupancyId, RoomOccupancyId>>, term: String, footnote: String, palette: MSPalette, last: LocalDate = monday.plus(6, DateTimeUnit.DAY), portrait: Boolean = false, holidays: Map<LocalDate, String> = LocalHolidays.current, excludePending: Boolean = false) {
+fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupancyDTO>, suppressed: Set<Pair<RoomOccupancyId, RoomOccupancyId>>, term: String, footnote: String, palette: MSPalette, last: LocalDate = monday.plus(6, DateTimeUnit.DAY), portrait: Boolean = false, holidays: Map<LocalDate, String> = LocalHolidays.current, excludePending: Boolean = false) {
     CompositionLocalProvider(LocalPalette provides palette, LocalHolidays provides holidays) {
         val c = palette
         val visible = filterExportBookings(list, excludePending)
@@ -351,7 +351,7 @@ fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupa
                 Txt("[중복] 겹친 사용 · [무시] 사유를 남긴 중복", MSType.printMeta, c.textSecondary)
             }
             Box(Modifier.fillMaxWidth().height(hourHeight * (hours.last - hours.first) + 64.dp).border(MSStroke.thin, c.lineStrong)) {
-                WeekGrid(days, visible, ignored, selected = null, onSelect = null, hourHeight = hourHeight, print = true)
+                WeekGrid(days, visible, suppressed, selected = null, onSelect = null, hourHeight = hourHeight, print = true)
             }
             Spacer(Modifier.weight(1f))
             Row {

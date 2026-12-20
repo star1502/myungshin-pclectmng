@@ -163,7 +163,7 @@ class ScheduleEditTest {
     }
 
     @Test
-    fun undoingAChangeIsStillBlockedByADuplicateThatWasNotThereOrWasIgnored() {
+    fun undoingAChangeIsStillBlockedByADuplicateThatWasNotThereOrWasSuppressed() {
         // 302호로 옮겨 둔 4/6: 돌아갈 301호 자리에 그날 겹치지 않던 특강이 들어와 있으면 막는다.
         service.editOccupancy(rules().single().id, EditScope.OnlyDate(d("2026-04-06")), ScheduleChange(classroomId = room302.id))
         otherOn(room301, "09:30", "10:00")
@@ -172,7 +172,7 @@ class ScheduleEditTest {
     }
 
     @Test
-    fun undoingATimeChangeUnderAnIgnoredDuplicateNeedsAReasonAgain() {
+    fun undoingATimeChangeUnderASuppressedDuplicateNeedsAReasonAgain() {
         // 무시해 둔 쌍은 겹치는 시간이 달라지면 다시 검토한다. 되돌릴 때도 같다.
         service.editOccupancy(rules().single().id, EditScope.OnlyDate(d("2026-04-06")), ScheduleChange(startTime = t("10:00"), endTime = t("11:30")))
         otherOn(room301, "10:00", "12:00", unresolved = false)

@@ -127,11 +127,11 @@ internal class OccupancyQueries(private val sql: SqliteSession) {
 
     /** 무시 처리되지 않은 중복. 인자를 주면 그 강의실/기간으로 좁힌다. */
     fun conflicts(classroomId: ClassroomId? = null, from: LocalDate? = null, to: LocalDate? = null): List<ConflictView> =
-        unignored(duplicates(from, to, classroomId))
+        unsuppressed(duplicates(from, to, classroomId))
 
-    fun unignored(duplicates: Collection<ConflictView>): List<ConflictView> {
+    fun unsuppressed(duplicates: Collection<ConflictView>): List<ConflictView> {
         if (duplicates.isEmpty()) return emptyList()
-        val ignored = suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet()
-        return duplicates.filter { (it.occupancyId1 to it.occupancyId2) !in ignored }
+        val suppressed = suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet()
+        return duplicates.filter { (it.occupancyId1 to it.occupancyId2) !in suppressed }
     }
 }

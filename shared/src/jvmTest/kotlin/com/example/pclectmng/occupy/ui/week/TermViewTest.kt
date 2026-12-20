@@ -52,9 +52,9 @@ class TermViewTest {
         val c = listOf(on(3, "2026-09-16"))
         val cf = ConflictDTO(ClassroomId(1), d("2026-09-09"), RoomOccupancyId(1), RoomUsageId(1), LocalTime(9, 0), LocalTime(10, 0),
             RoomOccupancyId(2), RoomUsageId(2), LocalTime(9, 0), LocalTime(10, 0))
-        val open = termItems(a + b + c, range, emptySet(), listOf(cf), emptySet()).associate { it.sample.occupancyId.value to (it.conflict to it.ignored) }
+        val open = termItems(a + b + c, range, emptySet(), listOf(cf), emptySet()).associate { it.sample.occupancyId.value to (it.conflict to it.suppressed) }
         assertEquals(mapOf(1L to (true to false), 2L to (true to false), 3L to (false to false)), open)
-        val settled = termItems(a + b + c, range, emptySet(), listOf(cf), setOf(RoomOccupancyId(2) to RoomOccupancyId(1))).associate { it.sample.occupancyId.value to (it.conflict to it.ignored) }
+        val settled = termItems(a + b + c, range, emptySet(), listOf(cf), setOf(RoomOccupancyId(2) to RoomOccupancyId(1))).associate { it.sample.occupancyId.value to (it.conflict to it.suppressed) }
         assertEquals(mapOf(1L to (false to true), 2L to (false to true), 3L to (false to false)), settled)
     }
 

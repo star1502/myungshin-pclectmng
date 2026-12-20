@@ -82,12 +82,12 @@ data class UsageSeed(
 
 /**
  * 넣은 결과. [unexpected]는 사유 없이 중복이 생겨 넣지 못한 사용과 그 중복,
- * [ignored]는 사유로 무시 처리한 중복, [kept]는 '중복' 화면에 남긴 중복이다.
+ * [suppressed]는 사유로 무시 처리한 중복, [kept]는 '중복' 화면에 남긴 중복이다.
  */
 data class SeedReport(
     val created: Map<String, RoomUsageId>,
     val unexpected: List<Pair<UsageSeed, List<ConflictDTO>>>,
-    val ignored: List<Pair<UsageSeed, List<ConflictDTO>>>,
+    val suppressed: List<Pair<UsageSeed, List<ConflictDTO>>>,
     val kept: List<Pair<UsageSeed, List<ConflictDTO>>>,
 )
 
@@ -103,7 +103,7 @@ class SeedLoader(
 ) {
     val created = linkedMapOf<String, RoomUsageId>()
     private val unexpected = mutableListOf<Pair<UsageSeed, List<ConflictDTO>>>()
-    private val ignored = mutableListOf<Pair<UsageSeed, List<ConflictDTO>>>()
+    private val suppressed = mutableListOf<Pair<UsageSeed, List<ConflictDTO>>>()
     private val kept = mutableListOf<Pair<UsageSeed, List<ConflictDTO>>>()
 
     fun create(seed: UsageSeed) {
@@ -123,11 +123,11 @@ class SeedLoader(
         when (val r = db.createUsage(usage, seed.suppressReason)) {
             is SaveResult.Saved -> {
                 created[Semester2026_2.key(seed)] = r.value
-                if (r.ignoredConflicts.isNotEmpty() && seed.keepConflicts) {
-                    r.ignoredConflicts.map { it.occupancyId1 to it.occupancyId2 }.distinct().forEach { (a, b) -> db.unsuppressDuplicate(a, b) }
-                    kept += seed to r.ignoredConflicts
-                } else if (r.ignoredConflicts.isNotEmpty()) {
-                    ignored += seed to r.ignoredConflicts
+                if (r.suppressedConflicts.isNotEmpty() && seed.keepConflicts) {
+                    r.suppressedConflicts.map { it.occupancyId1 to it.occupancyId2 }.distinct().forEach { (a, b) -> db.unsuppressDuplicate(a, b) }
+                    kept += seed to r.suppressedConflicts
+                } else if (r.suppressedConflicts.isNotEmpty()) {
+                    suppressed += seed to r.suppressedConflicts
                 }
                 if (seed.canceled) db.cancelUsage(r.value)
             }
@@ -135,7 +135,7 @@ class SeedLoader(
         }
     }
 
-    fun report() = SeedReport(created, unexpected, ignored, kept)
+    fun report() = SeedReport(created, unexpected, suppressed, kept)
 }
 
 object Semester2026_2 {

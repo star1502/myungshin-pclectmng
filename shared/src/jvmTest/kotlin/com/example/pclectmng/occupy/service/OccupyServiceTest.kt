@@ -114,7 +114,7 @@ class OccupyServiceTest {
         assertEquals(16, service.previewUsageConflicts(second).size)
         assertIs<SaveResult.Conflicted>(service.createUsage(second))
         val saved = assertIs<SaveResult.Saved<RoomUsageId>>(service.createUsage(second, suppressReason = "같은 교수"))
-        assertEquals(16, saved.ignoredConflicts.size)
+        assertEquals(16, saved.suppressedConflicts.size)
         assertEquals(1, service.suppressDuplicateOccupancies().size)
     }
 

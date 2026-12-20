@@ -98,19 +98,19 @@ private class ConflictPair(val ids: Pair<RoomOccupancyId, RoomOccupancyId>, val 
 private class Side(val rule: RoomOccupancyDTO, val usage: RoomUsageDTO, val start: LocalTime, val end: LocalTime, val other: RoomUsageDTO, val days: List<LocalDate>)
 
 /** 중복을 무시할 때 고를 수 있는 사유 예시. 여러 쌍을 한꺼번에 무시할 때와 한 쌍을 무시할 때 같은 목록을 쓴다. */
-private val IgnoreReasonPresets = listOf("해당일 휴강", "조기 종강", "합반 수업", "공동 시험")
+private val SuppressReasonPresets = listOf("해당일 휴강", "조기 종강", "합반 수업", "공동 시험")
 
 /** 중복: 처리할 것·무시한 것 */
 @Composable
 fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>) {
     val c = LocalPalette.current
-    val (ignores, rules, usages) = appState.screenData(conflicts) {
-        val ignores = suppressDuplicateOccupancies()
+    val (suppressions, rules, usages) = appState.screenData(conflicts) {
+        val suppressions = suppressDuplicateOccupancies()
         val rules = allOccupancies().associateBy { it.id }
         val ids = (conflicts.flatMap { listOf(it.usageId1, it.usageId2) } +
-            ignores.flatMap { listOf(it.occupancyId1, it.occupancyId2) }.mapNotNull { rules[it]?.usageId }).distinct()
+            suppressions.flatMap { listOf(it.occupancyId1, it.occupancyId2) }.mapNotNull { rules[it]?.usageId }).distinct()
         val usages = if (ids.isEmpty()) emptyMap() else selectedUsages(ids).associateBy { it.id }
-        Triple(ignores, rules, usages)
+        Triple(suppressions, rules, usages)
     } ?: return
     fun usageOf(occupancyId: RoomOccupancyId) = rules[occupancyId]?.let { usages[it.usageId] }
     var tab by remember { mutableStateOf(0) }
@@ -133,8 +133,8 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
     val allOpen = conflicts.groupBy { it.occupancyId1 to it.occupancyId2 }.map { (k, v) -> ConflictPair(k, v.sortedBy { it.date }) }
         .sortedBy { it.dates.first().date }
     val open = allOpen.filter { matches(it.ids, it.dates.map { d -> d.classroomId }) }
-    val shownIgnores = ignores.filter { matches(it.occupancyId1 to it.occupancyId2) }
-    val shown = if (tab == 0) open.map { it.ids } else shownIgnores.map { it.occupancyId1 to it.occupancyId2 }
+    val shownSuppressions = suppressions.filter { matches(it.occupancyId1 to it.occupancyId2) }
+    val shown = if (tab == 0) open.map { it.ids } else shownSuppressions.map { it.occupancyId1 to it.occupancyId2 }
     // 목록에서 사라졌거나 찾기로 가려진 쌍은 처리하지 않는다.
     val chosen = shown.filter { it in checked }
     fun toggle(ids: Pair<RoomOccupancyId, RoomOccupancyId>) { checked = if (ids in checked) checked - ids else checked + ids }
@@ -143,7 +143,7 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
     Column(Modifier.fillMaxSize().background(c.surface)) {
         Row(Modifier.fillMaxWidth().padding(start = MSSpace.xxxl, end = MSSpace.xxxl, top = MSSpace.xs, bottom = MSSpace.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
             Txt("중복", MSType.title1)
-            MSSegmented(listOf("처리할 중복 ${allOpen.size}", "무시한 중복 ${ignores.size}"), tab, {
+            MSSegmented(listOf("처리할 중복 ${allOpen.size}", "무시한 중복 ${suppressions.size}"), tab, {
                 tab = it
                 appState.conflictPair = null
                 checked = emptySet()
@@ -156,7 +156,7 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                 Modifier.width(320.dp).fillMaxHeight().background(c.surfaceWindow)
                     .drawBehind { drawLine(c.line, Offset(size.width, 0f), Offset(size.width, size.height), 1f) },
             ) {
-                if (allOpen.isNotEmpty() || ignores.isNotEmpty()) {
+                if (allOpen.isNotEmpty() || suppressions.isNotEmpty()) {
                     Column(Modifier.fillMaxWidth().padding(start = MSSpace.lg, end = MSSpace.lg, top = MSSpace.lg), verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
                         MSInput(query, { query = it }, Modifier.fillMaxWidth(), placeholder = "사용 이름·강의실로 찾기", leading = com.example.pclectmng.occupy.ui.common.Lucide.search)
                         if (shown.isNotEmpty()) {
@@ -189,19 +189,19 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                             ) { appState.conflictPair = p.ids }
                         }
                     } else {
-                        if (ignores.isEmpty()) MSEmpty("무시한 중복이 없음", "사유를 쓰고 무시한 중복이 표시됩니다.", icon = com.example.pclectmng.occupy.ui.common.Lucide.eyeOff)
-                        else if (shownIgnores.isEmpty()) MSEmpty("찾는 중복이 없음", "다른 이름으로 찾아보세요.", icon = com.example.pclectmng.occupy.ui.common.Lucide.search)
-                        shownIgnores.forEach { ig ->
-                            val ids = ig.occupancyId1 to ig.occupancyId2
+                        if (suppressions.isEmpty()) MSEmpty("무시한 중복이 없음", "사유를 쓰고 무시한 중복이 표시됩니다.", icon = com.example.pclectmng.occupy.ui.common.Lucide.eyeOff)
+                        else if (shownSuppressions.isEmpty()) MSEmpty("찾는 중복이 없음", "다른 이름으로 찾아보세요.", icon = com.example.pclectmng.occupy.ui.common.Lucide.search)
+                        shownSuppressions.forEach { suppression ->
+                            val ids = suppression.occupancyId1 to suppression.occupancyId2
                             PairCard(
-                                on = selected == ids || (selected == null && ig == shownIgnores.first()),
+                                on = selected == ids || (selected == null && suppression == shownSuppressions.first()),
                                 checked = ids in checked,
                                 onCheck = { toggle(ids) },
-                                room = rules[ig.occupancyId1]?.let { roomName[it.classroomId] }.orEmpty(),
+                                room = rules[suppression.occupancyId1]?.let { roomName[it.classroomId] }.orEmpty(),
                                 count = null,
-                                a = usageOf(ig.occupancyId1)?.usageName.orEmpty(),
-                                b = usageOf(ig.occupancyId2)?.usageName.orEmpty(),
-                                sub = "사유: ${ig.reason}",
+                                a = usageOf(suppression.occupancyId1)?.usageName.orEmpty(),
+                                b = usageOf(suppression.occupancyId2)?.usageName.orEmpty(),
+                                sub = "사유: ${suppression.reason}",
                             ) { appState.conflictPair = ids }
                         }
                     }
@@ -223,9 +223,9 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                         OpenDetail(appState, rooms, p, a, b, ua, ub, related = conflicts)
                     }
                 } else {
-                    val ig = shownIgnores.firstOrNull { (it.occupancyId1 to it.occupancyId2) == selected } ?: shownIgnores.firstOrNull()
-                    if (ig != null) {
-                        val ids = ig.occupancyId1 to ig.occupancyId2
+                    val suppression = shownSuppressions.firstOrNull { (it.occupancyId1 to it.occupancyId2) == selected } ?: shownSuppressions.firstOrNull()
+                    if (suppression != null) {
+                        val ids = suppression.occupancyId1 to suppression.occupancyId2
                         val dates = appState.screenData(ids) {
                             allDuplicates().filter { it.occupancyId1 == ids.first && it.occupancyId2 == ids.second }.sortedBy { it.date }
                         } ?: return@Box
@@ -234,8 +234,8 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                         val ua = usageOf(ids.first)
                         val ub = usageOf(ids.second)
                         if (dates.isNotEmpty() && a != null && b != null && ua != null && ub != null) {
-                            OpenDetail(appState, rooms, ConflictPair(ids, dates), a, b, ua, ub, ig)
-                        } else IgnoredDetail(appState, ig, ua, ub)
+                            OpenDetail(appState, rooms, ConflictPair(ids, dates), a, b, ua, ub, suppression)
+                        } else SuppressedDetail(appState, suppression, ua, ub)
                     }
                 }
             }
@@ -260,7 +260,7 @@ private fun BulkBar(appState: AppState, open: Boolean, chosen: List<Pair<RoomOcc
         Txt(if (times != null) "고른 중복 ${chosen.size}쌍 · ${times}회" else "고른 무시 ${chosen.size}쌍", MSType.tableStrong)
         if (open) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
-                IgnoreReasonPresets.forEach { preset ->
+                SuppressReasonPresets.forEach { preset ->
                     MSChip(preset, reason == preset, { reason = if (reason == preset) "" else preset })
                 }
             }
@@ -309,7 +309,7 @@ private fun PairCard(on: Boolean, checked: Boolean, onCheck: () -> Unit, room: S
 @Composable
 private fun OpenDetail(
     appState: AppState, rooms: List<ClassroomDTO>, p: ConflictPair, a: RoomOccupancyDTO, b: RoomOccupancyDTO, ua: RoomUsageDTO, ub: RoomUsageDTO,
-    ignored: SuppressDuplicateOccupancyDTO? = null,
+    suppressed: SuppressDuplicateOccupancyDTO? = null,
     /** ‘겹친 날짜 모두’를 셀 때 보는 중복. 처리할 중복이면 그 전부, 무시한 중복이면 이 쌍의 겹침이다. */
     related: List<ConflictDTO> = p.dates,
 ) {
@@ -341,7 +341,7 @@ private fun OpenDetail(
                 }
             }
         }
-        if (ignored != null) IgnoredDetail(appState, ignored, ua, ub)
+        if (suppressed != null) SuppressedDetail(appState, suppressed, ua, ub)
         Timeline(first, ua, ub, overlapMinutes)
         if (sides.any { it.days.size > 1 }) Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
             Txt("옮기기·삭제 범위", MSType.tableStrong)
@@ -352,7 +352,7 @@ private fun OpenDetail(
                 SideCard(appState, side, first, allDays, Modifier.weight(1f))
             }
         }
-        if (ignored == null) IgnorePanel(appState, p.ids)
+        if (suppressed == null) SuppressPanel(appState, p.ids)
     }
 }
 
@@ -498,7 +498,7 @@ private fun MovePanel(
 
 /** 처리할 중복 한 쌍([ids])을 사유와 함께 무시하는 칸. [ids]가 바뀌면 적던 사유가 비워진다. */
 @Composable
-private fun IgnorePanel(appState: AppState, ids: Pair<RoomOccupancyId, RoomOccupancyId>) {
+private fun SuppressPanel(appState: AppState, ids: Pair<RoomOccupancyId, RoomOccupancyId>) {
     var reason by remember(ids) { mutableStateOf("") }
     MSPanel(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.ml)) {
@@ -506,7 +506,7 @@ private fun IgnorePanel(appState: AppState, ids: Pair<RoomOccupancyId, RoomOccup
                 Txt("사유 입력 후 무시", MSType.title3)
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
-                IgnoreReasonPresets.forEach { preset ->
+                SuppressReasonPresets.forEach { preset ->
                     MSChip(preset, reason == preset, { reason = if (reason == preset) "" else preset })
                 }
             }
@@ -567,20 +567,20 @@ private fun Timeline(cf: ConflictDTO, ua: RoomUsageDTO, ub: RoomUsageDTO, overla
 }
 
 @Composable
-private fun IgnoredDetail(appState: AppState, ig: SuppressDuplicateOccupancyDTO, ua: RoomUsageDTO?, ub: RoomUsageDTO?) {
+private fun SuppressedDetail(appState: AppState, suppression: SuppressDuplicateOccupancyDTO, ua: RoomUsageDTO?, ub: RoomUsageDTO?) {
     val c = LocalPalette.current
     Column(Modifier.fillMaxWidth().padding(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.ml)) {
         Txt("${quoted(ua?.usageName.orEmpty(), "과", "와")} ‘${ub?.usageName.orEmpty()}’의 중복이 무시됨", MSType.title2)
-        var reason by remember(ig) { mutableStateOf(ig.reason) }
+        var reason by remember(suppression) { mutableStateOf(suppression.reason) }
         MSInput(reason, { reason = it }, Modifier.fillMaxWidth(), placeholder = "중복 무시 사유")
         MSButton("사유 변경 확인", {
-            appState.write("무시 사유 변경 완료") { suppressDuplicate(ig.occupancyId1, ig.occupancyId2, reason) }
-        }, kind = Btn.Primary, enabled = reason.isNotBlank() && reason.trim() != ig.reason)
+            appState.write("무시 사유 변경 완료") { suppressDuplicate(suppression.occupancyId1, suppression.occupancyId2, reason) }
+        }, kind = Btn.Primary, enabled = reason.isNotBlank() && reason.trim() != suppression.reason)
         Row {
             Spacer(Modifier.weight(1f))
             MSButton("무시 풀기", {
                 appState.sheet = com.example.pclectmng.occupy.ui.Sheet.Confirm("중복 무시 해제", "이 두 일정의 중복 경고를 다시 표시하시겠습니까?") {
-                    appState.write("중복 무시 해제 완료", then = { appState.conflictPair = null }) { unsuppressDuplicate(ig.occupancyId1, ig.occupancyId2) }
+                    appState.write("중복 무시 해제 완료", then = { appState.conflictPair = null }) { unsuppressDuplicate(suppression.occupancyId1, suppression.occupancyId2) }
                 }
             })
         }

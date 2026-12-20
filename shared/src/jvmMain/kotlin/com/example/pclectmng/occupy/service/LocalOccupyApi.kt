@@ -361,11 +361,11 @@ class LocalOccupyApi(
         val mine: (RoomUsageId) -> Boolean = { it == saved.value }
         val now = conflicts().filter { mine(it.usageId1) || mine(it.usageId2) }
         val leftPairs = now.filter { it.apartFrom(mine) in kept }.map { it.occupancyId1 to it.occupancyId2 }.toSet()
-        val ignored = now.filter { it.apartFrom(mine) in approved && (it.occupancyId1 to it.occupancyId2) !in leftPairs }
-        ignored.map { it.occupancyId1 to it.occupancyId2 }.distinct().forEach { (a, b) ->
+        val suppressed = now.filter { it.apartFrom(mine) in approved && (it.occupancyId1 to it.occupancyId2) !in leftPairs }
+        suppressed.map { it.occupancyId1 to it.occupancyId2 }.distinct().forEach { (a, b) ->
             suppressDuplicate(SuppressDuplicateOccupancyDTO.of(a, b, reason))
         }
-        SaveResult.Saved(saved.value, ignored)
+        SaveResult.Saved(saved.value, suppressed)
     }
 
     override fun confirmUsages(ids: List<RoomUsageId>) = call { ids.forEach { confirmUsage(it) } }
@@ -466,8 +466,8 @@ class LocalOccupyApi(
         }
         val result = apply(null)
         if (result !is SaveResult.Conflicted || approval == null) return@call result
-        val ignored = suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet()
-        if (result.conflicts.any { (it.occupancyId1 to it.occupancyId2) !in ignored }) {
+        val suppressed = suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet()
+        if (result.conflicts.any { (it.occupancyId1 to it.occupancyId2) !in suppressed }) {
             invalid("기존 중복 무시 내역이 변경되었습니다. 중복을 다시 확인하세요.")
         }
         // 첫 시도는 중복이 있으면 되돌려진다. 같은 트랜잭션 안에서 확인한 내용에만 사유를 붙인다.

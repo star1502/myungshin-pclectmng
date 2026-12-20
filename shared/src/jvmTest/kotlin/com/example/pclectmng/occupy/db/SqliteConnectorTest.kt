@@ -153,7 +153,7 @@ class SqliteConnectorTest {
 
         // 사유를 넣어 저장 → 저장 + 무시 기록
         val saved = assertIs<SaveResult.Saved<RoomUsageId>>(db.createUsage(exam, examRule, suppressReason = "시험 시간에 수업 공동 진행"))
-        assertEquals(1, saved.ignoredConflicts.size)
+        assertEquals(1, saved.suppressedConflicts.size)
         assertEquals(emptyList(), db.conflicts())
         assertEquals("시험 시간에 수업 공동 진행", db.suppressDuplicateOccupancies().single().reason)
 
@@ -986,7 +986,7 @@ class SqliteConnectorTest {
     }
 
     @Test
-    fun ignoredPairStillWarnsOnNewTimeAndKeepsOriginalApproval() {
+    fun suppressedPairStillWarnsOnNewTimeAndKeepsOriginalApproval() {
         createDbClass()
         val exam = rule(DayOfWeek.MONDAY, room301, "11:00", "13:00")
         val id = assertIs<SaveResult.Saved<RoomUsageId>>(db.createUsage(
