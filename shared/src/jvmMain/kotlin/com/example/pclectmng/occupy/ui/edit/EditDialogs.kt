@@ -1,80 +1,26 @@
 package com.example.pclectmng.occupy.ui.edit
 
-
-import com.example.pclectmng.occupy.ui.common.input
-
-import com.example.pclectmng.occupy.format.short
-
-import com.example.pclectmng.occupy.ui.common.ruleLabel
-
-import com.example.pclectmng.occupy.format.label
-import com.example.pclectmng.occupy.format.period
-
-import com.example.pclectmng.occupy.DTO.cancelLabel
-
-import com.example.pclectmng.occupy.api.ScheduleEditReview
-
-import com.example.pclectmng.occupy.ui.common.dialogData
-import com.example.pclectmng.occupy.ui.common.rememberApiRead
-import com.example.pclectmng.occupy.ui.common.rememberLoaded
-
-import com.example.pclectmng.occupy.api.EditRange
-import com.example.pclectmng.occupy.api.ConflictApproval
-import com.example.pclectmng.occupy.api.OccupyApi
-import com.example.pclectmng.occupy.api.SaveResult
-
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
 import androidx.compose.ui.unit.dp
-import com.example.pclectmng.occupy.DTO.ClassroomDTO
-import com.example.pclectmng.occupy.DTO.ConflictDTO
-import com.example.pclectmng.occupy.model.RoomUsageId
-import com.example.pclectmng.occupy.ui.AppState
-import com.example.pclectmng.occupy.ui.PeekTarget
-import com.example.pclectmng.occupy.ui.Sheet
-import com.example.pclectmng.occupy.ui.common.Btn
-import com.example.pclectmng.occupy.ui.common.MSBannerText
-import com.example.pclectmng.occupy.ui.common.MSButton
-import com.example.pclectmng.occupy.ui.common.MSDialog
-import com.example.pclectmng.occupy.ui.common.MSField
-import com.example.pclectmng.occupy.ui.common.MSInput
-import com.example.pclectmng.occupy.ui.common.MSOption
-import com.example.pclectmng.occupy.ui.common.MSSelect
-import com.example.pclectmng.occupy.ui.common.MSType
-import com.example.pclectmng.occupy.ui.common.HelpText
-import com.example.pclectmng.occupy.ui.common.LocalPalette
-import com.example.pclectmng.occupy.ui.common.Lucide
-import com.example.pclectmng.occupy.ui.common.TimeInput
-import com.example.pclectmng.occupy.ui.common.Tone
-import com.example.pclectmng.occupy.ui.common.Txt
-import com.example.pclectmng.occupy.ui.common.tnum
-import com.example.pclectmng.occupy.format.parseTime
-import com.example.pclectmng.occupy.ui.common.timeRange
-import com.example.pclectmng.occupy.ui.common.BtnSize
+import com.example.pclectmng.occupy.DTO.*
+import com.example.pclectmng.occupy.api.*
+import com.example.pclectmng.occupy.format.*
+import com.example.pclectmng.occupy.model.*
+import com.example.pclectmng.occupy.ui.*
+import com.example.pclectmng.occupy.ui.booking.BookingSheet
+import com.example.pclectmng.occupy.ui.common.*
 
-import com.example.pclectmng.occupy.model.UsageType
-import com.example.pclectmng.occupy.ui.common.DateField
-import com.example.pclectmng.occupy.format.parseDate
-import com.example.pclectmng.occupy.ui.common.MSSpace
+@Composable
+fun UsageInfoDialog(appState: AppState, usageId: RoomUsageId, rooms: List<ClassroomDTO>) {
+    val editing = appState.dialogData("사용 신청 수정", usageId) { selectedUsages(listOf(usageId)).single() } ?: return
+    BookingSheet(appState, rooms, editing)
+}
 
 @Composable
 fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
-    val (usageName, occ, date) = appState.dialogData("일정 수정", t) {
-        scheduleEditTarget(t.usageId, t.occupancyId, t.date)
-    } ?: return
+    val (usageName, occ, date) = appState.dialogData("일정 수정", t) { scheduleEditTarget(t.usageId, t.occupancyId, t.date) } ?: return
     val form = remember(occ, date) { ScheduleEditForm(occ, date) }
     val dates = form.dates
     val single = form.single
@@ -106,20 +52,6 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
     val fitsByRoom = remember(review.roomFits) { review.roomFits.associateBy { it.room.id } }
     val selectedFit = fitsByRoom[roomId]
-    fun roomOptionLabel(r: ClassroomDTO): String {
-        val fit = fitsByRoom[r.id]
-        val status = when {
-            fit == null -> r.seatsLabel
-            !fit.isFree -> {
-                val first = fit.busy.first()
-                "사용 중 (${first.usageName})"
-            }
-            fit.tooSmall -> "정원 초과 · ${r.seatsLabel}"
-            fit.missingPrograms.isNotEmpty() -> "프로그램 부족 · ${r.seatsLabel}"
-            else -> "추천 · ${r.seatsLabel}"
-        }
-        return "${r.name} · ${r.campus.label} · $status"
-    }
     fun saveChanges(approval: ConflictApproval? = null) {
         if (issue != null || !review.changed || (conflicts.isNotEmpty() && approval == null)) return
         appState.save("일정 변경 완료", then = { result ->
@@ -137,108 +69,84 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
         Spacer(Modifier.weight(1f))
         MSButton("닫기", { appState.sheet = null })
         if (check.error != null) MSButton("다시 확인", check.retry)
-        MSButton(
-            if (movingClass) "정규수업 이동 확인" else "변경 확인",
-            { saveChanges() },
-            kind = Btn.Primary,
-            enabled = review.canSave(conflicts),
-        )
+        MSButton(if (movingClass) "정규수업 이동 확인" else "변경 확인", { saveChanges() }, kind = Btn.Primary, enabled = review.canSave(conflicts))
     }) {
         Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.Top) {
-            if (canMoveDate) MSField("날짜", Modifier.width(154.dp)) {
-                DateField(targetDateText, { targetDateText = it }, Modifier.fillMaxWidth())
-            }
+            if (canMoveDate) MSField("날짜", Modifier.width(154.dp)) { DateField(targetDateText, { targetDateText = it }, Modifier.fillMaxWidth()) }
             MSField("시작") { TimeInput(start, { start = it }, st == null) }
             MSField("종료") { TimeInput(end, { end = it }, et == null || st != null && et <= st) }
             MSField("강의실", Modifier.weight(1f)) {
-                val labels = rooms.map(::roomOptionLabel)
-                val currentLabel = rooms.firstOrNull { it.id == roomId }?.name.orEmpty()
-                MSSelect(currentLabel, labels, { roomId = rooms[it].id }, Modifier.fillMaxWidth())
+                MSSelect(rooms.firstOrNull { it.id == roomId }?.name.orEmpty(), rooms.map { classroomOptionLabel(it, fitsByRoom[it.id]) }, { roomId = rooms[it].id }, Modifier.fillMaxWidth())
             }
         }
-        if (selectedFit != null) {
+        selectedFit?.let {
             when {
-                !selectedFit.isFree -> {
-                    val busyNames = selectedFit.busy.map { "${it.date.short()} ${it.usageName} (${timeRange(it.startTime, it.endTime)})" }.distinct().take(2).joinToString(", ")
-                    val more = if (selectedFit.busy.size > 2) " 외 ${selectedFit.busy.size - 2}건" else ""
-                    HelpText("이 시간대에 사용 중: $busyNames$more", c.danger, Lucide.circleAlert)
+                !it.isFree -> {
+                    val busyNames = it.busy.map { b -> "${b.date.short()} ${b.usageName} (${timeRange(b.startTime, b.endTime)})" }.distinct().take(2).joinToString(", ")
+                    HelpText("이 시간대에 사용 중: $busyNames${if (it.busy.size > 2) " 외 ${it.busy.size - 2}건" else ""}", c.danger, Lucide.circleAlert)
                 }
-                selectedFit.tooSmall -> HelpText("정원 초과 · 쓸 수 있는 자리 ${selectedFit.room.seatsLabel}", c.warningText, Lucide.triangleAlert)
-                selectedFit.missingPrograms.isNotEmpty() -> HelpText("필요한 프로그램 중 미설치 항목이 있습니다.", c.warningText, Lucide.triangleAlert)
+                it.tooSmall -> HelpText("정원 초과 · 쓸 수 있는 자리 ${it.room.seatsLabel}", c.warningText, Lucide.triangleAlert)
+                it.missingPrograms.isNotEmpty() -> HelpText("필요한 프로그램 중 미설치 항목이 있습니다.", c.warningText, Lucide.triangleAlert)
             }
         }
-        if (!single && scope == EditRange.ONLY && movingDate) {
-            MSBannerText(Tone.Info, "원래 일정(${date.short()})은 휴강 처리되고 ${targetDate.short()}에 보강 일정이 추가됩니다.")
-        }
-        if (movingClass) {
-            MSBannerText(Tone.Warning, "정규수업의 배정 강의실 또는 날짜가 변경됩니다.")
-        }
+        if (!single && scope == EditRange.ONLY && movingDate) MSBannerText(Tone.Info, "원래 일정(${date.short()})은 휴강 처리되고 ${targetDate.short()}에 보강 일정이 추가됩니다.")
+        if (movingClass) MSBannerText(Tone.Warning, "정규수업의 배정 강의실 또는 날짜가 변경됩니다.")
         if (!single) {
-            Column(verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
-                MSOption(
-                    scope == EditRange.ONLY,
-                    "${date.label()} 하루만 수정",
-                    "다른 날짜의 일정은 그대로 유지됩니다.",
-                    { scope = EditRange.ONLY },
-                    extra = if (scope == EditRange.ONLY) ({
-                        MSField("변경 사유", Modifier.fillMaxWidth(), optional = true) {
-                            MSInput(note, { note = it }, Modifier.fillMaxWidth(), placeholder = "예: PC 점검, 보강 이동")
-                        }
-                    }) else null,
-                )
-                MSOption(
-                    scope == EditRange.FROM,
-                    "지정한 날부터 수정",
-                    "시작일을 포함해 이 반복 일정의 모든 요일이 바뀝니다.",
-                    { scope = EditRange.FROM },
-                    extra = if (scope == EditRange.FROM) ({
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-                            Txt("적용 시작일", MSType.tableStrong)
-                            DateField(effective, { effective = it })
-                            review.affectedCount?.let { Txt("총 ${it}회", MSType.caption.tnum(), c.textSecondary) }
-                        }
-                    }) else null,
-                )
-                MSOption(
-                    scope == EditRange.ALL,
-                    "반복 일정 전체 수정",
-                    "${dates.first().short()}부터 ${dates.last().short()}까지 · 지난 일정 포함",
-                    { scope = EditRange.ALL },
-                    extra = if (form.alignShown(scope)) ({
-                        com.example.pclectmng.occupy.ui.common.MSCheckbox(align, { align = !align }, "일시 변경된 일정도 새 값으로 통일")
-                    }) else null,
-                )
-                if (showPeriodOption || scope == EditRange.PERIOD) {
-                    MSOption(
-                        scope == EditRange.PERIOD,
-                        "특정 기간만 일시 수정",
-                        "지정한 기간의 일정만 일시 변경하고 나머지는 유지합니다.",
-                        { scope = EditRange.PERIOD },
-                        extra = if (scope == EditRange.PERIOD) ({
+            val periodShown = showPeriodOption || scope == EditRange.PERIOD
+            ScopeOptionGroup(
+                options = listOfNotNull(EditRange.ONLY, EditRange.FROM, EditRange.ALL, EditRange.PERIOD.takeIf { periodShown }),
+                selected = scope, onSelect = { scope = it },
+                label = {
+                    when (it) {
+                        EditRange.ONLY -> "${date.label()} 하루만 수정"
+                        EditRange.FROM -> "지정한 날부터 수정"
+                        EditRange.ALL -> "반복 일정 전체 수정"
+                        EditRange.PERIOD -> "특정 기간만 일시 수정"
+                    }
+                },
+                description = {
+                    when (it) {
+                        EditRange.ONLY -> "다른 날짜의 일정은 그대로 유지됩니다."
+                        EditRange.FROM -> "시작일을 포함해 이 반복 일정의 모든 요일이 바뀝니다."
+                        EditRange.ALL -> "${dates.first().short()}부터 ${dates.last().short()}까지 · 지난 일정 포함"
+                        EditRange.PERIOD -> "지정한 기간의 일정만 일시 변경하고 나머지는 유지합니다."
+                    }
+                },
+                extra = { option ->
+                    when (option) {
+                        EditRange.ONLY -> ({ MSField("변경 사유", Modifier.fillMaxWidth(), optional = true) { MSInput(note, { note = it }, Modifier.fillMaxWidth(), placeholder = "예: PC 점검, 보강 이동") } })
+                        EditRange.FROM -> ({
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+                                Txt("적용 시작일", MSType.tableStrong)
+                                DateField(effective, { effective = it })
+                                review.affectedCount?.let { Txt("총 ${it}회", MSType.caption.tnum(), c.textSecondary) }
+                            }
+                        })
+                        EditRange.ALL -> if (form.alignShown(scope)) ({ MSCheckbox(align, { align = !align }, "일시 변경된 일정도 새 값으로 통일") }) else null
+                        EditRange.PERIOD -> ({
                             Column(verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                                     Txt("적용 기간", MSType.tableStrong)
-                                    DateField(periodFromText, { periodFromText = it })
-                                    Txt("–", MSType.table, c.textSecondary)
-                                    DateField(periodToText, { periodToText = it })
+                                    DateRangeInputs(periodFromText, { periodFromText = it }, periodToText, { periodToText = it })
                                     review.affectedCount?.let { Txt("총 ${it}회", MSType.caption.tnum(), c.textSecondary) }
                                 }
-                                MSField("변경 사유", Modifier.fillMaxWidth(), optional = true) {
-                                    MSInput(note, { note = it }, Modifier.fillMaxWidth())
-                                }
+                                MSField("변경 사유", Modifier.fillMaxWidth(), optional = true) { MSInput(note, { note = it }, Modifier.fillMaxWidth()) }
                             }
-                        }) else null,
-                    )
-                } else {
-                    MSButton("특정 기간만 일시 수정…", { showPeriodOption = true; scope = EditRange.PERIOD }, kind = Btn.Plain, size = BtnSize.Sm)
-                }
-            }
+                        })
+                    }
+                },
+                showToggle = !periodShown,
+                toggleLabel = "특정 기간만 일시 수정…",
+                onToggle = {
+                    showPeriodOption = true
+                    scope = EditRange.PERIOD
+                },
+            )
         }
         issue?.let { HelpText(it, c.danger, Lucide.circleAlert) }
         if (conflicts.isNotEmpty()) {
             Txt("겹치는 일정이 있습니다.", MSType.tableStrong, c.danger)
-            fun otherId(item: ConflictDTO) =
-                if (item.occupancyId1 == occ.id || item.usageId1 == t.usageId) item.usageId2 else item.usageId1
+            fun otherId(item: ConflictDTO) = if (item.occupancyId1 == occ.id || item.usageId1 == t.usageId) item.usageId2 else item.usageId1
             val previous = ConflictLines(appState, conflicts, rooms, ::otherId) {
                 val suppressed = suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet()
                 conflicts.all { (it.occupancyId1 to it.occupancyId2) in suppressed }
@@ -247,8 +155,7 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
                 var reason by remember(conflicts) { mutableStateOf("") }
                 Txt("이미 무시한 중복입니다. 다시 무시하면 기존 사유가 바뀝니다.", MSType.table)
                 MSInput(reason, { reason = it }, Modifier.fillMaxWidth(), placeholder = "새 중복 무시 사유")
-                MSButton("다시 무시하고 저장", { saveChanges(ConflictApproval(conflicts, reason)) },
-                    enabled = reason.isNotBlank() && issue == null && review.changed)
+                MSButton("다시 무시하고 저장", { saveChanges(ConflictApproval(conflicts, reason)) }, enabled = reason.isNotBlank() && issue == null && review.changed)
             }
         }
     }
@@ -259,16 +166,11 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
     var attempt by remember(t) { mutableStateOf(0) }
     // 아직 읽지 못했으면 아무것도 그리지 않는다.
     val result = appState.rememberLoaded(t, attempt) { appState.api.loadCancelTarget(t) } ?: return
-    val usage = result.getOrNull()
-    if (usage == null) {
-        MSDialog(if (t.occupancyId != null) "일정 삭제" else "신청 처리", footer = {
-            MSButton("닫기", { appState.sheet = null })
-            MSButton("다시 확인", { attempt++ })
-        }) {
-            HelpText(result.exceptionOrNull()?.message.orEmpty(), LocalPalette.current.danger, Lucide.circleAlert)
-        }
-        return
-    }
+    val usage = result.getOrNull() ?: return MSRetryDialog(
+        title = if (t.occupancyId != null) "일정 삭제" else "신청 처리",
+        error = result.exceptionOrNull()?.message.orEmpty(),
+        onClose = { appState.sheet = null }, onRetry = { attempt++ },
+    )
     val choices = CancelChoices(usage, t)
     val rule = choices.rule
     val date = choices.date
@@ -276,76 +178,60 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
     var showPeriodOption by remember(t) { mutableStateOf(false) }
     var periodFromText by remember(t) { mutableStateOf(date?.input().orEmpty()) }
     var periodToText by remember(t) { mutableStateOf(date?.input().orEmpty()) }
-    val periodFrom = parseDate(periodFromText)
-    val periodTo = parseDate(periodToText)
     val action = choices.action(option)
     // 범위를 바꾼 뒤 확인이 돌아올 때까지는 앞선 범위의 확인이 남아 있다. 지금 고른 범위의 확인일 때만 실행할 수 있게 한다.
     val scopeKey = listOf(option, periodFromText, periodToText, rule)
     val prepared = appState.rememberLoaded(t, option, periodFromText, periodToText, attempt, rule) {
-        scopeKey to appState.api.prepareCancel(t, option, rule, periodFrom, periodTo)
+        scopeKey to appState.api.prepareCancel(t, option, rule, parseDate(periodFromText), parseDate(periodToText))
     }?.takeIf { it.first == scopeKey }?.second
-    MSDialog(
-        choices.title,
-        "‘${usage.usageName}’",
-        width = 560.dp,
-        footer = {
-            Spacer(Modifier.weight(1f))
-            MSButton("닫기", { appState.sheet = null })
-            if (prepared is CancelAction.Blocked) MSButton("다시 확인", { attempt++ })
-            MSButton(
-                "$action 확인",
-                {
-                    if (prepared !is CancelAction.Ready) return@MSButton
-                    appState.write("${usage.usageName} · $action 완료", then = {
-                        appState.sheet = null
-                        appState.peekWhat = null
-                    }, failed = { attempt++ }, call = prepared.submit)
+    MSDialog(choices.title, "‘${usage.usageName}’", width = 560.dp, footer = {
+        Spacer(Modifier.weight(1f))
+        MSButton("닫기", { appState.sheet = null })
+        if (prepared is CancelAction.Blocked) MSButton("다시 확인", { attempt++ })
+        MSButton("$action 확인", {
+            if (prepared !is CancelAction.Ready) return@MSButton
+            appState.write(
+                "${usage.usageName} · $action 완료",
+                then = {
+                    appState.sheet = null
+                    appState.peekWhat = null
                 },
-                kind = choices.buttonKind(option),
-                enabled = prepared is CancelAction.Ready,
+                failed = { attempt++ },
+                call = prepared.submit,
             )
-        },
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
-            val periodShown = showPeriodOption || option == CancelOption.PERIOD
-            // 기간 지정이 펼쳐지거나 접혀도 다른 선택지의 포커스와 상태가 유지되도록 선택지마다 키를 붙인다.
-            choices.options(periodShown).forEach { o -> key(o) {
-                MSOption(
-                    option == o,
-                    choices.label(o),
-                    when (o) {
-                        CancelOption.ONLY -> date!!.label()
-                        CancelOption.FROM -> "${date!!.short()}부터 같은 반복 일정의 모든 요일 삭제"
-                        CancelOption.ALL -> "${rule!!.ruleLabel()} · 이 사용신청의 다른 반복 일정은 유지하기"
-                        CancelOption.PERIOD -> "지정한 기간 안의 일정만 제외하고 나머지는 유지합니다."
-                        CancelOption.CANCEL_USAGE -> cancelOptionText(usage.usageType == UsageType.REGULAR_CLASS)
-                        CancelOption.DELETE_USAGE -> "이 신청과 관련된 모든 기록이 영구적으로 삭제되며 복구할 수 없습니다."
-                    },
-                    { option = o },
-                    extra = if (o == CancelOption.PERIOD && option == CancelOption.PERIOD) ({
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-                            Txt("기간", MSType.tableStrong)
-                            DateField(periodFromText, { periodFromText = it })
-                            Txt("–", MSType.table, LocalPalette.current.textSecondary)
-                            DateField(periodToText, { periodToText = it })
-                        }
-                    }) else null,
-                )
-            } }
-            if (choices.hasPeriod && !periodShown) {
-                MSButton(
-                    if (choices.suspendDay) "특정 기간만 지정해 휴강…" else "특정 기간만 지정해 삭제…",
-                    { showPeriodOption = true; option = CancelOption.PERIOD },
-                    kind = Btn.Plain,
-                    size = BtnSize.Sm,
-                )
-            }
-        }
+        }, kind = choices.buttonKind(option), enabled = prepared is CancelAction.Ready)
+    }) {
+        val periodShown = showPeriodOption || option == CancelOption.PERIOD
+        ScopeOptionGroup(
+            options = choices.options(periodShown), selected = option, onSelect = { option = it }, label = choices::label,
+            description = { o ->
+                when (o) {
+                    CancelOption.ONLY -> date!!.label()
+                    CancelOption.FROM -> "${date!!.short()}부터 같은 반복 일정의 모든 요일 삭제"
+                    CancelOption.ALL -> "${rule!!.ruleLabel()} · 이 사용신청의 다른 반복 일정은 유지하기"
+                    CancelOption.PERIOD -> "지정한 기간 안의 일정만 제외하고 나머지는 유지합니다."
+                    CancelOption.CANCEL_USAGE -> cancelOptionText(usage.usageType == UsageType.REGULAR_CLASS)
+                    CancelOption.DELETE_USAGE -> "이 신청과 관련된 모든 기록이 영구적으로 삭제되며 복구할 수 없습니다."
+                }
+            },
+            extra = { o ->
+                if (o == CancelOption.PERIOD && option == CancelOption.PERIOD) ({
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+                        Txt("기간", MSType.tableStrong)
+                        DateRangeInputs(periodFromText, { periodFromText = it }, periodToText, { periodToText = it })
+                    }
+                }) else null
+            },
+            showToggle = choices.hasPeriod && !periodShown,
+            toggleLabel = if (choices.suspendDay) "특정 기간만 지정해 휴강…" else "특정 기간만 지정해 삭제…",
+            onToggle = {
+                showPeriodOption = true
+                option = CancelOption.PERIOD
+            },
+        )
         when (prepared) {
             is CancelAction.Blocked -> HelpText(prepared.message, LocalPalette.current.danger, Lucide.circleAlert)
-            is CancelAction.Ready -> if (prepared.removesUsage) {
-                MSBannerText(Tone.Danger, "마지막 일정이므로 신청 정보와 연결된 기록도 영구 삭제됩니다.")
-            }
+            is CancelAction.Ready -> if (prepared.removesUsage) MSBannerText(Tone.Danger, "마지막 일정이므로 신청 정보와 연결된 기록도 영구 삭제됩니다.")
             null -> Unit
         }
     }
@@ -366,42 +252,36 @@ fun BulkCancelDialog(appState: AppState, usageIds: List<RoomUsageId>) {
     var delete by remember(usages) { mutableStateOf(!canSoftCancel) }
     val status = if (canSoftCancel) cancelable.cancelLabel else usages.cancelLabel
     val targetCount = if (delete) usages.size else cancelable.size
-    MSDialog("선택한 신청 ${usages.size}건 처리", width = 560.dp, footer = {
-        Spacer(Modifier.weight(1f))
-        MSButton("닫기", { appState.sheet = null })
-        MSButton(
-            if (delete) "영구 삭제 확인 (${usages.size}건)" else "$status 확인 (${targetCount}건)",
-            {
-                appState.write("신청 ${targetCount}건 처리 완료", then = { appState.sheet = null; appState.peekWhat = null }) {
-                    if (delete) deleteUsages(usageIds) else cancelUsages(cancelable.map { it.id })
-                }
-            },
-            kind = Btn.Danger,
-        )
-    }) {
-        Column(verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
-            if (canSoftCancel) {
-                MSOption(
-                    !delete,
-                    if (allCancelable) "$status 처리 (${cancelable.size}건)" else "취소 가능한 신청 ${cancelable.size}건만 $status 처리",
-                    if (allCancelable) cancelOptionText(status == "폐강")
-                    else "대여불가 또는 이미 처리된 ${skippedCount}건은 건너뛰고, 활성 신청만 기록을 남기며 처리합니다.",
-                    { delete = false },
-                )
-            } else {
-                HelpText("선택한 신청이 모두 대여불가 또는 이미 처리된 건입니다. 영구 삭제만 가능합니다.", LocalPalette.current.danger, Lucide.circleAlert)
+    MSConfirmDialog(
+        title = "선택한 신청 ${usages.size}건 처리",
+        confirmLabel = if (delete) "영구 삭제 확인 (${usages.size}건)" else "$status 확인 (${targetCount}건)",
+        cancelLabel = "닫기", confirmKind = Btn.Danger, spacerBeforeButtons = true, width = 560.dp,
+        onDismiss = { appState.sheet = null },
+        onConfirm = {
+            appState.write(
+                "신청 ${targetCount}건 처리 완료",
+                then = {
+                    appState.sheet = null
+                    appState.peekWhat = null
+                },
+            ) {
+                if (delete) deleteUsages(usageIds) else cancelUsages(cancelable.map { it.id })
             }
-            MSOption(
-                delete,
-                if (allCancelable) "데이터베이스에서 영구 삭제" else "선택한 ${usages.size}건 모두 영구 삭제",
-                "선택한 신청과 관련된 모든 기록이 영구적으로 삭제되며 복구할 수 없습니다.",
-                { delete = true },
-            )
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
+            if (canSoftCancel) MSOption(
+                !delete,
+                if (allCancelable) "$status 처리 (${cancelable.size}건)" else "취소 가능한 신청 ${cancelable.size}건만 $status 처리",
+                if (allCancelable) cancelOptionText(status == "폐강") else "대여불가 또는 이미 처리된 ${skippedCount}건은 건너뛰고, 활성 신청만 기록을 남기며 처리합니다.",
+                { delete = false },
+            ) else HelpText("선택한 신청이 모두 대여불가 또는 이미 처리된 건입니다. 영구 삭제만 가능합니다.", LocalPalette.current.danger, Lucide.circleAlert)
+            MSOption(delete, if (allCancelable) "데이터베이스에서 영구 삭제" else "선택한 ${usages.size}건 모두 영구 삭제", "선택한 신청과 관련된 모든 기록이 영구적으로 삭제되며 복구할 수 없습니다.", { delete = true })
         }
         Column(verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
             usages.forEach { u ->
-                val note = if (!delete && u.onlyDeletable) " (제외)" else ""
-                Txt("${u.usageName}$note", MSType.table, if (!delete && u.onlyDeletable) LocalPalette.current.textSecondary else LocalPalette.current.text)
+                val excluded = !delete && u.onlyDeletable
+                Txt("${u.usageName}${if (excluded) " (제외)" else ""}", MSType.table, if (excluded) LocalPalette.current.textSecondary else LocalPalette.current.text)
             }
         }
     }
@@ -411,15 +291,8 @@ fun BulkCancelDialog(appState: AppState, usageIds: List<RoomUsageId>) {
 fun RestoreUsageDialog(appState: AppState, usageId: RoomUsageId, rooms: List<ClassroomDTO>) {
     val usage = appState.dialogData("신청 복원", usageId) { selectedUsages(listOf(usageId)).single() } ?: return
     val actionLabel = if (usage.usageType == UsageType.REGULAR_CLASS) "폐강 해제" else "사용 취소 해제"
-    RestoreDialog(
-        appState, rooms, usage.id,
-        resetOn = arrayOf(usage),
-        action = actionLabel,
-        subtitle = "‘${usage.usageName}’",
-        description = "이 신청의 모든 일정을 다시 시간표에 표시합니다.",
-        done = "${usage.usageName} · $actionLabel 완료",
-    ) { approval ->
-        restoreUsage(usage.id, approval, seen = usage)
+    RestoreDialog(appState, rooms, usage.id, arrayOf(usage), actionLabel, "‘${usage.usageName}’", "이 신청의 모든 일정을 다시 시간표에 표시합니다.", "${usage.usageName} · $actionLabel 완료") {
+        restoreUsage(usage.id, it, seen = usage)
     }
 }
 
@@ -430,15 +303,9 @@ fun RestoreCanceledDialog(appState: AppState, sheet: Sheet.RestoreCanceled, room
     val dateText = if (sheet.from == sheet.to) sheet.from.label() else period(sheet.from, sheet.to)
     val roomName = rooms.firstOrNull { it.id == rule.classroomId }?.name
     RestoreDialog(
-        appState, rooms, usage.id,
-        resetOn = arrayOf(rule, sheet),
-        action = "휴강 해제",
-        subtitle = "‘${usage.usageName}’ · $dateText",
-        description = "휴강을 해제하여 원래 일정(${roomName.orEmpty()} · ${timeRange(rule.startTime, rule.endTime)})으로 다시 표시합니다.",
-        done = "$dateText 휴강 해제 완료",
-    ) { approval ->
-        restoreCanceledOccurrence(rule.id, sheet.from, sheet.to, seen = rule, approval = approval)
-    }
+        appState, rooms, usage.id, arrayOf(rule, sheet), "휴강 해제", "‘${usage.usageName}’ · $dateText",
+        "휴강을 해제하여 원래 일정(${roomName.orEmpty()} · ${timeRange(rule.startTime, rule.endTime)})으로 다시 표시합니다.", "$dateText 휴강 해제 완료",
+    ) { restoreCanceledOccurrence(rule.id, sheet.from, sheet.to, seen = rule, approval = it) }
 }
 
 /**
@@ -448,15 +315,8 @@ fun RestoreCanceledDialog(appState: AppState, sheet: Sheet.RestoreCanceled, room
  */
 @Composable
 private fun RestoreDialog(
-    appState: AppState,
-    rooms: List<ClassroomDTO>,
-    ownUsageId: RoomUsageId,
-    resetOn: Array<out Any?>,
-    action: String,
-    subtitle: String,
-    description: String,
-    done: String,
-    restore: OccupyApi.(ConflictApproval?) -> SaveResult<*>,
+    appState: AppState, rooms: List<ClassroomDTO>, ownUsageId: RoomUsageId, resetOn: Array<out Any?>,
+    action: String, subtitle: String, description: String, done: String, restore: OccupyApi.(ConflictApproval?) -> SaveResult<*>,
 ) {
     var conflicts by remember(*resetOn) { mutableStateOf<List<ConflictDTO>>(emptyList()) }
     var reason by remember(conflicts) { mutableStateOf("") }
@@ -468,68 +328,34 @@ private fun RestoreDialog(
             restore(approval)
         }
     }
-    MSDialog(action, subtitle, width = 540.dp, footer = {
-        Spacer(Modifier.weight(1f))
-        MSButton("닫기", { appState.sheet = null })
-        if (conflicts.isEmpty()) {
-            MSButton("$action 확인", { submit() }, kind = Btn.Primary)
-        } else {
-            MSButton("무시하고 $action", { submit(ConflictApproval(conflicts, reason)) }, kind = Btn.Primary, enabled = reason.isNotBlank())
-        }
-    }) {
+    MSConfirmDialog(
+        title = action, subtitle = subtitle,
+        confirmLabel = if (conflicts.isEmpty()) "$action 확인" else "무시하고 $action", cancelLabel = "닫기",
+        confirmEnabled = conflicts.isEmpty() || reason.isNotBlank(), spacerBeforeButtons = true, width = 540.dp,
+        onDismiss = { appState.sheet = null },
+        onConfirm = { submit(if (conflicts.isEmpty()) null else ConflictApproval(conflicts, reason)) },
+    ) {
         Txt(description, MSType.table)
         if (conflicts.isNotEmpty()) {
-            RestoreConflictSection(appState, conflicts, rooms, reason, { reason = it }, ownUsageId = ownUsageId)
+            Txt("취소·휴강 사이에 등록된 일정과 겹칩니다. 사유를 입력하면 중복을 무시하고 복원할 수 있습니다.", MSType.tableStrong, LocalPalette.current.danger)
+            fun otherId(item: ConflictDTO) = if (item.usageId1 == ownUsageId) item.usageId2 else item.usageId1
+            ConflictLines(appState, conflicts, rooms, ::otherId) {}
+            MSField("중복 무시 사유") { MSInput(reason, { reason = it }, Modifier.fillMaxWidth(), placeholder = "중복 무시 사유 입력") }
         }
     }
 }
 
 @Composable
-private fun RestoreConflictSection(
-    appState: AppState,
-    conflicts: List<ConflictDTO>,
-    rooms: List<ClassroomDTO>,
-    reason: String,
-    onReasonChange: (String) -> Unit,
-    ownUsageId: RoomUsageId,
-) {
-    val c = LocalPalette.current
-    Txt("취소·휴강 사이에 등록된 일정과 겹칩니다. 사유를 입력하면 중복을 무시하고 복원할 수 있습니다.", MSType.tableStrong, c.danger)
-    fun otherId(item: ConflictDTO) = if (item.usageId1 == ownUsageId) item.usageId2 else item.usageId1
-    ConflictLines(appState, conflicts, rooms, ::otherId) {}
-    MSField("중복 무시 사유") {
-        MSInput(reason, onReasonChange, Modifier.fillMaxWidth(), placeholder = "중복 무시 사유 입력")
+private fun <T> ScopeOptionGroup(
+    options: List<T>, selected: T, onSelect: (T) -> Unit, label: (T) -> String, description: (T) -> String?,
+    extra: (T) -> (@Composable () -> Unit)? = { null }, showToggle: Boolean = false, toggleLabel: String = "", onToggle: () -> Unit = {},
+) = Column(verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
+    // 기간 지정이 펼쳐지거나 접혀도 다른 선택지의 포커스와 상태가 유지되도록 선택지마다 키를 붙인다.
+    options.forEach { o ->
+        key(o) {
+            val active = selected == o
+            MSOption(active, label(o), description(o), { onSelect(o) }, extra = if (active) extra(o) else null)
+        }
     }
-}
-
-/**
- * 겹치는 일정을 한 줄씩 적는다: 날짜 · 강의실 · 상대 신청 이름 · 두 일정의 시간. 상대 신청의 번호는 [otherId]에서 정해진다.
- * 상대 신청 이름은 [extra]와 같은 조회에서 함께 읽힌다. 반환값은 [extra]의 값이다(아직 읽지 못했거나 읽기에 실패했으면 null).
- */
-@Composable
-private fun <T> ConflictLines(
-    appState: AppState,
-    conflicts: List<ConflictDTO>,
-    rooms: List<ClassroomDTO>,
-    otherId: (ConflictDTO) -> RoomUsageId,
-    extra: OccupyApi.() -> T,
-): T? {
-    val c = LocalPalette.current
-    val names = appState.rememberApiRead(conflicts) {
-        val more = extra()
-        conflicts.map(otherId).distinct().associateWith { findUsage(it)?.usageName } to more
-    }
-    names.error?.let {
-        HelpText(it.message.orEmpty(), c.danger, Lucide.circleAlert)
-        MSButton("다시 확인", names.retry)
-    }
-    conflicts.forEach { item ->
-        val other = otherId(item)
-        Txt(
-            "${item.date.label()} · ${rooms.find { it.id == item.classroomId }?.name} · ${names.value?.first?.get(other).orEmpty()} · " +
-                "${timeRange(item.startTime1, item.endTime1)} / ${timeRange(item.startTime2, item.endTime2)}",
-            MSType.table,
-        )
-    }
-    return names.value?.second
+    if (showToggle) MSButton(toggleLabel, onToggle, kind = Btn.Plain, size = BtnSize.Sm)
 }
