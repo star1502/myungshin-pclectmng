@@ -63,6 +63,7 @@ import androidx.compose.material3.Text
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
+import com.example.pclectmng.occupy.api.OccupyApi
 import com.example.pclectmng.occupy.model.RoomOccupancyId
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.PeekTarget
@@ -111,16 +112,16 @@ class MonthData(
     val countInMonth: Int get() = items.count { it.date.year == first.year && it.date.month == first.month }
 }
 
-fun loadMonth(s: AppState, room: ClassroomDTO, day: LocalDate): MonthData {
+fun loadMonth(api: OccupyApi, room: ClassroomDTO, day: LocalDate): MonthData {
     val first = LocalDate(day.year, day.month, 1)
     val last = first.plus(1, DateTimeUnit.MONTH).minus(1, DateTimeUnit.DAY)
     val start = first.minus(first.dayOfWeek.isoDayNumber % 7, DateTimeUnit.DAY)
     val end = last.plus(6 - last.dayOfWeek.isoDayNumber % 7, DateTimeUnit.DAY)
     val rows = (0..start.daysUntil(end) / 7).map { w -> (0 until 7).map { start.plus(w * 7 + it, DateTimeUnit.DAY) } }
-    val items = s.api.effectiveOccupancies(room.id, start, end).filter { kindOf(it.usageType, it.isPending).isRental }
-    val conflicts = s.api.conflicts(room.id, start, end).flatMap { listOf(it.occupancyId1 to it.date, it.occupancyId2 to it.date) }.toSet()
-    val holidays = s.api.holidays().associate { it.date to it.name }
-    return MonthData(first, rows, items, conflicts, s.api.semesters(), holidays)
+    val items = api.effectiveOccupancies(room.id, start, end).filter { kindOf(it.usageType, it.isPending).isRental }
+    val conflicts = api.conflicts(room.id, start, end).flatMap { listOf(it.occupancyId1 to it.date, it.occupancyId2 to it.date) }.toSet()
+    val holidays = api.holidays().associate { it.date to it.name }
+    return MonthData(first, rows, items, conflicts, api.semesters(), holidays)
 }
 
 /** 여러 날 이어지는 대여 하나: 같은 사용·같은 시간이 하루도 빠지지 않고 이어진 날짜들 */

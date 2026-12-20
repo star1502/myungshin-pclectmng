@@ -107,7 +107,7 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
     } ?: return
     val term = data.semesters.firstOrNull { it.id == appState.semesterId }.takeIf { appState.termView }
     val month = if (appState.monthView && !appState.termView) {
-        appState.screenData(room.id, appState.day.year, appState.day.month) { loadMonth(appState, room, appState.day) } ?: return
+        appState.screenData(room.id, appState.day.year, appState.day.month) { loadMonth(this, room, appState.day) } ?: return
     } else null
     var hidden by remember { mutableStateOf(setOf<Kind>()) }
     val hasSunday = data.occurrences.any { it.date.dayOfWeek == DayOfWeek.SUNDAY && kindOf(it.usageType, it.isPending) !in hidden }

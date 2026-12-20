@@ -288,7 +288,7 @@ class UiSmokeTest {
         state.termView = false
         state.sheet = null
         // 인쇄용 월간·학기별 시간표 한 장
-        val monthSheet = renderPng { com.example.pclectmng.occupy.ui.export.PrintMonthSheet(state, room301, com.example.pclectmng.occupy.ui.week.loadMonth(state, room301, d("2026-12-16")), ScreenPalette) }
+        val monthSheet = renderPng { com.example.pclectmng.occupy.ui.export.PrintMonthSheet(state, room301, com.example.pclectmng.occupy.ui.week.loadMonth(state.api, room301, d("2026-12-16")), ScreenPalette) }
         out?.let { Files.write(it.resolve("15-print-month.png"), monthSheet) }
         val regular = d("2026-09-01")..d("2026-12-16")
         val termSheet = renderPng { com.example.pclectmng.occupy.ui.export.PrintTermSheet(state, room301, com.example.pclectmng.occupy.ui.week.loadTerm(state.api, room301, regular), regular, "2026학년도 2학기 · 정규학기", ScreenPalette) }

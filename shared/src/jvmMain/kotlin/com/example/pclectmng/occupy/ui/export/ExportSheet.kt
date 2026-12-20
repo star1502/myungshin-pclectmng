@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
+import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.model.Kind
 import com.example.pclectmng.occupy.model.RoomOccupancyId
 import com.example.pclectmng.occupy.ui.AppState
@@ -115,10 +116,35 @@ internal fun printPeriods(start: LocalDate, end: LocalDate): List<ClosedRange<Lo
     }
 }
 
-private data class PrintPage(val room: ClassroomDTO, val range: ClosedRange<LocalDate>)
+internal data class PrintPage(val room: ClassroomDTO, val range: ClosedRange<LocalDate>)
 
 internal fun filterExportBookings(bookings: List<EffectiveOccupancyDTO>, excludePending: Boolean): List<EffectiveOccupancyDTO> =
     if (excludePending) bookings.filterNot { it.isPending } else bookings
+
+internal fun emptyExportRooms(
+    kind: Int,
+    valid: Boolean,
+    hasSemester: Boolean,
+    selected: List<ClassroomDTO>,
+    pages: List<PrintPage>,
+    bookings: Map<ClassroomId, List<EffectiveOccupancyDTO>>,
+    months: Map<PrintPage, MonthData>,
+    terms: Map<PrintPage, TermData>,
+    excludePending: Boolean,
+): List<ClassroomDTO> = when (kind) {
+    0 -> if (valid) selected.filter { bookings[it.id].isNullOrEmpty() } else emptyList()
+    1 -> if (valid) selected.filter { r ->
+        pages.filter { it.room.id == r.id }.all { p ->
+            months[p]?.items?.let { filterExportBookings(it, excludePending) }.isNullOrEmpty()
+        }
+    } else emptyList()
+    2 -> if (hasSemester) selected.filter { r ->
+        pages.filter { it.room.id == r.id }.all { p ->
+            terms[p]?.occurrences?.let { filterExportBookings(it, excludePending) }.isNullOrEmpty()
+        }
+    } else emptyList()
+    else -> emptyList()
+}
 
 @Composable
 fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
@@ -141,14 +167,13 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
         Triple(overlapIgnores().map { it.occupancyId1 to it.occupancyId2 }.toSet(), holidays().associate { it.date to it.name }, semesters())
     } ?: return
     val semester = semesters.firstOrNull { it.id == appState.semesterId }
-    val rawBookings = appState.dialogData("시간표 내보내기", start, end) {
-        if (valid) effectiveOccupanciesBetween(start, end) else emptyList()
+    val rawBookings = appState.dialogData("시간표 내보내기", kind == 0, start, end) {
+        if (kind == 0 && valid) effectiveOccupanciesBetween(start, end) else emptyList()
     } ?: return
     val bookings = remember(rawBookings, excludePending) {
         filterExportBookings(rawBookings, excludePending).groupBy { it.classroomId }
     }
     val selected = rooms.filter { it.id in chosen }
-    val empty = selected.filter { bookings[it.id].isNullOrEmpty() }
     val pages = remember(start, end, chosen, rooms, kind, part, semester) {
         when {
             // 학기별: 사이드바에서 고른 학기의 고른 기간을 강의실마다 한 장씩
@@ -166,11 +191,14 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     var page by remember(start, end, chosen, kind, part) { mutableStateOf(0) }
     // 월간·학기별은 장마다 그 기간의 자료를 따로 읽는다.
     val months = appState.dialogData("시간표 내보내기", pages, kind == 1) {
-        if (kind == 1) pages.associateWith { loadMonth(appState, it.room, it.range.start) } else emptyMap()
+        if (kind == 1) pages.associateWith { loadMonth(this, it.room, it.range.start) } else emptyMap()
     } ?: return
     val terms = appState.dialogData("시간표 내보내기", pages, kind == 2) {
         if (kind == 2) pages.associateWith { loadTerm(this, it.room, it.range) } else emptyMap()
     } ?: return
+    val empty = remember(kind, valid, semester, selected, pages, bookings, months, terms, excludePending) {
+        emptyExportRooms(kind, valid, semester != null, selected, pages, bookings, months, terms, excludePending)
+    }
     val palette = if (mono) PrintPalette else ScreenPalette
 
     @Composable
@@ -210,7 +238,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
                         rooms.forEach { r -> MSChip(r.name, r.id in chosen, { chosen = if (r.id in chosen) chosen - r.id else chosen + r.id }) }
                     }
-                    if (valid && empty.isNotEmpty()) {
+                    if (empty.isNotEmpty()) {
                         MSBannerText(Tone.Info, "선택한 기간에는 ${empty.joinToString(", ") { it.name }} 강의실 사용이 없으므로 빈 표가 출력됨")
                     }
                 }

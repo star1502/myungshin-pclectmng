@@ -17,6 +17,8 @@ import com.example.pclectmng.occupy.ui.App
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.Sheet
 import com.example.pclectmng.occupy.ui.common.PrintPalette
+import com.example.pclectmng.occupy.ui.week.MonthData
+import com.example.pclectmng.occupy.ui.week.TermData
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -110,6 +112,55 @@ class ExportPendingFilterTest {
             } finally {
                 scene.close()
             }
+        }
+    }
+
+    @Test
+    fun emptyExportRoomsUsesTheActiveExportModeAndExcludePending() {
+        OccupyService.openInMemory().use { db ->
+            val sem = db.insertSemester(
+                SemesterDTO(
+                    name = "2026-2",
+                    regularStartDate = LocalDate(2026, 9, 1), regularEndDate = LocalDate(2026, 12, 21),
+                    seasonalStartDate = LocalDate(2026, 12, 22), seasonalEndDate = LocalDate(2027, 1, 13),
+                    vacationStartDate = LocalDate(2027, 1, 14), vacationEndDate = LocalDate(2027, 2, 28),
+                ),
+            )
+            val room = db.insertClassroom(ClassroomDTO(campus = Campus.CAMPUS_1, name = "101", capacity = 40, programs = emptyList()))
+            val pendingDay = LocalDate(2026, 10, 6)
+            assertIs<SaveResult.Saved<RoomUsageId>>(
+                db.createUsage(
+                    RoomUsageDTO(
+                        usageType = UsageType.NON_REGULAR_CLASS, semesterId = sem.id, appliedOn = pendingDay,
+                        headcount = 15, usageName = "보류 예약", userName = "최학생",
+                        isPending = true, startDate = pendingDay, endDate = pendingDay,
+                        roomOccupancies = listOf(
+                            RoomOccupancyDTO(
+                                usageId = RoomUsageId(0), days = setOf(DayOfWeek.TUESDAY),
+                                startDate = pendingDay, endDate = pendingDay,
+                                classroomId = room.id, startTime = LocalTime(14, 0), endTime = LocalTime(16, 0), deltas = emptyList(),
+                            ),
+                        ),
+                        usingPrograms = emptyList(),
+                    ),
+                ),
+            )
+
+            val octItems = db.effectiveOccupancies(room.id, LocalDate(2026, 10, 1), LocalDate(2026, 10, 31))
+            val termItems = db.effectiveOccupancies(room.id, sem.regularStartDate, sem.regularEndDate)
+            val monthPage = PrintPage(room, LocalDate(2026, 10, 1)..LocalDate(2026, 10, 31))
+            val termPage = PrintPage(room, sem.regularStartDate..sem.regularEndDate)
+            val monthData = MonthData(LocalDate(2026, 10, 1), emptyList(), octItems, emptySet(), listOf(sem))
+            val termData = TermData(termItems, emptyList(), emptySet())
+
+            // 주간(rawBookings)이 비어 있어도 월간·학기별에 사용이 있으면 빈 표로 표시하지 않는다.
+            assertEquals(listOf(room), emptyExportRooms(0, true, true, listOf(room), listOf(monthPage), emptyMap(), emptyMap(), emptyMap(), false))
+            assertEquals(emptyList(), emptyExportRooms(1, true, true, listOf(room), listOf(monthPage), emptyMap(), mapOf(monthPage to monthData), emptyMap(), false))
+            assertEquals(emptyList(), emptyExportRooms(2, true, true, listOf(room), listOf(termPage), emptyMap(), emptyMap(), mapOf(termPage to termData), false))
+
+            // 확정 전 예약 제외를 켜면 보류 예약만 있는 강의실은 빈 표로 잡힌다.
+            assertEquals(listOf(room), emptyExportRooms(1, true, true, listOf(room), listOf(monthPage), emptyMap(), mapOf(monthPage to monthData), emptyMap(), true))
+            assertEquals(listOf(room), emptyExportRooms(2, true, true, listOf(room), listOf(termPage), emptyMap(), emptyMap(), mapOf(termPage to termData), true))
         }
     }
 }
