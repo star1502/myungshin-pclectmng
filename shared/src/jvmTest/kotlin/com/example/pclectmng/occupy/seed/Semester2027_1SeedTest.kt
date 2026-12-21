@@ -202,7 +202,7 @@ class Semester2027_1SeedTest {
     }
 
     @Test
-    fun usageWorkbookMarksOnlySaturdayClassesAsRestDayUse() {
+    fun usageWorkbookDoesNotMarkWeeklyClassesAsRestDayUse() {
         val target = Files.createTempFile("seed-2027-1-usages", ".xlsx")
         try {
             writeUsageWorkbook(target, db.allUsages(), db.classrooms(), db.semesters(), null, db.holidays().map { it.date }.toSet(), asOf = date("2026-12-18"))
@@ -217,9 +217,9 @@ class Semester2027_1SeedTest {
                         "학정번호 21002103-001 · 인원 미기재", "X", "진행중"),
                     values("객체지향프로그래밍 (001분반)"),
                 )
-                // 정규수업은 평일 공휴일(5/3·5/5·5/13)에 걸쳐도 X, 토요일 수업 3개만 O
-                assertEquals(3, rows.count { cellText(it.getCell(12)) == "O" })
-                assertEquals("O", values("기초통계학 (001분반)")[11])
+                // 주말·공휴일은 일자 지정 신청만 판정한다. 매주 반복인 정규수업은 평일 공휴일(5/3·5/5·5/13)이나 토요일에 걸쳐도 X
+                assertEquals(0, rows.count { cellText(it.getCell(12)) == "O" })
+                assertEquals("X", values("기초통계학 (001분반)")[11], "토요일 정규수업")
                 assertEquals("X", values("AI INNOVATOR 양성과정 (001분반)")[11])
             }
         } finally {

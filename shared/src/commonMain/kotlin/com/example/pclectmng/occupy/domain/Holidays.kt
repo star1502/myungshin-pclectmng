@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.domain
 
+import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.model.UsageType
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -17,17 +18,23 @@ fun LocalDate.isWeekend(): Boolean = dayOfWeek == DayOfWeek.SATURDAY || dayOfWee
 /** 토·일요일이거나 등록된 공휴일([holidays])인지. */
 fun LocalDate.isWeekendOrHoliday(holidays: Set<LocalDate>): Boolean = isWeekend() || this in holidays
 
+/** 일자 지정 신청인지: 모든 일정이 하루짜리다. 신청 수정 양식이 ‘날짜 지정’으로 열리는 조건과 같다. */
+val RoomUsageDTO.isDatedBooking: Boolean
+    get() = roomOccupancies.isNotEmpty() && roomOccupancies.all { it.startDate == it.endDate }
+
 /**
- * 주말·공휴일 사용 포함 여부. [days]는 실제 사용일(하루 휴강한 날을 뺀 날)이다.
- * 정규수업은 공휴일에 수업하지 않으므로 토·일만 보고, 그 밖의 사용은 매주 반복이 평일 공휴일에 걸치는 것도 포함한다.
- * 사용 목록의 표시와 신청서 목록 Excel의 ‘주말·공휴일 사용 포함’ 칸에서 함께 쓴다.
+ * 주말·공휴일 사용 포함 여부. 일자 지정 신청만 판정하고, 매주 반복 신청은 늘 false다.
+ * [days]는 실제 사용일(하루 휴강한 날을 뺀 날)이다.
+ * 정규수업은 공휴일에 수업하지 않으므로 토·일만 보고, 그 밖의 사용은 평일 공휴일도 포함한다.
+ * 사용 목록의 ‘주말·공휴일’ 칸과 신청서 목록 Excel의 ‘주말·공휴일 사용 포함’ 칸에서 함께 쓴다.
  */
-fun usesRestDay(type: UsageType, days: Iterable<LocalDate>, holidays: Set<LocalDate>): Boolean = days.any { day ->
-    when (type) {
-        UsageType.REGULAR_CLASS -> day.isWeekend()
-        UsageType.NON_REGULAR_CLASS,
-        UsageType.EXAM_RENTAL,
-        UsageType.EXTERNAL_RENTAL,
-        UsageType.BLOCK -> day.isWeekendOrHoliday(holidays)
+fun RoomUsageDTO.usesRestDay(days: Iterable<LocalDate>, holidays: Set<LocalDate>): Boolean =
+    isDatedBooking && days.any { day ->
+        when (usageType) {
+            UsageType.REGULAR_CLASS -> false
+            UsageType.NON_REGULAR_CLASS,
+            UsageType.EXAM_RENTAL,
+            UsageType.EXTERNAL_RENTAL -> day.isWeekendOrHoliday(holidays)
+            UsageType.BLOCK -> false
+        }
     }
-}

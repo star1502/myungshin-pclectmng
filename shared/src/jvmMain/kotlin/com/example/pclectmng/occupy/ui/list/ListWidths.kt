@@ -21,10 +21,10 @@ internal val LSCheckboxWidth = 40.dp
 internal val LSTypeWidth = 96.dp
 internal val LSPeriodWidth = 150.dp
 
-/** 주말·공휴일 사용 포함 */
+/** 주말·공휴일 사용 포함. 머리 칸의 ‘주말·공휴일’ 글자가 잘리지 않는 폭 */
 internal val LSRestDayWidth = 80.dp
 
-internal val LSHeadcountWidth = 56.dp
+internal val LSHeadcountWidth = 40.dp
 internal val LSStatusWidth = 96.dp
 
 // ---- 표의 칸: 남은 폭을 나누는 비율(Modifier.weight) ----

@@ -24,7 +24,7 @@ import kotlinx.datetime.LocalDate
  *  - 중복 수는 무시하지 않은 서로 다른 일정 쌍의 수다(월별이면 그 달에 겹치는 쌍).
  *  - 상태는 취소·폐강, 중복, 종료일이 [today]보다 앞선 미확정 예약순으로 하나만 고른다.
  *  - 검색어는 사용 이름·사용자·신청서 작성자·부서, 일정의 강의실, 일시 이동한 강의실 이름에서 찾는다.
- *  - 주말·공휴일 사용은 횟수와 같은 실제 사용일(월별이면 그 달)로 판정한다. [holidays]는 등록된 공휴일 날짜다.
+ *  - 주말·공휴일 사용은 일자 지정 신청만, 횟수와 같은 실제 사용일(월별이면 그 달)로 판정한다. [holidays]는 등록된 공휴일 날짜다.
  */
 fun usageList(
     usages: List<RoomUsageDTO>,
@@ -59,7 +59,7 @@ fun usageList(
         val conflictCount = conflictPairs[u.id] ?: 0
         UsageRowDTO(
             usage = u, rules = rules, count = count, kind = kindOf(u.usageType, u.isPending),
-            changes = changes, conflictCount = conflictCount, usesRestDay = usesRestDay(u.usageType, days, holidays),
+            changes = changes, conflictCount = conflictCount, usesRestDay = u.usesRestDay(days, holidays),
             status = when {
                 u.isCanceled -> UsageRowStatus.CANCELED
                 conflictCount > 0 -> UsageRowStatus.CONFLICT

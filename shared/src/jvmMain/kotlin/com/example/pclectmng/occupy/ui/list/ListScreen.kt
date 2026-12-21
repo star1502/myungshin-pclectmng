@@ -153,6 +153,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
             MSButton("필터 지우기", ::clearFilters, kind = Btn.Plain, size = BtnSize.Sm)
         }
         MSDivider(color = currPalette.line)
+        // 체크항목이 있을 경우에: N건 선택, 선택해제, 내보내기
         if (checked.isNotEmpty()) Row(
             Modifier.fillMaxWidth().height(48.dp).background(currPalette.surfaceSelectedMuted)
                 .drawBehind { drawLine(currPalette.accent, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }.padding(horizontal = MSSpace.xl),
@@ -167,6 +168,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
             if (confirmable.isNotEmpty()) MSButton("확정 (${confirmable.size}건)", { confirming = true }, size = BtnSize.Sm)
             MSButton("선택한 신청 처리 (${selectedRows.size}건)", { appState.sheet = Sheet.BulkCancel(selectedRows.map { it.usage.id }) }, kind = Btn.DangerWeak, size = BtnSize.Sm, enabled = selectedRows.isNotEmpty())
         }
+        ///////////////////////////////////////////////////
         // 머리 행
         val allVisibleChecked = rows.isNotEmpty() && rows.all { it.usage.id in checked }
         val someChecked = rows.any { it.usage.id in checked }
@@ -182,7 +184,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
             Head("강의실", Modifier.weight(LSRoomWidth))
             Head("일정", Modifier.weight(LSScheduleWidth))
             Head("기간", Modifier.width(LSPeriodWidth))
-            Head("주말·공휴일", Modifier.width(LSRestDayWidth))
+            Head("주말·공휴일", Modifier.width(LSRestDayWidth), TextAlign.Center)
             Head("인원", Modifier.width(LSHeadcountWidth), TextAlign.End)
             Head("상태", Modifier.width(LSStatusWidth))
         }

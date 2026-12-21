@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -28,7 +29,7 @@ import com.example.pclectmng.occupy.ui.common.Txt
  * 수업·사용 목록의 한 행.
  * [active]는 상세 패널이 열린 행인지, [focusBorder]는 키보드로 옮겨 온 현재 행이라 테두리를 그릴지다.
  * [onClick]은 행을, [onTick]은 체크 상자를 눌렀을 때 불린다. 선택 규칙은 [ListSelection]에 있다.
- * ‘주말·공휴일’ 칸은 실제 사용에 주말·공휴일이 들어 있으면([UsageRowDTO.usesRestDay]) ‘포함’, 아니면 비워 둔다.
+ * ‘주말·공휴일’ 칸은 [UsageRowDTO.usesRestDay]이면 ‘포함’ 배지를 단다(일자 지정 신청만 해당하며, 판정은 domain에서 한다).
  */
 @Composable
 fun ListScreenRowItem(
@@ -55,7 +56,10 @@ fun ListScreenRowItem(
         Cell(roomLabels.distinct().joinToString(", "), Modifier.weight(LSRoomWidth), muted = isCanceled)
         Cell((if (moved.isEmpty()) "" else "(일시적으로 변경됨) ") + scheduleLabel(row.rules), Modifier.weight(LSScheduleWidth), muted = isCanceled)
         Cell(period(startDate, endDate), Modifier.width(LSPeriodWidth), muted = isCanceled)
-        Cell(if (row.usesRestDay) "포함" else "", Modifier.width(LSRestDayWidth), muted = isCanceled)
+
+        Box(Modifier.width(LSRestDayWidth), contentAlignment = Alignment.Center) {
+            if (row.usesRestDay) MSBadge("포함", Badge.Info)
+        }
         Cell("${headcount ?: "—"}", Modifier.width(LSHeadcountWidth), align = TextAlign.End, muted = isCanceled)
         Box(Modifier.width(LSStatusWidth).padding(start = MSSpace.lg)) {
             when (row.status) {

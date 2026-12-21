@@ -1,7 +1,14 @@
 package com.example.pclectmng.occupy.domain
 
+import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
+import com.example.pclectmng.occupy.DTO.RoomUsageDTO
+import com.example.pclectmng.occupy.model.ClassroomId
+import com.example.pclectmng.occupy.model.RoomUsageId
+import com.example.pclectmng.occupy.model.SemesterId
 import com.example.pclectmng.occupy.model.UsageType
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -32,20 +39,49 @@ class HolidaysTest {
         assertFalse(d("2026-09-24").isWeekendOrHoliday(emptySet()))
     }
 
+    /** [dates]마다 하루짜리 일정을 둔 일자 지정 신청 */
+    private fun dated(type: UsageType, vararg dates: String) = usage(type, dates.map { d(it) }.map { occupancy(setOf(it.dayOfWeek), it, it) })
+
+    private fun usage(type: UsageType, rules: List<RoomOccupancyDTO>) = RoomUsageDTO(
+        usageType = type, semesterId = SemesterId(1), appliedOn = d("2026-09-01"), headcount = null,
+        usageName = "실습", userName = "담당자", startDate = rules.minOf { it.startDate }, endDate = rules.maxOf { it.endDate },
+        roomOccupancies = rules, usingPrograms = emptyList(),
+    )
+
+    private fun occupancy(days: Set<DayOfWeek>, from: LocalDate, to: LocalDate) = RoomOccupancyDTO(
+        usageId = RoomUsageId(0), days = days, startDate = from, endDate = to, classroomId = ClassroomId(1),
+        startTime = LocalTime(9, 0), endTime = LocalTime(10, 0), deltas = emptyList(),
+    )
+
+    private fun RoomUsageDTO.usesRestDay(vararg days: String) = usesRestDay(days.map { d(it) }, holidays)
+
     @Test
     fun regularClassesCountOnlyWeekendsAsRestDays() {
         // 평일 공휴일(9/24 목)에 걸친 정규수업은 주말·공휴일 사용이 아니다.
-        assertFalse(usesRestDay(UsageType.REGULAR_CLASS, listOf(d("2026-09-23"), d("2026-09-24")), holidays))
-        assertTrue(usesRestDay(UsageType.REGULAR_CLASS, listOf(d("2026-09-23"), d("2026-10-17")), holidays)) // 토
+        assertFalse(dated(UsageType.REGULAR_CLASS, "2026-09-23", "2026-09-24").usesRestDay("2026-09-23", "2026-09-24"))
+        assertTrue(dated(UsageType.REGULAR_CLASS, "2026-09-23", "2026-10-17").usesRestDay("2026-09-23", "2026-10-17")) // 토
     }
 
     @Test
     fun otherUsagesCountWeekdayHolidaysToo() {
-        val days = listOf(d("2026-09-23"), d("2026-09-24"))
         UsageType.entries.filter { it != UsageType.REGULAR_CLASS }.forEach { type ->
-            assertTrue(usesRestDay(type, days, holidays), "$type")
-            assertFalse(usesRestDay(type, days, emptySet()), "$type")
+            val usage = dated(type, "2026-09-23", "2026-09-24")
+            assertTrue(usage.usesRestDay("2026-09-23", "2026-09-24"), "$type")
+            assertFalse(usage.usesRestDay(listOf(d("2026-09-23"), d("2026-09-24")), emptySet()), "$type")
+            // 공휴일 하루를 휴강해 실제 사용일에서 빠지면 포함되지 않는다.
+            assertFalse(usage.usesRestDay("2026-09-23"), "$type")
         }
-        assertFalse(usesRestDay(UsageType.EXAM_RENTAL, emptyList(), holidays))
+    }
+
+    @Test
+    fun weeklyBookingsAreNeverMarked() {
+        // 매주 토요일 반복: 주말에 쓰지만 일자 지정 신청이 아니므로 표시하지 않는다.
+        val weekly = usage(UsageType.NON_REGULAR_CLASS, listOf(occupancy(setOf(DayOfWeek.SATURDAY), d("2026-10-03"), d("2026-10-31"))))
+        assertFalse(weekly.isDatedBooking)
+        assertFalse(weekly.usesRestDay("2026-10-03", "2026-10-10"))
+        // 일자 지정과 매주 반복이 섞여 있어도 일자 지정 신청이 아니다.
+        val mixed = usage(UsageType.EXAM_RENTAL, weekly.roomOccupancies + occupancy(setOf(DayOfWeek.WEDNESDAY), d("2026-09-23"), d("2026-09-23")))
+        assertFalse(mixed.isDatedBooking)
+        assertTrue(dated(UsageType.EXAM_RENTAL, "2026-09-23").isDatedBooking)
     }
 }

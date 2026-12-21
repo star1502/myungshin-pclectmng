@@ -342,13 +342,13 @@ class Semester2026_2SeedTest {
                     "미래교육원 교학팀", "28", "배딸기", "7101234", "길병아리", "신청서 #1", "X", "진행중"),
                 values("AI활용 비즈니스 마스터 클래스(8,9,10,11기)"),
             )
-            // 토요일 사용: 두 강의실을 줄바꿈으로, 사용 기간·배정 실습실 칸은 노랗게
+            // 토요일 매주 반복: 두 강의실을 줄바꿈으로. 일자 지정 신청이 아니므로 주말·공휴일 사용은 X이고 칠하지 않는다.
             val english = "2026 서울 초/중등 영어교사 연수"
             assertEquals(
-                listOf("10/17~11/14(토)\n8:30~16:00", "프라임관 B203\n프라임관 B204", "O", "완료"),
+                listOf("10/17~11/14(토)\n8:30~16:00", "프라임관 B203\n프라임관 B204", "X", "완료"),
                 values(english).let { listOf(it[2], it[3], it[11], it[12]) },
             )
-            for (col in listOf(3, 4)) assertEquals("FFFFFF00", (row(english).getCell(col).cellStyle as XSSFCellStyle).fillForegroundXSSFColor?.argbHex)
+            for (col in listOf(3, 4)) assertEquals(null, (row(english).getCell(col).cellStyle as XSSFCellStyle).fillForegroundXSSFColor)
             assertEquals(null, (row("AI활용 비즈니스 마스터 클래스(8,9,10,11기)").getCell(3).cellStyle as XSSFCellStyle).fillForegroundXSSFColor)
             // 날짜 지정(원본 신청서 목록과 같은 표기)
             assertEquals("10/22(목), 10/23(금)\n17:00~20:30", values("교직 적성 및 인성 검사")[2])
@@ -364,10 +364,10 @@ class Semester2026_2SeedTest {
             val regular = values("AI와융합비즈니스 (001분반)")
             assertEquals(listOf("정규수업", "", "라돋보기"), listOf(regular[1], regular[7], regular[9]))
             assertTrue(rows.any { it.getCell(2).stringCellValue == "대여불가" })
-            // 주말·공휴일: 정규수업은 토·일만, 그 밖은 매주 반복이 평일 공휴일(9/24 추석 연휴)에 걸쳐도 O
+            // 주말·공휴일: 일자 지정 신청만 판정하므로 매주 반복 신청은 토요일이나 평일 공휴일(9/24 추석 연휴)에 걸쳐도 X
             assertEquals("X", regular[11], "화·목 정규수업은 9/24(목)에 걸쳐도 X")
-            assertEquals("O", values("사례연구 (001분반)")[11], "토요일 정규수업은 O")
-            assertEquals(listOf("9/10~11/19(목)\n16:00~21:00", "O"), values("AI ART 뇌건강지도사과정").let { listOf(it[2], it[11]) })
+            assertEquals("X", values("사례연구 (001분반)")[11], "토요일 정규수업도 매주 반복이라 X")
+            assertEquals(listOf("9/10~11/19(목)\n16:00~21:00", "X"), values("AI ART 뇌건강지도사과정").let { listOf(it[2], it[11]) })
         }
     }
 

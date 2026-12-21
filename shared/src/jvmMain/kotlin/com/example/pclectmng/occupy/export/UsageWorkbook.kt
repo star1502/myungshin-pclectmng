@@ -40,8 +40,8 @@ import kotlin.math.ceil
  * 사용 목록 Excel: 실습실 사용신청서 목록(testdata/2026_2학기_실습실_사용신청서_프로그램테스트.xlsx) 양식.
  *
  *  1. 신청서 목록: 2행 제목, 3~4행 머리글(위아래 병합), 5행부터 신청 1건에 1행. A열은 머리글 없는 번호.
- *     신청서 받은 날짜순으로 번호를 매기고, 주말·공휴일에 쓰는 신청은 사용 기간·배정 실습실 칸을 노랗게 칠한다.
- *     주말·공휴일은 실제 사용일(하루 취소 뺀 날)로 본다. 정규수업은 공휴일에 수업하지 않으므로 토·일만 본다.
+ *     신청서 받은 날짜순으로 번호를 매기고, 주말·공휴일에 쓰는 일자 지정 신청은 사용 기간·배정 실습실 칸을 노랗게 칠한다.
+ *     주말·공휴일은 실제 사용일(하루 취소 뺀 날)로 본다. 정규수업은 공휴일에 수업하지 않으므로 토·일만 보고, 매주 반복 신청은 X다.
  *  2. 날짜별 일정: 실제로 쓰는 날마다 1행(하루 취소는 빠지고 일시 변경은 바뀐 강의실·시각). 번호로 1번 시트와 맞춰 본다.
  *     월별 목록에서 내보내면 그 달 날짜만 나온다.
  */
@@ -147,7 +147,7 @@ private fun writeFormSheet(
     usages.forEachIndexed { i, u ->
         val rules = u.roomOccupancies.sortedWith(compareBy({ it.firstOccurrence }, { it.startTime }))
         val days = rules.flatMap { rule -> u.effectiveOccupancies(rule).map { it.date } }
-        val restDay = usesRestDay(u.usageType, days, holidays)
+        val restDay = u.usesRestDay(days, holidays)
         val progress = progressOf(u, days.maxOrNull() ?: u.endDate, asOf)
         val values: List<Any?> = listOf(
             u.appliedOn, u.usageType.formLabel, scheduleText(rules, termYear[u.semesterId]),
