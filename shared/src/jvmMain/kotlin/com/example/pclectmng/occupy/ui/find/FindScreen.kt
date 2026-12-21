@@ -135,14 +135,19 @@ fun FindScreen(appState: AppState, rooms: List<ClassroomDTO>, byWeekday: Boolean
             MSSelect(program?.name ?: "상관없음", listOf("상관없음") + programs.map { it.name }, { find.programId = programs.getOrNull(it - 1)?.id }, Modifier.width(180.dp))
             MSButton("조건 지우기", find::clearConditions, kind = Btn.Plain, size = BtnSize.Sm)
             Spacer(Modifier.weight(1f))
-            if (searching) {
-                Summary(fitting, near, dates, byWeekday)
-                val label = when {
-                    byWeekday -> "${weekly(find.weekdays)} ${dates.size}회 등록"
-                    dates.size > 1 -> "${dates.size}일 모두 이 시간으로 등록"
-                    else -> "이 시간으로 등록"
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
+                verticalAlignment = Alignment.CenterVertically,
+            ){
+                if (searching) {
+                    Summary(fitting, near, dates, byWeekday)
+                    val label = when {
+                        byWeekday -> "${weekly(find.weekdays)} ${dates.size}회 등록"
+                        dates.size > 1 -> "${dates.size}일 모두 이 시간으로 등록"
+                        else -> "이 시간으로 등록"
+                    }
+                    MSButton(label, { slot(null)?.let { appState.sheet = it } }, kind = Btn.Primary, size = BtnSize.Sm, icon = Lucide.plus)
                 }
-                MSButton(label, { slot(null)?.let { appState.sheet = it } }, kind = Btn.Primary, size = BtnSize.Sm, icon = Lucide.plus)
             }
         }
         MSDivider(color = c.line)
@@ -236,23 +241,18 @@ private fun AddDateButton(appState: AppState, find: FindState) {
 private fun Summary(fitting: List<ClassroomDTO>, near: List<RoomFinding>, dates: List<LocalDate>, byWeekday: Boolean) {
     val c = LocalPalette.current
     val n = dates.size
-    Column(horizontalAlignment = Alignment.End) {
-        Txt(
-            if (fitting.isEmpty()) "조건에 맞는 강의실이 없어요"
-            else (if (n > 1) "${n}일 모두 " else "") + "비어 있는 곳 ${fitting.size}곳 · ${fitting.joinToString(", ") { it.name }}",
-            MSType.tableStrong, maxLines = 1,
-        )
-        if (near.isNotEmpty()) {
-            val limit = nearLimit(n)
-            val same = inOneMonth(dates)
-            Txt(
-                "${if (limit == 1) "하루만" else "1–${limit}일만"} 겹치는 곳 ${near.size}곳 · " + near.joinToString(", ") { r ->
-                    "${r.room.name}(${if (byWeekday) termDates(r.busyDates) else r.busyDates.joinToString("·") { dayWord(it, same) }})"
-                },
-                MSType.caption, c.textSecondary, maxLines = 1,
-            )
+    Txt(
+        if (fitting.isEmpty()) {
+            "조건에 맞는 강의실이 없어요"
         }
-    }
+        else if(fitting.size < 4) {
+            "조건에 부합하는 곳: ${fitting.joinToString(", ") { it.name }}"
+        }
+        else {
+            "조건에 부합하는 곳: ${fitting[0].name}, ${fitting[1].name} 외 ${fitting.size - 2}곳"
+        },
+        MSType.tableStrong, maxLines = 1,
+    )
 }
 
 /** 표 머리: 강의실 | 날짜·요일 | 시간 축(찾는 시간은 파란 알약) | 사용 시간·겹치는 날 */
