@@ -858,8 +858,8 @@ SQLite 제약(`CHECK`, `NOT NULL`, `FOREIGN KEY`, `UNIQUE`, `PRIMARY KEY`) 위�
 | 버튼 | 날짜 추가 | 달력에서 날짜를 골라 더한다. 7개를 고르면 꺼진다. 달력은 요일로 찾기의 직접 입력 칸 달력과 같은 공통 달력이고 주차 열이 없다 | `ui/find/FindScreen.kt`, `ui/common/Calendar.kt` (`CalendarButton`) |
 | 안내 | 날짜마다 한 줄씩 위아래로 나눠 보여요. 7개까지 고를 수 있어요. | 날짜로 찾기의 `검색 날짜` 줄 | `ui/find/FindScreen.kt` |
 | 선택 | {학기 부분} · {기간} / 직접 입력 | 요일로 찾기의 `기간`. 학기 부분은 `정규학기`, `겨울 계절학기`, `겨울방학`, `겨울방학+계절학기`(1학기 뒤는 `여름`)다. `직접 입력`을 고르면 시작일·종료일 칸이 나오고 그때 보던 기간이 채워진다 | `ui/find/FindScreen.kt` (`PeriodSelect`), `ui/find/FindState.kt` (`partLabel`) |
-| 머리 | 날짜로 찾기: {고른 날짜}(예: `12월 14일·16일`) / {첫 날} – {끝 날} · {n}일, 고른 날짜가 없으면 `날짜 없음` / `날짜 추가로 고르기` | 제목 옆 두 줄. 두 화면 모두 그 옆에 캠퍼스 선택, 오른쪽에 범례만 둔다(날짜 이동 단추와 주간 날짜 칸은 없다) | `ui/find/FindScreen.kt` (`FindHeader`), `ui/find/FindState.kt` (`datesTitle`) |
-| 머리 | 요일로 찾기: 매주 {요일들} / {기간} · {학기 부분} · {n}일 | 제목 옆 두 줄. 날짜 수에는 공휴일도 든다(저장된 매주 일정이 공휴일을 건너뛰지 않으므로 찾을 때도 건너뛰지 않는다) | `ui/find/FindScreen.kt` (`FindHeader`), `ui/find/FindState.kt` (`weekdayDates`) |
+| 머리 | 날짜로 찾기: {고른 날짜}(예: `12월 14일·16일`) / {첫 날} – {끝 날} · {n}일, 고른 날짜가 없으면 `날짜 없음` / `날짜 추가로 고르기` | 캠퍼스 선택 옆의 두 줄. 두 방식 모두 제목, 캠퍼스 선택, 이 두 줄 순서이고 오른쪽에 범례만 둔다(날짜 이동 단추와 주간 날짜 칸은 없다) | `ui/find/FindScreen.kt` (`FindHeader`), `ui/find/FindState.kt` (`datesTitle`) |
+| 머리 | 요일로 찾기: 매주 {요일들} / {기간} · {학기 부분} · {n}일 | 캠퍼스 선택 옆의 두 줄. 날짜 수에는 공휴일도 든다(저장된 매주 일정이 공휴일을 건너뛰지 않으므로 찾을 때도 건너뛰지 않는다) | `ui/find/FindScreen.kt` (`FindHeader`), `ui/find/FindState.kt` (`weekdayDates`) |
 | 체크박스 | 비어 있는 곳만 보기 | 찾는 시간을 적었을 때만 켜진다. 켜면 `조건 맞음`인 강의실만 남는다 | `ui/find/FindScreen.kt` |
 | 상태 글자 | 조건에 부합하는 곳: {강의실들} / 조건에 맞는 강의실이 없어요 | 등록 단추 옆 요약(전의 `{n}곳이 비어 있어요 · {강의실들}`). 4곳 이상이면 `조건에 부합하는 곳: {첫째}, {둘째} 외 {n}곳` | `ui/find/FindScreen.kt` (`Summary`) |
 | 버튼 | {n}일 모두 이 시간으로 등록 / 이 시간으로 등록 / 매주 {요일들} {n}회 등록 | 요약 옆. 날짜로 찾기는 고른 날짜로 날짜 지정 등록을, 요일로 찾기는 그 요일·기간의 매주 반복 등록을 연다. 강의실은 비어 있다 | `ui/find/FindScreen.kt` |

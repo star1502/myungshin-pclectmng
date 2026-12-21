@@ -43,9 +43,12 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
     val hasSunday = data.occurrences.any { it.date.dayOfWeek == DayOfWeek.SUNDAY && kindOf(it.usageType, it.isPending) !in hidden }
     val days = (0 until if (hasSunday) 7 else 6).map { monday.plus(it, DateTimeUnit.DAY) }
 
-    Column(Modifier.fillMaxSize().background(c.surface)) {
-        // 머리: 제목 · 날짜 이동 · 보고 있는 범위 · 주|월 · 범례
-        // 창이 좁거나 사이드 피크가 열려 자리가 모자라면 주|월·범례가 다음 줄로 내려간다(cr-toolbar의 flex-wrap).
+    /**
+     * 머리: 제목 · 날짜 이동 · 보고 있는 범위 · 주|월|학기 · 범례.
+     * 창이 좁거나 사이드 피크가 열려 자리가 모자라면 주|월·범례가 다음 줄로 내려간다(cr-toolbar의 flex-wrap).
+     */
+    @Composable
+    fun firstRow() {
         ScreenHeader(
             title = room.name, subtitle = "${room.seatsLabel} · 프로그램 ${data.programCount}개",
             controls = {
@@ -84,6 +87,10 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
                 }
             },
         )
+    }
+
+    Column(Modifier.fillMaxSize().background(c.surface)) {
+        firstRow()
         when {
             term != null -> TermView(appState, room, term, appState.termPart, hidden, Modifier.weight(1f))
             appState.termView -> MSEmpty("학기를 먼저 골라 주세요", "사이드바 위의 학기 선택에서 학기를 고르면 그 학기의 사용이 모두 보여요.", Modifier.fillMaxSize())

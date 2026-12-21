@@ -115,7 +115,9 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     // 행·체크 상자를 누를 때 함께 누르고 있던 키. 누르는 순간에 정해지고 클릭에서 쓰인다.
     var clickMode by remember { mutableStateOf(ClickMode.Plain) }
 
-    Column(Modifier.fillMaxSize().background(currPalette.surface).onFocusChanged { if (it.hasFocus && !listFocused) listWasLast = false }) {
+    /** 머리: 제목·건수와 학기별|월별, 학기 선택 또는 그 달과 날짜 이동 */
+    @Composable
+    fun firstRow() {
         ScreenHeader(appState.view.title, "${all.size}건 중 ${rows.size}건 표시 중", titleModifier = Modifier.width(LSTitleWidth), verticalSpacing = MSSpace.sm, divider = false) {
             MSSegmented(
                 listOf("학기별", "월별"),
@@ -138,6 +140,11 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
                 Modifier.width(LSSemesterSelectWidth),
             )
         }
+    }
+
+    /** 검색과 필터: 찾기 칸, 유형 칩, 일시 변경·중복·취소 칩, 필터 지우기 */
+    @Composable
+    fun secondRow() {
         FlowRow(Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.md), itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(MSSpace.sm), horizontalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
             MSInput(query, { query = it }, Modifier.width(LSSearchWidth), placeholder = "목록에서 찾기", leading = Lucide.search)
             Spacer(Modifier.width(MSSpace.sm))
@@ -152,8 +159,11 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
             Spacer(Modifier.weight(1f))
             MSButton("필터 지우기", ::clearFilters, kind = Btn.Plain, size = BtnSize.Sm)
         }
-        MSDivider(color = currPalette.line)
-        // 체크항목이 있을 경우에: N건 선택, 선택해제, 내보내기
+    }
+
+    /** 체크한 행이 있을 때만: {n}건 선택, 선택 해제, 내보내기, 확정, 선택한 신청 처리 */
+    @Composable
+    fun thirdRow() {
         if (checked.isNotEmpty()) Row(
             Modifier.fillMaxWidth().height(48.dp).background(currPalette.surfaceSelectedMuted)
                 .drawBehind { drawLine(currPalette.accent, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }.padding(horizontal = MSSpace.xl),
@@ -168,6 +178,13 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
             if (confirmable.isNotEmpty()) MSButton("확정 (${confirmable.size}건)", { confirming = true }, size = BtnSize.Sm)
             MSButton("선택한 신청 처리 (${selectedRows.size}건)", { appState.sheet = Sheet.BulkCancel(selectedRows.map { it.usage.id }) }, kind = Btn.DangerWeak, size = BtnSize.Sm, enabled = selectedRows.isNotEmpty())
         }
+    }
+
+    Column(Modifier.fillMaxSize().background(currPalette.surface).onFocusChanged { if (it.hasFocus && !listFocused) listWasLast = false }) {
+        firstRow()
+        secondRow()
+        MSDivider(color = currPalette.line)
+        thirdRow()
         ///////////////////////////////////////////////////
         // 머리 행
         val allVisibleChecked = rows.isNotEmpty() && rows.all { it.usage.id in checked }

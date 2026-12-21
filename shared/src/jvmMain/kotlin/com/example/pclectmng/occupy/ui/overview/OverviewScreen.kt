@@ -38,7 +38,9 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val hours = hourRange(occurrences).let { minOf(it.first, 8, todayHour ?: 8)..maxOf(it.last, 22, (todayHour ?: 21) + 1) }
     val nowAt = (now.toSecondOfDay() / 3600f).takeIf { day == today() && it >= hours.first && it <= hours.last }
 
-    Column(Modifier.fillMaxSize().background(c.surface)) {
+    /** 머리: 제목, 날짜 이동, 그 주의 날짜, 캠퍼스, 범례 */
+    @Composable
+    fun firstRow() {
         ScreenHeader(
             "전체 현황",
             controls = {
@@ -50,7 +52,11 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
             },
             trailing = { Legend() },
         )
-        // 머리: 강의실 | 시간 축 | 사용 시간
+    }
+
+    /** 표 머리: 강의실 | 시간 축(오늘이면 지금 시각 알약) | 사용 시간 */
+    @Composable
+    fun secondRow() {
         Row(Modifier.fillMaxWidth().height(TableHeadHeight).padding(horizontal = MSSpace.xxxl), verticalAlignment = Alignment.CenterVertically) {
             Txt("강의실", MSType.caption, c.textSecondary, Modifier.width(RoomColumn))
             BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
@@ -68,6 +74,11 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
             }
             Txt("사용 시간", MSType.caption, c.textSecondary, Modifier.width(90.dp).padding(start = MSSpace.lg))
         }
+    }
+
+    Column(Modifier.fillMaxSize().background(c.surface)) {
+        firstRow()
+        secondRow()
         MSDivider(color = c.line)
         Column(Modifier.weight(1f).fadingVerticalScroll()) {
             Campus.entries.forEach { cp ->
