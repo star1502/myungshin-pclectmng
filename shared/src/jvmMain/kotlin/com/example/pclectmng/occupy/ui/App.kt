@@ -19,6 +19,7 @@ import com.example.pclectmng.occupy.ui.common.*
 import com.example.pclectmng.occupy.ui.conflicts.ConflictsScreen
 import com.example.pclectmng.occupy.ui.edit.*
 import com.example.pclectmng.occupy.ui.export.ExportSheet
+import com.example.pclectmng.occupy.ui.find.FindScreen
 import com.example.pclectmng.occupy.ui.list.ListScreen
 import com.example.pclectmng.occupy.ui.overview.OverviewScreen
 import com.example.pclectmng.occupy.ui.peek.*
@@ -116,6 +117,8 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit, onCreate: (Path) -> U
 private fun Body(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>, compact: Boolean) = when (appState.view) {
     View.Week -> WeekScreen(appState, rooms, compact)
     View.Overview -> OverviewScreen(appState, rooms)
+    View.FindByDate -> FindScreen(appState, rooms, byWeekday = false)
+    View.FindByWeekday -> FindScreen(appState, rooms, byWeekday = true)
     View.List, View.Classes -> ListScreen(appState, rooms, conflicts)
     View.Conflicts -> ConflictsScreen(appState, rooms, conflicts)
     View.Rooms -> RoomsScreen(appState)
@@ -136,18 +139,19 @@ private fun TopBar(appState: AppState, rooms: List<ClassroomDTO>) {
     val path = when (appState.view) {
         View.Week -> listOfNotNull(room?.campus?.label, room?.name ?: "강의실별 시간표")
         View.Rooms, View.Programs, View.Semesters, View.Holidays, View.About -> listOf("설정", appState.view.title)
+        View.FindByDate, View.FindByWeekday -> listOf(FindSection, appState.view.title)
         else -> listOf(appState.view.title)
     }
     Row(
         Modifier.fillMaxWidth().height(TopbarHeight).background(c.surface).padding(start = MSSpace.xl, end = MSSpace.lg),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
     ) {
-        appState.returnToOverview?.let { date ->
+        appState.returnTo?.let { back ->
             MSButton(
-                "전체 현황",
+                if (back.view.isFind) FindSection else back.view.title,
                 {
-                    appState.day = date
-                    appState.go(View.Overview)
+                    appState.day = back.day
+                    appState.go(back.view)
                 },
                 kind = Btn.Plain,
                 icon = Lucide.chevronLeft,
@@ -172,7 +176,10 @@ private fun TopBar(appState: AppState, rooms: List<ClassroomDTO>) {
 //  사이드바 = 내비게이션
 // ---------------------------------------------------------------------------
 
-private data class NavEntry(val view: View, val icon: ImageVector, val section: String? = null, val railIcon: ImageVector? = icon, val inSidebar: Boolean = true)
+private data class NavEntry(val view: View, val icon: ImageVector?, val section: String? = null, val railIcon: ImageVector? = icon, val inSidebar: Boolean = true)
+
+/** 사이드바에서 날짜로 찾기·요일로 찾기를 한 칸 들여 묶는 갈래 이름 */
+private const val FindSection = "빈 강의실 찾기"
 
 private val NavEntries = listOf(
     NavEntry(View.Week, Lucide.calendarDays, inSidebar = false),
@@ -180,6 +187,9 @@ private val NavEntries = listOf(
     NavEntry(View.Classes, Lucide.calendarRange, section = "보기"),
     NavEntry(View.List, Lucide.list, section = "보기"),
     NavEntry(View.Conflicts, Lucide.triangleAlert, section = "보기"),
+    // 강의실별 시간표처럼 갈래 이름 밑에 한 칸 들여 적는다. 접힌 막대에는 단추 하나(날짜로 찾기)만 둔다.
+    NavEntry(View.FindByDate, null, section = FindSection, railIcon = Lucide.search),
+    NavEntry(View.FindByWeekday, null, section = FindSection, railIcon = null),
     NavEntry(View.Rooms, Lucide.building, section = "설정"),
     NavEntry(View.Programs, Lucide.monitor, section = "설정"),
     NavEntry(View.Semesters, Lucide.calendarRange, section = "설정", railIcon = Lucide.history),
@@ -188,7 +198,7 @@ private val NavEntries = listOf(
 )
 
 /**
- * 사이드바. 위에서 아래로: 학기 선택과 사이드바 접기 → 보기·강의실 시간표·설정 → 미니 달력 → 열린 파일.
+ * 사이드바. 위에서 아래로: 학기 선택과 사이드바 접기 → 보기·빈 강의실 찾기·강의실 시간표·설정 → 미니 달력 → 열린 파일.
  * 가운데 목록만 스크롤되고, 미니 달력과 파일 칸은 아래에 고정된다. 창 높이가 680보다 낮으면 미니 달력을 숨긴다.
  */
 @Composable
@@ -214,6 +224,10 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                     NavItem(entry.view.title, entry.icon, appState.view == entry.view, { appState.go(entry.view) }) {
                         if (entry.view == View.List) Kbd("Ctrl F") else if (entry.view == View.Conflicts && pairs > 0) MSBadge("$pairs", Badge.Warning, count = true)
                     }
+                }
+                NavSection(FindSection)
+                NavEntries.filter { it.section == FindSection }.forEach { entry ->
+                    NavItem(entry.view.title, null, appState.view == entry.view, { appState.go(entry.view) }, child = true)
                 }
                 NavSection("강의실별 시간표")
                 Campus.entries.forEach { campus ->
@@ -378,7 +392,8 @@ private fun NavigationRail(state: AppState, wide: Boolean) {
         MSButton(null, { state.toggleSidebar(wide) }, icon = Lucide.panelLeftOpen, kind = Btn.Quiet, tooltip = "메뉴 펼치기")
         NavEntries.forEach { entry ->
             val icon = entry.railIcon ?: return@forEach
-            MSButton(null, { state.go(entry.view) }, kind = if (state.view == entry.view) Btn.Primary else Btn.Quiet, icon = icon, tooltip = entry.view.title)
+            val current = state.view == entry.view || entry.view == View.FindByDate && state.view.isFind
+            MSButton(null, { state.go(entry.view) }, kind = if (current) Btn.Primary else Btn.Quiet, icon = icon, tooltip = if (entry.view.isFind) FindSection else entry.view.title)
         }
     }
 }

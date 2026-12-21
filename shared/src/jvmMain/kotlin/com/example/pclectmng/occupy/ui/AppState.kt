@@ -27,6 +27,7 @@ import com.example.pclectmng.occupy.model.RoomOccupancyId
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.SemesterId
 import com.example.pclectmng.occupy.ui.common.NavUnit
+import com.example.pclectmng.occupy.ui.find.FindState
 import com.example.pclectmng.occupy.ui.common.TileMark
 import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
 import com.example.pclectmng.occupy.ui.common.nowTime
@@ -48,13 +49,22 @@ enum class View(val title: String) {
     List("사용 목록"),
     Classes("수업 목록"),
     Conflicts("중복"),
+    FindByDate("날짜로 찾기"),
+    FindByWeekday("요일로 찾기"),
     Week("강의실별 시간표"),
     Rooms("강의실"),
     Programs("프로그램"),
     Semesters("학기"),
     Holidays("공휴일"),
     About("프로그램 정보"),
+    ;
+
+    /** 빈 강의실 찾기의 두 화면 */
+    val isFind: Boolean get() = this == FindByDate || this == FindByWeekday
 }
+
+/** 시간표에서 위 막대의 되돌아가기 버튼으로 돌아갈 화면과 그때 보던 날 */
+data class ReturnPoint(val view: View, val day: LocalDate)
 
 /** 사이드 피크로 여는 대상: 사용 1건. 시간표에서 골랐다면 그 일정과 날짜도 함께. */
 data class PeekTarget(val usageId: RoomUsageId, val occupancyId: RoomOccupancyId? = null, val date: LocalDate? = null)
@@ -163,7 +173,11 @@ class AppState(
     var sheet by mutableStateOf<Sheet?>(null)
     var sidebarCollapsed by mutableStateOf(false)
     var sidebarOverlay by mutableStateOf(false)
-    var returnToOverview by mutableStateOf<LocalDate?>(null)
+    /** 전체 현황이나 빈 강의실 찾기에서 강의실 시간표로 넘어왔으면 돌아갈 곳 */
+    var returnTo by mutableStateOf<ReturnPoint?>(null)
+
+    /** 빈 강의실 찾기의 조건. 다른 화면에 다녀와도 남는다. */
+    val find = FindState()
     var monthlyList by mutableStateOf(false)
     /** 다른 목록으로 넘어가면서 가져갈 검색어. 목록 화면에서 한 번 읽고 지운다. */
     var listSearch = ""
@@ -222,23 +236,29 @@ class AppState(
             view == View.Week && (monthView || termView) -> null
             view == View.Week && !compact -> day.mondayOfWeek().let { it..it.plus(6, DateTimeUnit.DAY) }
             view == View.Week || view == View.Overview -> day..day
+            view == View.FindByDate -> day.mondayOfWeek().let { it..it.plus(6, DateTimeUnit.DAY) }
             else -> null
         }
 
-    /** 미니 달력에서 날짜를 골랐을 때: 목록에서는 월별 조회, 전체 현황에서는 해당 날짜, 그 외에는 시간표 */
+    /** 미니 달력에서 날짜를 골랐을 때: 목록에서는 월별 조회, 전체 현황·빈 강의실 찾기에서는 해당 날짜, 그 외에는 시간표 */
     fun jumpTo(date: LocalDate) {
         if (!changeDay(date)) return
         datePicker = false
         peekWhat = null
         if (view == View.List || view == View.Classes) monthlyList = true
-        else if (view != View.Week && view != View.Overview) go(View.Week)
+        else if (view != View.Week && view != View.Overview && !view.isFind) go(View.Week)
     }
 
     fun go(to: View, room: ClassroomId? = roomId) {
-        returnToOverview = if (view == View.Overview && to == View.Week) day else null
-        if (returnToOverview != null) {
+        returnTo = if ((view == View.Overview || view.isFind) && to == View.Week) ReturnPoint(view, day) else null
+        if (returnTo != null) {
             monthView = false
             termView = false
+        }
+        if (to.isFind && !find.started) {
+            // 작업 스레드를 쓸 때는 저장소를 기다리지 않도록 읽어 둔 학기 목록으로 정한다(changeDay와 같다).
+            val semesters = if (worker != null) knownSemesters else readNow { semesters() }.orEmpty()
+            find.start(day, semesters.firstOrNull { it.id == semesterId })
         }
         view = to
         roomId = room

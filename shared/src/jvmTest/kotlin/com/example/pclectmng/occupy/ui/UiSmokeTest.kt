@@ -110,7 +110,7 @@ class UiSmokeTest {
         assertEquals(d("2026-12-21"), state.day)
         assertEquals(state.day..state.day, state.viewRange)
         state.go(View.Week, room301.id)
-        assertEquals(state.day, state.returnToOverview)
+        assertEquals(ReturnPoint(View.Overview, state.day), state.returnTo)
     }
 
     @Test
