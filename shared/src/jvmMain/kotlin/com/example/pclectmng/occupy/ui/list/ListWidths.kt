@@ -20,6 +20,10 @@ internal val LSSearchWidth = 260.dp
 internal val LSCheckboxWidth = 40.dp
 internal val LSTypeWidth = 96.dp
 internal val LSPeriodWidth = 150.dp
+
+/** 주말·공휴일 사용 포함 */
+internal val LSRestDayWidth = 80.dp
+
 internal val LSHeadcountWidth = 56.dp
 internal val LSStatusWidth = 96.dp
 

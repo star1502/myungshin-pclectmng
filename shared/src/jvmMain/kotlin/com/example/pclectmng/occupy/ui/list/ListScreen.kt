@@ -182,6 +182,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
             Head("강의실", Modifier.weight(LSRoomWidth))
             Head("일정", Modifier.weight(LSScheduleWidth))
             Head("기간", Modifier.width(LSPeriodWidth))
+            Head("주말·공휴일", Modifier.width(LSRestDayWidth))
             Head("인원", Modifier.width(LSHeadcountWidth), TextAlign.End)
             Head("상태", Modifier.width(LSStatusWidth))
         }

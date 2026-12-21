@@ -4,9 +4,7 @@ import com.example.pclectmng.occupy.DTO.effectiveOccupancies
 
 import com.example.pclectmng.occupy.format.hm
 
-import com.example.pclectmng.occupy.domain.isWeekendOrHoliday
-
-import com.example.pclectmng.occupy.domain.isWeekend
+import com.example.pclectmng.occupy.domain.usesRestDay
 
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
@@ -299,13 +297,6 @@ private val UsageType.formLabel: String
         UsageType.EXAM_RENTAL -> "시험"
         UsageType.EXTERNAL_RENTAL, UsageType.BLOCK -> label
     }
-
-/**
- * 주말·공휴일 사용 포함 여부. 정규수업은 공휴일에 수업하지 않으므로 토·일만 보고,
- * 그 밖의 사용은 매주 반복이 평일 공휴일에 걸치는 것도 포함한다.
- */
-private fun usesRestDay(type: UsageType, days: List<LocalDate>, holidays: Set<LocalDate>) =
-    days.any { if (type == UsageType.REGULAR_CLASS) it.isWeekend() else it.isWeekendOrHoliday(holidays) }
 
 /** 진행상황: 취소·폐강, 확정 전이면 예약, 마지막 사용일([lastDay])이 [asOf] 전이면 완료, 아니면 진행중. */
 private fun progressOf(u: RoomUsageDTO, lastDay: LocalDate, asOf: LocalDate) = when {

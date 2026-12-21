@@ -28,6 +28,7 @@ import com.example.pclectmng.occupy.ui.common.Txt
  * 수업·사용 목록의 한 행.
  * [active]는 상세 패널이 열린 행인지, [focusBorder]는 키보드로 옮겨 온 현재 행이라 테두리를 그릴지다.
  * [onClick]은 행을, [onTick]은 체크 상자를 눌렀을 때 불린다. 선택 규칙은 [ListSelection]에 있다.
+ * ‘주말·공휴일’ 칸은 실제 사용에 주말·공휴일이 들어 있으면([UsageRowDTO.usesRestDay]) ‘포함’, 아니면 비워 둔다.
  */
 @Composable
 fun ListScreenRowItem(
@@ -54,6 +55,7 @@ fun ListScreenRowItem(
         Cell(roomLabels.distinct().joinToString(", "), Modifier.weight(LSRoomWidth), muted = isCanceled)
         Cell((if (moved.isEmpty()) "" else "(일시적으로 변경됨) ") + scheduleLabel(row.rules), Modifier.weight(LSScheduleWidth), muted = isCanceled)
         Cell(period(startDate, endDate), Modifier.width(LSPeriodWidth), muted = isCanceled)
+        Cell(if (row.usesRestDay) "포함" else "", Modifier.width(LSRestDayWidth), muted = isCanceled)
         Cell("${headcount ?: "—"}", Modifier.width(LSHeadcountWidth), align = TextAlign.End, muted = isCanceled)
         Box(Modifier.width(LSStatusWidth).padding(start = MSSpace.lg)) {
             when (row.status) {

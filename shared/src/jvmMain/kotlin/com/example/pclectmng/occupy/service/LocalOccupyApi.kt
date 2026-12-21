@@ -223,7 +223,7 @@ class LocalOccupyApi(
         // 다른 학기와도 겹칠 수 있으므로 중복은 학기 대신 신청의 실제 기간으로 좁힌다.
         val from = period?.start ?: usages.minOf { it.startDate }
         val to = period?.endInclusive ?: usages.maxOf { it.endDate }
-        buildUsageList(usages, conflicts(from = from, to = to), classrooms().associate { it.id to it.name }, query, today())
+        buildUsageList(usages, conflicts(from = from, to = to), classrooms().associate { it.id to it.name }, query, today(), holidays().map { it.date }.toSet())
     }
 
     override fun findRooms(query: RoomSearchQuery): List<RoomFitDTO> = call {
