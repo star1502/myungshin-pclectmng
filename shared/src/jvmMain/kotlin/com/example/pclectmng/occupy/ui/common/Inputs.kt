@@ -204,26 +204,17 @@ fun MSOption(selected: Boolean, title: String, description: String?, onClick: ()
 }
 
 @Composable
-fun MSSegmented(items: List<String>, selected: Int, onSelect: (Int) -> Unit, large: Boolean = false, focusable: Boolean = true) =
-    SegmentRow(items, { it == selected }, onSelect, large, focusable)
-
-/** 여러 칸을 함께 켤 수 있는 [MSSegmented]. 누를 때마다 그 칸이 켜지고 꺼진다. */
-@Composable
-fun MSSegmentedMulti(items: List<String>, selected: Set<Int>, onToggle: (Int) -> Unit, focusable: Boolean = true) =
-    SegmentRow(items, { it in selected }, onToggle, large = false, focusable = focusable)
-
-@Composable
-private fun SegmentRow(items: List<String>, isOn: (Int) -> Boolean, onClick: (Int) -> Unit, large: Boolean, focusable: Boolean) {
+fun MSSegmented(items: List<String>, selected: Int, onSelect: (Int) -> Unit, large: Boolean = false, focusable: Boolean = true) {
     val c = LocalPalette.current
     Row(
         Modifier.clip(MSShape.md).background(c.surfaceWindow).border(MSStroke.thin, c.line, MSShape.md).padding(MSSpace.xxs),
         horizontalArrangement = Arrangement.spacedBy(MSSpace.xxs), verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEachIndexed { i, item ->
-            val on = isOn(i)
+            val on = i == selected
             Box(
                 Modifier.height(if (large) 32.dp else 28.dp)
-                    .interactive({ onClick(i) }, MSShape.sm, if (on) c.surface else Color.Transparent, focusable = focusable)
+                    .interactive({ onSelect(i) }, MSShape.sm, if (on) c.surface else Color.Transparent, focusable = focusable)
                     .border(MSStroke.thin, if (on) c.lineStrong else Color.Transparent, MSShape.sm)
                     .padding(horizontal = if (large) MSSpace.xl else MSSpace.lg),
                 contentAlignment = Alignment.Center,
