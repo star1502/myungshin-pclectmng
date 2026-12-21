@@ -96,7 +96,7 @@ class FindScreenTest {
 
     @Test
     fun byDateShowsEveryUseOfEachChosenDayOnItsOwnLine() {
-        state.go(View.FindByDate)
+        state.go(View.FindVacant)
         assertEquals(listOf(d("2026-12-16")), state.find.dates)
         state.find.addDate(d("2026-12-15"))
         val shown = texts("40-find-dates")
@@ -112,7 +112,7 @@ class FindScreenTest {
 
     @Test
     fun byDateJudgesEveryRoomForAllChosenDays() {
-        state.go(View.FindByDate)
+        state.go(View.FindVacant)
         state.find.addDate(d("2026-12-14"))
         state.find.from = "10:00"
         state.find.to = "12:00"
@@ -135,7 +135,7 @@ class FindScreenTest {
 
     @Test
     fun byDateNamesRoomsTakenOnOnlyOneOfTheDays() {
-        state.go(View.FindByDate)
+        state.go(View.FindVacant)
         state.find.addDate(d("2026-12-17"))
         state.find.from = "10:00"
         state.find.to = "12:00"
@@ -146,7 +146,8 @@ class FindScreenTest {
 
     @Test
     fun byWeekdayShowsEveryUseOfTheWeekdayInThePeriod() {
-        state.go(View.FindByWeekday)
+        state.go(View.FindVacant)
+        click("요일로")
         assertEquals(setOf(DayOfWeek.WEDNESDAY), state.find.weekdays)
         assertEquals(TermPart.Regular, state.find.part)
         state.find.toggleWeekday(DayOfWeek.MONDAY)
@@ -164,7 +165,8 @@ class FindScreenTest {
 
     @Test
     fun byWeekdayCountsOverlapsAndRegistersAWeeklyRule() {
-        state.go(View.FindByWeekday)
+        state.go(View.FindVacant)
+        click("요일로")
         state.find.toggleWeekday(DayOfWeek.MONDAY)
         state.find.from = "09:00"
         state.find.to = "10:00"
@@ -181,17 +183,44 @@ class FindScreenTest {
     }
 
     @Test
-    fun conditionsStayWhenSwitchingModesAndComingBackFromATimetable() {
-        state.go(View.FindByDate)
+    fun switchingModesChangesOnlyTheContentOfOneView() {
+        state.go(View.FindVacant)
         state.find.from = "15:00"
         state.find.to = "17:00"
-        state.go(View.FindByWeekday)
-        assertEquals("15:00", state.find.from)
+        assertFalse(state.find.byWeekday)
+        assertTrue("날짜 추가" in texts())
+        // ‘요일로’를 눌러도 같은 화면이고, 내용만 요일로 찾기로 바뀐다. 조건은 그대로 남는다.
+        click("요일로")
+        assertEquals(View.FindVacant, state.view)
+        assertTrue(state.find.byWeekday)
+        val weekday = texts()
+        assertTrue("기간" in weekday && "날짜 추가" !in weekday, "$weekday")
+        assertEquals("15:00" to "17:00", state.find.from to state.find.to)
+        click("날짜로")
+        assertEquals(View.FindVacant, state.view)
+        assertFalse(state.find.byWeekday)
+    }
+
+    @Test
+    fun conditionsStayWhenComingBackFromATimetable() {
+        state.go(View.FindVacant)
+        state.find.byWeekday = true
+        state.find.to = "17:00"
         val room = state.api.classrooms().first()
         state.go(View.Week, room.id)
-        assertEquals(ReturnPoint(View.FindByWeekday, d("2026-12-16")), state.returnTo)
-        state.go(View.FindByWeekday)
+        assertEquals(ReturnPoint(View.FindVacant, d("2026-12-16")), state.returnTo)
+        state.go(View.FindVacant)
+        assertTrue(state.find.byWeekday)
         assertEquals("17:00", state.find.to)
         assertEquals(setOf(DayOfWeek.WEDNESDAY), state.find.weekdays)
+    }
+
+    @Test
+    fun findConditionsStartOnlyWhenTheFindScreenOpens() {
+        state.go(View.List)
+        assertFalse(state.find.started)
+        state.day = d("2026-12-17")
+        state.go(View.FindVacant)
+        assertEquals(listOf(d("2026-12-17")), state.find.dates)
     }
 }

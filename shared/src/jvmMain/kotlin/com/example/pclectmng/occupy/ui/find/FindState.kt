@@ -10,6 +10,7 @@ import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.api.OccupyApi
 import com.example.pclectmng.occupy.format.parseDate
 import com.example.pclectmng.occupy.model.ProgramId
+import com.example.pclectmng.occupy.ui.View
 import com.example.pclectmng.occupy.ui.common.input
 import com.example.pclectmng.occupy.ui.common.semesterParts
 import com.example.pclectmng.occupy.ui.week.TermPart
@@ -28,10 +29,14 @@ import kotlinx.datetime.plus
 const val MaxFindDates = 7
 
 /**
- * 빈 강의실 찾기의 조건. 날짜로 찾기와 요일로 찾기에서는 시간·인원·프로그램·캠퍼스 조건을 함께 쓰고,
- * 고른 날짜([dates])와 요일·기간([weekdays], [part])은 따로 둔다. 다른 화면에 다녀와도 그대로 남는다.
+ * 빈 강의실 찾기의 조건. 한 화면([View.FindVacant]) 안에서 날짜로 찾을지 요일로 찾을지([byWeekday])만 바꾼다.
+ * 시간·인원·프로그램·캠퍼스 조건은 두 방식에서 함께 쓰고, 고른 날짜([dates])와 요일·기간([weekdays], [part])은 따로 둔다.
+ * 다른 화면에 다녀와도 그대로 남는다.
  */
 class FindState {
+    /** 요일로 찾는지. false면 날짜로 찾는다. */
+    var byWeekday by mutableStateOf(false)
+
     /** 처음 열 때 보고 있던 날로 날짜·요일·기간을 채웠는지 */
     var started = false
         private set

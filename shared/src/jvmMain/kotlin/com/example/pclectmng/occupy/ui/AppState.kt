@@ -49,8 +49,7 @@ enum class View(val title: String) {
     List("사용 목록"),
     Classes("수업 목록"),
     Conflicts("중복"),
-    FindByDate("날짜로 찾기"),
-    FindByWeekday("요일로 찾기"),
+    FindVacant("빈 강의실 찾기"),
     Week("강의실별 시간표"),
     Rooms("강의실"),
     Programs("프로그램"),
@@ -58,9 +57,6 @@ enum class View(val title: String) {
     Holidays("공휴일"),
     About("프로그램 정보"),
     ;
-
-    /** 빈 강의실 찾기의 두 화면 */
-    val isFind: Boolean get() = this == FindByDate || this == FindByWeekday
 }
 
 /** 시간표에서 위 막대의 되돌아가기 버튼으로 돌아갈 화면과 그때 보던 날 */
@@ -249,12 +245,12 @@ class AppState(
     }
 
     fun go(to: View, room: ClassroomId? = roomId) {
-        returnTo = if ((view == View.Overview || view.isFind) && to == View.Week) ReturnPoint(view, day) else null
+        returnTo = if ((view == View.Overview || view == View.FindVacant) && to == View.Week) ReturnPoint(view, day) else null
         if (returnTo != null) {
             monthView = false
             termView = false
         }
-        if (to.isFind && !find.started) {
+        if (to == View.FindVacant && !find.started) {
             // 작업 스레드를 쓸 때는 저장소를 기다리지 않도록 읽어 둔 학기 목록으로 정한다(changeDay와 같다).
             val semesters = if (worker != null) knownSemesters else readNow { semesters() }.orEmpty()
             find.start(day, semesters.firstOrNull { it.id == semesterId })

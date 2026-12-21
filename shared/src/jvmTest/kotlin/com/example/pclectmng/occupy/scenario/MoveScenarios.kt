@@ -434,7 +434,7 @@ fun moveScenarios(r: MutableList<Sc>) {
             val searched = days.sorted().flatMap { env.db.effectiveOccupanciesBetween(it, it) }
             val fits = fitRooms(shown, people, listOf(spss.id), searched, f..<t).associateBy { it.room.id }
             val free = shown.filter { r -> judge(fits[r.id]!!).state == FitState.Fits }
-            step("빈 강의실 찾기 › 날짜로 찾기 → 검색 날짜 10/13 + 날짜 추가 10/20 → 13:00–16:00, 인원 30, 프로그램 SPSS 30, 2캠퍼스 → fitRooms(2캠 강의실, 30, [SPSS 30], 두 날의 실제 사용, 13:00..<16:00) → judge")
+            step("빈 강의실 찾기 › 날짜로 → 검색 날짜 10/13 + 날짜 추가 10/20 → 13:00–16:00, 인원 30, 프로그램 SPSS 30, 2캠퍼스 → fitRooms(2캠 강의실, 30, [SPSS 30], 두 날의 실제 사용, 13:00..<16:00) → judge")
             obs("결과 빈 강의실: ${free.map { it.name }}; 제외 사유: " + shown.filter { it !in free }.joinToString { r -> val x = fits[r.id]!!; "${r.name}(" + listOfNotNull(x.busy.firstOrNull()?.let { "${it.date.s()} ${it.usageName} 사용 중" }, "정원 ${r.capacity}".takeIf { x.tooSmall }, "SPSS 없음".takeIf { x.missingPrograms.isNotEmpty() }).joinToString() + ")" })
             val verified = free.map { r ->
                 r.name to (days.all { d -> env.at(r.name, d).none { it.startTime < t && f < it.endTime } } && r.capacity >= people && r.programs.any { it.id == spss.id })

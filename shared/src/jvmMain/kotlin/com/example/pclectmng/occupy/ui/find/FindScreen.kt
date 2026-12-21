@@ -42,14 +42,15 @@ private const val StatusOneLine = 16
 private val PillMin = 88.dp
 
 /**
- * 빈 강의실 찾기. 강의실마다 고른 날짜(날짜로 찾기)나 고른 요일(요일로 찾기, 기간 안)을 한 줄씩 나눠 그 날의 사용을 모두 그린다.
+ * 빈 강의실 찾기([View.FindVacant]). 화면은 하나이고 `날짜로 | 요일로`([FindState.byWeekday])로 내용만 바뀐다.
+ * 강의실마다 고른 날짜(날짜로)나 기간 안의 고른 요일(요일로)을 한 줄씩 나눠 그 날의 사용을 모두 그린다.
  * 시간을 적으면 그 시간에 모든 날이 비어 있고 정원·프로그램 조건을 채우는 곳을 찾는다.
  */
 @Composable
-fun FindScreen(appState: AppState, rooms: List<ClassroomDTO>, byWeekday: Boolean) {
+fun FindScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
-    val holidays = LocalHolidays.current
     val find = appState.find
+    val byWeekday = find.byWeekday
     val (programs, semesters) = appState.screenData { programs() to semesters() } ?: return
     val semester = semesters.firstOrNull { it.id == appState.semesterId }
     val range = if (byWeekday) find.periodOf(semester) else null
@@ -87,7 +88,7 @@ fun FindScreen(appState: AppState, rooms: List<ClassroomDTO>, byWeekday: Boolean
     }
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
-        // 머리는 두 화면이 같다: 제목, 고른 날의 요약 두 줄, 캠퍼스, 범례
+        // 머리는 두 방식이 같다: 제목, 고른 날의 요약 두 줄, 캠퍼스, 범례
         if (byWeekday) {
             FindHeader(
                 if (find.weekdays.isEmpty()) "요일 없음" else weekly(find.weekdays),
@@ -106,7 +107,8 @@ fun FindScreen(appState: AppState, rooms: List<ClassroomDTO>, byWeekday: Boolean
             itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.sm),
         ) {
             Txt("검색 날짜", MSType.tableStrong, modifier = Modifier.width(84.dp))
-            MSSegmented(listOf("날짜로", "요일로"), if (byWeekday) 1 else 0, { appState.go(if (it == 1) View.FindByWeekday else View.FindByDate) })
+            // 같은 화면에서 내용만 바꾼다. 시간·인원·프로그램·캠퍼스 조건은 그대로 남는다.
+            MSSegmented(listOf("날짜로", "요일로"), if (byWeekday) 1 else 0, { find.byWeekday = it == 1 })
             if (byWeekday) {
                 MSWeekdays(find.weekdays, onToggle = find::toggleWeekday)
                 Txt("기간", MSType.table, c.textSecondary, Modifier.padding(start = MSSpace.sm))
@@ -188,7 +190,7 @@ fun FindScreen(appState: AppState, rooms: List<ClassroomDTO>, byWeekday: Boolean
 
 /** 고를 것이 남아 표를 그릴 수 없을 때의 (제목, 설명). 그릴 수 있으면 null */
 private fun emptyMessage(byWeekday: Boolean, find: FindState, semester: SemesterDTO?, range: ClosedRange<LocalDate>?, dates: List<LocalDate>): Pair<String, String>? = when {
-    !byWeekday && dates.isEmpty() -> "찾을 날짜를 골라 주세요" to "위의 주간 날짜를 누르거나 ‘날짜 추가’로 더할 수 있어요. 날짜마다 한 줄씩 나눠 보여요."
+    !byWeekday && dates.isEmpty() -> "찾을 날짜를 골라 주세요" to "‘날짜 추가’로 더할 수 있어요. 날짜마다 한 줄씩 나눠 보여요."
     !byWeekday -> null
     find.weekdays.isEmpty() -> "찾을 요일을 골라 주세요" to "여러 요일을 고르면 요일마다 한 줄씩 나눠 보여요."
     range == null && find.part != null && semester == null -> "학기가 없어요" to "기간에서 ‘직접 입력’을 골라 시작일과 종료일을 적어 주세요."
