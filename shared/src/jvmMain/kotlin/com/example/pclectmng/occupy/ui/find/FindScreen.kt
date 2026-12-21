@@ -124,7 +124,6 @@ fun FindScreen(appState: AppState, rooms: List<ClassroomDTO>, byWeekday: Boolean
                 Txt("기간", MSType.table, c.textSecondary, Modifier.padding(start = MSSpace.sm))
                 PeriodSelect(find, semester)
                 if (find.part == null) DateRangeInputs(find.customFrom, { find.customFrom = it }, find.customTo, { find.customTo = it }, spacing = MSSpace.sm)
-                if (dates.isNotEmpty()) Txt("${weekdayCounts(dates)}, 모두 ${dates.size}일. 요일마다 한 줄씩 나눠 보여요.", MSType.caption.tnum(), c.textSecondary)
             } else {
                 find.dates.forEach { date ->
                     MSChip(date.label(), true, { appState.day = date }, onRemove = { find.removeDate(date) })

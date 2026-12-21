@@ -43,11 +43,10 @@ class FindStateTest {
         judge(RoomFitDTO(room, busyOn.map { busy(room, it) }, tooSmall, missing))
 
     @Test
-    fun weekdayDatesKeepHolidaysAndCountPerWeekday() {
+    fun weekdayDatesKeepHolidays() {
         // 겨울 계절학기 12/22(화)~1/13(수)의 월·수: 월 3일, 수 4일
         val dates = weekdayDates(TermPart.Seasonal.of(winter), setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY))
         assertEquals(listOf("2026-12-23", "2026-12-28", "2026-12-30", "2027-01-04", "2027-01-06", "2027-01-11", "2027-01-13").map(::d), dates)
-        assertEquals("월 3일 · 수 4일", weekdayCounts(dates))
         // 공휴일도 빼지 않는다(저장된 매주 일정이 공휴일에도 있다). 1/1은 금요일이다.
         assertEquals(listOf("2027-01-01", "2027-01-08").map(::d), weekdayDates(TermPart.Seasonal.of(winter), setOf(DayOfWeek.FRIDAY)).filter { it.year == 2027 })
         assertEquals(emptyList(), weekdayDates(TermPart.Seasonal.of(winter), emptySet()))

@@ -8,7 +8,6 @@ import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
 import com.example.pclectmng.occupy.DTO.RoomFitDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.api.OccupyApi
-import com.example.pclectmng.occupy.format.dayName
 import com.example.pclectmng.occupy.format.parseDate
 import com.example.pclectmng.occupy.model.ProgramId
 import com.example.pclectmng.occupy.ui.common.input
@@ -146,10 +145,6 @@ fun weekdayDates(range: ClosedRange<LocalDate>, weekdays: Set<DayOfWeek>): List<
         .filter { it.dayOfWeek in weekdays }
         .toList()
 }
-
-/** 요일마다 날짜 수: `월 3일 · 수 4일` */
-fun weekdayCounts(dates: List<LocalDate>): String =
-    dates.groupBy { it.dayOfWeek }.toSortedMap().entries.joinToString(" · ") { (d, list) -> "${dayName(d)} ${list.size}일" }
 
 /**
  * [dates] 날짜들의 모든 실제 사용. 멀리 떨어진 날짜 사이를 모두 읽지 않도록 같은 달끼리 묶어 달마다 한 번씩 읽는다.
