@@ -190,16 +190,6 @@ fun ScreenHeader(
 
 fun Modifier.leftLine(color: Color): Modifier = drawBehind { drawLine(color, Offset(0f, 0f), Offset(0f, size.height), 1f) }
 
-@Composable
-fun HeadRow(modifier: Modifier = Modifier, horizontalPadding: Dp = MSSpace.xxxl, divider: Boolean = true, content: @Composable RowScope.() -> Unit) {
-    val c = LocalPalette.current
-    Row(
-        modifier.fillMaxWidth().height(TableHeadHeight)
-            .thenIf(divider) { drawBehind { drawLine(c.line, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) } }
-            .padding(horizontal = horizontalPadding),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.lg), content = content,
-    )
-}
 
 /** 목록 한 줄. [onClick]이 null이면 고를 수 없는 줄이라 마우스를 올려도 색이 바뀌지 않는다. */
 @Composable
@@ -210,6 +200,7 @@ fun TableRow(
     backgroundColor: Color? = null, content: @Composable RowScope.() -> Unit,
 ) {
     val c = LocalPalette.current
+    // 배경색: 선택/홀수번쨰/짝수번째
     val bg = backgroundColor ?: if (selected) c.surfaceSelectedMuted else if (index % 2 == 1) c.surfaceRowAlt else c.surface
     Row(
         modifier.fillMaxWidth().height(height)

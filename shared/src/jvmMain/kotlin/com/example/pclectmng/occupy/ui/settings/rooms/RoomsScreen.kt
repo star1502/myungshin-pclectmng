@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.DTO.*
 import com.example.pclectmng.occupy.format.*
 import com.example.pclectmng.occupy.model.*
@@ -29,23 +28,23 @@ fun RoomsScreen(appState: AppState) {
             MSButton("강의실 추가", { selected = null }, icon = Lucide.plus)
         })
         MasterDetailSplit(
-            Modifier.weight(1f), detailWidth = 600.dp,
+            Modifier.weight(1f), detailWidth = RSDetailWidth,
             list = {
                 HeadRow {
-                    Head("캠퍼스", Modifier.width(64.dp))
+                    Head("캠퍼스", Modifier.width(RSCampusWidth))
                     Head("강의실", Modifier.weight(1f))
-                    Head("정원", Modifier.width(72.dp), TextAlign.End)
-                    Head("프로그램", Modifier.width(64.dp), TextAlign.End)
-                    Head("미완료 사용", Modifier.width(88.dp), TextAlign.End)
+                    Head("정원", Modifier.width(RSCapacityWidth), TextAlign.End)
+                    Head("프로그램", Modifier.width(RSProgramCountWidth), TextAlign.End)
+                    Head("미완료 사용", Modifier.width(RSUpcomingWidth), TextAlign.End)
                 }
                 Column(Modifier.weight(1f).fadingVerticalScroll()) {
                     shown.forEachIndexed { i, r ->
                         TableRow(i, r.id == selected, { selected = r.id }) {
-                            Cell(r.campus.label.take(2), Modifier.width(64.dp))
+                            Cell(r.campus.label.take(2), Modifier.width(RSCampusWidth))
                             Cell(r.name, Modifier.weight(1f), strong = true)
-                            Cell(if (r.brokenSeats > 0) "${r.capacity}(-${r.brokenSeats})" else "${r.capacity}", Modifier.width(72.dp), align = TextAlign.End)
-                            Cell("${installs.count { it.classroomId == r.id }}", Modifier.width(64.dp), align = TextAlign.End)
-                            Cell("${upcoming.filter { it.classroomId == r.id }.map { it.usageId }.distinct().size}", Modifier.width(88.dp), align = TextAlign.End)
+                            Cell(if (r.brokenSeats > 0) "${r.capacity}(-${r.brokenSeats})" else "${r.capacity}", Modifier.width(RSCapacityWidth), align = TextAlign.End)
+                            Cell("${installs.count { it.classroomId == r.id }}", Modifier.width(RSProgramCountWidth), align = TextAlign.End)
+                            Cell("${upcoming.filter { it.classroomId == r.id }.map { it.usageId }.distinct().size}", Modifier.width(RSUpcomingWidth), align = TextAlign.End)
                         }
                     }
                     if (rooms.isEmpty()) MSEmpty(
@@ -100,11 +99,11 @@ private fun RoomDetail(
             Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
                 MSField("이름", Modifier.weight(1f)) { MSInput(name, { name = it }, Modifier.fillMaxWidth(), invalid = name.isBlank(), placeholder = "예: 명신관 301 PC실") }
                 MSField("캠퍼스") { MSSegmented(listOf("1캠퍼스", "2캠퍼스"), Campus.entries.indexOf(campus), { campus = Campus.entries[it] }) }
-                MSField("정원", Modifier.width(100.dp)) { MSInput(capacity, { capacity = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), suffix = "석", invalid = cap == null) }
+                MSField("정원", Modifier.width(RSCapacityFieldWidth)) { MSInput(capacity, { capacity = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), suffix = "석", invalid = cap == null) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
                 MSField("운영 메모", Modifier.weight(1f), optional = true, help = "이 강의실을 배정할 때 표시됩니다.") { MSInput(note, { note = it }, Modifier.fillMaxWidth(), placeholder = "예: 최후순위 배정 · 순헌칼리지 통보 필수") }
-                MSField("고장 PC", Modifier.width(100.dp), optional = true, error = "정원 이하로 입력하세요.".takeIf { cap != null && brokenCount > cap }) { MSInput(broken, { broken = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), suffix = "대", invalid = cap != null && brokenCount > cap) }
+                MSField("고장 PC", Modifier.width(RSBrokenFieldWidth), optional = true, error = "정원 이하로 입력하세요.".takeIf { cap != null && brokenCount > cap }) { MSInput(broken, { broken = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), suffix = "대", invalid = cap != null && brokenCount > cap) }
             }
             if (brokenCount > 0 && usable != null && usable >= 0) HelpText("인원은 고장 PC를 뺀 ${usable}석과 비교합니다.", c.textSecondary)
             if (room != null && usable != null && usable < room.usableSeats && over > 0) {
@@ -115,10 +114,10 @@ private fun RoomDetail(
                 SectionTitle("설치된 프로그램", "${installs.size}개 · 기본 제공 ${installs.count { it.installType == InstallType.DEFAULT }} · 사용자 설치 ${installs.count { it.installType == InstallType.USER_INSTALLED }}")
                 FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
                     val candidates = programs.filter { p -> installs.none { it.programId == p.id } }
-                    MSSelect(addProgram?.name ?: "프로그램 고르기", candidates.map { it.name }, { addProgram = candidates[it] }, Modifier.width(164.dp), enabled = candidates.isNotEmpty())
+                    MSSelect(addProgram?.name ?: "프로그램 고르기", candidates.map { it.name }, { addProgram = candidates[it] }, Modifier.width(RSProgramSelectWidth), enabled = candidates.isNotEmpty())
                     MSSegmented(listOf("기본 제공", "사용자 설치"), InstallType.entries.indexOf(addType), { addType = InstallType.entries[it] })
-                    DateField(addDate, { addDate = it }, Modifier.width(148.dp))
-                    if (addType == InstallType.USER_INSTALLED) MSInput(addBy, { addBy = it }, Modifier.width(100.dp), placeholder = "설치한 사람")
+                    DateField(addDate, { addDate = it }, Modifier.width(RSInstallDateFieldWidth))
+                    if (addType == InstallType.USER_INSTALLED) MSInput(addBy, { addBy = it }, Modifier.width(RSInstallerFieldWidth), placeholder = "설치한 사람")
                     MSButton("추가", {
                         val p = addProgram ?: return@MSButton
                         installs = installs + ClassroomProgramDTO(room?.id ?: ClassroomId(0), p.id, addType, parseDate(addDate), addBy.trim().takeIf { addType == InstallType.USER_INSTALLED })
@@ -130,18 +129,18 @@ private fun RoomDetail(
                 MSPanel(Modifier.fillMaxWidth()) {
                     HeadRow {
                         Head("프로그램", Modifier.weight(1f))
-                        Head("구분", Modifier.width(84.dp))
-                        Head("설치일", Modifier.width(96.dp))
-                        Head("설치한 사람", Modifier.width(84.dp))
-                        Spacer(Modifier.width(28.dp))
+                        Head("구분", Modifier.width(RSInstallTypeWidth))
+                        Head("설치일", Modifier.width(RSInstalledOnWidth))
+                        Head("설치한 사람", Modifier.width(RSInstallerWidth))
+                        Spacer(Modifier.width(RSInstallRemoveWidth))
                     }
                     installs.sortedBy { cp -> programs.firstOrNull { it.id == cp.programId }?.name }.forEachIndexed { i, cp ->
                         val p = programs.firstOrNull { it.id == cp.programId } ?: return@forEachIndexed
                         TableRow(i, false, {}) {
                             Cell(p.name, Modifier.weight(1f), strong = true)
-                            Box(Modifier.width(84.dp)) { MSBadge(if (cp.installType == InstallType.DEFAULT) "기본 제공" else "사용자 설치", if (cp.installType == InstallType.DEFAULT) Badge.Muted else Badge.Neutral) }
-                            Cell(cp.installedOn?.input() ?: "—", Modifier.width(96.dp))
-                            Cell(cp.installerName ?: "—", Modifier.width(84.dp))
+                            Box(Modifier.width(RSInstallTypeWidth)) { MSBadge(if (cp.installType == InstallType.DEFAULT) "기본 제공" else "사용자 설치", if (cp.installType == InstallType.DEFAULT) Badge.Muted else Badge.Neutral) }
+                            Cell(cp.installedOn?.input() ?: "—", Modifier.width(RSInstalledOnWidth))
+                            Cell(cp.installerName ?: "—", Modifier.width(RSInstallerWidth))
                             MSButton(null, { installs = installs - cp }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.x, tooltip = "목록에서 빼기")
                         }
                     }

@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.DTO.HolidayDTO
 import com.example.pclectmng.occupy.format.*
 import com.example.pclectmng.occupy.ui.*
@@ -23,8 +22,8 @@ fun HolidaysScreen(appState: AppState) {
     Column(Modifier.fillMaxSize().background(c.surface)) {
         ScreenHeader("공휴일", inlineSubtitle = "${holidays.size}일", controls = { MSButton("공휴일 추가", { adding = true }, icon = Lucide.plus) })
         HeadRow {
-            Head("날짜", Modifier.width(120.dp))
-            Head("요일", Modifier.width(48.dp))
+            Head("날짜", Modifier.width(HSDateWidth))
+            Head("요일", Modifier.width(HSWeekdayWidth))
             Head("이름", Modifier.weight(1f))
         }
         Column(Modifier.weight(1f).fadingVerticalScroll()) {
@@ -32,8 +31,8 @@ fun HolidaysScreen(appState: AppState) {
                 GroupBand("${year}년 · ${inYear.size}일")
                 inYear.forEachIndexed { i, h ->
                     TableRow(i, selected = false, onClick = null) {
-                        Cell(h.date.input(), Modifier.width(120.dp))
-                        Cell(dayName(h.date.dayOfWeek), Modifier.width(48.dp), muted = true)
+                        Cell(h.date.input(), Modifier.width(HSDateWidth))
+                        Cell(dayName(h.date.dayOfWeek), Modifier.width(HSWeekdayWidth), muted = true)
                         Cell(h.name, Modifier.weight(1f), strong = true)
                         MSButton("삭제…", {
                             appState.sheet = Sheet.Confirm("공휴일 삭제", "‘${h.date.input()} ${h.name}’ 공휴일을 삭제하시겠습니까?") { appState.write("공휴일 삭제 완료") { deleteHoliday(h.date) } }

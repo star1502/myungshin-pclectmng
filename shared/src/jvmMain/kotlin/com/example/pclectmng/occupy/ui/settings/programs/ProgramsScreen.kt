@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.model.InstallType
 import com.example.pclectmng.occupy.ui.*
@@ -34,10 +33,10 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
             list = {
                 HeadRow {
                     Head("프로그램", Modifier.weight(1f))
-                    Head("강의실", Modifier.width(56.dp), TextAlign.End)
-                    Head("구분", Modifier.width(120.dp))
-                    Head("필요한 사용", Modifier.width(80.dp), TextAlign.End)
-                    Head("마지막 설치", Modifier.width(100.dp))
+                    Head("강의실", Modifier.width(PSRoomCountWidth), TextAlign.End)
+                    Head("구분", Modifier.width(PSInstallTypeWidth))
+                    Head("필요한 사용", Modifier.width(PSNeedingWidth), TextAlign.End)
+                    Head("마지막 설치", Modifier.width(PSLastInstallWidth))
                 }
                 Column(Modifier.weight(1f).fadingVerticalScroll()) {
                     shown.forEachIndexed { i, p ->
@@ -45,7 +44,7 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                         val user = ins.count { it.installType == InstallType.USER_INSTALLED }
                         TableRow(i, p.id == selected, { selected = p.id }) {
                             Cell(p.name, Modifier.weight(1f), strong = true)
-                            Cell("${ins.size}", Modifier.width(56.dp), align = TextAlign.End)
+                            Cell("${ins.size}", Modifier.width(PSRoomCountWidth), align = TextAlign.End)
                             Cell(
                                 when {
                                     ins.isEmpty() -> "—"
@@ -53,10 +52,10 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                                     user == ins.size -> "사용자 설치 $user"
                                     else -> "기본 제공 · 사용자 설치 $user"
                                 },
-                                Modifier.width(120.dp),
+                                Modifier.width(PSInstallTypeWidth),
                             )
-                            Cell("${needing.count { u -> u.usingPrograms.any { it.id == p.id } }}", Modifier.width(80.dp), align = TextAlign.End)
-                            Cell(ins.mapNotNull { it.installedOn }.maxOrNull()?.input() ?: "—", Modifier.width(100.dp))
+                            Cell("${needing.count { u -> u.usingPrograms.any { it.id == p.id } }}", Modifier.width(PSNeedingWidth), align = TextAlign.End)
+                            Cell(ins.mapNotNull { it.installedOn }.maxOrNull()?.input() ?: "—", Modifier.width(PSLastInstallWidth))
                         }
                     }
                     if (programs.isEmpty()) MSEmpty(

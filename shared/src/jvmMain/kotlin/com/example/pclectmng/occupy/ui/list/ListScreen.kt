@@ -17,7 +17,6 @@ import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import com.example.pclectmng.occupy.DTO.*
 import com.example.pclectmng.occupy.api.*
-import com.example.pclectmng.occupy.format.*
 import com.example.pclectmng.occupy.model.*
 import com.example.pclectmng.occupy.ui.*
 import com.example.pclectmng.occupy.ui.common.*
@@ -117,7 +116,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     var clickMode by remember { mutableStateOf(ClickMode.Plain) }
 
     Column(Modifier.fillMaxSize().background(currPalette.surface).onFocusChanged { if (it.hasFocus && !listFocused) listWasLast = false }) {
-        ScreenHeader(appState.view.title, "${all.size}건 중 ${rows.size}건 표시 중", titleModifier = Modifier.width(160.dp), verticalSpacing = MSSpace.sm, divider = false) {
+        ScreenHeader(appState.view.title, "${all.size}건 중 ${rows.size}건 표시 중", titleModifier = Modifier.width(LSTitleWidth), verticalSpacing = MSSpace.sm, divider = false) {
             MSSegmented(
                 listOf("학기별", "월별"),
                 if (month == null) 0 else 1,
@@ -136,11 +135,11 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
                     appState.selectSemester(semesters[it])
                     checked = emptySet()
                 },
-                Modifier.width(220.dp),
+                Modifier.width(LSSemesterSelectWidth),
             )
         }
         FlowRow(Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.md), itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(MSSpace.sm), horizontalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
-            MSInput(query, { query = it }, Modifier.width(260.dp), placeholder = "목록에서 찾기", leading = Lucide.search)
+            MSInput(query, { query = it }, Modifier.width(LSSearchWidth), placeholder = "목록에서 찾기", leading = Lucide.search)
             Spacer(Modifier.width(MSSpace.sm))
             (if (classes) listOf(Kind.Regular, Kind.Reserved) else listOf(Kind.Exam, Kind.NonRegular, Kind.External, Kind.Reserved, Kind.Block)).forEach { k ->
                 MSChip(k.tag, k in kinds, { kinds = if (k in kinds) kinds - k else kinds + k })
@@ -172,15 +171,19 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
         val allVisibleChecked = rows.isNotEmpty() && rows.all { it.usage.id in checked }
         val someChecked = rows.any { it.usage.id in checked }
         HeadRow {
-            Box(Modifier.width(40.dp)) { MSCheckbox(if (allVisibleChecked) true else if (someChecked) null else false, { checked = if (allVisibleChecked) checked - visibleIds else checked + visibleIds }) }
-            Head("유형", Modifier.width(96.dp))
-            Head("사용 이름", Modifier.weight(2.2f))
-            Head("사용자 · 부서", Modifier.weight(1.4f))
-            Head("강의실", Modifier.weight(1.2f))
-            Head("일정", Modifier.weight(1.6f))
-            Head("기간", Modifier.width(150.dp))
-            Head("인원", Modifier.width(56.dp), TextAlign.End)
-            Head("상태", Modifier.width(96.dp))
+            // checkbox
+            Box(Modifier.width(LSCheckboxWidth)) {
+                MSCheckbox(if (allVisibleChecked) true else if (someChecked) null else false,
+                    { checked = if (allVisibleChecked) checked - visibleIds else checked + visibleIds })
+            }
+            Head("유형", Modifier.width(LSTypeWidth))
+            Head("사용 이름", Modifier.weight(LSUsageNameWidth))
+            Head("사용자 · 부서", Modifier.weight(LSUserWidth))
+            Head("강의실", Modifier.weight(LSRoomWidth))
+            Head("일정", Modifier.weight(LSScheduleWidth))
+            Head("기간", Modifier.width(LSPeriodWidth))
+            Head("인원", Modifier.width(LSHeadcountWidth), TextAlign.End)
+            Head("상태", Modifier.width(LSStatusWidth))
         }
         if (rows.isEmpty()) {
             MSEmpty(
@@ -280,30 +283,19 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
             listState,
         ) {
             itemsIndexed(rows, key = { _, r -> r.usage.id }) { i, r ->
-                val u = r.usage
-                val isChecked = u.id in checked
-                val active = appState.peekWhat?.usageId == u.id
-                val text = if (u.isCanceled) currPalette.textSecondary else currPalette.text
-                TableRow(index = i, selected = isChecked || active, onClick = { select { click(u.id, clickMode) } }, focusable = false, focusBorder = active && keyboardNav && listFocused) {
-                    Box(Modifier.width(40.dp)) { MSCheckbox(isChecked, { select { tick(u.id, clickMode) } }, focusable = false) }
-                    Box(Modifier.width(96.dp)) { MSTag(r.kind) }
-                    Txt(u.usageName, MSType.table, text, Modifier.weight(2.2f), 1, if (u.isCanceled) TextDecoration.LineThrough else null)
-                    Cell(listOfNotNull(u.userName, u.department).joinToString(" · "), Modifier.weight(1.4f), muted = u.isCanceled)
-                    val moved = r.changes
-                    val roomLabels = r.rules.map { roomName[it.classroomId].orEmpty() } + moved.mapNotNull { roomName[it.newClassroomId] }
-                    Cell(roomLabels.distinct().joinToString(", "), Modifier.weight(1.2f), muted = u.isCanceled)
-                    Cell((if (moved.isEmpty()) "" else "(일시적으로 변경됨) ") + scheduleLabel(r.rules), Modifier.weight(1.6f), muted = u.isCanceled)
-                    Cell(period(u.startDate, u.endDate), Modifier.width(150.dp), muted = u.isCanceled)
-                    Cell("${u.headcount ?: "—"}", Modifier.width(56.dp), align = TextAlign.End, muted = u.isCanceled)
-                    Box(Modifier.width(96.dp).padding(start = MSSpace.lg)) {
-                        when (r.status) {
-                            UsageRowStatus.CANCELED -> MSBadge(if (classes) "폐강" else "취소됨", Badge.Danger)
-                            UsageRowStatus.CONFLICT -> MSBadge("중복 ${r.conflictCount}", Badge.Warning)
-                            UsageRowStatus.UNCONFIRMED -> MSBadge("확정 안 됨", Badge.Neutral)
-                            null -> Unit
-                        }
-                    }
-                }
+                val usageDTO = r.usage
+                val active = appState.peekWhat?.usageId == usageDTO.id
+                ListScreenRowItem(
+                    index = i,
+                    row = r,
+                    isChecked = usageDTO.id in checked,
+                    active = active,
+                    focusBorder = active && keyboardNav && listFocused,
+                    viewType = appState.view,
+                    roomName = roomName,
+                    onClick = { select { click(usageDTO.id, clickMode) } },
+                    onTick = { select { tick(usageDTO.id, clickMode) } },
+                )
             }
         }
         // 상세 패널이나 대화상자가 닫히면 그 안에 있던 포커스는 사라진다. 목록에 포커스가 마지막으로 있었으면 목록으로 되돌린다.
