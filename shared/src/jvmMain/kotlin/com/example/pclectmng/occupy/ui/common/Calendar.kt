@@ -332,33 +332,47 @@ private fun CalendarGrid(
     }
 }
 
+/**
+ * 누르면 달력 팝업이 열리는 단추. 달력에는 주차 열이 없고, 날짜를 고르면 팝업이 닫힌 뒤 [onPick]에 전달된다.
+ * [selected]는 파란 띠로 짚는 날, [anchor]는 처음 보여 줄 달의 날이다. 단추 모양은 [button]에서 정하고, 받은 함수로 팝업을 연다.
+ * 날짜 입력칸 옆의 달력 단추와 빈 강의실 찾기의 ‘날짜 추가’에서 함께 쓴다.
+ */
+@Composable
+fun CalendarButton(
+    selected: LocalDate?, onPick: (LocalDate) -> Unit, anchor: LocalDate = selected ?: today(),
+    button: @Composable (open: () -> Unit) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        button { open = true }
+        if (open) Popup(onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
+            DatePickerPopup(
+                anchor,
+                selected?.let { it..it },
+                emptyList(),
+                NavUnit.Day,
+                false,
+                {
+                    open = false
+                    onPick(it)
+                },
+                { open = false },
+            )
+        }
+    }
+}
+
 /** 직접 입력과 달력 선택을 함께 제공한다. */
 @Composable
 fun DateField(
     value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier.width(162.dp),
     placeholder: String = "2026. 3. 2.", invalid: Boolean = parseDate(value) == null, inputModifier: Modifier = Modifier,
 ) {
-    var open by remember { mutableStateOf(false) }
-    val date = parseDate(value)
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
         MSInput(value, onChange, inputModifier.weight(1f), invalid = invalid, placeholder = placeholder)
-        Box {
+        CalendarButton(parseDate(value), { onChange(it.input()) }) { open ->
             // 키보드로는 날짜를 바로 적으므로 달력 단추는 Tab으로 들르지 않는다.
-            MSButton(null, { open = true }, icon = Lucide.calendarDays, kind = Btn.Quiet, size = BtnSize.Sm, tooltip = "날짜 선택", focusable = false)
-            if (open) Popup(onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
-                DatePickerPopup(
-                    date ?: today(),
-                    date?.let { it..it },
-                    emptyList(),
-                    NavUnit.Day,
-                    false,
-                    {
-                        open = false
-                        onChange(it.input())
-                    },
-                    { open = false },
-                )
-            }
+            MSButton(null, open, icon = Lucide.calendarDays, kind = Btn.Quiet, size = BtnSize.Sm, tooltip = "날짜 선택", focusable = false)
         }
     }
 }
