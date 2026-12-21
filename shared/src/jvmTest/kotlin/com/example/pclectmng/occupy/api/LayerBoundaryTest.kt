@@ -63,10 +63,11 @@ class LayerBoundaryTest {
         assertOnly("commonMain", "model", setOf("model"))
         assertOnly("commonMain", "DTO", setOf("model", "DTO"))
         assertOnly("commonMain", "api", setOf("model", "DTO", "api"))
+        assertOnly("commonMain", "format", setOf("format"))
     }
 
     @Test
-    fun businessRulesKnowNeitherScreensNorStorage() = assertOnly("jvmMain", "domain", setOf("model", "DTO", "api", "format", "domain"))
+    fun businessRulesKnowNeitherScreensNorStorage() = assertOnly("commonMain", "domain", setOf("model", "DTO", "api", "format", "domain"))
 
     @Test
     fun onlyValuesCrossTheApi() {

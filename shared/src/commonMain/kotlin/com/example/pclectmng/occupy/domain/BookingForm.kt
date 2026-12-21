@@ -56,6 +56,7 @@ data class BookingForm(
 
 /**
  * [BookingForm]을 확인한 결과.
+ *
  * [labels]는 [occupancies]와 같은 순서의 이름표('일정 2', '12월 28일 (월)'),
  * [problems]는 저장을 막는 입력 오류(일정 → 기본 정보순), [notes]는 저장은 되는 확인 사항이다.
  */
