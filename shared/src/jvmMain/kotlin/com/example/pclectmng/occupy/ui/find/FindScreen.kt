@@ -10,8 +10,6 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import com.example.pclectmng.occupy.DTO.*
 import com.example.pclectmng.occupy.api.*
 import com.example.pclectmng.occupy.format.*
@@ -89,30 +87,20 @@ fun FindScreen(appState: AppState, rooms: List<ClassroomDTO>, byWeekday: Boolean
     }
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
-        ScreenHeader(
-            "빈 강의실 찾기",
-            controls = {
-                if (byWeekday) {
-                    Column {
-                        Txt(if (find.weekdays.isEmpty()) "요일 없음" else weekly(find.weekdays), MSType.title3, maxLines = 1)
-                        Txt(
-                            range?.let { r -> listOfNotNull(period(r.start, r.endInclusive), find.part?.let { p -> semester?.let { partLabel(it, p) } }, "${dates.size}일").joinToString(" · ") } ?: "기간 확인 필요",
-                            MSType.caption, c.textSecondary, maxLines = 1,
-                        )
-                    }
-                } else {
-                    TimetableNav(appState)
-                    val week = (0..6).map { appState.day.mondayOfWeek().plus(it, DateTimeUnit.DAY) }
-                    MSSegmentedMulti(
-                        week.map { "${it.day} ${dayName(it.dayOfWeek)}" },
-                        week.indices.filter { week[it] in find.dates }.toSet(),
-                        { find.toggleDate(week[it]) },
-                    )
-                }
-                MSSegmented(listOf("전체", "1캠퍼스", "2캠퍼스"), find.campus, { find.campus = it })
-            },
-            trailing = { Legend() },
-        )
+        // 머리는 두 화면이 같다: 제목, 고른 날의 요약 두 줄, 캠퍼스, 범례
+        if (byWeekday) {
+            FindHeader(
+                if (find.weekdays.isEmpty()) "요일 없음" else weekly(find.weekdays),
+                range?.let { r -> listOfNotNull(period(r.start, r.endInclusive), find.part?.let { p -> semester?.let { partLabel(it, p) } }, "${dates.size}일").joinToString(" · ") } ?: "기간 확인 필요",
+                find,
+            )
+        } else {
+            FindHeader(
+                if (dates.isEmpty()) "날짜 없음" else datesTitle(dates),
+                if (dates.isEmpty()) "날짜 추가로 고르기" else "${period(dates.first(), dates.last())} · ${dates.size}일",
+                find,
+            )
+        }
         FlowRow(
             Modifier.fillMaxWidth().padding(start = MSSpace.xxxl, end = MSSpace.xxxl, top = MSSpace.ml),
             itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.sm),
@@ -126,9 +114,9 @@ fun FindScreen(appState: AppState, rooms: List<ClassroomDTO>, byWeekday: Boolean
                 if (find.part == null) DateRangeInputs(find.customFrom, { find.customFrom = it }, find.customTo, { find.customTo = it }, spacing = MSSpace.sm)
             } else {
                 find.dates.forEach { date ->
-                    MSChip(date.label(), true, { appState.day = date }, onRemove = { find.removeDate(date) })
+                    MSChip(date.label(), true, {}, onRemove = { find.removeDate(date) })
                 }
-                AddDateButton(appState, find, semesters)
+                AddDateButton(appState, find)
                 Txt("날짜마다 한 줄씩 위아래로 나눠 보여요. ${MaxFindDates}개까지 고를 수 있어요.", MSType.caption, c.textSecondary)
             }
             Spacer(Modifier.weight(1f))
@@ -215,26 +203,31 @@ private fun PeriodSelect(find: FindState, semester: SemesterDTO?) {
     if (semester == null && find.part != null) Txt("학기 없음", MSType.caption, c.warningText)
 }
 
-/** 날짜로 찾기의 ‘날짜 추가’: 달력에서 고른 날을 더하고, 주간 날짜도 그 주로 옮긴다. */
+/** 머리: 제목 옆에 고른 날의 요약 두 줄([title], [detail]), 캠퍼스 선택, 오른쪽에 범례 */
 @Composable
-private fun AddDateButton(appState: AppState, find: FindState, semesters: List<SemesterDTO>) {
-    var open by remember { mutableStateOf(false) }
-    Box {
+private fun FindHeader(title: String, detail: String, find: FindState) {
+    val c = LocalPalette.current
+    ScreenHeader(
+        "빈 강의실 찾기",
+        controls = {
+            Column {
+                Txt(title, MSType.title3, maxLines = 1)
+                Txt(detail, MSType.caption, c.textSecondary, maxLines = 1)
+            }
+            MSSegmented(listOf("전체", "1캠퍼스", "2캠퍼스"), find.campus, { find.campus = it })
+        },
+        trailing = { Legend() },
+    )
+}
+
+/** 날짜로 찾기의 ‘날짜 추가’: 공통 달력(주차 없음)에서 고른 날을 더한다. 달력은 마지막으로 고른 날의 달로 열린다. */
+@Composable
+private fun AddDateButton(appState: AppState, find: FindState) {
+    CalendarButton(null, find::addDate, anchor = find.dates.lastOrNull() ?: appState.day) { open ->
         MSButton(
-            "날짜 추가", { open = true }, kind = Btn.Secondary, size = BtnSize.Sm, icon = Lucide.calendarDays,
+            "날짜 추가", open, kind = Btn.Secondary, size = BtnSize.Sm, icon = Lucide.calendarDays,
             enabled = find.dates.size < MaxFindDates, tooltip = "달력에서 날짜 고르기",
         )
-        if (open) Popup(onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
-            DatePickerPopup(
-                appState.day, null, semesters, NavUnit.Day, false,
-                {
-                    open = false
-                    find.addDate(it)
-                    appState.day = it
-                },
-                { open = false },
-            )
-        }
     }
 }
 

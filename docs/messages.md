@@ -855,11 +855,11 @@ SQLite 제약(`CHECK`, `NOT NULL`, `FOREIGN KEY`, `UNIQUE`, `PRIMARY KEY`) 위�
 | 이름 | 빈 강의실 찾기 / 날짜로 찾기 / 요일로 찾기 | 사이드바 구획과 그 밑 두 항목, 위 막대 경로(`빈 강의실 찾기 / 날짜로 찾기`), 화면 제목 | `ui/App.kt`, `ui/AppState.kt` |
 | 버튼 | 빈 강의실 찾기 | 찾기 화면에서 강의실 이름을 눌러 시간표로 넘어갔을 때 위 막대의 되돌아가기 단추(전체 현황에서 넘어왔으면 전처럼 `전체 현황`) | `ui/App.kt` |
 | 선택 | 날짜로 \| 요일로 | `검색 날짜` 줄. 누르면 두 화면 사이를 옮겨 간다 | `ui/find/FindScreen.kt` |
-| 선택 | {날짜} {요일}(예: `16 수`) 일곱 칸 | 날짜로 찾기 머리. 그 주의 날을 눌러 더하거나 뺀다. 여러 개를 함께 켤 수 있다 | `ui/find/FindScreen.kt`, `ui/common/Inputs.kt` (`MSSegmentedMulti`) |
-| 버튼 | 날짜 추가 | 달력에서 날짜를 골라 더한다. 7개를 고르면 꺼진다 | `ui/find/FindScreen.kt` |
+| 버튼 | 날짜 추가 | 달력에서 날짜를 골라 더한다. 7개를 고르면 꺼진다. 달력은 요일로 찾기의 직접 입력 칸 달력과 같은 공통 달력이고 주차 열이 없다 | `ui/find/FindScreen.kt`, `ui/common/Calendar.kt` (`CalendarButton`) |
 | 안내 | 날짜마다 한 줄씩 위아래로 나눠 보여요. 7개까지 고를 수 있어요. | 날짜로 찾기의 `검색 날짜` 줄 | `ui/find/FindScreen.kt` |
 | 선택 | {학기 부분} · {기간} / 직접 입력 | 요일로 찾기의 `기간`. 학기 부분은 `정규학기`, `겨울 계절학기`, `겨울방학`, `겨울방학+계절학기`(1학기 뒤는 `여름`)다. `직접 입력`을 고르면 시작일·종료일 칸이 나오고 그때 보던 기간이 채워진다 | `ui/find/FindScreen.kt` (`PeriodSelect`), `ui/find/FindState.kt` (`partLabel`) |
-| 머리 | 매주 {요일들} / {기간} · {학기 부분} · {n}일 | 요일로 찾기 제목 옆. 날짜 수에는 공휴일도 든다(저장된 매주 일정이 공휴일을 건너뛰지 않으므로 찾을 때도 건너뛰지 않는다) | `ui/find/FindScreen.kt`, `ui/find/FindState.kt` (`weekdayDates`) |
+| 머리 | 날짜로 찾기: {고른 날짜}(예: `12월 14일·16일`) / {첫 날} – {끝 날} · {n}일, 고른 날짜가 없으면 `날짜 없음` / `날짜 추가로 고르기` | 제목 옆 두 줄. 두 화면 모두 그 옆에 캠퍼스 선택, 오른쪽에 범례만 둔다(날짜 이동 단추와 주간 날짜 칸은 없다) | `ui/find/FindScreen.kt` (`FindHeader`), `ui/find/FindState.kt` (`datesTitle`) |
+| 머리 | 요일로 찾기: 매주 {요일들} / {기간} · {학기 부분} · {n}일 | 제목 옆 두 줄. 날짜 수에는 공휴일도 든다(저장된 매주 일정이 공휴일을 건너뛰지 않으므로 찾을 때도 건너뛰지 않는다) | `ui/find/FindScreen.kt` (`FindHeader`), `ui/find/FindState.kt` (`weekdayDates`) |
 | 체크박스 | 비어 있는 곳만 보기 | 찾는 시간을 적었을 때만 켜진다. 켜면 `조건 맞음`인 강의실만 남는다 | `ui/find/FindScreen.kt` |
 | 상태 글자 | {n}일 모두 비어 있는 곳 {n}곳 · {강의실들} / 조건에 맞는 강의실이 없어요 | 오른쪽 위 요약(전의 `{n}곳이 비어 있어요 · {강의실들}`). 하루만 고르면 `비어 있는 곳 {n}곳 · …` | `ui/find/FindScreen.kt` (`Summary`) |
 | 상태 글자 | 하루만 겹치는 곳 {n}곳 · {강의실}({날짜}) / 1–{k}일만 겹치는 곳 … | 요약 둘째 줄. 정원·프로그램은 맞지만 고른 날의 3분의 1(적어도 하루) 이하만 겹치는 곳 | `ui/find/FindState.kt` (`nearMisses`) |

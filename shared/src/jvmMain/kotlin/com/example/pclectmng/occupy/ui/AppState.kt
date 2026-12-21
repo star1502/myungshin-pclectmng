@@ -236,17 +236,16 @@ class AppState(
             view == View.Week && (monthView || termView) -> null
             view == View.Week && !compact -> day.mondayOfWeek().let { it..it.plus(6, DateTimeUnit.DAY) }
             view == View.Week || view == View.Overview -> day..day
-            view == View.FindByDate -> day.mondayOfWeek().let { it..it.plus(6, DateTimeUnit.DAY) }
             else -> null
         }
 
-    /** 미니 달력에서 날짜를 골랐을 때: 목록에서는 월별 조회, 전체 현황·빈 강의실 찾기에서는 해당 날짜, 그 외에는 시간표 */
+    /** 미니 달력에서 날짜를 골랐을 때: 목록에서는 월별 조회, 전체 현황에서는 해당 날짜, 그 외에는 시간표 */
     fun jumpTo(date: LocalDate) {
         if (!changeDay(date)) return
         datePicker = false
         peekWhat = null
         if (view == View.List || view == View.Classes) monthlyList = true
-        else if (view != View.Week && view != View.Overview && !view.isFind) go(View.Week)
+        else if (view != View.Week && view != View.Overview) go(View.Week)
     }
 
     fun go(to: View, room: ClassroomId? = roomId) {

@@ -53,6 +53,12 @@ class FindStateTest {
     }
 
     @Test
+    fun datesTitleGroupsDaysByMonth() {
+        assertEquals("12월 14일·16일", datesTitle(listOf(d("2026-12-16"), d("2026-12-14"))))
+        assertEquals("12월 30일·31일, 1월 4일", datesTitle(listOf(d("2026-12-30"), d("2027-01-04"), d("2026-12-31"))))
+    }
+
+    @Test
     fun periodNamesFollowTheSeasonAfterTheTerm() {
         assertEquals("겨울 계절학기", partLabel(winter, TermPart.Seasonal))
         assertEquals("겨울방학", partLabel(winter, TermPart.Vacation))
@@ -78,7 +84,7 @@ class FindStateTest {
         (1..10).forEach { find.addDate(d("2026-12-16").plus(it, DateTimeUnit.DAY)) }
         assertEquals(MaxFindDates, find.dates.size)
         assertEquals(find.dates.sorted(), find.dates)
-        find.toggleDate(d("2026-12-16"))
+        find.removeDate(d("2026-12-16"))
         assertFalse(d("2026-12-16") in find.dates)
     }
 

@@ -80,8 +80,6 @@ class FindState {
         dates = dates - date
     }
 
-    fun toggleDate(date: LocalDate) = if (date in dates) removeDate(date) else addDate(date)
-
     fun toggleWeekday(day: DayOfWeek) {
         weekdays = if (day in weekdays) weekdays - day else weekdays + day
     }
@@ -190,6 +188,10 @@ fun nearMisses(findings: List<RoomFinding>, days: Int): List<RoomFinding> =
 
 /** 날짜로 찾기에서 날짜를 짧게 적는다. 고른 날짜가 모두 한 달 안이면 `17일`, 아니면 `12/17` */
 fun dayWord(date: LocalDate, sameMonth: Boolean): String = if (sameMonth) "${date.day}일" else "${date.month.number}/${date.day}"
+
+/** 날짜로 찾기 머리에 적는 고른 날짜: `12월 14일·16일`, 달이 다르면 `12월 30일·31일, 1월 4일` */
+fun datesTitle(dates: List<LocalDate>): String =
+    dates.sorted().groupBy { it.year to it.month }.values.joinToString(", ") { m -> "${m.first().month.number}월 " + m.joinToString("·") { "${it.day}일" } }
 
 /** 고른 날짜가 모두 같은 해 같은 달인지 */
 fun inOneMonth(dates: List<LocalDate>): Boolean = dates.map { it.year to it.month }.distinct().size <= 1
