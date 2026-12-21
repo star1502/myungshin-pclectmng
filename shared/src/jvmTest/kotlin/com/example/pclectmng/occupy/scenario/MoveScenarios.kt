@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.scenario
 
+import com.example.pclectmng.occupy.ui.find.FitState
+import com.example.pclectmng.occupy.ui.find.judge
 import com.example.pclectmng.occupy.api.EditRange
 import com.example.pclectmng.occupy.api.BookingByWeeklyPeriodicalRule
 
@@ -428,11 +430,11 @@ fun moveScenarios(r: MutableList<Sc>) {
             val spss = env.db.programs().single { it.name == "SPSS 30" }
             val rooms = env.rooms()
             val shown = rooms.filter { it.campus == com.example.pclectmng.occupy.model.Campus.CAMPUS_2 }
-            // OverviewScreen.kt:111-127
+            // ui/find/FindScreen.kt의 findRooms 조회와 FindState.kt의 judge
             val searched = days.sorted().flatMap { env.db.effectiveOccupanciesBetween(it, it) }
             val fits = fitRooms(shown, people, listOf(spss.id), searched, f..<t).associateBy { it.room.id }
-            val free = shown.filter { r -> fits[r.id]!!.let { it.isFree && !it.tooSmall && it.missingPrograms.isEmpty() } }
-            step("전체 현황 → 검색 날짜 10/13 + 날짜 추가 10/20 → 빈 강의실 찾기 13:00–16:00, 인원 30, 프로그램 SPSS 30, 2캠퍼스 → fitRooms(2캠 강의실, 30, [SPSS 30], 두 날의 실제 사용, 13:00..<16:00)")
+            val free = shown.filter { r -> judge(fits[r.id]!!).state == FitState.Fits }
+            step("빈 강의실 찾기 › 날짜로 찾기 → 검색 날짜 10/13 + 날짜 추가 10/20 → 13:00–16:00, 인원 30, 프로그램 SPSS 30, 2캠퍼스 → fitRooms(2캠 강의실, 30, [SPSS 30], 두 날의 실제 사용, 13:00..<16:00) → judge")
             obs("결과 빈 강의실: ${free.map { it.name }}; 제외 사유: " + shown.filter { it !in free }.joinToString { r -> val x = fits[r.id]!!; "${r.name}(" + listOfNotNull(x.busy.firstOrNull()?.let { "${it.date.s()} ${it.usageName} 사용 중" }, "정원 ${r.capacity}".takeIf { x.tooSmall }, "SPSS 없음".takeIf { x.missingPrograms.isNotEmpty() }).joinToString() + ")" })
             val verified = free.map { r ->
                 r.name to (days.all { d -> env.at(r.name, d).none { it.startTime < t && f < it.endTime } } && r.capacity >= people && r.programs.any { it.id == spss.id })
@@ -444,7 +446,7 @@ fun moveScenarios(r: MutableList<Sc>) {
             obs("신청 양식 추천(BookingSheet.kt:340, 시간 미고려): ${recommended.map { it.name }} 중 13:00–16:00에 사용 중인 방 ${busyRecommended.map { it.name }}")
             yes("양식 추천 방 중 검색 시간에 사용 중인 방이 있다(추천이 빈 시간을 보장하지 않음)", busyRecommended.isNotEmpty(), busyRecommended.map { it.name })
         }
-        note("화면의 why()·free 식(OverviewScreen.kt:116-127)은 컴포저블 안이라 같은 식을 옮겨 fitRooms 결과에 적용했다. 검색 조건(10/13·10/20, 13:00–16:00, 30명, SPSS 30, 2캠퍼스)은 시험이 고른 값이다(처음 1캠퍼스로 골랐을 때는 다섯 방 모두 사용 중이라 결과가 비어 검증할 방이 없었다).")
+        note("화면에서 ‘조건 맞음’을 가르는 판정(FindState.kt의 judge)을 fitRooms 결과에 그대로 적용했다. 검색 조건(10/13·10/20, 13:00–16:00, 30명, SPSS 30, 2캠퍼스)은 시험이 고른 값이다(처음 1캠퍼스로 골랐을 때는 다섯 방 모두 사용 중이라 결과가 비어 검증할 방이 없었다).")
     }
 
     r.scenario("M23", "시험 두 방 중 한 방만 일부 시간 사용", "10:00–11:00만 두 방을 동시에 쓴다. 나머지 시간에는 B112만 점유한다.") {
