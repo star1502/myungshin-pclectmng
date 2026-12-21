@@ -87,8 +87,8 @@ fun FindScreen(appState: AppState, rooms: List<ClassroomDTO>) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(c.surface)) {
-        // 머리는 두 방식이 같다: 제목, 고른 날의 요약 두 줄, 캠퍼스, 범례
+    @Composable
+    fun firstRow(){
         if (byWeekday) {
             FindHeader(
                 if (find.weekdays.isEmpty()) "요일 없음" else weekly(find.weekdays),
@@ -102,6 +102,10 @@ fun FindScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                 find,
             )
         }
+    }
+
+    @Composable
+    fun secondRow(){
         FlowRow(
             Modifier.fillMaxWidth().padding(start = MSSpace.xxxl, end = MSSpace.xxxl, top = MSSpace.ml),
             itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.sm),
@@ -124,6 +128,10 @@ fun FindScreen(appState: AppState, rooms: List<ClassroomDTO>) {
             Spacer(Modifier.weight(1f))
             MSCheckbox(find.onlyFree, { find.onlyFree = !find.onlyFree }, "비어 있는 곳만 보기", enabled = searching)
         }
+    }
+
+    @Composable
+    fun thirdRow(){
         FlowRow(
             Modifier.fillMaxWidth().padding(start = MSSpace.xxxl, end = MSSpace.xxxl, top = MSSpace.md, bottom = MSSpace.ml),
             itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(MSSpace.sm), horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
@@ -152,6 +160,12 @@ fun FindScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                 }
             }
         }
+    }
+
+    Column(Modifier.fillMaxSize().background(c.surface)) {
+        firstRow()
+        secondRow()
+        thirdRow()
         MSDivider(color = c.line)
         TableHead(hours, f.takeIf { searching }, t.takeIf { searching }, byWeekday, searching)
         MSDivider(color = c.line)
@@ -210,18 +224,18 @@ private fun PeriodSelect(find: FindState, semester: SemesterDTO?) {
     if (semester == null && find.part != null) Txt("학기 없음", MSType.caption, c.warningText)
 }
 
-/** 머리: 제목 옆에 고른 날의 요약 두 줄([title], [detail]), 캠퍼스 선택, 오른쪽에 범례 */
+/** 머리: 제목 옆에 캠퍼스 선택, 그 옆에 고른 날의 요약 두 줄([title], [detail]), 오른쪽에 범례 */
 @Composable
 private fun FindHeader(title: String, detail: String, find: FindState) {
     val c = LocalPalette.current
     ScreenHeader(
         "빈 강의실 찾기",
         controls = {
+            MSSegmented(listOf("전체", "1캠퍼스", "2캠퍼스"), find.campus, { find.campus = it })
             Column {
                 Txt(title, MSType.title3, maxLines = 1)
                 Txt(detail, MSType.caption, c.textSecondary, maxLines = 1)
             }
-            MSSegmented(listOf("전체", "1캠퍼스", "2캠퍼스"), find.campus, { find.campus = it })
         },
         trailing = { Legend() },
     )
