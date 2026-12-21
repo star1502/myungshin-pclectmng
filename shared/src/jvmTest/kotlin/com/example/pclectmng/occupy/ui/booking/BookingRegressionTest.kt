@@ -82,7 +82,7 @@ class BookingRegressionTest {
         val pairs = open().map { it.occupancyId1 to it.occupancyId2 }.distinct()
         assertEquals(3, pairs.size)
         api.suppressDuplicates(pairs, "이전 사유")
-        fun change(start: String) = edit(28).apply { updateRule(0, rules.single().copy(start = start)) }.request()
+        fun change(start: String) = edit(28).apply { updateRule(0, rules.single().copy(startDate = start)) }.request()
         val first = change("10:00")
         val seen = api.reviewBooking(first).conflicts
         assertEquals(8, seen.size)

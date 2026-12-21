@@ -101,11 +101,11 @@ fun conflictScenarios(r: MutableList<Sc>) {
             val u = common(env)
             val other = addDated(env, "다른 신청", listOf(listOf("9/22", "09:00", "10:30", "A"))).id()
             val snap = env.snapshot()
-            val f = env.editForm(u); f.setRule(0) { it.copy(to = md("9/24").input()) }
+            val f = env.editForm(u); f.setRule(0) { it.copy(untilDate = md("9/24").input()) }
             val w = formSave("(수정) 종료일 9/24 로 연장 → 수정 확인", f)
             yes("중복 창", w is FormOutcome.WarnShown, w.kind())
             eq("돌아가면 원래 신청 그대로", true, env.snapshot() == snap)
-            f.setRule(0) { it.copy(start = "11:00", end = "12:00") }
+            f.setRule(0) { it.copy(startDate = "11:00", endDate = "12:00") }
             val ok = formSave("(수정) 시간을 11:00–12:00 으로 바꿔 다시 수정 확인", f)
             yes("사유 없이 저장", ok is FormOutcome.Saved && ok.reasonUsed == null, ok.kind())
             obs(env.describe(u)); obs(env.describe(other))
@@ -294,11 +294,11 @@ fun conflictScenarios(r: MutableList<Sc>) {
             val f1 = env.editForm(y); f1.name = "겹치는 실습 (이름 수정)"
             val o1 = formSave("이름만 수정", f1)
             yes("이름만 수정은 재승인 없이 저장", o1 is FormOutcome.Saved && o1.reasonUsed == null, o1.kind())
-            val f2 = env.editForm(y); f2.setRule(0) { it.copy(start = "09:45") }
+            val f2 = env.editForm(y); f2.setRule(0) { it.copy(startDate = "09:45") }
             val o2 = formSave("같은 쌍의 겹치는 시간 변경(10:00→09:45 시작)", f2)
             yes("시간 변경은 다시 검사(중복 창)", o2 is FormOutcome.WarnShown, o2.kind())
             eq("실패(중복 창에서 돌아가기) 후 이전 사유 유지", listOf("합반"), env.db.suppressDuplicateOccupancies().map { it.reason })
-            val f3 = env.editForm(y); f3.setRule(0) { it.copy(to = md("9/24").input()) }
+            val f3 = env.editForm(y); f3.setRule(0) { it.copy(untilDate = md("9/24").input()) }
             val o3 = formSave("같은 쌍의 날짜만 연장(종료 9/24; 상대 ‘실습’은 9/17 까지라 새 겹침 없음)", f3)
             yes("기존과 같은 겹침만 남으면 재승인 없이 저장", o3 is FormOutcome.Saved && o3.reasonUsed == null, o3.kind())
             obs(env.describe(x)); obs(env.describe(y))
@@ -307,7 +307,7 @@ fun conflictScenarios(r: MutableList<Sc>) {
             common(env)
             addDated(env, "9/22 다른 사용", listOf(listOf("9/22", "10:00", "11:00", "A")))
             val y = addWeekly(env, "겹치는 실습", "A", "9/1", "9/17", TUE_THU, "10:00", "11:00", reason = "합반").id()
-            val f = env.editForm(y); f.setRule(0) { it.copy(to = md("9/24").input()) }
+            val f = env.editForm(y); f.setRule(0) { it.copy(untilDate = md("9/24").input()) }
             val o = formSave("(새 날짜 중복) 종료 9/24로 연장 — 9/22 에 다른 사용과 겹침", f)
             yes("새 날짜의 중복은 다시 검사", o is FormOutcome.WarnShown, o.kind())
             eq("이전 사유 유지", listOf("합반"), env.db.suppressDuplicateOccupancies().map { it.reason })
@@ -362,7 +362,7 @@ fun conflictScenarios(r: MutableList<Sc>) {
         }
         Env.common("C18e").use { env ->
             val u = common(env)
-            val w1 = env.editForm(u); w1.setRule(0) { it.copy(to = md("9/24").input()) }
+            val w1 = env.editForm(u); w1.setRule(0) { it.copy(untilDate = md("9/24").input()) }
             obs("창1 신청 수정 미리보기: 중복 ${w1.conflicts().size}행")
             val snap = env.snapshot()
             Env.second(env).use { env2 ->

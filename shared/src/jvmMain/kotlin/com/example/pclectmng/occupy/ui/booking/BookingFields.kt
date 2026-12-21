@@ -119,13 +119,13 @@ private fun WeeklyFields(form: BookingFormState, rooms: List<ClassroomDTO>, reco
     }
     Column(verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
         rules.forEachIndexed { i, r ->
-            val own = editing != null || r.from != null || r.to != null
+            val own = editing != null || r.sinceDate != null || r.untilDate != null
             RuleRow(
-                i, r, rooms, recommended, attempted, parseDate(r.from ?: from), parseDate(r.to ?: to),
+                i, r, rooms, recommended, attempted, parseDate(r.sinceDate ?: from), parseDate(r.untilDate ?: to),
                 onChange = { updateRule(i, it) }, onRemove = if (rules.size > 1) ({ removeRule(i) }) else null,
-                period = if (own) (r.from ?: from) to (r.to ?: to) else null,
-                onOwnPeriod = { updateRule(i, r.copy(from = from, to = to)) },
-                onBasePeriod = if (editing == null) ({ updateRule(i, r.copy(from = null, to = null)) }) else null,
+                period = if (own) (r.sinceDate ?: from) to (r.untilDate ?: to) else null,
+                onOwnPeriod = { updateRule(i, r.copy(sinceDate = from, untilDate = to)) },
+                onBasePeriod = if (editing == null) ({ updateRule(i, r.copy(sinceDate = null, untilDate = null)) }) else null,
                 onDuplicate = { duplicateRule(i) }, fresh = editing != null && r.originalId == null,
                 focusNow = focusRule == i, onFocused = { focusRule = null },
             )
@@ -208,7 +208,7 @@ private fun DateFields(form: BookingFormState, rooms: List<ClassroomDTO>, recomm
                         MSButton("교시 추가", { addLine(d) }, kind = Btn.Plain, size = BtnSize.Sm, icon = Lucide.plus, focusable = false)
                     }
                     perDate.getValue(d).forEachIndexed { i, dd ->
-                        fun set(v: BookingDate) = updateLine(d, i, v)
+                        fun set(v: BookingByEachDate) = updateLine(d, i, v)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.sm), itemVerticalAlignment = Alignment.CenterVertically) {
                             DateRoomInputs(dd, rooms, labels, invalidRoom = attempted && dd.room == null, onChange = ::set)
                             MSInput(dd.people, { set(dd.copy(people = it.filter(Char::isDigit))) }, Modifier.width(96.dp), suffix = "명", placeholder = "배정 인원", invalid = dd.people.toIntOrNull() == 0)
@@ -222,8 +222,8 @@ private fun DateFields(form: BookingFormState, rooms: List<ClassroomDTO>, recomm
 }
 
 @Composable
-private fun DateRoomInputs(v: BookingDate, rooms: List<ClassroomDTO>, labels: List<String>, invalidRoom: Boolean, onChange: (BookingDate) -> Unit) {
-    TimeRangeInputs(v.start, { onChange(v.copy(start = it)) }, v.end, { onChange(v.copy(end = it)) })
+private fun DateRoomInputs(v: BookingByEachDate, rooms: List<ClassroomDTO>, labels: List<String>, invalidRoom: Boolean, onChange: (BookingByEachDate) -> Unit) {
+    TimeRangeInputs(v.startDate, { onChange(v.copy(startDate = it)) }, v.endDate, { onChange(v.copy(endDate = it)) })
     MSSelect(rooms.find { it.id == v.room }?.name ?: "강의실", labels, { onChange(v.copy(room = rooms[it].id)) }, Modifier.width(180.dp), invalid = invalidRoom)
 }
 
@@ -233,8 +233,8 @@ private fun DateRoomInputs(v: BookingDate, rooms: List<ClassroomDTO>, labels: Li
  */
 @Composable
 private fun RuleRow(
-    index: Int, r: BookingRule, rooms: List<ClassroomDTO>, recommended: Set<ClassroomId>, attempted: Boolean, from: LocalDate?, to: LocalDate?,
-    onChange: (BookingRule) -> Unit, onRemove: (() -> Unit)?,
+    index: Int, r: BookingByWeeklyPeriodicalRule, rooms: List<ClassroomDTO>, recommended: Set<ClassroomId>, attempted: Boolean, from: LocalDate?, to: LocalDate?,
+    onChange: (BookingByWeeklyPeriodicalRule) -> Unit, onRemove: (() -> Unit)?,
     period: Pair<String, String>?, onOwnPeriod: () -> Unit, onBasePeriod: (() -> Unit)?, onDuplicate: () -> Unit,
     fresh: Boolean = false, focusNow: Boolean = false, onFocused: () -> Unit = {},
 ) {
@@ -269,7 +269,7 @@ private fun RuleRow(
                     // 창이 좁으면 시간 입력란이 요일 아래로 내려간다.
                     FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.md), itemVerticalAlignment = Alignment.CenterVertically) {
                         MSWeekdays(r.days, invalid = attempted && r.days.isEmpty(), modifier = Modifier.focusRequester(daysFocus)) { d -> onChange(r.copy(days = if (d in r.days) r.days - d else r.days + d)) }
-                        TimeRangeInputs(r.start, { onChange(r.copy(start = it)) }, r.end, { onChange(r.copy(end = it)) })
+                        TimeRangeInputs(r.startDate, { onChange(r.copy(startDate = it)) }, r.endDate, { onChange(r.copy(endDate = it)) })
                     }
                     MSButton(null, onDuplicate, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.copy, tooltip = "이 일정 복제", focusable = false)
                     if (onRemove != null) MSButton(null, onRemove, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.x, tooltip = "이 일정 빼기", focusable = false)
@@ -313,7 +313,7 @@ private fun RuleRow(
                     )
                 } else FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalArrangement = Arrangement.spacedBy(MSSpace.sm), itemVerticalAlignment = Alignment.CenterVertically) {
                     Txt(if (onBasePeriod != null) "이 일정만의 기간" else "기간", MSType.tableStrong)
-                    DateRangeInputs(period.first, { onChange(r.copy(from = it)) }, period.second, { onChange(r.copy(to = it)) }, fromPlaceholder = "시작일", toPlaceholder = "종료일", fromInputModifier = Modifier.focusRequester(periodFocus), spacing = MSSpace.sm)
+                    DateRangeInputs(period.first, { onChange(r.copy(sinceDate = it)) }, period.second, { onChange(r.copy(untilDate = it)) }, fromPlaceholder = "시작일", toPlaceholder = "종료일", fromInputModifier = Modifier.focusRequester(periodFocus), spacing = MSSpace.sm)
                     if (onBasePeriod != null) MSButton("기본 기간으로", onBasePeriod, kind = Btn.Plain, size = BtnSize.Sm, focusable = false)
                 }
             }

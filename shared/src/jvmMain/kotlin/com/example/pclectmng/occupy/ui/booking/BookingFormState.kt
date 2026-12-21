@@ -6,9 +6,9 @@ import androidx.compose.runtime.setValue
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.DTO.semesterOf
-import com.example.pclectmng.occupy.api.BookingDate
+import com.example.pclectmng.occupy.api.BookingByEachDate
 import com.example.pclectmng.occupy.api.BookingRequest
-import com.example.pclectmng.occupy.api.BookingRule
+import com.example.pclectmng.occupy.api.BookingByWeeklyPeriodicalRule
 import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.format.parseDate
 import com.example.pclectmng.occupy.format.parseDates
@@ -82,18 +82,18 @@ internal class BookingFormState(
     var from by mutableStateOf((editing?.startDate ?: current?.regularStartDate ?: today()).input())
     var to by mutableStateOf((editing?.endDate ?: current?.regularEndDate ?: today()).input())
     var rules by mutableStateOf(originals.map {
-        BookingRule(
+        BookingByWeeklyPeriodicalRule(
             it.days, it.startTime.hm(), it.endTime.hm(), listOf(it.classroomId), it.id, it.startDate.input(), it.endDate.input(),
             people = it.headcount?.let { n -> mapOf(it.classroomId to n.toString()) }.orEmpty(),
         )
-    }.ifEmpty { listOf(BookingRule(rooms = listOfNotNull(initialRoom))) })
+    }.ifEmpty { listOf(BookingByWeeklyPeriodicalRule(rooms = listOfNotNull(initialRoom))) })
     private var common by mutableStateOf(
-        originals.firstOrNull()?.takeIf { byDate }?.let { BookingDate(it.startTime.hm(), it.endTime.hm(), it.classroomId) }
-            ?: BookingDate(slot?.start?.hm() ?: "10:00", slot?.end?.hm() ?: "12:00", initialRoom),
+        originals.firstOrNull()?.takeIf { byDate }?.let { BookingByEachDate(it.startTime.hm(), it.endTime.hm(), it.classroomId) }
+            ?: BookingByEachDate(slot?.start?.hm() ?: "10:00", slot?.end?.hm() ?: "12:00", initialRoom),
     )
     var perDate by mutableStateOf(when {
         byDate -> originals.groupBy({ it.startDate }, {
-            BookingDate(it.startTime.hm(), it.endTime.hm(), it.classroomId, it.id, it.headcount?.toString().orEmpty())
+            BookingByEachDate(it.startTime.hm(), it.endTime.hm(), it.classroomId, it.id, it.headcount?.toString().orEmpty())
         })
         // 빈 시간이나 검색 결과에서 명시적으로 고른 날짜만 미리 넣는다.
         slot != null -> (setOf(shown) + slot.extraDates).sorted().associateWith { listOf(common) }
@@ -103,7 +103,7 @@ internal class BookingFormState(
     var separateDates by mutableStateOf(byDate)
         private set
     /** 날짜 지정의 공통 시간·강의실. 날짜별로 다르게 적지 않는 동안에는 바꾸면 고른 날짜 모두에 적용된다. */
-    var defaults: BookingDate
+    var defaults: BookingByEachDate
         get() = common
         set(value) {
             common = value
@@ -135,7 +135,7 @@ internal class BookingFormState(
         get() {
             val s = semester
             if (customPeriod || s == null) return 2
-            val periods = if (editing == null) listOf(from to to) else rules.map { (it.from ?: from) to (it.to ?: to) }
+            val periods = if (editing == null) listOf(from to to) else rules.map { (it.sinceDate ?: from) to (it.untilDate ?: to) }
             val presets = listOf(s.regularStartDate to s.regularEndDate, s.seasonalStartDate to s.seasonalEndDate)
             return presets.indexOfFirst { (a, b) -> periods.all { (f, t) -> parseDate(f) == a && parseDate(t) == b } }.takeIf { it >= 0 } ?: 2
         }
@@ -183,13 +183,13 @@ internal class BookingFormState(
     fun applyPeriod(start: LocalDate, end: LocalDate) {
         from = start.input()
         to = end.input()
-        if (editing != null) rules = rules.map { it.copy(from = from, to = to) }
+        if (editing != null) rules = rules.map { it.copy(sinceDate = from, untilDate = to) }
     }
 
     /** [index]번째 일정과 요일·시간·강의실이 같은 일정을 기간만 비워서 더한다. */
     fun addPeriod(index: Int = rules.lastIndex) {
         scheduleTouched = true
-        rules = rules + rules[index].copy(originalId = null, splitFromId = null, from = "", to = "")
+        rules = rules + rules[index].copy(originalId = null, splitFromId = null, sinceDate = "", untilDate = "")
     }
 
     /** 포커스를 옮길 일정 줄. 줄을 더하면 그 줄의 요일 칸으로 포커스가 옮겨져 키보드로 바로 이어 적을 수 있다. 옮긴 뒤에는 null */
@@ -199,13 +199,13 @@ internal class BookingFormState(
     fun duplicateRule(index: Int) {
         scheduleTouched = true
         val r = rules[index]
-        rules = rules + r.copy(originalId = null, splitFromId = null, from = r.from ?: from, to = r.to ?: to)
+        rules = rules + r.copy(originalId = null, splitFromId = null, sinceDate = r.sinceDate ?: from, untilDate = r.untilDate ?: to)
         focusRule = rules.lastIndex
     }
 
     fun addRule(): Int {
         scheduleTouched = true
-        rules = rules + BookingRule(rooms = rules.last().rooms, people = rules.last().people)
+        rules = rules + BookingByWeeklyPeriodicalRule(rooms = rules.last().rooms, people = rules.last().people)
         focusRule = rules.lastIndex
         return rules.lastIndex
     }
@@ -214,9 +214,9 @@ internal class BookingFormState(
     var splitDay by mutableStateOf("")
 
     /** 일정 줄의 기간(줄의 기간이 없으면 양식의 기간). 날짜를 읽지 못하면 null */
-    private fun periodOf(r: BookingRule): Pair<LocalDate, LocalDate>? {
-        val f = parseDate(r.from ?: from) ?: return null
-        val t = parseDate(r.to ?: to) ?: return null
+    private fun periodOf(r: BookingByWeeklyPeriodicalRule): Pair<LocalDate, LocalDate>? {
+        val f = parseDate(r.sinceDate ?: from) ?: return null
+        val t = parseDate(r.untilDate ?: to) ?: return null
         return (f to t).takeIf { f <= t }
     }
 
@@ -229,13 +229,13 @@ internal class BookingFormState(
      * 새 줄의 요일·강의실만 고치면 요일·강의실·기간이 함께 바뀌는 변경을 한 번에 저장할 수 있다.
      */
     fun splitFrom(day: LocalDate): List<Int> {
-        val before = mutableListOf<BookingRule>()
-        val after = mutableListOf<BookingRule>()
+        val before = mutableListOf<BookingByWeeklyPeriodicalRule>()
+        val after = mutableListOf<BookingByWeeklyPeriodicalRule>()
         rules.forEach { r ->
             val p = periodOf(r)
             if (p != null && p.first < day && day <= p.second) {
-                before += r.copy(from = p.first.input(), to = day.minus(1, DateTimeUnit.DAY).input())
-                after += r.copy(originalId = null, splitFromId = r.originalId ?: r.splitFromId, from = day.input(), to = p.second.input())
+                before += r.copy(sinceDate = p.first.input(), untilDate = day.minus(1, DateTimeUnit.DAY).input())
+                after += r.copy(originalId = null, splitFromId = r.originalId ?: r.splitFromId, sinceDate = day.input(), untilDate = p.second.input())
             } else before += r
         }
         if (after.isEmpty()) return emptyList()
@@ -251,7 +251,7 @@ internal class BookingFormState(
         rules = rules.filterIndexed { i, _ -> i != index }
     }
 
-    fun updateRule(index: Int, value: BookingRule) {
+    fun updateRule(index: Int, value: BookingByWeeklyPeriodicalRule) {
         scheduleTouched = true
         rules = rules.toMutableList().also { it[index] = value }
     }
@@ -324,7 +324,7 @@ internal class BookingFormState(
         perDate = if (items.size == 1) perDate - day else perDate + (day to items.filterIndexed { i, _ -> i != index })
     }
 
-    fun updateLine(day: LocalDate, index: Int, value: BookingDate) {
+    fun updateLine(day: LocalDate, index: Int, value: BookingByEachDate) {
         scheduleTouched = true
         separateDates = true
         val items = perDate.getValue(day)
@@ -336,7 +336,7 @@ internal class BookingFormState(
         get() = mode == 1 && dateText.isNotBlank() && typedDates() == null
 
     /** 날짜 칸에 적은 값은 Enter를 누르기 전에도 저장 전 확인에 포함한다. 기존 날짜의 개별 설정은 보존한다. */
-    private fun datesForReview(): Map<LocalDate, List<BookingDate>> {
+    private fun datesForReview(): Map<LocalDate, List<BookingByEachDate>> {
         if (mode != 1 || dateText.isBlank()) return perDate
         val extra = typedDates()?.filterNot { it in picked } ?: return perDate
         return perDate + extra.associateWith { listOf(defaults) }

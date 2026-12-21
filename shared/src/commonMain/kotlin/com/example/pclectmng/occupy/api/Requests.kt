@@ -22,25 +22,41 @@ import kotlinx.datetime.LocalTime
 // =====================================================================
 
 /**
- * 매주 반복 일정 한 줄. 시간·날짜는 입력란 글자 그대로 보낸다.
- * 신청을 수정할 때 [originalId]는 이 줄이 잇는 원래 일정이고, [from]·[to]는 이 줄만의 기간이다(null이면 양식의 기간).
- * [people]은 강의실별로 배정한 인원이다. 적지 않은 강의실은 신청의 사용 인원을 쓴다.
+ * 매주 반복 일정 하나
+ * 시간·날짜는 입력란 글자 그대로 보냄
+ * 신청을 수정할 때 [originalId]는 이 줄의 원래 일정이고, [sinceDate]·[untilDate]는 이 줄만의 기간이다
+ * (null이면 양식==이 반복이 바인딩되는 사용 신청의 기간).
+ * [people]은 강의실별로 배정한 인원이다. 미기재된 강의실은 신청의 사용 인원을 쓴다.
  */
-data class BookingRule(
+data class BookingByWeeklyPeriodicalRule(
     val days: Set<DayOfWeek> = emptySet(),
-    val start: String = "09:00",
-    val end: String = "10:15",
+    val startDate: String = "09:00",
+    val endDate: String = "10:15",
     val rooms: List<ClassroomId> = emptyList(),
     val originalId: RoomOccupancyId? = null,
-    val from: String? = null,
-    val to: String? = null,
+    /**
+     * 적용시작일
+     */
+    val sinceDate: String? = null,
+    /**
+     * 적용종료일
+     */
+    val untilDate: String? = null,
     val people: Map<ClassroomId, String> = emptyMap(),
     /** ‘이날부터 바꾸기’로 나눈 새 줄에서 날짜별 변경을 이어받을 원래 일정. 일반 복제에는 사용하지 않는다. */
     val splitFromId: RoomOccupancyId? = null,
 )
 
-/** 날짜 지정 일정 한 줄. 신청을 수정할 때 [originalId]는 원래 일정이다. [people]은 이 강의실에 배정한 인원(비우면 신청의 사용 인원)이다. */
-data class BookingDate(val start: String, val end: String, val room: ClassroomId?, val originalId: RoomOccupancyId? = null, val people: String = "")
+/** 날짜 지정 신청 한 줄
+ * 신청을 수정할 때 [originalId]는 원래 일정이다.
+ * [people]은 이 강의실에 배정한 인원(비우면 신청의 사용 인원)이다. */
+data class BookingByEachDate(
+    val startDate: String,
+    val endDate: String,
+    val room: ClassroomId?,
+    val originalId: RoomOccupancyId? = null,
+    val people: String = ""
+)
 
 /**
  * 사용 등록·신청 수정 양식에 적힌 값. 글자는 입력란 그대로다.
@@ -57,8 +73,8 @@ interface BookingInput {
     val weekly: Boolean
     val from: String
     val to: String
-    val rules: List<BookingRule>
-    val dates: Map<LocalDate, List<BookingDate>>
+    val rules: List<BookingByWeeklyPeriodicalRule>
+    val dates: Map<LocalDate, List<BookingByEachDate>>
 
     /** 필요한 프로그램 */
     val requiredPrograms: Set<ProgramId>
@@ -96,8 +112,8 @@ data class BookingRequest(
     override val weekly: Boolean,
     override val from: String = "",
     override val to: String = "",
-    override val rules: List<BookingRule> = emptyList(),
-    override val dates: Map<LocalDate, List<BookingDate>> = emptyMap(),
+    override val rules: List<BookingByWeeklyPeriodicalRule> = emptyList(),
+    override val dates: Map<LocalDate, List<BookingByEachDate>> = emptyMap(),
     override val requiredPrograms: Set<ProgramId> = emptySet(),
 ) : BookingInput
 

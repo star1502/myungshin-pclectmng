@@ -5,7 +5,7 @@ import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.api.ApiError
 import com.example.pclectmng.occupy.api.ApiException
-import com.example.pclectmng.occupy.api.BookingDate
+import com.example.pclectmng.occupy.api.BookingByEachDate
 import com.example.pclectmng.occupy.api.BookingRequest
 import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.format.short
@@ -46,7 +46,7 @@ class AppliedOnTest {
         val room = api.saveClassroom(ClassroomDTO(campus = Campus.CAMPUS_1, name = "명신관 103", capacity = 40, programs = emptyList()), emptyList())
         request = BookingRequest(
             type = UsageType.EXAM_RENTAL, semesterId = sem.id, name = "중간고사", headcount = "30", user = "담당자", weekly = false,
-            dates = mapOf(d("2026-10-22") to listOf(BookingDate("09:00", "10:15", room.id))),
+            dates = mapOf(d("2026-10-22") to listOf(BookingByEachDate("09:00", "10:15", room.id))),
         )
     }
 

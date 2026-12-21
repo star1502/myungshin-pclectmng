@@ -20,9 +20,9 @@ import com.example.pclectmng.occupy.api.ConflictApproval
 
 import com.example.pclectmng.occupy.api.BookingReview
 
-import com.example.pclectmng.occupy.api.BookingDate
+import com.example.pclectmng.occupy.api.BookingByEachDate
 
-import com.example.pclectmng.occupy.api.BookingRule
+import com.example.pclectmng.occupy.api.BookingByWeeklyPeriodicalRule
 
 import com.example.pclectmng.occupy.ui.booking.BookingFormState
 import com.example.pclectmng.occupy.ui.booking.reviewKey
@@ -34,8 +34,6 @@ import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.UsageType
-import com.example.pclectmng.occupy.domain.check
-import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.format.parseDate
 import com.example.pclectmng.occupy.format.parseTime
 import com.example.pclectmng.occupy.api.SaveResult
@@ -119,7 +117,7 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
     /** 일정 추가 */
     fun addRule(): Int = form.addRule()
     fun removeRule(i: Int) = form.removeRule(i)
-    fun setRule(i: Int, f: (BookingRule) -> BookingRule) = form.updateRule(i, f(rules[i]))
+    fun setRule(i: Int, f: (BookingByWeeklyPeriodicalRule) -> BookingByWeeklyPeriodicalRule) = form.updateRule(i, f(rules[i]))
 
     fun removeRoom(i: Int, room: ClassroomId) = setRule(i) { it.copy(rooms = it.rooms - room) }
     fun addRoom(i: Int, room: ClassroomId) = setRule(i) { check(room !in it.rooms); it.copy(rooms = it.rooms + room) }
@@ -127,12 +125,12 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
     fun pick(d: LocalDate) = form.pick(d)
     fun addLine(d: LocalDate) = form.addLine(d)
     fun removeLine(d: LocalDate, i: Int) = form.removeLine(d, i)
-    fun setLine(d: LocalDate, i: Int, f: (BookingDate) -> BookingDate) = form.updateLine(d, i, f(perDate.getValue(d)[i]))
+    fun setLine(d: LocalDate, i: Int, f: (BookingByEachDate) -> BookingByEachDate) = form.updateLine(d, i, f(perDate.getValue(d)[i]))
 
     /** 날짜를 고르고 그 줄의 값을 바로 적는다. */
     fun dated(d: LocalDate, start: String, end: String, room: ClassroomId?) {
-        if (d !in perDate.keys) { pick(d); setLine(d, 0) { BookingDate(start, end, room) } }
-        else { addLine(d); setLine(d, perDate.getValue(d).lastIndex) { BookingDate(start, end, room) } }
+        if (d !in perDate.keys) { pick(d); setLine(d, 0) { BookingByEachDate(start, end, room) } }
+        else { addLine(d); setLine(d, perDate.getValue(d).lastIndex) { BookingByEachDate(start, end, room) } }
     }
 
     // ---- 계산: 화면과 같이 적힌 글자를 그대로 보내고, 확인과 저장은 OccupyApi에서 한다(BookingSheet.kt) ----
@@ -220,7 +218,7 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
         ) = FormDriver(env).apply {
             this.type = type; this.name = name; headcount = "$people"; this.user = user
             mode = 0; this.from = from.input(); this.to = to.input()
-            rules = listOf(BookingRule(days, start, end, rooms))
+            rules = listOf(BookingByWeeklyPeriodicalRule(days, start, end, rooms))
         }
 
         /** 새 사용 등록: 날짜 지정(날짜마다 한 줄씩) */

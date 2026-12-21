@@ -1,7 +1,7 @@
 package com.example.pclectmng.occupy.scenario
 
 import com.example.pclectmng.occupy.ui.edit.CancelOption
-import com.example.pclectmng.occupy.api.BookingRule
+import com.example.pclectmng.occupy.api.BookingByWeeklyPeriodicalRule
 
 import com.example.pclectmng.occupy.ui.common.input
 
@@ -9,7 +9,6 @@ import com.example.pclectmng.occupy.DTO.SuppressDuplicateOccupancyDTO
 import com.example.pclectmng.occupy.model.ExceptionType
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.UsageType
-import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.model.Kind
 import com.example.pclectmng.occupy.model.kindOf
@@ -160,7 +159,7 @@ fun statusScenarios(r: MutableList<Sc>) {
         Env.common("S07").use { env ->
             val u = common(env)
             val f = env.editForm(u); val i = f.addRule()
-            f.setRule(i) { BookingRule(TUE_THU, "09:00", "10:30", listOf(env.room("B").id), null, md("9/8").input(), md("9/24").input()) }
+            f.setRule(i) { BookingByWeeklyPeriodicalRule(TUE_THU, "09:00", "10:30", listOf(env.room("B").id), null, md("9/8").input(), md("9/24").input()) }
             formSave("신청 수정: B 줄 추가(9/8~9/24 화·목)", f)
             val bRule = env.rules(u).single { it.classroomId == env.room("B").id }
             val (d, ok) = env.deleteBlock(u, md("9/10"), CancelOption.ALL, "A")

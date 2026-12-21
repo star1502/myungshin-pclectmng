@@ -1,8 +1,8 @@
 package com.example.pclectmng.occupy.domain
 
-import com.example.pclectmng.occupy.api.BookingDate
+import com.example.pclectmng.occupy.api.BookingByEachDate
 
-import com.example.pclectmng.occupy.api.BookingRule
+import com.example.pclectmng.occupy.api.BookingByWeeklyPeriodicalRule
 
 import com.example.pclectmng.occupy.api.BookingRequest
 
@@ -21,7 +21,6 @@ import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.model.ExceptionType
-import com.example.pclectmng.occupy.model.ProgramId
 import com.example.pclectmng.occupy.model.RoomOccupancyId
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.UsageType
@@ -215,19 +214,19 @@ private class Schedule {
 
     /** 매주 반복. 일정별로 지정한 기간이 없으면 양식의 기본 기간([from]·[to])을 따른다. */
     /** [originals]는 수정하는 신청의 원래 세부내역(id → 세부내역). 새로 등록하면 null */
-    fun addWeekly(from: String, to: String, rules: List<BookingRule>, originals: Map<RoomOccupancyId, RoomOccupancyDTO>?) {
+    fun addWeekly(from: String, to: String, rules: List<BookingByWeeklyPeriodicalRule>, originals: Map<RoomOccupancyId, RoomOccupancyDTO>?) {
         val editing = originals != null
         val first = parseDate(from)
         val last = parseDate(to)
-        if (!editing && rules.any { it.from == null || it.to == null }) when {
+        if (!editing && rules.any { it.sinceDate == null || it.untilDate == null }) when {
             first == null || last == null -> problems += "시작일과 종료일을 입력하세요."
             first > last -> problems += "기간의 끝은 시작(${first.short()}) 이후여야 합니다."
         }
         rules.forEachIndexed { i, r ->
-            val f = parseDate(r.from ?: from)
-            val t = parseDate(r.to ?: to)
-            val st = parseTime(r.start)
-            val et = parseTime(r.end)
+            val f = parseDate(r.sinceDate ?: from)
+            val t = parseDate(r.untilDate ?: to)
+            val st = parseTime(r.startDate)
+            val et = parseTime(r.endDate)
             when {
                 f == null || t == null || f > t -> problems += "일정 ${i + 1}의 시작일과 종료일을 확인하세요."
                 r.days.isEmpty() -> problems += "일정 ${i + 1}의 요일을 선택하세요."
@@ -253,12 +252,12 @@ private class Schedule {
     }
 
     /** 날짜 지정. 날짜순, 같은 날은 적은 순서대로 넣는다. */
-    fun addDated(perDate: Map<LocalDate, List<BookingDate>>) {
+    fun addDated(perDate: Map<LocalDate, List<BookingByEachDate>>) {
         if (perDate.isEmpty()) problems += "사용 날짜를 선택하세요."
         perDate.keys.sorted().forEach { d ->
             perDate.getValue(d).forEach { dd ->
-                val st = parseTime(dd.start)
-                val et = parseTime(dd.end)
+                val st = parseTime(dd.startDate)
+                val et = parseTime(dd.endDate)
                 when {
                     st == null || et == null -> problems += "${d.label()}의 시작·종료 시간을 입력하세요. 예시 09, 0930"
                     st >= et -> problems += "${d.label()}의 종료 시간은 시작 시간(${st.hm()}) 이후여야 합니다."

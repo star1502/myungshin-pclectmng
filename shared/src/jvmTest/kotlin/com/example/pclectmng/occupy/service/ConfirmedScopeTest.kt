@@ -5,9 +5,9 @@ import com.example.pclectmng.occupy.DTO.ClassroomProgramDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.api.ApiError
 import com.example.pclectmng.occupy.api.ApiException
-import com.example.pclectmng.occupy.api.BookingDate
+import com.example.pclectmng.occupy.api.BookingByEachDate
 import com.example.pclectmng.occupy.api.BookingRequest
-import com.example.pclectmng.occupy.api.BookingRule
+import com.example.pclectmng.occupy.api.BookingByWeeklyPeriodicalRule
 import com.example.pclectmng.occupy.api.ConflictApproval
 import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.model.Campus
@@ -62,14 +62,14 @@ class ConfirmedScopeTest {
 
     private fun oneDay(name: String, day: String, start: String, end: String) = BookingRequest(
         type = UsageType.EXTERNAL_RENTAL, semesterId = semester.id, name = name, headcount = "10", user = "담당자",
-        weekly = false, dates = mapOf(d(day) to listOf(BookingDate(start, end, room.id))),
+        weekly = false, dates = mapOf(d(day) to listOf(BookingByEachDate(start, end, room.id))),
     )
 
     /** 12월의 화요일마다 09:00~10:00 */
     private fun tuesdays(name: String) = BookingRequest(
         type = UsageType.EXTERNAL_RENTAL, semesterId = semester.id, name = name, headcount = "10", user = "담당자",
         weekly = true, from = "2026-12-01", to = "2026-12-29",
-        rules = listOf(BookingRule(days = setOf(DayOfWeek.TUESDAY), start = "09:00", end = "10:00", rooms = listOf(room.id))),
+        rules = listOf(BookingByWeeklyPeriodicalRule(days = setOf(DayOfWeek.TUESDAY), startDate = "09:00", endDate = "10:00", rooms = listOf(room.id))),
     )
 
     private fun saved(request: BookingRequest): RoomUsageId = assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(request)).value

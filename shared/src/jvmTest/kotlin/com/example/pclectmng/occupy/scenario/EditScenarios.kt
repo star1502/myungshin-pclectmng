@@ -1,7 +1,7 @@
 package com.example.pclectmng.occupy.scenario
 
 import com.example.pclectmng.occupy.ui.edit.CancelOption
-import com.example.pclectmng.occupy.api.BookingDate
+import com.example.pclectmng.occupy.api.BookingByEachDate
 
 import com.example.pclectmng.occupy.ui.common.input
 
@@ -136,10 +136,10 @@ fun editScenarios(r: MutableList<Sc>) {
             eq("저장 후 학기 2027-1, 날짜 그대로", "2027-1 / ${all6.s()}", "${env.db.semesters().first { it.id == env.usage(u).semesterId }.name} / ${env.eff(u).map { it.date }.s()}")
 
             val reg = FormDriver.weekly(env, UsageType.REGULAR_CLASS, "두 기간 정규", 20, "담당자", md("9/1"), md("10/31"), setOf(TUESDAY), "13:00", "14:00", listOf(env.room("B").id))
-            val k = reg.addRule(); reg.setRule(k) { it.copy(days = setOf(THURSDAY), start = "13:00", end = "14:00") }
+            val k = reg.addRule(); reg.setRule(k) { it.copy(days = setOf(THURSDAY), startDate = "13:00", endDate = "14:00") }
             val g = formSave("정규수업 등록(두 줄, 9/1~10/31)", reg).id()
             val e = env.editForm(g)
-            e.setRule(1) { it.copy(from = md("11/1").input(), to = md("12/17").input()) }
+            e.setRule(1) { it.copy(sinceDate = md("11/1").input(), untilDate = md("12/17").input()) }
             val periodsBefore = e.review().occupancies.map { "${it.startDate.s()}~${it.endDate.s()}" }
             e.applyRegular()
             val periodsAfter = e.review().occupancies.map { "${it.startDate.s()}~${it.endDate.s()}" }
@@ -154,7 +154,7 @@ fun editScenarios(r: MutableList<Sc>) {
             val a = addWeekly(env, "청년취업사관학교 AI 핵심과정", "순헌관 217", "10/1", "2/25", setOf(MONDAY, WEDNESDAY, THURSDAY), "09:00", "18:00", people = 25).id()
             val b = addWeekly(env, "청년취업사관학교 대학특성화분야 과정", "백주년 504", "10/1", "2/25", setOf(WEDNESDAY, THURSDAY, FRIDAY), "09:00", "18:00", people = 25).id()
             for ((id, no) in listOf(a to 27, b to 28)) {
-                val f = env.editForm(id); f.setRule(0) { it.copy(from = md("11/1").input()) }
+                val f = env.editForm(id); f.setRule(0) { it.copy(sinceDate = md("11/1").input()) }
                 formSave("#$no 신청 수정: 시작일 11/1", f)
             }
             eq("10월 점유 없음", 0, env.eff(a).count { it.date < md("11/1") } + env.eff(b).count { it.date < md("11/1") })
@@ -163,7 +163,7 @@ fun editScenarios(r: MutableList<Sc>) {
         }
         Env.exampleCopy("E07").use { env ->
             val u = env.app(28).id
-            val f = env.editForm(u); f.setRule(0) { it.copy(from = md("10/1").input()) }
+            val f = env.editForm(u); f.setRule(0) { it.copy(sinceDate = md("10/1").input()) }
             val cs = f.conflicts()
             val others = cs.flatMap { listOf(it.usageId1, it.usageId2) }.filter { it != u }.mapNotNull { env.db.findUsage(it)?.usageName }.toSet()
             step("(예시 DB 복사본) #28 신청 수정: 시작일 11/1 → 10/1 로 당김 → 미리보기(previewReplacement)")
@@ -175,13 +175,13 @@ fun editScenarios(r: MutableList<Sc>) {
     r.scenario("E08", "종료일 단축·연장", "각각 4회·8회. 잘린 기간의 일시 변경·휴강은 사라지며 다시 늘려도 자동 복구되지 않는다.") {
         Env.common("E08a").use { env ->
             val u = common(env)
-            val f = env.editForm(u); f.setRule(0) { it.copy(to = md("9/10").input()) }
+            val f = env.editForm(u); f.setRule(0) { it.copy(untilDate = md("9/10").input()) }
             formSave("신청 수정: 종료일 9/10", f)
             eq("단축 4회", 4, env.count(u))
         }
         Env.common("E08b").use { env ->
             val u = common(env)
-            val f = env.editForm(u); f.setRule(0) { it.copy(to = md("9/24").input()) }
+            val f = env.editForm(u); f.setRule(0) { it.copy(untilDate = md("9/24").input()) }
             formSave("신청 수정: 종료일 9/24", f)
             eq("연장 8회", 8, env.count(u))
         }
@@ -190,11 +190,11 @@ fun editScenarios(r: MutableList<Sc>) {
             env.deleteBlock(u, md("9/15"), CancelOption.ONLY).let { (d, ok) -> step("9/15 블록 → 삭제 → 이 날만 삭제: ${d.callText()} → $ok") }
             editSave("9/17 하루만 B", env.edit(u, md("9/17")).set(room = env.room("B").id))
             obs("단축 전 ${env.describe(u)}")
-            val f = env.editForm(u); f.setRule(0) { it.copy(to = md("9/10").input()) }
+            val f = env.editForm(u); f.setRule(0) { it.copy(untilDate = md("9/10").input()) }
             formSave("신청 수정: 종료일 9/10", f)
             obs("단축 후 ${env.describe(u)}")
             eq("단축하면 잘린 기간의 변경·휴강 삭제", 0, env.rules(u).sumOf { it.deltas.size })
-            val g = env.editForm(u); g.setRule(0) { it.copy(to = md("9/24").input()) }
+            val g = env.editForm(u); g.setRule(0) { it.copy(untilDate = md("9/24").input()) }
             formSave("신청 수정: 다시 종료일 9/24", g)
             obs("재연장 후 ${env.describe(u)}")
             dates("다시 늘려도 복구 안 됨: 9/15·9/17 이 A 의 일반 일정", mds("9/1", "9/3", "9/8", "9/10", "9/15", "9/17", "9/22", "9/24"), env.datesAt(u, "A"))
@@ -205,14 +205,14 @@ fun editScenarios(r: MutableList<Sc>) {
     r.scenario("E09", "한 신청에 기간이 다른 줄 추가", "신규 반복 등록은 공통 기간을 쓴다. 수정에서는 중간·기말처럼 서로 다른 기간도 한 신청에 둘 수 있다. 전체 기간은 가장 이른 시작일～가장 늦은 종료일이다.") {
         Env.common("E09").use { env ->
             val f = FormDriver.weekly(env, UsageType.EXAM_RENTAL, "중간·기말", 20, "담당자", md("10/19"), md("10/30"), setOf(MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY), "09:00", "12:00", listOf(env.room("A").id))
-            f.addRule(); f.setRule(1) { it.copy(days = setOf(MONDAY), start = "13:00", end = "14:00") }
+            f.addRule(); f.setRule(1) { it.copy(days = setOf(MONDAY), startDate = "13:00", endDate = "14:00") }
             check("신규 등록 양식의 줄에는 기간 칸이 없고(BookingSheet.kt:290 editing != null 일 때만) 양식 기간을 쓴다",
-                f.rules.all { it.from == null && it.to == null } && f.review().occupancies.all { it.startDate == md("10/19") && it.endDate == md("10/30") },
+                f.rules.all { it.sinceDate == null && it.untilDate == null } && f.review().occupancies.all { it.startDate == md("10/19") && it.endDate == md("10/30") },
                 f.review().occupancies.map { "${it.startDate.s()}~${it.endDate.s()}" }, CODE)
             val u = formSave("신규 매주 반복 등록 10/19~10/30 (두 줄)", f).id()
             val e = env.editForm(u)
             val i = e.addRule()
-            e.setRule(i) { it.copy(days = setOf(MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY), start = "09:00", end = "12:00", from = md("12/7").input(), to = md("12/18").input()) }
+            e.setRule(i) { it.copy(days = setOf(MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY), startDate = "09:00", endDate = "12:00", sinceDate = md("12/7").input(), untilDate = md("12/18").input()) }
             formSave("신청 수정 → 일정 추가 → 줄 기간 12/7~12/18", e)
             val usage = env.usage(u)
             obs(env.describe(u))
@@ -252,10 +252,10 @@ fun editScenarios(r: MutableList<Sc>) {
             val probe = env.editForm(u); probe.pick(md("9/24"))
             check("같은 날 두 줄인 9/24 를 달력에서 해제하면 두 줄 모두 빠진다(BookingSheet.kt:299-301)", md("9/24") !in probe.perDate.keys, "남은 날짜 ${probe.perDate.keys.sorted().s()}", CODE)
             val probe2 = env.editForm(u); probe2.removeLine(md("9/24"), 1)
-            check("‘빼기’는 그 줄만 뺀다(BookingSheet.kt:325)", probe2.perDate.getValue(md("9/24")).map { it.start } == listOf("09:00"), probe2.perDate.getValue(md("9/24")).map { "${it.start}–${it.end}" }, CODE)
+            check("‘빼기’는 그 줄만 뺀다(BookingSheet.kt:325)", probe2.perDate.getValue(md("9/24")).map { it.startDate } == listOf("09:00"), probe2.perDate.getValue(md("9/24")).map { "${it.startDate}–${it.endDate}" }, CODE)
             val f = env.editForm(u)
             f.pick(md("9/22"))
-            f.defaults = BookingDate("09:00", "10:30", env.room("B").id)
+            f.defaults = BookingByEachDate("09:00", "10:30", env.room("B").id)
             f.pick(md("9/23"))
             formSave("신청 수정: 달력에서 9/22 해제 → 9/23 선택, 09:00–10:30 B", f)
             obs(env.describe(u))
@@ -273,7 +273,7 @@ fun editScenarios(r: MutableList<Sc>) {
         }
         Env.exampleBase("E12b").use { env ->
             val u = make(env)
-            val f = env.editForm(u); f.addLine(md("11/26")); f.setLine(md("11/26"), 2) { it.copy(start = "19:00", end = "21:00", room = env.room("창학 B113-B").id) }
+            val f = env.editForm(u); f.addLine(md("11/26")); f.setLine(md("11/26"), 2) { it.copy(startDate = "19:00", endDate = "21:00", room = env.room("창학 B113-B").id) }
             formSave("신청 수정: 저녁 교시 19:00–21:00 추가", f)
             eq("저녁 교시만 생김", listOf("09:00–13:00", "14:00–18:00", "19:00–21:00"), env.eff(u).map { "${it.startTime.hm()}–${it.endTime.hm()}" })
         }
@@ -295,7 +295,7 @@ fun editScenarios(r: MutableList<Sc>) {
             f.mode = 1
             eq("날짜 지정으로 바꾸면 날짜 목록이 비어 있다(펼쳐지지 않음)", emptyList<LocalDate>(), f.perDate.keys.toList(), CODE)
             obs("전환 직후 입력 오류 ${f.problems()}")
-            f.defaults = BookingDate("09:00", "10:30", env.room("A").id)
+            f.defaults = BookingByEachDate("09:00", "10:30", env.room("A").id)
             f.pick(md("9/1")); f.pick(md("9/3"))
             formSave("신청 수정: 날짜 지정 → 9/1·9/3 입력", f)
             obs(env.describe(u))
@@ -314,7 +314,7 @@ fun editScenarios(r: MutableList<Sc>) {
             f.mode = 0
             obs("매주 반복 전환 직후 줄: " + f.rules.joinToString(" / ") { it.text(env) })
             eq("자동 병합 안 됨(줄 3개 유지)", 3, f.rules.size, CODE)
-            f.setRule(0) { it.copy(to = md("9/15").input()) }
+            f.setRule(0) { it.copy(untilDate = md("9/15").input()) }
             val mid = f.conflicts()
             obs("첫 줄을 9/1~9/15 로 늘린 상태의 중복 미리보기 ${mid.size}행 (${mid.map { it.date }.s()})")
             f.removeRule(2); f.removeRule(1)
@@ -330,11 +330,11 @@ fun editScenarios(r: MutableList<Sc>) {
             val u = common(env)
             val f = env.editForm(u)
             val i = f.addRule()
-            f.setRule(i) { it.copy(days = setOf(FRIDAY), start = "09:00", end = "10:30", from = md("9/18").input(), to = md("9/18").input()) }
+            f.setRule(i) { it.copy(days = setOf(FRIDAY), startDate = "09:00", endDate = "10:30", sinceDate = md("9/18").input(), untilDate = md("9/18").input()) }
             formSave("신청 수정(반복) → 일정 추가 → 9/18~9/18 금 09:00–10:30 A", f)
             eq("총 7회", 7, env.count(u))
             val g = env.editForm(u)
-            g.mode = 1; g.defaults = BookingDate("13:00", "14:00", env.room("B").id); g.pick(md("9/25"))
+            g.mode = 1; g.defaults = BookingByEachDate("13:00", "14:00", env.room("B").id); g.pick(md("9/25"))
             val datedCount = g.review().total
             g.mode = 0
             val weeklyCount = g.review().total
@@ -360,7 +360,7 @@ fun editScenarios(r: MutableList<Sc>) {
             val u = common(env)
             editSave("A 의 9/8 하루만 C", env.edit(u, md("9/8")).set(room = env.room("C").id))
             val f = env.editForm(u)
-            val i = f.addRule(); f.setRule(i) { it.copy(days = TUE_THU, start = "09:00", end = "10:30", rooms = listOf(env.room("B").id)) }
+            val i = f.addRule(); f.setRule(i) { it.copy(days = TUE_THU, startDate = "09:00", endDate = "10:30", rooms = listOf(env.room("B").id)) }
             f.removeRule(0)
             formSave("(대조) 신청 수정: 새 줄(B) 추가 후 기존 줄 빼기", f)
             obs(env.describe(u))
@@ -373,7 +373,7 @@ fun editScenarios(r: MutableList<Sc>) {
     r.scenario("E17", "정규수업에서 일정 삭제 또는 방 교체", "정규수업 강의실 변경 확인이 뜬다. 돌아가면 저장되지 않는다. 원래 줄과 방을 유지한 채 방만 추가하면 이 확인은 뜨지 않는다.") {
         Env.common("E17").use { env ->
             val f0 = FormDriver.weekly(env, UsageType.REGULAR_CLASS, "정규 실습", 20, "담당자", md("9/1"), md("9/17"), setOf(TUESDAY), "09:00", "10:30", listOf(env.room("A").id))
-            f0.addRule(); f0.setRule(1) { it.copy(days = setOf(THURSDAY), start = "09:00", end = "10:30") }
+            f0.addRule(); f0.setRule(1) { it.copy(days = setOf(THURSDAY), startDate = "09:00", endDate = "10:30") }
             val u = formSave("정규수업 등록: 화 A, 목 A 두 줄", f0).id()
             val snap = env.snapshot()
             val a = env.editForm(u); a.removeRule(1)
@@ -419,7 +419,7 @@ fun editScenarios(r: MutableList<Sc>) {
             editSave("9/8 하루만 B", env.edit(u, md("9/8")).set(room = env.room("B").id, note = "점검"))
             val snap = env.snapshot()
             val f = env.editForm(u)
-            f.name = "바뀐 이름"; f.user = "바뀐 사용자"; f.required = emptySet(); f.setRule(0) { it.copy(start = "13:00", end = "14:30") }
+            f.name = "바뀐 이름"; f.user = "바뀐 사용자"; f.required = emptySet(); f.setRule(0) { it.copy(startDate = "13:00", endDate = "14:30") }
             val k = f.addRule(); f.setRule(k) { it.copy(days = setOf(FRIDAY), rooms = listOf(env.room("C").id)) }
             obs("미리보기: ${f.summary()}")
             step("기본 정보·일정 여러 개를 바꿔 미리보기(previewReplacement) 후 닫기 — register 를 부르지 않음")

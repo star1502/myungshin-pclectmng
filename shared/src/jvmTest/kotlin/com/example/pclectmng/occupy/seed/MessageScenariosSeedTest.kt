@@ -7,9 +7,9 @@ import com.example.pclectmng.occupy.model.InstallType
 import com.example.pclectmng.occupy.api.ApiError
 import com.example.pclectmng.occupy.api.ConflictApproval
 import com.example.pclectmng.occupy.api.ApiException
-import com.example.pclectmng.occupy.api.BookingDate
+import com.example.pclectmng.occupy.api.BookingByEachDate
 import com.example.pclectmng.occupy.api.BookingRequest
-import com.example.pclectmng.occupy.api.BookingRule
+import com.example.pclectmng.occupy.api.BookingByWeeklyPeriodicalRule
 import com.example.pclectmng.occupy.api.EditRange
 import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.api.ScheduleEditRequest
@@ -81,11 +81,11 @@ class MessageScenariosSeedTest {
         editingId = u.id, editingSeen = u, type = u.usageType, pending = u.isPending, semesterId = u.semesterId, name = u.usageName,
         headcount = u.headcount.toString(), user = u.userName, weekly = true, from = u.startDate.toString(), to = u.endDate.toString(),
         rules = u.roomOccupancies.map {
-            BookingRule(it.days, it.startTime.hm(), it.endTime.hm(), listOf(it.classroomId), it.id, it.startDate.toString(), it.endDate.toString())
+            BookingByWeeklyPeriodicalRule(it.days, it.startTime.hm(), it.endTime.hm(), listOf(it.classroomId), it.id, it.startDate.toString(), it.endDate.toString())
         },
     )
 
-    private fun BookingRequest.withRule(index: Int, change: (BookingRule) -> BookingRule) =
+    private fun BookingRequest.withRule(index: Int, change: (BookingByWeeklyPeriodicalRule) -> BookingByWeeklyPeriodicalRule) =
         copy(rules = rules.mapIndexed { i, r -> if (i == index) change(r) else r })
 
     private fun edit(name: String, day: String, range: EditRange, time: String, roomName: String? = null, from: String? = null): ScheduleEditRequest {
@@ -132,7 +132,7 @@ class MessageScenariosSeedTest {
         assertEquals(sentence, api.reviewScheduleEdit(from).issue)
         assertEquals(ApiError.INVALID to sentence, rejected { api.saveScheduleEdit(from) })
 
-        val form = editForm(usage(MessageScenarios.H01)).withRule(0) { it.copy(start = "10:30", end = "12:00") }
+        val form = editForm(usage(MessageScenarios.H01)).withRule(0) { it.copy(startDate = "10:30", endDate = "12:00") }
         assertEquals(listOf(sentence), api.reviewBooking(form).problems)
         // 새 값으로 통일하면 저장된다.
         assertIs<SaveResult.Saved<Unit>>(api.saveScheduleEdit(all.copy(alignModified = true)))
@@ -174,7 +174,7 @@ class MessageScenariosSeedTest {
         val day = assertIs<SaveResult.Conflicted>(api.saveScheduleEdit(edit(MessageScenarios.H06_A, "2026-11-04", EditRange.ONLY, "14:00-17:00")))
         assertEquals(listOf(date("2026-11-04")), day.conflicts.map { it.date })
 
-        val form = editForm(usage(MessageScenarios.H06_A)).withRule(0) { it.copy(end = "17:00") }
+        val form = editForm(usage(MessageScenarios.H06_A)).withRule(0) { it.copy(endDate = "17:00") }
         val review = api.reviewBooking(form)
         assertEquals(emptyList(), review.problems)
         assertEquals(8, review.conflicts.map { it.date }.distinct().size)
@@ -216,7 +216,7 @@ class MessageScenariosSeedTest {
             this.name = name
             user = "담당자"
             applyPeriod(date("2026-12-01"), date("2026-12-08"))
-            updateRule(0, rules.single().copy(days = setOf(DayOfWeek.TUESDAY), start = "20:00", end = "21:00"))
+            updateRule(0, rules.single().copy(days = setOf(DayOfWeek.TUESDAY), startDate = "20:00", endDate = "21:00"))
         }
         val first = assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(form("먼저 등록").request())).value
         val request = form("겹치는 등록").request()
@@ -240,7 +240,7 @@ class MessageScenariosSeedTest {
         form.updateRule(0, form.rules.single().copy(days = setOf(DayOfWeek.TUESDAY)))
         form.addPeriod()
         assertTrue(api.reviewBooking(form.request()).problems.isNotEmpty())
-        form.updateRule(1, form.rules.last().copy(from = "2026-12-15", to = "2026-12-22", start = "13:00", end = "14:00"))
+        form.updateRule(1, form.rules.last().copy(sinceDate = "2026-12-15", untilDate = "2026-12-22", startDate = "13:00", endDate = "14:00"))
         val saved = assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(form.request()))
         val rules = api.findUsage(saved.value)!!.roomOccupancies.sortedBy { it.startDate }
         assertEquals(listOf(room, room), rules.map { it.classroomId })
@@ -254,9 +254,9 @@ class MessageScenariosSeedTest {
         type = UsageType.EXTERNAL_RENTAL, semesterId = api.semesters().single().id, name = "H09 코딩 캠프", headcount = "45", user = "담당자",
         weekly = true, from = "2026. 11. 2.", to = "2026. 11. 7.",
         rules = listOf(
-            BookingRule(setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.SATURDAY), "13:30", "15:30",
+            BookingByWeeklyPeriodicalRule(setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.SATURDAY), "13:30", "15:30",
                 listOf(room(MessageScenarios.R101).id, room(MessageScenarios.R102).id)),
-            BookingRule(setOf(DayOfWeek.WEDNESDAY), "15:00", "16:00", listOf(room(MessageScenarios.R101).id, room(MessageScenarios.R102).id)),
+            BookingByWeeklyPeriodicalRule(setOf(DayOfWeek.WEDNESDAY), "15:00", "16:00", listOf(room(MessageScenarios.R101).id, room(MessageScenarios.R102).id)),
         ),
         requiredPrograms = setOf(api.programs().first { it.name == MessageScenarios.AMOS }.id),
     )
@@ -363,7 +363,7 @@ class MessageScenariosSeedTest {
         val rental = occ(MessageScenarios.H08_RENTAL)
         val taken = BookingRequest(
             type = UsageType.NON_REGULAR_CLASS, semesterId = api.semesters().single().id, name = "T03 선점", headcount = "10", user = "담당자",
-            weekly = false, dates = mapOf(date("2026-11-03") to listOf(BookingDate("11:00", "13:00", room(MessageScenarios.R103).id))),
+            weekly = false, dates = mapOf(date("2026-11-03") to listOf(BookingByEachDate("11:00", "13:00", room(MessageScenarios.R103).id))),
         )
         secondWindow { assertIs<SaveResult.Saved<*>>(it.saveBooking(taken, null)) }
         val result = assertIs<SaveResult.Conflicted>(api.moveOccurrence(rental.id, date("2026-11-03"), room(MessageScenarios.R103).id, "PC 점검"))
@@ -418,7 +418,7 @@ class MessageScenariosSeedTest {
         val annex = room(MessageScenarios.ANNEX_203)
         val soon = BookingRequest(
             type = UsageType.NON_REGULAR_CLASS, semesterId = api.semesters().single().id, name = "T05 먼저 등록", headcount = "10", user = "담당자",
-            weekly = false, dates = mapOf(date("2027-01-05") to listOf(BookingDate("10:00", "12:00", annex.id))),
+            weekly = false, dates = mapOf(date("2027-01-05") to listOf(BookingByEachDate("10:00", "12:00", annex.id))),
         )
         secondWindow { assertIs<SaveResult.Saved<*>>(it.saveBooking(soon, null)) }
         assertEquals(ApiError.IN_USE to "다른 인스턴스에서 이 강의실에 먼저 사용을 등록했습니다.", rejected { api.deleteClassroom(annex.id) })
@@ -438,7 +438,7 @@ class MessageScenariosSeedTest {
     /** 다른 사용과 겹치지 않는 하루짜리 대여 양식. */
     private fun freeSlotForm(name: String) = BookingRequest(
         type = UsageType.NON_REGULAR_CLASS, semesterId = api.semesters().single().id, name = name, headcount = "10", user = "담당자",
-        weekly = false, dates = mapOf(date("2026-11-06") to listOf(BookingDate("09:00", "10:00", room(MessageScenarios.R101).id))),
+        weekly = false, dates = mapOf(date("2026-11-06") to listOf(BookingByEachDate("09:00", "10:00", room(MessageScenarios.R101).id))),
     )
 
     @Test

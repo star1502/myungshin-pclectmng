@@ -11,9 +11,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
-import com.example.pclectmng.occupy.api.BookingDate
+import com.example.pclectmng.occupy.api.BookingByEachDate
 import com.example.pclectmng.occupy.api.BookingRequest
-import com.example.pclectmng.occupy.api.BookingRule
+import com.example.pclectmng.occupy.api.BookingByWeeklyPeriodicalRule
 import com.example.pclectmng.occupy.api.EditRange
 import com.example.pclectmng.occupy.api.ConflictApproval
 import com.example.pclectmng.occupy.api.SaveResult
@@ -141,7 +141,7 @@ class ConflictBulkScreenTest {
                     BookingRequest(
                         type = UsageType.NON_REGULAR_CLASS, semesterId = sem.id, name = "원래수업", headcount = "20", user = "담당자",
                         weekly = true, from = "2026-09-01", to = "2026-09-15",
-                        rules = listOf(BookingRule(days = setOf(DayOfWeek.TUESDAY), start = "09:00", end = "11:00", rooms = listOf(roomA.id))),
+                        rules = listOf(BookingByWeeklyPeriodicalRule(days = setOf(DayOfWeek.TUESDAY), startDate = "09:00", endDate = "11:00", rooms = listOf(roomA.id))),
                     ),
                 ),
             ).value
@@ -153,7 +153,7 @@ class ConflictBulkScreenTest {
             )
             val req2 = BookingRequest(
                 type = UsageType.NON_REGULAR_CLASS, semesterId = sem.id, name = "기존B실수업", headcount = "20", user = "담당자2",
-                weekly = false, dates = mapOf(target to listOf(BookingDate("09:00", "11:00", roomB.id))),
+                weekly = false, dates = mapOf(target to listOf(BookingByEachDate("09:00", "11:00", roomB.id))),
             )
             val preview = api.reviewBooking(req2).conflicts
             assertEquals(1, preview.size)

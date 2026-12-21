@@ -4,7 +4,7 @@ import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.DTO.effectiveOccupancies
 import com.example.pclectmng.occupy.api.BookingRequest
-import com.example.pclectmng.occupy.api.BookingRule
+import com.example.pclectmng.occupy.api.BookingByWeeklyPeriodicalRule
 import com.example.pclectmng.occupy.api.EditRange
 import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.api.ScheduleEditRequest
@@ -50,7 +50,7 @@ class SplitEditTest {
             val request = BookingRequest(
                 type = UsageType.NON_REGULAR_CLASS, semesterId = sem.id, name = "청년취업사관학교 대학특성화분야 과정", headcount = "25", user = "담당자",
                 weekly = true, from = "2026-11-01", to = "2027-02-25",
-                rules = listOf(BookingRule(days = setOf(WEDNESDAY, THURSDAY, FRIDAY), start = "09:00", end = "18:00", rooms = listOf(p504.id))),
+                rules = listOf(BookingByWeeklyPeriodicalRule(days = setOf(WEDNESDAY, THURSDAY, FRIDAY), startDate = "09:00", endDate = "18:00", rooms = listOf(p504.id))),
             )
             val id = assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(request)).value
             // 12/24 목요일은 미리 휴강해 두었다.
@@ -99,7 +99,7 @@ class SplitEditTest {
                     BookingRequest(
                         type = UsageType.NON_REGULAR_CLASS, semesterId = sem.id, name = "실습", headcount = "20", user = "담당자",
                         weekly = true, from = "2026-09-01", to = "2026-09-29",
-                        rules = listOf(BookingRule(days = setOf(TUESDAY), start = "09:00", end = "11:00", rooms = listOf(roomA.id))),
+                        rules = listOf(BookingByWeeklyPeriodicalRule(days = setOf(TUESDAY), startDate = "09:00", endDate = "11:00", rooms = listOf(roomA.id))),
                     ),
                 ),
             ).value

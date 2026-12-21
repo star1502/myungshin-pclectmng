@@ -2,11 +2,10 @@ package com.example.pclectmng.occupy.scenario
 
 import com.example.pclectmng.occupy.ui.edit.CancelOption
 import com.example.pclectmng.occupy.api.EditRange
-import com.example.pclectmng.occupy.api.BookingRule
+import com.example.pclectmng.occupy.api.BookingByWeeklyPeriodicalRule
 
 import com.example.pclectmng.occupy.ui.common.input
 
-import com.example.pclectmng.occupy.model.EditScope
 import com.example.pclectmng.occupy.db.ScheduleChange
 import com.example.pclectmng.occupy.model.ExceptionType
 import com.example.pclectmng.occupy.model.RoomUsageId
@@ -84,7 +83,7 @@ fun timeScenarios(r: MutableList<Sc>) {
         fun Sc.makeup(env: Env, u: RoomUsageId): FormOutcome {
             val f = env.editForm(u)
             val i = f.addRule()
-            f.setRule(i) { BookingRule(setOf(SATURDAY), "13:00", "14:30", listOf(env.room("B").id), null, md("9/12").input(), md("9/12").input()) }
+            f.setRule(i) { BookingByWeeklyPeriodicalRule(setOf(SATURDAY), "13:00", "14:30", listOf(env.room("B").id), null, md("9/12").input(), md("9/12").input()) }
             return formSave("신청 수정 → 하루짜리 줄 추가 9/12(토) 13:00–14:30 B", f)
         }
         Env.common("T05").use { env ->
@@ -272,7 +271,7 @@ fun timeScenarios(r: MutableList<Sc>) {
             eq("B 4회만 새 시간, A 2회 그대로",
                 listOf("9/1(화) A 09:00–10:30", "9/3(목) A 09:00–10:30", "9/8(화) B 13:00–14:30", "9/10(목) B 13:00–14:30", "9/15(화) B 13:00–14:30", "9/17(목) B 13:00–14:30"), env.times(u))
             val f = env.editForm(u)
-            f.rules.indices.forEach { i -> f.setRule(i) { it.copy(start = "13:00", end = "14:30") } }
+            f.rules.indices.forEach { i -> f.setRule(i) { it.copy(startDate = "13:00", endDate = "14:30") } }
             formSave("신청 수정: 두 줄 모두 13:00–14:30", f)
             yes("신청 수정에서 두 줄을 고치면 A 2회도 바뀜", env.eff(u).all { it.startTime == hm("13:00") }, env.times(u))
         }

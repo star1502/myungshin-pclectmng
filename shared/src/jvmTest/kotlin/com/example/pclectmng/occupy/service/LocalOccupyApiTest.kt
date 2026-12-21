@@ -11,7 +11,7 @@ import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.api.ApiError
 import com.example.pclectmng.occupy.api.ApiException
 import com.example.pclectmng.occupy.api.BookingRequest
-import com.example.pclectmng.occupy.api.BookingRule
+import com.example.pclectmng.occupy.api.BookingByWeeklyPeriodicalRule
 import com.example.pclectmng.occupy.api.EditRange
 import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.api.ScheduleEditRequest
@@ -171,7 +171,7 @@ class LocalOccupyApiTest {
 
     private fun rental(semester: SemesterDTO, room: ClassroomDTO, name: String, to: String = "2026-12-21") = BookingRequest(
         type = UsageType.EXTERNAL_RENTAL, semesterId = semester.id, name = name, headcount = "10", user = "담당자",
-        weekly = true, from = "2026-09-01", to = to, rules = listOf(BookingRule(days = setOf(DayOfWeek.TUESDAY), rooms = listOf(room.id))),
+        weekly = true, from = "2026-09-01", to = to, rules = listOf(BookingByWeeklyPeriodicalRule(days = setOf(DayOfWeek.TUESDAY), rooms = listOf(room.id))),
     )
 
     private fun saved(request: BookingRequest) = assertIs<SaveResult.Saved<RoomUsageId>>(api.saveBooking(request, null)).value
@@ -181,7 +181,7 @@ class LocalOccupyApiTest {
         editingId = u.id, editingSeen = u, type = u.usageType, semesterId = u.semesterId, name = u.usageName,
         headcount = u.headcount.toString(), user = u.userName, weekly = true, from = u.startDate.toString(), to = u.endDate.toString(),
         rules = u.roomOccupancies.map {
-            BookingRule(it.days, it.startTime.toString(), it.endTime.toString(), listOf(it.classroomId), it.id, it.startDate.toString(), it.endDate.toString())
+            BookingByWeeklyPeriodicalRule(it.days, it.startTime.toString(), it.endTime.toString(), listOf(it.classroomId), it.id, it.startDate.toString(), it.endDate.toString())
         },
     )
 

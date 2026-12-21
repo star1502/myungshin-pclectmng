@@ -4,9 +4,9 @@ import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.api.ApiError
 import com.example.pclectmng.occupy.api.ApiException
-import com.example.pclectmng.occupy.api.BookingDate
+import com.example.pclectmng.occupy.api.BookingByEachDate
 import com.example.pclectmng.occupy.api.BookingRequest
-import com.example.pclectmng.occupy.api.BookingRule
+import com.example.pclectmng.occupy.api.BookingByWeeklyPeriodicalRule
 import com.example.pclectmng.occupy.api.RoomSearchQuery
 import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.model.Campus
@@ -60,8 +60,8 @@ class SeatsAndHeadcountTest {
         type = UsageType.EXAM_RENTAL, semesterId = semester.id, name = "분산 시험", headcount = headcount, user = "담당자",
         weekly = true, from = "2026-10-20", to = "2026-10-20",
         rules = listOf(
-            BookingRule(
-                days = setOf(DayOfWeek.TUESDAY), start = "09:00", end = "11:00", rooms = rooms.map { it.id },
+            BookingByWeeklyPeriodicalRule(
+                days = setOf(DayOfWeek.TUESDAY), startDate = "09:00", endDate = "11:00", rooms = rooms.map { it.id },
                 people = people.mapKeys { it.key.id },
             ),
         ),
@@ -122,7 +122,7 @@ class SeatsAndHeadcountTest {
         // 날짜 지정 일정에도 배정 인원을 적는다.
         val dated = BookingRequest(
             type = UsageType.EXAM_RENTAL, semesterId = semester.id, name = "날짜 지정 시험", headcount = "50", user = "담당자", weekly = false,
-            dates = mapOf(d("2026-11-03") to listOf(BookingDate("09:00", "11:00", a.id, people = "25"), BookingDate("09:00", "11:00", b.id, people = "25"))),
+            dates = mapOf(d("2026-11-03") to listOf(BookingByEachDate("09:00", "11:00", a.id, people = "25"), BookingByEachDate("09:00", "11:00", b.id, people = "25"))),
         )
         assertEquals(emptyList(), capacityNotes(dated))
         assertEquals(listOf(25, 25), api.findUsage(saved(dated))!!.roomOccupancies.map { it.headcount })

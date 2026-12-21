@@ -3,9 +3,9 @@ package com.example.pclectmng.occupy.service
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.api.ApiError
 import com.example.pclectmng.occupy.api.ApiException
-import com.example.pclectmng.occupy.api.BookingDate
+import com.example.pclectmng.occupy.api.BookingByEachDate
 import com.example.pclectmng.occupy.api.BookingRequest
-import com.example.pclectmng.occupy.api.BookingRule
+import com.example.pclectmng.occupy.api.BookingByWeeklyPeriodicalRule
 import com.example.pclectmng.occupy.api.EditRange
 import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.api.ScheduleEditRequest
@@ -81,13 +81,13 @@ class DatabaseErrorSentencesTest {
         editingId = u.id, editingSeen = u, type = u.usageType, pending = u.isPending, semesterId = u.semesterId, name = u.usageName,
         headcount = u.headcount.toString(), user = u.userName, weekly = true, from = u.startDate.toString(), to = u.endDate.toString(),
         rules = u.roomOccupancies.map {
-            BookingRule(it.days, it.startTime.hm(), it.endTime.hm(), listOf(it.classroomId), it.id, it.startDate.toString(), it.endDate.toString())
+            BookingByWeeklyPeriodicalRule(it.days, it.startTime.hm(), it.endTime.hm(), listOf(it.classroomId), it.id, it.startDate.toString(), it.endDate.toString())
         },
     )
 
     private fun newForm(roomName: String = MessageScenarios.R101) = BookingRequest(
         type = UsageType.NON_REGULAR_CLASS, semesterId = api.semesters().single().id, name = "새 대여", headcount = "10", user = "담당자",
-        weekly = false, dates = mapOf(date("2026-11-06") to listOf(BookingDate("09:00", "10:00", room(roomName).id))),
+        weekly = false, dates = mapOf(date("2026-11-06") to listOf(BookingByEachDate("09:00", "10:00", room(roomName).id))),
     )
 
     /** 다른 프로그램이 [file]에 [mode] 잠금을 건 동안 [block]을 실행한다. */
@@ -117,7 +117,7 @@ class DatabaseErrorSentencesTest {
         assertEquals(shortenedDay, api.reviewScheduleEdit(edit(MessageScenarios.H01, "2026-10-06", EditRange.FROM, "10:30-12:00", from = "2026-10-06")).issue)
         assertEquals(shortenedDay, api.reviewScheduleEdit(edit(MessageScenarios.H01, "2026-11-03", EditRange.FROM, "10:30-12:00", from = "2026-11-03")).issue)
         // 신청 수정: 입력 오류로 나온다.
-        val form = editForm(usage(MessageScenarios.H01)).let { f -> f.copy(rules = f.rules.map { it.copy(start = "10:30", end = "12:00") }) }
+        val form = editForm(usage(MessageScenarios.H01)).let { f -> f.copy(rules = f.rules.map { it.copy(startDate = "10:30", endDate = "12:00") }) }
         assertEquals(listOf(shortenedDay), api.reviewBooking(form).problems)
         assertEquals(ApiError.INVALID to shortenedDay, rejected { api.saveBooking(form, null) })
     }
@@ -140,7 +140,7 @@ class DatabaseErrorSentencesTest {
         assertNull(api.reviewScheduleEdit(edit(MessageScenarios.H01, "2026-11-03", EditRange.ALL, "08:30-10:30")).issue)
         assertIs<SaveResult.Saved<Unit>>(api.saveScheduleEdit(edit(MessageScenarios.H01, "2026-11-10", EditRange.FROM, "10:30-12:00", from = "2026-11-10")))
         // 신청 수정에서 그날이 빠지도록 기간을 줄이면 시간을 바꿔도 된다.
-        val shortened = editForm(usage(MessageScenarios.H06_A)).let { f -> f.copy(rules = f.rules.map { it.copy(to = "2026-11-03") }) }
+        val shortened = editForm(usage(MessageScenarios.H06_A)).let { f -> f.copy(rules = f.rules.map { it.copy(untilDate = "2026-11-03") }) }
         assertEquals(emptyList(), api.reviewBooking(shortened).problems)
     }
 

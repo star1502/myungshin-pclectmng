@@ -1,6 +1,6 @@
 package com.example.pclectmng.occupy.ui.booking
 
-import com.example.pclectmng.occupy.api.BookingDate
+import com.example.pclectmng.occupy.api.BookingByEachDate
 import com.example.pclectmng.occupy.model.UsageType
 import kotlinx.datetime.LocalTime
 import com.example.pclectmng.occupy.ui.Sheet
@@ -61,7 +61,7 @@ class BookingFormStateTest {
         assertNotEquals(first, request.copy(name = "  ").reviewKey())
         assertNotEquals(first, request.copy(user = "").reviewKey())
         assertNotEquals(first, request.copy(headcount = "20").reviewKey())
-        form.updateRule(0, form.rules.single().copy(start = "11:00"))
+        form.updateRule(0, form.rules.single().copy(startDate = "11:00"))
         assertNotEquals(first, form.request().reviewKey())
     }
 
@@ -92,14 +92,14 @@ class BookingFormStateTest {
         val request = form.request()
         assertEquals(UsageType.NON_REGULAR_CLASS, request.type)
         assertEquals(false, request.weekly)
-        assertEquals(mapOf(slot.date to listOf(BookingDate("14:00", "15:00", ClassroomId(1)))), request.dates)
-        form.defaults = form.defaults.copy(end = "16:00")
-        assertEquals("16:00", form.request().dates.getValue(slot.date).single().end)
+        assertEquals(mapOf(slot.date to listOf(BookingByEachDate("14:00", "15:00", ClassroomId(1)))), request.dates)
+        form.defaults = form.defaults.copy(endDate = "16:00")
+        assertEquals("16:00", form.request().dates.getValue(slot.date).single().endDate)
         form.addLine(slot.date)
-        form.defaults = form.defaults.copy(end = "17:00")
-        assertEquals(listOf("16:00", "16:00"), form.request().dates.getValue(slot.date).map { it.end })
+        form.defaults = form.defaults.copy(endDate = "17:00")
+        assertEquals(listOf("16:00", "16:00"), form.request().dates.getValue(slot.date).map { it.endDate })
         form.splitByDate(false)
-        assertEquals(listOf("17:00"), form.request().dates.getValue(slot.date).map { it.end })
+        assertEquals(listOf("17:00"), form.request().dates.getValue(slot.date).map { it.endDate })
     }
 
     @Test
@@ -151,7 +151,7 @@ class BookingFormStateTest {
         val rules = form.request().rules
         assertEquals(listOf(1L, 2L, null, null), rules.map { it.originalId?.value })
         assertEquals(listOf(null, null, 1L, 2L), rules.map { it.splitFromId?.value })
-        assertEquals(listOf("2026. 11. 1." to "2026. 12. 21.", "2026. 11. 1." to "2026. 12. 21.", "2026. 12. 22." to "2027. 2. 25.", "2026. 12. 22." to "2027. 2. 25."), rules.map { it.from to it.to })
+        assertEquals(listOf("2026. 11. 1." to "2026. 12. 21.", "2026. 11. 1." to "2026. 12. 21.", "2026. 12. 22." to "2027. 2. 25.", "2026. 12. 22." to "2027. 2. 25."), rules.map { it.sinceDate to it.untilDate })
         assertEquals(rules.take(2).map { it.days to it.rooms }, rules.drop(2).map { it.days to it.rooms }, "새 줄은 요일·강의실을 그대로 이어받는다")
         assertEquals(emptyList(), form.splitFrom(LocalDate(2026, 11, 1)))
         form.duplicateRule(2)

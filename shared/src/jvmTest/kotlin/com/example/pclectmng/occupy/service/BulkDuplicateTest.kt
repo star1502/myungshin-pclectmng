@@ -7,9 +7,9 @@ import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.DTO.effectiveOccupancies
 import com.example.pclectmng.occupy.api.ApiError
 import com.example.pclectmng.occupy.api.ApiException
-import com.example.pclectmng.occupy.api.BookingDate
+import com.example.pclectmng.occupy.api.BookingByEachDate
 import com.example.pclectmng.occupy.api.BookingRequest
-import com.example.pclectmng.occupy.api.BookingRule
+import com.example.pclectmng.occupy.api.BookingByWeeklyPeriodicalRule
 import com.example.pclectmng.occupy.api.ConflictApproval
 import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.format.label
@@ -48,7 +48,7 @@ class BulkDuplicateTest {
 
     private fun weekly(type: UsageType, name: String, room: ClassroomDTO, from: String, to: String, start: String, end: String) = BookingRequest(
         type = type, semesterId = sem.id, name = name, headcount = "10", user = "담당자", weekly = true, from = from, to = to,
-        rules = listOf(BookingRule(days = setOf(DayOfWeek.TUESDAY), start = start, end = end, rooms = listOf(room.id))),
+        rules = listOf(BookingByWeeklyPeriodicalRule(days = setOf(DayOfWeek.TUESDAY), startDate = start, endDate = end, rooms = listOf(room.id))),
     )
 
     private fun saveLeaving(request: BookingRequest): RoomUsageId {
@@ -99,7 +99,7 @@ class BulkDuplicateTest {
         saveLeaving(
             BookingRequest(
                 type = UsageType.NON_REGULAR_CLASS, semesterId = sem.id, name = "특강", headcount = "5", user = "담당자", weekly = false,
-                dates = mapOf(d("2026-12-08") to listOf(BookingDate("09:30", "11:00", b.id))),
+                dates = mapOf(d("2026-12-08") to listOf(BookingByEachDate("09:30", "11:00", b.id))),
             ),
         )
         assertEquals(listOf(c.id), api.moveOptions(lectureRule.id, examDays).free.map { it.id })
@@ -130,7 +130,7 @@ class BulkDuplicateTest {
             BookingRequest(
                 type = UsageType.BLOCK, semesterId = sem.id, name = "입학시험", headcount = "", user = "미기재", weekly = true,
                 from = "2026-11-24", to = "2026-12-08",
-                rules = listOf(BookingRule(days = setOf(DayOfWeek.TUESDAY), start = "08:00", end = "22:00", rooms = listOf(a.id))),
+                rules = listOf(BookingByWeeklyPeriodicalRule(days = setOf(DayOfWeek.TUESDAY), startDate = "08:00", endDate = "22:00", rooms = listOf(a.id))),
             ),
         )
         val rule = api.findUsage(block)!!.roomOccupancies.single()
@@ -169,7 +169,7 @@ class BulkDuplicateTest {
         // 12/15에 A를 통째로 막는 대여불가는 수업·시험과 모두 겹친다. 시험과의 중복만 사유로 무시하고 수업과의 중복은 남긴다.
         val request = BookingRequest(
             type = UsageType.BLOCK, semesterId = sem.id, name = "입학시험", headcount = "", user = "미기재", weekly = false,
-            dates = mapOf(d("2026-12-15") to listOf(BookingDate("08:00", "22:00", a.id))),
+            dates = mapOf(d("2026-12-15") to listOf(BookingByEachDate("08:00", "22:00", a.id))),
         )
         val seen = api.reviewBooking(request).conflicts
         // 미리 본 중복에서 새 신청 쪽 번호는 저장할 때 정해지므로, 상대 쪽 번호로만 견준다.

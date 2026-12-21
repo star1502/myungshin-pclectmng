@@ -1,6 +1,6 @@
 package com.example.pclectmng.occupy.scenario
 
-import com.example.pclectmng.occupy.api.BookingRule
+import com.example.pclectmng.occupy.api.BookingByWeeklyPeriodicalRule
 
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.model.ClassroomId
@@ -69,9 +69,9 @@ fun Sc.formSave(label: String, f: FormDriver, confirmMove: Boolean = true, reaso
     return out
 }
 
-fun BookingRule.text(env: Env): String =
-    "${days.sorted().joinToString("") { com.example.pclectmng.occupy.format.dayName(it) }} $start–$end ${rooms.joinToString("+") { env.roomName(it) }}" +
-        (if (from != null || to != null) " ${from ?: "(양식)"}~${to ?: "(양식)"}" else "") + (originalId?.let { " (원래 #${it.value})" } ?: " (새 줄)")
+fun BookingByWeeklyPeriodicalRule.text(env: Env): String =
+    "${days.sorted().joinToString("") { com.example.pclectmng.occupy.format.dayName(it) }} $startDate–$endDate ${rooms.joinToString("+") { env.roomName(it) }}" +
+        (if (sinceDate != null || untilDate != null) " ${sinceDate ?: "(양식)"}~${untilDate ?: "(양식)"}" else "") + (originalId?.let { " (원래 #${it.value})" } ?: " (새 줄)")
 
 fun Env.idsOf(vararg names: String): List<ClassroomId> = names.map { room(it).id }
 
