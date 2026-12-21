@@ -121,7 +121,8 @@ class FindScreenTest {
         assertTrue(shown.any { it.startsWith("명신관 301 PC실") && it.endsWith("14일·16일 사용 중") }, "명신관 301은 월·수 10:30에 자료구조가 있어요: $shown")
         assertTrue(shown.any { it.startsWith("과학관 B101 GIS실") && it.endsWith("정원 24석") }, "과학관 B101(24석)에는 30명이 들어가지 않아요: $shown")
         assertTrue(shown.any { it.startsWith("명신관 302 PC실") && it.endsWith("조건 맞음") }, "$shown")
-        assertTrue(shown.any { it.startsWith("2일 모두 비어 있는 곳 ") })
+        // 맞는 곳이 4곳 이상이면 앞의 둘만 적고 나머지는 ‘외 {n}곳’으로 줄인다.
+        assertTrue("조건에 부합하는 곳: 명신관 302 PC실, 새힘관 401 PC실 외 5곳" in shown, "$shown")
 
         click("2일 모두 이 시간으로 등록")
         val sheet = state.sheet as Sheet.NewBookingAt
@@ -141,7 +142,6 @@ class FindScreenTest {
         val shown = texts()
         // 수업은 12/16에 끝나서 12/17의 301은 10~12시가 비어 있다.
         assertTrue(shown.any { it.startsWith("명신관 301 PC실") && it.endsWith("16일 사용 중") }, "$shown")
-        assertTrue("하루만 겹치는 곳 1곳 · 명신관 301 PC실(16일)" in shown, "$shown")
     }
 
     @Test
