@@ -37,7 +37,7 @@ internal fun AppState.exportUsageWorkbook(file: Path, ids: List<RoomUsageId>, mo
 /** 사용 목록: 검색·유형 필터·일괄 선택 */
 @Composable
 fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>) {
-    val c = LocalPalette.current
+    val currPalette = LocalPalette.current
     val semesters = appState.screenData { semesters() } ?: return
     // 학기는 사이드바의 학기 선택과 같은 값을 쓴다(학기를 바꾸면 모든 화면이 그 학기 기준).
     val semesterId = appState.semesterId
@@ -116,7 +116,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     // 행·체크 상자를 누를 때 함께 누르고 있던 키. 누르는 순간에 정해지고 클릭에서 쓰인다.
     var clickMode by remember { mutableStateOf(ClickMode.Plain) }
 
-    Column(Modifier.fillMaxSize().background(c.surface).onFocusChanged { if (it.hasFocus && !listFocused) listWasLast = false }) {
+    Column(Modifier.fillMaxSize().background(currPalette.surface).onFocusChanged { if (it.hasFocus && !listFocused) listWasLast = false }) {
         ScreenHeader(appState.view.title, "${all.size}건 중 ${rows.size}건 표시 중", titleModifier = Modifier.width(160.dp), verticalSpacing = MSSpace.sm, divider = false) {
             MSSegmented(
                 listOf("학기별", "월별"),
@@ -153,15 +153,15 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
             Spacer(Modifier.weight(1f))
             MSButton("필터 지우기", ::clearFilters, kind = Btn.Plain, size = BtnSize.Sm)
         }
-        MSDivider(color = c.line)
+        MSDivider(color = currPalette.line)
         if (checked.isNotEmpty()) Row(
-            Modifier.fillMaxWidth().height(48.dp).background(c.surfaceSelectedMuted)
-                .drawBehind { drawLine(c.accent, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }.padding(horizontal = MSSpace.xl),
+            Modifier.fillMaxWidth().height(48.dp).background(currPalette.surfaceSelectedMuted)
+                .drawBehind { drawLine(currPalette.accent, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }.padding(horizontal = MSSpace.xl),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.lg),
         ) {
             Txt("${checked.size}건 선택", MSType.bodyStrong.copy(fontWeight = FontWeight.Bold).tnum())
             val notes = listOfNotNull(outside.size.takeIf { it > 0 }?.let { "필터 밖 ${it}건 포함" }, (checked.size - cancelable.size).takeIf { it > 0 }?.let { if (classes) "폐강 ${it}건" else "취소 ${it}건" })
-            if (notes.isNotEmpty()) Txt(notes.joinToString(" · "), MSType.table, c.textSecondary)
+            if (notes.isNotEmpty()) Txt(notes.joinToString(" · "), MSType.table, currPalette.textSecondary)
             MSButton("선택 해제", { checked = emptySet() }, kind = Btn.Plain, size = BtnSize.Sm)
             Spacer(Modifier.weight(1f))
             MSButton("내보내기", { exportExcel(visibleChecked) }, size = BtnSize.Sm, icon = Lucide.download, enabled = visibleChecked.isNotEmpty(), tooltip = "선택한 행 중 보이는 것만 Excel로 저장")
@@ -275,7 +275,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
                 }
                 .onPreviewKeyEvent(::onListKey).focusable()
                 // 키보드로 들어왔는데 현재 행이 없으면 목록 전체에 테두리를 그린다.
-                .thenIf(keyboardNav && listFocused && shownCurrent == null) { border(MSStroke.thick, c.accent) }
+                .thenIf(keyboardNav && listFocused && shownCurrent == null) { border(MSStroke.thick, currPalette.accent) }
                 .scrollFade(listState),
             listState,
         ) {
@@ -283,7 +283,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
                 val u = r.usage
                 val isChecked = u.id in checked
                 val active = appState.peekWhat?.usageId == u.id
-                val text = if (u.isCanceled) c.textSecondary else c.text
+                val text = if (u.isCanceled) currPalette.textSecondary else currPalette.text
                 TableRow(index = i, selected = isChecked || active, onClick = { select { click(u.id, clickMode) } }, focusable = false, focusBorder = active && keyboardNav && listFocused) {
                     Box(Modifier.width(40.dp)) { MSCheckbox(isChecked, { select { tick(u.id, clickMode) } }, focusable = false) }
                     Box(Modifier.width(96.dp)) { MSTag(r.kind) }
@@ -318,9 +318,9 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
             listFocus.tryFocus()
             keyboardNav = keep
         }
-        MSDivider(color = c.line)
+        MSDivider(color = currPalette.line)
         val counts = rows.groupingBy { it.kind }.eachCount()
-        Txt("${rows.size}건 · ${rows.sumOf { it.count }}회   " + Kind.entries.filter { (counts[it] ?: 0) > 0 }.joinToString("   ") { "${it.tag} ${counts[it]}" }, MSType.caption.tnum(), c.textSecondary, Modifier.padding(horizontal = MSSpace.xxxl, vertical = MSSpace.md))
+        Txt("${rows.size}건 · ${rows.sumOf { it.count }}회   " + Kind.entries.filter { (counts[it] ?: 0) > 0 }.joinToString("   ") { "${it.tag} ${counts[it]}" }, MSType.caption.tnum(), currPalette.textSecondary, Modifier.padding(horizontal = MSSpace.xxxl, vertical = MSSpace.md))
     }
     if (confirming) MSConfirmDialog(
         title = "예약 ${confirmable.size}건을 확정하시겠습니까?", confirmLabel = "확정 확인", cancelLabel = "닫기", onDismiss = { confirming = false },

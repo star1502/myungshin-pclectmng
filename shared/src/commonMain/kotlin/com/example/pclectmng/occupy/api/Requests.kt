@@ -73,7 +73,15 @@ interface BookingInput {
     val weekly: Boolean
     val from: String
     val to: String
+
+    /**
+     * 매주 반복으로 신청 ㅇ시
+     */
     val rules: List<BookingByWeeklyPeriodicalRule>
+
+    /**
+     * 각 날짜별로 신청 시
+     */
     val dates: Map<LocalDate, List<BookingByEachDate>>
 
     /** 필요한 프로그램 */
@@ -95,6 +103,9 @@ interface BookingInput {
  * 고쳤으면) 확인과 저장이 모두 거절된다. 낡은 양식의 값으로 다른 곳의 변경이 덮어쓰이지 않게 한다.
  */
 data class BookingRequest(
+    /**
+     * 기존 신청 수정일 경우에
+     */
     val editingId: RoomUsageId? = null,
     val editingSeen: RoomUsageDTO? = null,
     override val type: UsageType,
