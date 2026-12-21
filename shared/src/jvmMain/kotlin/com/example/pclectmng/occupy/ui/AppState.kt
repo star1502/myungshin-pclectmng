@@ -33,6 +33,7 @@ import com.example.pclectmng.occupy.ui.common.nowTime
 import com.example.pclectmng.occupy.DTO.semesterOf
 import com.example.pclectmng.occupy.format.today
 import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.plus
@@ -77,7 +78,10 @@ fun PeekTarget?.markOf(o: EffectiveOccupancyDTO): TileMark = markOf(o.usageId) {
 sealed interface Sheet {
     data class Confirm(val title: String, val detail: String, val action: () -> Unit) : Sheet
     data object NewBooking : Sheet
-    /** 시간표의 빈 칸이나 빈 강의실 검색 결과에서 여는 사용 등록. 그 날짜·시간·조건이 채워진 채 열린다. */
+    /**
+     * 시간표의 빈 칸이나 빈 강의실 검색 결과에서 여는 사용 등록. 그 날짜·시간·조건이 채워진 채 열린다.
+     * [weekdays]가 있으면 매주 반복으로 열리고, 기간은 [date]~[until]이다(요일로 찾기).
+     */
     data class NewBookingAt(
         val date: LocalDate,
         val start: LocalTime,
@@ -86,6 +90,8 @@ sealed interface Sheet {
         val extraDates: Set<LocalDate> = emptySet(),
         val headcount: Int? = null,
         val programs: Set<ProgramId> = emptySet(),
+        val weekdays: Set<DayOfWeek> = emptySet(),
+        val until: LocalDate? = null,
     ) : Sheet
     data object Export : Sheet
     data class Edit(val target: PeekTarget) : Sheet

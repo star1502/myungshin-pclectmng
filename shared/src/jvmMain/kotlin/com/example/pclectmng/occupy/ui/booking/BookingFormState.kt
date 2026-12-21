@@ -43,7 +43,10 @@ internal class BookingFormState(
     day: LocalDate,
     roomId: ClassroomId?,
     val editing: RoomUsageDTO?,
-    /** 시간표의 빈 칸이나 빈 강의실 검색에서 열었을 때 그 날짜·시간·조건. 정규 외 사용의 날짜 지정으로 시작한다. */
+    /**
+     * 시간표의 빈 칸이나 빈 강의실 검색에서 열었을 때 그 날짜·시간·조건. 정규 외 사용의 날짜 지정으로 시작한다.
+     * 요일이 있으면(요일로 찾기) 그 요일·기간의 매주 반복으로 시작한다.
+     */
     slot: Sheet.NewBookingAt? = null,
     /** 새 등록을 열 때 화면 맥락에 맞춘 기본 유형(예: 사용 목록 → 정규 외). 지정하지 않으면 정규수업이다. */
     defaultType: UsageType? = null,
@@ -71,22 +74,29 @@ internal class BookingFormState(
         private set
     private val originals = editing?.roomOccupancies.orEmpty()
     private val byDate = originals.isNotEmpty() && originals.all { it.startDate == it.endDate }
+    private val weeklySlot = slot?.takeIf { it.weekdays.isNotEmpty() }
     private var scheduleTouched = editing != null || slot != null
     var mode by mutableStateOf(
         when {
+            weeklySlot != null -> 0
             byDate || slot != null -> 1
             editing == null && defaultType != null && defaultType != UsageType.REGULAR_CLASS && defaultType != UsageType.BLOCK -> 1
             else -> 0
         },
     )
-    var from by mutableStateOf((editing?.startDate ?: current?.regularStartDate ?: today()).input())
-    var to by mutableStateOf((editing?.endDate ?: current?.regularEndDate ?: today()).input())
+    var from by mutableStateOf((editing?.startDate ?: weeklySlot?.date ?: current?.regularStartDate ?: today()).input())
+    var to by mutableStateOf((editing?.endDate ?: weeklySlot?.let { it.until ?: it.date } ?: current?.regularEndDate ?: today()).input())
     var rules by mutableStateOf(originals.map {
         BookingByWeeklyPeriodicalRule(
             it.days, it.startTime.hm(), it.endTime.hm(), listOf(it.classroomId), it.id, it.startDate.input(), it.endDate.input(),
             people = it.headcount?.let { n -> mapOf(it.classroomId to n.toString()) }.orEmpty(),
         )
-    }.ifEmpty { listOf(BookingByWeeklyPeriodicalRule(rooms = listOfNotNull(initialRoom))) })
+    }.ifEmpty {
+        listOf(
+            weeklySlot?.let { BookingByWeeklyPeriodicalRule(it.weekdays, it.start.hm(), it.end.hm(), listOfNotNull(initialRoom)) }
+                ?: BookingByWeeklyPeriodicalRule(rooms = listOfNotNull(initialRoom)),
+        )
+    })
     private var common by mutableStateOf(
         originals.firstOrNull()?.takeIf { byDate }?.let { BookingByEachDate(it.startTime.hm(), it.endTime.hm(), it.classroomId) }
             ?: BookingByEachDate(slot?.start?.hm() ?: "10:00", slot?.end?.hm() ?: "12:00", initialRoom),
@@ -96,7 +106,7 @@ internal class BookingFormState(
             BookingByEachDate(it.startTime.hm(), it.endTime.hm(), it.classroomId, it.id, it.headcount?.toString().orEmpty())
         })
         // 빈 시간이나 검색 결과에서 명시적으로 고른 날짜만 미리 넣는다.
-        slot != null -> (setOf(shown) + slot.extraDates).sorted().associateWith { listOf(common) }
+        slot != null && weeklySlot == null -> (setOf(shown) + slot.extraDates).sorted().associateWith { listOf(common) }
         else -> emptyMap()
     })
     /** 날짜별로 시간·강의실을 다르게 적는지. 꺼져 있으면 고른 날짜 모두에 공통 값([defaults])이 들어간다. */

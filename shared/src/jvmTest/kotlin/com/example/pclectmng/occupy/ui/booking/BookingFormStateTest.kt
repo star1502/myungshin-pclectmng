@@ -17,6 +17,29 @@ class BookingFormStateTest {
     private val form = BookingFormState(emptyList(), day, ClassroomId(1), null)
 
     @Test
+    fun weekdaySearchOpensAWeeklyRuleForThePeriod() {
+        val slot = Sheet.NewBookingAt(
+            LocalDate(2026, 12, 22), LocalTime(15, 0), LocalTime(17, 0), ClassroomId(2), headcount = 30,
+            weekdays = setOf(kotlinx.datetime.DayOfWeek.MONDAY, kotlinx.datetime.DayOfWeek.WEDNESDAY), until = LocalDate(2027, 1, 13),
+        )
+        val weekly = BookingFormState(emptyList(), day, ClassroomId(1), null, slot)
+        assertEquals(0, weekly.mode)
+        assertEquals(UsageType.NON_REGULAR_CLASS, weekly.type)
+        assertEquals("2026. 12. 22.", weekly.from)
+        assertEquals("2027. 1. 13.", weekly.to)
+        val rule = weekly.rules.single()
+        assertEquals(setOf(kotlinx.datetime.DayOfWeek.MONDAY, kotlinx.datetime.DayOfWeek.WEDNESDAY), rule.days)
+        assertEquals("15:00" to "17:00", rule.startDate to rule.endDate)
+        assertEquals(listOf(ClassroomId(2)), rule.rooms)
+        assertEquals("30", weekly.headcount)
+        assertEquals(emptySet(), weekly.picked)
+        // 요일이 없으면 지금처럼 날짜 지정으로 열린다.
+        val byDate = BookingFormState(emptyList(), day, ClassroomId(1), null, slot.copy(weekdays = emptySet(), until = null))
+        assertEquals(1, byDate.mode)
+        assertEquals(setOf(LocalDate(2026, 12, 22)), byDate.picked)
+    }
+
+    @Test
     fun moveConfirmationPrecedesSuppressReasonAndBlocksRepeatedSubmission() {
         fun unexpectedSave(): Unit = fail("확인을 마치기 전에 저장했습니다.")
         form.submit(true, movingClass = true, hasConflicts = true, ::unexpectedSave)
