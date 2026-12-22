@@ -61,14 +61,16 @@ internal class McpTool(
             at = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()),
             tool = title,
             outcome = if (value == null) McpOutcome.REJECTED else if (registered) McpOutcome.REGISTERED else McpOutcome.READ,
-            summary = if (value == null) plain(result.exceptionOrNull()?.message.orEmpty()) else summary(arguments, value),
+            summary = if (value == null) plain(result.exceptionOrNull()) else summary(arguments, value),
             usageId = value?.get("usage_id")?.jsonPrimitive?.longOrNull?.let(::RoomUsageId),
         )
     }
 }
 
-/** AI에 보내는 문장의 도구·인자 이름을 앱 화면에서 쓰는 말로 바꾼다. */
-private fun plain(message: String) = message.replace("review_booking", "‘등록 전 확인’").replace("register_booking", "‘사용 등록’").replace("review_id", "확인 번호")
+/** 실패한 까닭을 앱의 내역에 보일 말로 바꾼다. 도구 이름과 괄호 안의 인자 이름은 AI에만 필요하다. */
+private fun plain(failure: Throwable?): String =
+    if ((failure as? BadArgument)?.wrongFormat == true) "AI에서 보낸 요청의 형식이 잘못됨"
+    else failure?.message.orEmpty().replace(Regex("""\([a-z_]+\)"""), "").replace("review_booking", "‘등록 전 확인’").replace("register_booking", "‘사용 등록’").replace("review_id", "확인 번호")
 
 private fun JsonObject.text(key: String): String = (get(key) as? JsonPrimitive)?.contentOrNull.orEmpty()
 private fun JsonObject.count(key: String): Int = (get(key) as? JsonArray)?.size ?: 0
@@ -114,12 +116,12 @@ class BookingTools(private val api: OccupyApi) {
     private fun freeRooms(json: JsonObject): JsonObject {
         val a = Arguments(json, setOf("dates", "from", "to", "days", "start", "end", "headcount", "programs", "campus"))
         val repeated = listOf("from", "to", "days").any { a.has(it) }
-        if (a.has("dates") == repeated) bad("dates와 from·to·days 중 한 가지로만 날짜를 지정하세요.")
+        if (a.has("dates") == repeated) badFormat("dates와 from·to·days 중 한 가지로만 날짜를 지정하세요.")
         val dates = if (repeated) {
             val from = a.date("from")
             val to = a.date("to")
             val days = a.days("days")
-            if (from > to) bad("from은 to보다 늦을 수 없습니다.")
+            if (from > to) bad("시작일(from)은 종료일(to)보다 늦을 수 없습니다.")
             if (from.daysUntil(to) > MAX_SEARCH_DAYS) bad("한 번에 찾을 수 있는 기간은 ${MAX_SEARCH_DAYS}일입니다.")
             generateSequence(from) { it.plus(1, DateTimeUnit.DAY) }.takeWhile { it <= to }.filter { it.dayOfWeek in days }.toList()
         } else a.dates("dates").distinct().sorted()
@@ -128,7 +130,7 @@ class BookingTools(private val api: OccupyApi) {
         val end = a.time("end")
         if (start >= end) bad("종료 시각은 시작 시각보다 늦어야 합니다.")
         val headcount = a.int("headcount") ?: 0
-        if (headcount < 0) bad("headcount는 0 이상이어야 합니다.")
+        if (headcount < 0) bad("인원(headcount)은 0 이상이어야 합니다.")
         val campus = a.textOrNull("campus")?.let { label -> Campus.entries.find { it.label == label } ?: bad("없는 캠퍼스입니다: $label") }
         val fits = api.findRooms(RoomSearchQuery(dates, start, end, headcount, programIds(a.texts("programs")), campus))
         val programs = api.programs().associate { it.id to it.name }
@@ -160,7 +162,7 @@ class BookingTools(private val api: OccupyApi) {
         val a = Arguments(json, setOf("from", "to", "room"))
         val from = a.date("from")
         val to = a.date("to")
-        if (from > to) bad("from은 to보다 늦을 수 없습니다.")
+        if (from > to) bad("시작일(from)은 종료일(to)보다 늦을 수 없습니다.")
         if (from.daysUntil(to) >= MAX_SCHEDULE_DAYS) bad("한 번에 조회할 수 있는 기간은 ${MAX_SCHEDULE_DAYS}일입니다.")
         val rooms = api.classrooms()
         val names = rooms.associate { it.id to it.name }
@@ -296,8 +298,8 @@ class BookingTools(private val api: OccupyApi) {
         )
         val type = a.text("type").let { label -> UsageType.entries.find { it.label == label } ?: bad("없는 유형입니다: $label. 쓸 수 있는 유형: ${UsageType.entries.joinToString { it.label }}") }
         val pending = a.boolean("pending")
-        if (pending && type == UsageType.BLOCK) bad("대여불가는 예약(pending)으로 등록할 수 없습니다.")
-        if (a.has("weekly") == a.has("dates")) bad("weekly와 dates 중 하나만 넣으세요.")
+        if (pending && type == UsageType.BLOCK) bad("대여불가는 확정 전 예약(pending)으로 등록할 수 없습니다.")
+        if (a.has("weekly") == a.has("dates")) badFormat("weekly와 dates 중 하나만 넣으세요.")
         val rooms = api.classrooms()
         val rules = a.objects("weekly", setOf("from", "to", "days", "start", "end", "rooms")).map { r ->
             BookingByWeeklyPeriodicalRule(
@@ -374,7 +376,7 @@ class BookingTools(private val api: OccupyApi) {
     internal companion object {
         private fun userGuide(json: JsonObject): JsonObject {
             val a = Arguments(json, setOf("text", "pages"))
-            if (a.has("text") && a.has("pages")) bad("text와 pages 중 하나만 넣으세요.")
+            if (a.has("text") && a.has("pages")) badFormat("text와 pages 중 하나만 넣으세요.")
             val numbers = a.ints("pages")
             if (numbers.size > MAX_GUIDE_PAGES) bad("한 번에 읽을 수 있는 쪽은 ${MAX_GUIDE_PAGES}쪽입니다.")
             val found = if (numbers.isEmpty()) a.textOrNull("text")?.let(UserGuide::search).orEmpty()

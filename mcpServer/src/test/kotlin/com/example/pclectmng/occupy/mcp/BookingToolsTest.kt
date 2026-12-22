@@ -206,4 +206,18 @@ class BookingToolsTest {
             assertFailsWith<BadArgument>(json) { call("get_user_guide", json) }
         }
     }
+
+    /** 앱의 내역에는 AI에만 필요한 영어 이름이 보이지 않는다. */
+    @Test
+    fun failuresAreShownInPlainWords() {
+        fun shown(name: String, json: String): String {
+            val log = mutableListOf<McpActivityDTO>()
+            answer(BookingTools.all.single { it.name == name }, tools, Json.parseToJsonElement(json).jsonObject, "a.db", log::add)
+            return log.single().summary
+        }
+        assertEquals("시작일은 종료일보다 늦을 수 없습니다.", shown("list_schedule", """{"from":"2027-05-06","to":"2027-05-01"}"""))
+        for ((name, json) in listOf("list_schedule" to "{}", "find_free_rooms" to """{"start":"09:00","end":"10:00"}""", "register_booking" to """{"review_id":"x"}""", "get_user_guide" to """{"pages":"1"}""")) {
+            assertEquals(null, Regex("[a-z_]{2,}").find(shown(name, json))?.value, name)
+        }
+    }
 }

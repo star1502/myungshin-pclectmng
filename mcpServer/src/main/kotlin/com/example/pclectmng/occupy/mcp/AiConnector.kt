@@ -50,9 +50,9 @@ class AiConnector(
         try {
             write(file, edit(config(app, file)))
         } catch (e: UnknownConfig) {
-            fail("${app.label}의 설정 파일을 읽지 못해 바꾸지 않았습니다. 파일의 내용을 확인하세요. 설정 파일 경로: $file", e)
+            fail("${app.label}의 연결 설정을 변경하지 못했습니다. 설정 파일의 형식을 확인할 수 없습니다. $ASK 설정 파일 경로: $file", e)
         } catch (e: IOException) {
-            fail("${app.label}의 설정 파일을 저장하지 못했습니다. 설정 파일 경로: $file", e)
+            fail("${app.label}의 연결 설정을 저장하지 못했습니다. ${app.label}를 종료하고 다시 시도하세요. 같은 문제가 반복되면 $ASK 설정 파일 경로: $file", e)
         }
     }
 
@@ -101,6 +101,8 @@ class AiConnector(
     private fun fail(message: String, cause: Throwable? = null): Nothing = throw ApiException(ApiError.FAILED, message, cause)
 
     companion object {
+        private const val ASK = "프로그램 담당자에게 이 문구를 전달하세요."
+
         /**
          * 지금 실행 중인 프로그램을 MCP 서버로 실행하는 명령. 배포본이면 그 실행 파일이고,
          * Gradle로 실행한 개발 중인 앱이면 같은 클래스 경로로 [mainClass]를 실행하는 java 명령이다.
