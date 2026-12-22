@@ -3,6 +3,10 @@ package com.example.pclectmng.occupy.ui
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
+import com.example.pclectmng.occupy.DTO.AiApp
+import com.example.pclectmng.occupy.DTO.AiConnectionDTO
+import com.example.pclectmng.occupy.DTO.AiConnectionState
+import com.example.pclectmng.occupy.api.AiConnections
 import com.example.pclectmng.occupy.DTO.McpActivityDTO
 import com.example.pclectmng.occupy.DTO.McpOutcome
 import com.example.pclectmng.occupy.api.BookingByEachDate
@@ -48,7 +52,7 @@ class McpRefreshTest {
         SqliteConnector.open(file).use { UiSmokeTest().seed(it) }
         mcp = openLocalApi(file)
         service = OccupyService.openInteractive(file)
-        state = AppState(LocalOccupyApi(service), file, readMcpActivities = McpActivityLog(file)::readIfChanged)
+        state = AppState(LocalOccupyApi(service), file, readMcpActivities = McpActivityLog(file)::readIfChanged, aiConnections = FakeConnections())
     }
 
     @AfterTest
@@ -150,4 +154,12 @@ class McpRefreshTest {
         assertEquals(1, reopened.revision)
         assertEquals(Sheet.AiRegistered(listOf(id)), reopened.sheet)
     }
+}
+
+/** 앱마다 다른 상태를 보여 주는 연결. 단추를 누르면 상태만 바꾼다. */
+private class FakeConnections : AiConnections {
+    private val states = mutableMapOf(AiApp.CLAUDE to AiConnectionState.CONNECTED, AiApp.ANTIGRAVITY to AiConnectionState.DISCONNECTED, AiApp.CHATGPT to AiConnectionState.OUTDATED)
+    override fun all() = states.map { (app, state) -> AiConnectionDTO(app, state) }
+    override fun connect(app: AiApp) { states[app] = AiConnectionState.CONNECTED }
+    override fun disconnect(app: AiApp) { states[app] = AiConnectionState.DISCONNECTED }
 }

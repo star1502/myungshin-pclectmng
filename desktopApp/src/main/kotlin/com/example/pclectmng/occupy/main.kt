@@ -17,6 +17,7 @@ import com.example.pclectmng.occupy.ui.App
 import com.example.pclectmng.occupy.app.OpenDatabase
 import com.example.pclectmng.occupy.app.SingleInstanceLock
 import com.example.pclectmng.occupy.app.openLocalApp
+import com.example.pclectmng.occupy.mcp.AiConnector
 import com.example.pclectmng.occupy.mcp.MCP_ARGUMENT
 import com.example.pclectmng.occupy.mcp.runMcpServer
 import com.example.pclectmng.occupy.ui.AppState
@@ -102,10 +103,11 @@ private fun shareOpenFile(change: OpenDatabase.() -> Unit) {
 private fun runApp(args: Array<String>) = application {
     var app by remember { mutableStateOf<AppState?>(null) }
     var openError by remember { mutableStateOf<String?>(null) }
+    val aiConnections = remember { AiConnector(AiConnector.thisProgram("com.example.pclectmng.occupy.MainKt")) }
     val windowState = rememberWindowState(size = DpSize(1600.dp, 900.dp))
 
     fun open(path: Path, create: Boolean = false) {
-        runCatching { openLocalApp(path, create) }
+        runCatching { openLocalApp(path, create, aiConnections) }
             .onSuccess {
                 app?.close()
                 app = it

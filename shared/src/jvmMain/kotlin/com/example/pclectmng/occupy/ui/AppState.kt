@@ -22,6 +22,7 @@ import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.McpActivityDTO
+import com.example.pclectmng.occupy.api.AiConnections
 import com.example.pclectmng.occupy.DTO.McpOutcome
 import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.model.ProgramId
@@ -130,6 +131,7 @@ class AppState(
     private val worker: Executor? = null,
     private val post: (() -> Unit) -> Unit = { SwingUtilities.invokeLater(it) },
     private val readMcpActivities: () -> List<McpActivityDTO>? = { null },
+    val aiConnections: AiConnections? = null,
     private val onClose: () -> Unit = {},
 ) {
     var revision by mutableIntStateOf(0)

@@ -24,6 +24,7 @@ fun McpScreen(appState: AppState) {
     val all = appState.mcpActivities
     Column(Modifier.fillMaxSize().background(LocalPalette.current.surface)) {
         ScreenHeader(View.Mcp.title, subtitle = AI_REGISTRATION_HELP)
+        appState.aiConnections?.let { AiConnectionList(appState, it) }
         HeadRow {
             Head("시각", Modifier.width(TimeWidth))
             Head("동작", Modifier.width(ToolWidth))
