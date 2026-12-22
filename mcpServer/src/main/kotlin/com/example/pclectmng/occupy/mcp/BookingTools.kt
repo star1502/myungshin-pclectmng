@@ -385,12 +385,12 @@ class BookingTools(private val api: OccupyApi) {
                 put("source", "강의실 사용관리 사용자 설명서")
                 putJsonArray("pages") {
                     found.take(MAX_GUIDE_PAGES).forEach { page ->
-                        addJsonObject { page.number?.let { put("page", it) }; put("title", page.title); put("text", page.text) }
+                        addJsonObject { put("page", page.number); put("title", page.title); put("text", page.text) }
                     }
                 }
                 // 찾은 것이 없으면 AI에서 쪽을 고를 수 있게 차례를 준다.
                 putJsonArray(if (found.isEmpty()) "contents" else "more") {
-                    found.drop(MAX_GUIDE_PAGES).ifEmpty { UserGuide.pages.takeIf { found.isEmpty() }.orEmpty() }.forEach { add("${it.number?.let { n -> "${n}쪽 " }.orEmpty()}${it.title}") }
+                    found.drop(MAX_GUIDE_PAGES).ifEmpty { UserGuide.pages.takeIf { found.isEmpty() }.orEmpty() }.forEach { add("${it.number}쪽 ${it.title}") }
                 }
             }
         }

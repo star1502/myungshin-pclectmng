@@ -89,6 +89,8 @@ val updateUserGuide = tasks.register<UpdateUserGuide>("updateUserGuide") {
     description = "docs의 사용자 설명서로 서버에 내장된 설명서를 새로 쓴다."
     slides = rootProject.layout.projectDirectory.file("docs/강의실 사용관리 사용자 설명서.pptx")
     output = layout.projectDirectory.file("src/main/resources/user-guide.txt")
+    // 이름이 한글인 파일은 바뀐 것이 파일 감시에서 누락될 수 있어, 실행하면 늘 새로 쓴다.
+    outputs.upToDateWhen { false }
 }
 
 tasks.processResources { mustRunAfter(updateUserGuide) }
