@@ -1,34 +1,32 @@
 # 로컬 MCP 서버
 
-Claude 데스크톱 앱이나 Claude Code에서, ‘강의실 사용관리’ 앱에 열어 둔 데이터베이스 파일을 조회하고 새 사용을 등록하는 서버다. 내 PC 안에서만 실행되고 네트워크 포트를 열지 않는다. 코드는 `mcpServer/`에 있다.
+Claude·Antigravity·ChatGPT 데스크톱 앱에서, ‘강의실 사용관리’ 앱에 열어 둔 데이터베이스 파일을 조회하고 새 사용을 등록하는 서버다. 내 PC 안에서만 실행되고 네트워크 포트를 열지 않는다. 코드는 `mcpServer/`에 있다.
 
-## 설치
+## 연결
+
+앱에서 **AI 사용 등록**(왼쪽 메뉴 맨 아래)을 열고 단추를 누른 뒤, 그 AI 앱을 **완전히 종료했다가 다시 켠다**. 창만 닫으면 설정이 다시 읽히지 않는다.
+
+| 단추 | 바뀌는 설정 파일 |
+|---|---|
+| Claude와 연결 | macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`<br>Windows: `%APPDATA%\Claude\claude_desktop_config.json`(스토어 방식으로 설치했으면 `%LOCALAPPDATA%\Packages\Claude_…` 아래의 같은 파일) |
+| Antigravity와 연결 | `~/.gemini/config/mcp_config.json` |
+| ChatGPT와 연결 | `~/.codex/config.toml`(Codex와 함께 쓰는 파일) |
+
+- 설정에서 `pclectmng` 항목만 더하거나 지우고, 다른 내용은 그대로 둔다(JSON 파일은 들여쓰기가 정리될 수 있다). 형식을 알 수 없는 파일은 고치지 않고 알린다.
+- ‘연결됨’은 설정에 적혀 있다는 뜻이다. AI 앱에서 실제로 실행됐는지는 그 앱의 MCP 설정 화면에서 확인한다.
+- 프로그램 폴더를 옮기면 ‘다시 연결 필요’로 바뀐다. 단추를 다시 누른다.
+- ChatGPT와 Claude의 **웹사이트·휴대폰 앱**에서는 쓸 수 없다. 내 PC에서 실행되는 프로그램이라 데스크톱 앱에서만 연결된다.
+- 처음에는 앱에서 실제 파일 대신 **복사본**을 열어 시험한다.
+
+서버는 따로 설치하지 않는다. AI 앱에서 이 앱의 실행 파일을 `--mcp`로 실행하면 창 없이 서버로 동작한다. Gradle로 실행한 개발 중인 앱에서 연결하면 그 빌드 결과를 가리키므로, 빌드 폴더를 지우면 다시 빌드해야 한다.
+
+### Claude Code
+
+Claude Code는 단추로 연결되지 않는다. 서버만 따로 빌드해 더한다. Java 25 이상이 필요하다.
 
 ```bash
 ./gradlew :mcpServer:installDist
 ```
-
-`mcpServer/build/install/pclectmng-mcp/`에 실행 파일이 생긴다. 코드를 고치면 다시 실행한다. 실행하려면 Java 25 이상이 기본 Java여야 한다(`java -version`으로 확인). 다른 버전을 기본으로 쓰는 PC에서는 아래 설정에 `JAVA_HOME` 환경 변수를 더해 Java 25 이상의 경로를 적는다.
-
-## 연결
-
-실행 파일의 경로는 절대 경로로 적는다. 데이터베이스 파일의 경로는 적지 않는다. 적으면 서버가 실행되지 않으므로, 이전 설정의 `args`는 지운다. 처음에는 앱에서 실제 파일 대신 **복사본**을 열어 시험한다.
-
-Claude 데스크톱 앱은 설정 → 개발자 → 구성 편집에서 여는 `claude_desktop_config.json`에 아래 항목을 더하고 앱을 다시 시작한다.
-
-```json
-{
-  "mcpServers": {
-    "pclectmng": {
-      "command": "/저장소/mcpServer/build/install/pclectmng-mcp/bin/pclectmng-mcp"
-    }
-  }
-}
-```
-
-Windows에서는 `bin\pclectmng-mcp.bat`을 쓴다(아직 시험하지 않았다).
-
-Claude Code에서는 다음과 같이 더한다.
 
 ```bash
 claude mcp add pclectmng -- "/저장소/mcpServer/build/install/pclectmng-mcp/bin/pclectmng-mcp"
@@ -36,7 +34,7 @@ claude mcp add pclectmng -- "/저장소/mcpServer/build/install/pclectmng-mcp/bi
 
 ## 앱과 함께 켜지고 꺼지는 방식
 
-서버 프로세스는 Claude에서 실행하고 끝낸다. 대신 앱이 켜져 있는 동안에만 동작하므로, 쓰는 사람에게는 앱과 함께 켜지고 꺼지는 것과 같다.
+서버 프로세스는 AI 앱에서 실행하고 끝낸다. 대신 앱이 켜져 있는 동안에만 동작하므로, 쓰는 사람에게는 앱과 함께 켜지고 꺼지는 것과 같다.
 
 | 앱 | 서버 |
 |---|---|
@@ -44,9 +42,9 @@ claude mcp add pclectmng -- "/저장소/mcpServer/build/install/pclectmng-mcp/bi
 | 다른 파일을 엶 | 새 파일로 바뀐다. 앞 파일에서 받은 확인 번호는 쓸 수 없다 |
 | 꺼져 있거나 시작 화면 | 모든 요청을 거절하고, 앱을 켜고 파일을 열라고 안내한다 |
 
-- 앱을 다시 켜면 Claude를 다시 시작하지 않아도 이어서 쓸 수 있다.
+- 앱을 다시 켜면 AI 앱을 다시 시작하지 않아도 이어서 쓸 수 있다.
 - 앱에서 열어 둔 파일의 경로는 사용자 폴더의 `.pclectmng/open-database`에 적힌다. 앱이 강제로 끝나 이 파일이 남아도 꺼진 것으로 본다.
-- 앱과 Claude는 같은 PC의 같은 사용자 계정에서 실행해야 한다.
+- 앱과 AI 앱은 같은 PC의 같은 사용자 계정에서 실행해야 한다.
 
 ## 도구
 
@@ -85,6 +83,6 @@ claude mcp add pclectmng -- "/저장소/mcpServer/build/install/pclectmng-mcp/bi
 
 ## 주의
 
-- **사용자 승인은 서버에서 강제되지 않는다.** 서버의 안내문으로 요청할 뿐이다. Claude에서 `register_booking`을 ‘항상 허용’으로 두지 않으면, 부를 때마다 확인 창이 뜬다.
-- 조회 결과와 대화에 넣은 신청서는 Claude로 전송된다. 실제 자료를 연결하기 전에 기관의 개인정보 규정을 확인한다.
+- **사용자 승인은 서버에서 강제되지 않는다.** 서버의 안내문으로 요청할 뿐이다. AI 앱에서 `register_booking`을 자동으로 허용하지 않으면 부를 때마다 확인 창이 뜬다. 허용 방식은 AI 앱마다 다르므로 연결한 뒤 확인한다.
+- 조회 결과와 대화에 넣은 신청서는 연결한 AI의 회사로 전송된다. 실제 자료를 연결하기 전에 기관의 개인정보 규정을 확인한다.
 - 동작 기록을 남기지 못하면(폴더에 쓸 권한이 없는 경우 등) 등록은 되지만 화면이 저절로 새로고침되지 않는다. 파일을 다시 열면 보인다.

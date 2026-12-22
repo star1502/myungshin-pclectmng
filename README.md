@@ -21,7 +21,7 @@ options:
     - Hot reload: `./gradlew :desktopApp:hotRun --auto`
     - Standard run: `./gradlew :desktopApp:run`
 
-- 로컬 MCP 서버(Claude에서 조회·등록): [docs/mcp-server.md](docs/mcp-server.md)
+- 로컬 MCP 서버(Claude·Antigravity·ChatGPT에서 조회·등록): [docs/mcp-server.md](docs/mcp-server.md)
 
 ### Running tests
 
