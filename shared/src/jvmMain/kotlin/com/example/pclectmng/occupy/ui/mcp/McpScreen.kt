@@ -26,7 +26,7 @@ fun McpScreen(appState: AppState) {
         ScreenHeader(View.Mcp.title, subtitle = AI_REGISTRATION_HELP)
         appState.aiConnections?.let { AiConnectionList(appState, it) }
         Txt(
-            "조회: 내용만 확인함 · 등록: 시간표에 추가됨 · 처리 실패: 시간표가 변경되지 않음",
+            "조회: 내용만 확인함 · 등록: 시간표에 추가됨 · 등록 안 함, 처리 실패: 시간표가 변경되지 않음",
             MSType.caption, LocalPalette.current.textSecondary, Modifier.padding(horizontal = MSSpace.xxxl, vertical = MSSpace.md),
         )
         HeadRow {
@@ -47,6 +47,7 @@ fun McpScreen(appState: AppState) {
                             when (a.outcome) {
                                 McpOutcome.READ -> Txt(a.outcome.label, MSType.table, LocalPalette.current.textSecondary)
                                 McpOutcome.REGISTERED -> MSBadge(a.outcome.label, Badge.Info)
+                                McpOutcome.DECLINED -> MSBadge(a.outcome.label, Badge.Muted)
                                 McpOutcome.REJECTED -> MSBadge(a.outcome.label, Badge.Warning)
                             }
                         }
