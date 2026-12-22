@@ -22,7 +22,7 @@ class UserGuideTest {
     /** 쪽 번호가 바뀌면 여기도 고친다. */
     @Test
     fun findsTheScreenForEachTask() {
-        for ((text, page) in listOf("휴강 해제" to 70, "하루만 수정" to 63, "예약 확정" to 56, "Excel 저장" to 82, "공휴일 추가" to 78, "단축키" to 84, "영구 삭제" to 68, "무시 풀기" to 76, "학기추가" to 77, "PDF" to 81, "Claude 연결" to 86, "연결 해제" to 89)) {
+        for ((text, page) in listOf("휴강 해제" to 70, "하루만 수정" to 63, "예약 확정" to 56, "Excel 저장" to 82, "공휴일 추가" to 78, "단축키" to 84, "영구 삭제" to 68, "무시 풀기" to 76, "학기추가" to 77, "PDF" to 81, "Claude 연결" to 86, "연결 해제" to 90, "모두 선택" to 88)) {
             assertContains(top(text), page, text)
         }
     }
