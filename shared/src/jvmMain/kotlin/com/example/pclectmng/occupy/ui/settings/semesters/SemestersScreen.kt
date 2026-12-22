@@ -193,7 +193,7 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDone: (Semest
                 appState.write(
                     "학기 삭제 완료",
                     then = {
-                        if (appState.semesterId == sem.id) appState.read({ semesters() }) { appState.semesterId = it.firstOrNull()?.id }
+                        if (appState.semesterId == sem.id) appState.read({ semesters() }) { left -> left.firstOrNull()?.let(appState::selectSemester) ?: run { appState.semesterId = null } }
                         onDone(null)
                     },
                 ) { deleteSemester(sem.id) }

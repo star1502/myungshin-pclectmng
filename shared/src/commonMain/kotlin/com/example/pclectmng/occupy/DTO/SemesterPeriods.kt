@@ -3,9 +3,12 @@ package com.example.pclectmng.occupy.DTO
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 
+/** 학기 전체 기간: 개강일부터 방학 종료일까지 */
+val SemesterDTO.wholePeriod: ClosedRange<LocalDate> get() = regularStartDate..vacationEndDate
+
 /** [date]가 속한 학기(개강일부터 방학 끝까지). 없으면 null */
 fun semesterOf(semesters: List<SemesterDTO>, date: LocalDate): SemesterDTO? = semesters.firstOrNull {
-    date in it.regularStartDate..it.vacationEndDate
+    date in it.wholePeriod
 }
 
 /**

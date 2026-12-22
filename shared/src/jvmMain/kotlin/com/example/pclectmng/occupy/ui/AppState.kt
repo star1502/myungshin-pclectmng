@@ -39,6 +39,7 @@ import com.example.pclectmng.occupy.ui.common.TileMark
 import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
 import com.example.pclectmng.occupy.ui.common.nowTime
 import com.example.pclectmng.occupy.DTO.semesterOf
+import com.example.pclectmng.occupy.DTO.wholePeriod
 import com.example.pclectmng.occupy.format.today
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
@@ -164,12 +165,18 @@ class AppState(
     /** 툴바 달력 버튼으로 여는 미니 달력 팝업(Ctrl+G) */
     var datePicker by mutableStateOf(false)
 
-    /** 사이드바에서 고른 학기. 날짜를 옮겨 다른 학기 기간에 들어가면 그 학기로 따라 바뀐다. */
+    /**
+     * 사이드바에서 고른 학기. 화면의 날짜 이동은 이 학기 안에서만 된다([dayLimit]). 사용 목록의 월별 조회처럼 제한이 없는 곳이나
+     * 저장한 일정의 날짜로 바로 갈 때([day]) 다른 학기 기간에 들어가면 그 학기로 따라 바뀐다.
+     */
     var semesterId by mutableStateOf<SemesterId?>(null)
 
     private var shownDay by mutableStateOf(today())
 
-    /** 시간표·전체 현황이 보여 주는 날. 주간 보기는 이 날이 속한 주, 월 보기는 이 날이 속한 달. */
+    /**
+     * 시간표·전체 현황이 보여 주는 날. 주간 보기는 이 날이 속한 주, 월 보기는 이 날이 속한 달.
+     * 값을 바로 넣으면 학기 밖으로도 옮겨진다. 단추·달력·날짜 칸을 눌러 옮길 때는 [moveTo]나 [step]을 쓴다.
+     */
     var day: LocalDate
         get() = shownDay
         set(value) { changeDay(value) }
@@ -177,12 +184,28 @@ class AppState(
     /** 날짜가 속한 학기를 찾을 때 쓰는 학기 목록. 작업 스레드를 쓸 때만 채우고, 저장할 때마다 다시 읽는다. */
     private var knownSemesters: List<SemesterDTO> = emptyList()
 
-    private fun changeDay(value: LocalDate): Boolean {
-        // 작업 스레드를 쓸 때는 날짜를 옮길 때마다 저장소를 기다리지 않고 읽어 둔 학기 목록으로 정한다.
-        val semesters = if (worker != null) knownSemesters else readNow { semesters() } ?: return false
+    /** 작업 스레드를 쓸 때는 날짜를 옮길 때마다 저장소를 기다리지 않고 읽어 둔 학기 목록을 쓴다. 조회에 실패하면 null */
+    private fun semestersNow(): List<SemesterDTO>? = if (worker != null) knownSemesters else readNow { semesters() }
+
+    private fun changeDay(value: LocalDate, semesters: List<SemesterDTO>? = semestersNow()): Boolean {
+        if (semesters == null) return false
         shownDay = value
-        semesterOf(semesters, value)?.let { semesterId = it.id }
+        // 학기끼리 기간이 겹쳐도, 고른 학기 안의 날짜면 학기를 바꾸지 않는다.
+        val current = semesters.firstOrNull { it.id == semesterId }
+        if (current == null || value !in current.wholePeriod) semesterOf(semesters, value)?.let { semesterId = it.id }
         return true
+    }
+
+    /** 화면에서 날짜를 옮길 수 있는 범위: 선택된 학기의 개강일~방학 종료일. 사용 목록이거나 학기가 없으면 제한이 없다(null). */
+    fun dayLimit(semesters: List<SemesterDTO>): ClosedRange<LocalDate>? =
+        if (view == View.List) null else semesters.firstOrNull { it.id == semesterId }?.wholePeriod
+
+    /** 화면에서 고른 날짜로 옮긴다. [dayLimit] 밖이면 옮기지 않고 false다. */
+    fun moveTo(date: LocalDate): Boolean {
+        val semesters = semestersNow() ?: return false
+        val limit = dayLimit(semesters)
+        if (limit != null && date !in limit) return false
+        return changeDay(date, semesters)
     }
     var peekWhat by mutableStateOf<PeekTarget?>(null)
     var sheet by mutableStateOf<Sheet?>(null)
@@ -214,12 +237,13 @@ class AppState(
         if (roomId == null) view = View.Rooms
         val semesters = api.semesters()
         knownSemesters = semesters
-        semesterId = (semesterOf(semesters, shownDay) ?: semesters.maxByOrNull { it.regularStartDate })?.id
+        // 오늘이 어느 학기에도 들지 않으면 마지막 학기의 개강일에서 시작한다.
+        (semesterOf(semesters, shownDay) ?: semesters.maxByOrNull { it.regularStartDate })?.let(::selectSemester)
     }
 
     /** 학기를 고르면 모든 화면이 그 학기 기준으로 바뀐다: 오늘이 그 학기 안이면 오늘, 아니면 개강일로 옮긴다. */
     fun selectSemester(s: SemesterDTO) {
-        shownDay = if (today() in s.regularStartDate..s.vacationEndDate) today() else s.regularStartDate
+        shownDay = if (today() in s.wholePeriod) today() else s.regularStartDate
         semesterId = s.id
     }
 
@@ -232,14 +256,28 @@ class AppState(
             else -> NavUnit.Week
         }
 
-    /** ‹ ›는 화면 단위 하나, « »([big])는 한 단계 큰 단위만큼 옮긴다. */
+    /** ‹ ›는 화면 단위 하나, « »([big])는 한 단계 큰 단위만큼 옮긴다. 더 갈 곳이 없으면 그대로 둔다. */
     fun step(forward: Boolean, big: Boolean = false) {
+        val semesters = semestersNow() ?: return
+        stepTarget(forward, big, dayLimit(semesters))?.let { changeDay(it, semesters) }
+    }
+
+    /** [step]으로 옮겨 갈 날. [limit]을 넘으면 그 끝 날에서 멈추고, 멈춘 날이 지금 보는 날·주·달과 같으면 null이다. */
+    fun stepTarget(forward: Boolean, big: Boolean, limit: ClosedRange<LocalDate>?): LocalDate? {
         val n = if (forward) 1 else -1
-        day = when (navUnit) {
+        val target = when (navUnit) {
             NavUnit.Month -> day.plus(n, if (big) DateTimeUnit.YEAR else DateTimeUnit.MONTH)
             NavUnit.Day -> day.plus(n * if (big) 7 else 1, DateTimeUnit.DAY)
             NavUnit.Week -> if (big) day.plus(n, DateTimeUnit.MONTH) else day.plus(7 * n, DateTimeUnit.DAY)
         }
+        if (limit == null) return target
+        fun pageOf(d: LocalDate) = when (navUnit) {
+            NavUnit.Month -> LocalDate(d.year, d.month, 1)
+            NavUnit.Day -> d
+            NavUnit.Week -> d.mondayOfWeek()
+        }
+        val stopped = target.coerceIn(limit)
+        return stopped.takeIf { if (forward) pageOf(it) > pageOf(day) else pageOf(it) < pageOf(day) }
     }
 
     /** 미니 달력에 파란 띠로 보여 줄 ‘지금 보고 있는 범위’: 주 보기는 월~일, 하루 보기·전체 현황은 그 날, 월 보기는 없음 */
@@ -254,9 +292,9 @@ class AppState(
             else -> null
         }
 
-    /** 미니 달력에서 날짜를 골랐을 때: 목록에서는 월별 조회, 전체 현황에서는 해당 날짜, 그 외에는 시간표 */
+    /** 미니 달력에서 날짜를 골랐을 때: 목록에서는 월별 조회, 전체 현황에서는 해당 날짜, 그 외에는 시간표. 선택된 학기 밖의 날짜면 그대로 둔다. */
     fun jumpTo(date: LocalDate) {
-        if (!changeDay(date)) return
+        if (!moveTo(date)) return
         datePicker = false
         peekWhat = null
         if (view == View.List || view == View.Classes) monthlyList = true
@@ -270,11 +308,12 @@ class AppState(
             termView = false
         }
         if (to == View.FindVacant && !find.started) {
-            // 작업 스레드를 쓸 때는 저장소를 기다리지 않도록 읽어 둔 학기 목록으로 정한다(changeDay와 같다).
-            val semesters = if (worker != null) knownSemesters else readNow { semesters() }.orEmpty()
+            val semesters = semestersNow().orEmpty()
             find.start(day, semesters.firstOrNull { it.id == semesterId })
         }
         view = to
+        // 사용 목록에서 학기 밖의 날짜로 옮긴 뒤 시간표 등으로 넘어오면 선택된 학기 안의 가까운 날에서 연다.
+        if (to == View.Week || to == View.Overview || to == View.Classes) semestersNow()?.let(::dayLimit)?.let { shownDay = shownDay.coerceIn(it) }
         roomId = room
         peekWhat = null
         sidebarOverlay = false
@@ -531,7 +570,7 @@ class AppState(
             ctrl || e.isAltPressed -> return false
             onTimetable && e.key == Key.DirectionLeft -> step(forward = false, big = e.isShiftPressed)
             onTimetable && e.key == Key.DirectionRight -> step(forward = true, big = e.isShiftPressed)
-            onTimetable && e.key == Key.T && !e.isShiftPressed -> day = today()
+            onTimetable && e.key == Key.T && !e.isShiftPressed -> moveTo(today())
             else -> return false
         }
         return true

@@ -70,8 +70,9 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit, onCreate: (Path) -> U
             appState.receiveMcp(withContext(Dispatchers.IO) { appState.pollMcp() })
         }
     }
-    val (rooms, conflicts, holidays) = appState.screenData { Triple(classrooms(), conflicts(), holidays().associate { it.date to it.name }) } ?: return
-    CompositionLocalProvider(LocalHolidays provides holidays) {
+    val (rooms, found, holidays) = appState.screenData { Triple(classrooms(), conflicts() to semesters(), holidays().associate { it.date to it.name }) } ?: return
+    val (conflicts, semesters) = found
+    CompositionLocalProvider(LocalHolidays provides holidays, LocalDayLimit provides appState.dayLimit(semesters)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
             val wide = maxWidth >= 1280.dp
             val compact = maxWidth < 960.dp
@@ -202,12 +203,12 @@ private fun TopBar(appState: AppState, rooms: List<ClassroomDTO>) {
         Modifier.fillMaxWidth().height(TopbarHeight).background(c.surface).padding(start = MSSpace.xl, end = MSSpace.lg),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
     ) {
-        // 1. 돌아가기: 그 화면에서 보던 날로 돌아간다.
+        // 1. 돌아가기: 그 화면에서 보던 날로 돌아간다. 그사이 학기를 바꿨으면 지금 날을 유지한다.
         appState.returnTo?.let { back ->
             MSButton(
                 back.view.title,
                 {
-                    appState.day = back.day
+                    appState.moveTo(back.day)
                     appState.go(back.view)
                 },
                 kind = Btn.Plain,
@@ -322,7 +323,7 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
             }
             // 아래 고정: 미니 달력 → 열린 파일
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                if (!short) MiniCalendar(appState.day, appState.viewRange, { appState.jumpTo(it) })
+                if (!short) MiniCalendar(appState.day, appState.viewRange, { appState.jumpTo(it) }, limit = LocalDayLimit.current)
                 FileButton(appState, onOpen, onCreate)
             }
         }
@@ -427,11 +428,15 @@ private fun MenuHeading(text: String) =
 @Composable
 fun TimetableNav(appState: AppState) {
     val semesters = appState.screenData { semesters() } ?: return
-    DateNav(appState.navUnit, { forward, big -> appState.step(forward, big) }, { appState.day = today() }, appState.datePicker, { appState.datePicker = it }) {
+    val limit = LocalDayLimit.current
+    DateNav(
+        appState.navUnit, { forward, big -> appState.step(forward, big) }, { appState.moveTo(today()) }, appState.datePicker, { appState.datePicker = it },
+        canStep = { forward, big -> appState.stepTarget(forward, big, limit) != null }, canToday = limit == null || today() in limit,
+    ) {
         DatePickerPopup(
             appState.day, appState.viewRange, semesters, appState.navUnit,
             hoverRows = appState.view == View.Week && !appState.monthView && !appState.compact,
-            onPick = { appState.jumpTo(it) }, onClose = { appState.datePicker = false },
+            onPick = { appState.jumpTo(it) }, onClose = { appState.datePicker = false }, limit = limit,
         )
     }
 }

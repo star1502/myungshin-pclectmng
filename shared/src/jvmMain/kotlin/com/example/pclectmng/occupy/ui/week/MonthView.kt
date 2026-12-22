@@ -210,8 +210,7 @@ private fun DayCell(
             if (label != null) Txt(label, MSType.micro, if (holiday != null && !out) c.danger else c.textSecondary, Modifier.align(Alignment.TopStart).padding(start = MSSpace.xs, top = MSSpace.xs, end = 48.dp), maxLines = 1)
             DayNumber(d, out, holiday != null, Modifier.align(Alignment.CenterEnd)) {
                 // 날짜 숫자를 누르면 그 주의 주간 시간표로
-                appState.day = d
-                appState.monthView = false
+                if (appState.moveTo(d)) appState.monthView = false
             }
         }
         // 2. 띠 자리
@@ -228,9 +227,12 @@ private fun DayNumber(d: LocalDate, out: Boolean, isHoliday: Boolean, modifier: 
     val c = LocalPalette.current
     val isToday = d == today()
     val style = MSType.title3.copy(lineHeight = 20.sp, fontWeight = if (out && !isToday) FontWeight.Medium else FontWeight.SemiBold).tnum()
-    val color = dayTextColor(d, inMonth = !out, isHoliday = isHoliday)
+    // 선택된 학기 밖의 날은 흐리게 표시되고 눌리지 않는다.
+    val limit = LocalDayLimit.current
+    val enabled = limit == null || d in limit
+    val color = dayTextColor(d, inMonth = !out && enabled, isHoliday = isHoliday)
     // 오늘은 숫자에만 빨간 동그라미(Apple 캘린더처럼). ‘일’과 ‘12월’은 동그라미 밖에 둔다.
-    Row(modifier.height(24.dp).interactive(onClick, MSShape.xl).padding(horizontal = MSSpace.xs), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.height(24.dp).interactive(onClick, MSShape.xl, enabled = enabled).padding(horizontal = MSSpace.xs), verticalAlignment = Alignment.CenterVertically) {
         if (d.day == 1) Txt("${d.month.number}월 ", style, color, maxLines = 1)
         if (isToday) Box(Modifier.widthIn(min = 24.dp).height(24.dp).background(c.gridNow, CircleShape).padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
             Txt("${d.day}", style.copy(fontWeight = FontWeight.Bold), c.textOnAccent, maxLines = 1)

@@ -46,8 +46,10 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
             controls = {
                 TimetableNav(appState)
                 holidays[day]?.let { MSBadge("공휴일 · $it", Badge.Danger) }
-                val week = (0..6).map { monday.plus(it, DateTimeUnit.DAY) }
-                MSSegmented(week.map { "${it.day} ${dayName(it.dayOfWeek)}" }, week.indexOf(day), { appState.day = week[it] })
+                // 그 주의 날짜. 선택된 학기 밖의 날은 뺀다.
+                val limit = LocalDayLimit.current
+                val week = (0..6).map { monday.plus(it, DateTimeUnit.DAY) }.filter { limit == null || it in limit }
+                MSSegmented(week.map { "${it.day} ${dayName(it.dayOfWeek)}" }, week.indexOf(day), { appState.moveTo(week[it]) })
                 MSSegmented(listOf("전체", "1캠퍼스", "2캠퍼스"), campus, { campus = it })
             },
             trailing = { Legend() },

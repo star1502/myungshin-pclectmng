@@ -150,25 +150,28 @@ private fun DayList(appState: AppState, days: List<LocalDate>, data: WeekData, h
     }
 }
 
-/** 하루 보기의 요일 탭: 날짜 숫자와 요일. 고른 날은 바탕을 칠하고 테두리를 두르며, 일요일·공휴일은 빨간 글자다. 누르면 그날로 옮긴다. */
+/** 하루 보기의 요일 탭: 날짜 숫자와 요일. 고른 날은 바탕을 칠하고 테두리를 두르며, 일요일·공휴일은 빨간 글자다. 누르면 그날로 옮긴다. 선택된 학기 밖의 날은 흐리게 표시되고 눌리지 않는다. */
 @Composable
 private fun DayTabs(appState: AppState, days: List<LocalDate>, holidays: Map<LocalDate, String>) {
     val c = LocalPalette.current
     val day = appState.day
+    val limit = LocalDayLimit.current
     Row(
         Modifier.fillMaxWidth().background(c.surfaceWindow, MSShape.md).border(MSStroke.thin, c.line, MSShape.md).padding(MSSpace.xxs),
         horizontalArrangement = Arrangement.spacedBy(MSSpace.xxs),
     ) {
         days.forEach { d ->
             val selected = d == day
-            val isRed = d in holidays || d.dayOfWeek == DayOfWeek.SUNDAY
+            val enabled = limit == null || d in limit
+            val isRed = enabled && (d in holidays || d.dayOfWeek == DayOfWeek.SUNDAY)
+            val muted = if (enabled) c.textSecondary else c.textDisabled
             Column(
-                Modifier.weight(1f).interactive({ appState.day = d }, MSShape.sm, if (selected) c.surface else Color.Transparent)
+                Modifier.weight(1f).interactive({ appState.moveTo(d) }, MSShape.sm, if (selected) c.surface else Color.Transparent, enabled = enabled)
                     .border(MSStroke.thin, if (selected) c.lineStrong else Color.Transparent, MSShape.sm).padding(vertical = MSSpace.xs),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Txt("${d.day}", MSType.bodyStrong.tnum(), if (isRed) c.danger else if (selected) c.text else c.textSecondary)
-                Txt(dayName(d.dayOfWeek), MSType.caption, if (isRed) c.danger else c.textSecondary)
+                Txt("${d.day}", MSType.bodyStrong.tnum(), if (isRed) c.danger else if (selected) c.text else muted)
+                Txt(dayName(d.dayOfWeek), MSType.caption, if (isRed) c.danger else muted)
             }
         }
     }
