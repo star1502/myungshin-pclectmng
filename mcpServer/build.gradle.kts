@@ -44,19 +44,20 @@ application {
 tasks.test { useJUnitPlatform() }
 
 /**
- * 사용자 설명서(pptx)의 글자를 뽑아 서버에 담는다. AI에서 앱 화면의 사용법을 찾아 답하는 데 쓴다.
+ * 사용자 설명서(pptx)의 글자를 뽑아 서버에 내장된 설명서(user-guide.txt)를 새로 쓴다.
+ * 빌드할 때는 실행되지 않는다. 설명서를 고친 뒤 직접 실행하고, 바뀐 user-guide.txt를 커밋한다.
  * 쪽마다 쪽 번호, 제목, 본문을 줄로 나누어 적고 쪽 사이는 폼 피드로 나눈다. 표지와 목차, 부 표지는 뺀다.
  */
-abstract class ExtractUserGuide : DefaultTask() {
+abstract class UpdateUserGuide : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val slides: RegularFileProperty
 
-    @get:OutputDirectory
-    abstract val output: DirectoryProperty
+    @get:OutputFile
+    abstract val output: RegularFileProperty
 
     @TaskAction
-    fun extract() {
+    fun update() {
         val pages = ZipFile(slides.get().asFile).use { zip ->
             val parser = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
             fun xml(name: String) = zip.getInputStream(zip.getEntry(name)).use { parser.newDocumentBuilder().parse(it).documentElement }
@@ -66,7 +67,7 @@ abstract class ExtractUserGuide : DefaultTask() {
         }
         val text = pages.withIndex().drop(2).filterNot { (_, lines) -> Regex("""\d부\..*""").matches(lines.first()) }
             .joinToString("\u000c") { (i, lines) -> "${i + 1}\n${lines.joinToString("\n")}" }
-        output.get().file("user-guide.txt").asFile.writeText(text)
+        output.get().asFile.writeText(text + "\n")
     }
 
     private fun Element.all(name: String) = getElementsByTagNameNS("*", name).let { found -> List(found.length) { found.item(it) as Element } }
@@ -84,9 +85,10 @@ abstract class ExtractUserGuide : DefaultTask() {
     }
 }
 
-val extractUserGuide = tasks.register<ExtractUserGuide>("extractUserGuide") {
+val updateUserGuide = tasks.register<UpdateUserGuide>("updateUserGuide") {
+    description = "docs의 사용자 설명서로 서버에 내장된 설명서를 새로 쓴다."
     slides = rootProject.layout.projectDirectory.file("docs/강의실 사용관리 사용자 설명서.pptx")
-    output = layout.buildDirectory.dir("generated/userGuide")
+    output = layout.projectDirectory.file("src/main/resources/user-guide.txt")
 }
 
-sourceSets.main { resources.srcDir(extractUserGuide) }
+tasks.processResources { mustRunAfter(updateUserGuide) }

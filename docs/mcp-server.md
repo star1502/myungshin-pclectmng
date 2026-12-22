@@ -62,7 +62,8 @@ claude mcp add pclectmng -- "/저장소/mcpServer/build/install/pclectmng-mcp/bi
 
 AI에 사용법을 물으면 설명서에서 찾아 화면의 버튼 이름과 쪽 번호로 답한다. 수정·취소·휴강처럼 AI로 할 수 없는 일도 앱에서 하는 방법을 안내한다.
 
-- 내용은 빌드할 때 `docs/강의실 사용관리 사용자 설명서.pptx`에서 글자만 뽑아 담는다. 설명서를 고치면 다시 빌드한다. 그림은 담기지 않는다.
+- 내용은 서버에 내장되어 있다(`mcpServer/src/main/resources/user-guide.txt`). 실행하거나 빌드할 때 pptx 파일은 필요하지 않다. 그림은 담기지 않는다.
+- `docs/강의실 사용관리 사용자 설명서.pptx`를 고쳐도 내장된 내용은 바뀌지 않는다. `./gradlew :mcpServer:updateUserGuide`를 실행하고 다시 빌드한다.
 - 표지와 목차, 부 표지는 뺀다. 발표자 노트도 담지 않는다.
 - 설명서에 아직 없는 화면(AI 사용 등록)은 `mcpServer/src/main/resources/guide-extra.txt`에 적는다. 설명서에 넣으면 여기서 지운다.
 - 설명서 찾기도 다른 기능과 같이 앱에 파일을 열어 둔 동안에만 된다.

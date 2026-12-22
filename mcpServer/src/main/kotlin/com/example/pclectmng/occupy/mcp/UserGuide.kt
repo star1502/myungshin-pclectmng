@@ -16,7 +16,8 @@ internal class GuidePage(val number: Int?, val title: String, val text: String) 
 }
 
 /**
- * 앱 화면에서 하는 방법을 설명하는 사용자 설명서. 본문은 빌드할 때 docs의 설명서(pptx)에서 뽑는다(mcpServer/build.gradle.kts).
+ * 앱 화면에서 하는 방법을 설명하는 사용자 설명서. 내용은 서버에 내장된 user-guide.txt에 있다.
+ * docs의 설명서(pptx)를 고치면 `./gradlew :mcpServer:updateUserGuide`로 새로 쓴다.
  * 설명서보다 나중에 생긴 화면은 guide-extra.txt에 적는다.
  */
 internal object UserGuide {
