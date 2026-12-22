@@ -110,10 +110,26 @@ fun BookingForm.check(rooms: List<ClassroomDTO>, programs: List<ProgramDTO>): Bo
         splitSources = schedule.splitSources,
         droppedChanges = dropped,
         usedRooms = usedRooms,
-        movingClass = editing?.usageType == UsageType.REGULAR_CLASS && originals.orEmpty().values.any { old ->
-            occupancies.none { it.id == old.id && it.classroomId == old.classroomId }
-        },
+        movingClass = editing?.usageType == UsageType.REGULAR_CLASS &&
+            changesClassroom(originals.orEmpty(), reviewed, schedule.splitSources),
     )
+}
+
+/** 기존 줄 삭제·방 교체뿐 아니라, 앞 구간은 그대로 두고 나눈 뒤쪽만 옮기는 경우도 확인한다. */
+private fun changesClassroom(
+    originals: Map<RoomOccupancyId, RoomOccupancyDTO>,
+    reviewed: List<RoomOccupancyDTO>,
+    splitSources: Map<Int, RoomOccupancyId>,
+): Boolean {
+    if (originals.values.any { old -> reviewed.none { it.id == old.id && it.classroomId == old.classroomId } }) return true
+    return splitSources.any { (index, source) ->
+        val part = reviewed[index]
+        val old = originals[source] ?: return@any false
+        // 휴강하거나 기존 일시 이동을 유지한 날에는 기본 강의실 변경이 적용되지 않는다.
+        part.classroomId != old.classroomId && part.occurrenceDates().any { date ->
+            part.deltas.none { date in it.startDate..it.endDate && (it.type == ExceptionType.CANCEL || it.newClassroomId != null) }
+        }
+    }
 }
 
 /**

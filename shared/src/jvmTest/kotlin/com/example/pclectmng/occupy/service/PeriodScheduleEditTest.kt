@@ -120,6 +120,21 @@ class PeriodScheduleEditTest {
     }
 
     @Test
+    fun moveConfirmationUsesAllAffectedRoomsAndRespectsKeptMoves() {
+        val first = rule()
+        val move = ScheduleEditRequest(first.id, d("2026-04-06"), EditRange.ONLY, t("09:00"), t("10:30"), room302.id, seen = first)
+        assertIs<SaveResult.Saved<Unit>>(api.saveScheduleEdit(move))
+        val all = move.copy(range = EditRange.ALL, seen = rule())
+        assertTrue(api.reviewScheduleEdit(all).needsMoveConfirm)
+        assertTrue(api.reviewScheduleEdit(all.copy(range = EditRange.FROM, effectiveFrom = move.date)).needsMoveConfirm)
+        val timeOnly = all.copy(classroomId = room301.id, endTime = t("11:00"))
+        assertFalse(api.reviewScheduleEdit(timeOnly).needsMoveConfirm)
+        assertFalse(api.reviewScheduleEdit(timeOnly.copy(range = EditRange.FROM, effectiveFrom = d("2026-04-13"))).needsMoveConfirm)
+        assertTrue(api.reviewScheduleEdit(timeOnly.copy(date = d("2026-04-13"), alignModified = true)).needsMoveConfirm)
+        assertTrue(api.reviewScheduleEdit(timeOnly.copy(range = EditRange.FROM, effectiveFrom = move.date)).needsMoveConfirm)
+    }
+
+    @Test
     fun periodTemporaryModifyAndRestoreWorkAcrossMultipleWeeks() {
         val initial = rule()
         val req = ScheduleEditRequest(

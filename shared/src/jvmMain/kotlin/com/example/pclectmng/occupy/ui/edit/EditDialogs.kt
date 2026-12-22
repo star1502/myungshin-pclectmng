@@ -44,7 +44,7 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
     val movingDate = canMoveDate && targetDate != null && targetDate != date
     // 바꿀 수 있는지, 한 번 더 물어야 하는지, 빈 강의실 상태는 받는 쪽에서 판단한다.
     val request = form.request(input)
-    val check = appState.rememberApiRead(request) { reviewScheduleEdit(request) }
+    val check = appState.rememberApiRead(request, resetOn = request) { reviewScheduleEdit(request) }
     // 아직 확인을 받지 못했으면 바뀐 것이 없는 것으로 보아 저장 버튼을 꺼 둔다.
     val review = check.result?.getOrElse { ScheduleEditReview(it.message, false, false, null) } ?: ScheduleEditReview(null, false, false, null)
     val issue = review.issue

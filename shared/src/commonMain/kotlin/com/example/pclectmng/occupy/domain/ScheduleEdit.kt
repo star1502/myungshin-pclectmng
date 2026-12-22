@@ -16,7 +16,7 @@ import com.example.pclectmng.occupy.model.ruleEditOf
 /**
  * 시간표 블록의 일정 수정([edit])이 [occ]에 할 수 있는 변경인지 본다. [usage]는 그 일정의 신청이다.
  *  - 지정한 날부터 수정의 적용 시작일은 일정 시작일부터 마지막 사용일 사이여야 한다.
- *  - 정규수업의 강의실을 그 날짜에 쓰던 곳과 다른 곳으로 바꾸면 한 번 더 묻는다.
+ *  - 변경 범위 중 하루라도 정규수업의 실제 강의실이 바뀌면 한 번 더 묻는다.
  *  - 하루만 시작이나 종료 한쪽을 바꿔 둔 날이 새 시간과 어긋나면(시작이 종료보다 늦거나 같으면) 바꿀 수 없다.
  */
 fun reviewScheduleEdit(usage: RoomUsageDTO, occ: RoomOccupancyDTO, edit: ScheduleEditRequest): ScheduleEditReview {
@@ -31,7 +31,8 @@ fun reviewScheduleEdit(usage: RoomUsageDTO, occ: RoomOccupancyDTO, edit: Schedul
     val single = !occ.isRepeated
     val canMoveDate = edit.range == EditRange.ONLY || single
     val movingDate = canMoveDate && edit.targetDate != null && edit.targetDate != edit.date
-    val active = rememberActive(usage, occ)
+    val active = usage.effectiveOccupancies(occ)
+    val kept = changesKeptBy(occ, edit)
     val periodHasModify = from != null && to != null && from <= to &&
         occ.deltas.any { it.type == ExceptionType.MODIFY && it.startDate <= to && from <= it.endDate }
     val issue = when {
@@ -43,14 +44,19 @@ fun reviewScheduleEdit(usage: RoomUsageDTO, occ: RoomOccupancyDTO, edit: Schedul
         edit.range == EditRange.PERIOD && (from == null || to == null || from > to) -> "적용 기간의 시작일과 종료일을 확인하세요."
         edit.range == EditRange.PERIOD && (from!! < occ.startDate || to!! > lastDate) -> "적용 기간이 일정 기간을 벗어났습니다."
         edit.range == EditRange.PERIOD && active.none { it.date in from!!..to!! } -> "선택한 기간에 일정이 없습니다."
-        else -> changesKeptBy(occ, edit).invertedBy(st, et).takeIf { it.isNotEmpty() }?.let(::invertedDaysSentence)
+        else -> kept.invertedBy(st, et).takeIf { it.isNotEmpty() }?.let(::invertedDaysSentence)
     }
-    val needsMoveConfirm = if (edit.range == EditRange.PERIOD) {
-        usage.usageType == UsageType.REGULAR_CLASS && from != null && to != null && from <= to &&
-            active.any { it.date in from..to && it.classroomId != edit.classroomId }
-    } else {
-        usage.usageType == UsageType.REGULAR_CLASS && (movingDate || edit.classroomId != (current?.newClassroomId ?: occ.classroomId))
-    }
+    // 지정일 이후·전체 수정에서 유지되는 방 이동은 새 기본 강의실을 따르지 않는다.
+    val needsMoveConfirm = usage.usageType == UsageType.REGULAR_CLASS && (movingDate || active.any { day ->
+        val inScope = when (edit.range) {
+            EditRange.ONLY -> day.date == edit.date
+            EditRange.FROM -> from != null && day.date >= from
+            EditRange.PERIOD -> from != null && to != null && day.date in from..to
+            EditRange.ALL -> true
+        }
+        inScope && day.classroomId != edit.classroomId &&
+            kept.none { it.newClassroomId != null && day.date in it.startDate..it.endDate }
+    })
     val affectedCount = when (edit.range) {
         EditRange.PERIOD -> if (from != null && to != null && from <= to) active.count { it.date in from..to } else null
         else -> from?.let { f -> active.count { it.date >= f } }
@@ -62,8 +68,6 @@ fun reviewScheduleEdit(usage: RoomUsageDTO, occ: RoomOccupancyDTO, edit: Schedul
         affectedCount = affectedCount,
     )
 }
-
-private fun rememberActive(usage: RoomUsageDTO, occ: RoomOccupancyDTO) = usage.effectiveOccupancies(occ)
 
 /** 요청의 수정 범위. 지정한 날부터·기간 지정인데 날짜가 없으면 null이다. */
 fun ScheduleEditRequest.scope(): EditScope? = when (range) {

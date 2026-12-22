@@ -81,6 +81,16 @@ class BookingFormTest {
         BookingByWeeklyPeriodicalRule(setOf(MONDAY), "09:00", "10:30", rooms.map { it.id }, original?.id, "2026-03-02", "2026-06-19")
 
     @Test
+    fun movingOnlyTheSplitPartOfAClassRequiresConfirmation() {
+        val before = editRule(room301).copy(untilDate = "2026-03-08")
+        val after = editRule(room302, original = null).copy(sinceDate = "2026-03-09", splitFromId = original.id)
+        fun checkSplit(part: BookingByWeeklyPeriodicalRule) = weekly(before, part, editing = editing).check(rooms, programs)
+        assertTrue(checkSplit(after).movingClass)
+        assertFalse(checkSplit(after.copy(rooms = listOf(room301.id, room302.id))).movingClass)
+        assertFalse(checkSplit(after.copy(rooms = listOf(room301.id), startDate = "08:00")).movingClass)
+    }
+
+    @Test
     fun retainedTemporaryRoomsUseTheNewHeadcountAndRequiredPrograms() {
         val move = RoomOccupancyDeltaDTO.modify(original.id, d("2026-03-09"), newClassroomId = room302.id)
         val old = editing.copy(headcount = 5, roomOccupancies = listOf(original.copy(deltas = listOf(move))))
