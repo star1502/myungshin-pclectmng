@@ -5,6 +5,7 @@ import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.McpActivityDTO
 import com.example.pclectmng.occupy.DTO.McpOutcome
 import com.example.pclectmng.occupy.DTO.SemesterDTO
+import com.example.pclectmng.occupy.api.AiLimits
 import com.example.pclectmng.occupy.api.AiAnswer
 import com.example.pclectmng.occupy.api.AiRequest
 import com.example.pclectmng.occupy.api.BookingByEachDate
@@ -273,6 +274,7 @@ class BookingTools internal constructor(private val api: OccupyApi, private val 
     private fun request(json: JsonObject): JsonObject {
         val ids = Arguments(json, setOf("review_ids")).texts("review_ids").distinct()
         if (ids.isEmpty()) badFormat("확인 번호(review_ids)를 하나 이상 넣으세요.")
+        if (ids.size > AiLimits.MAX_REQUESTS) abnormal(AiLimits.REQUESTS)
         return synchronized(reviewed) {
             // 여러 건이 앱의 한 창에 모이도록 모두 확인한 뒤에 한꺼번에 요청한다.
             val states = ids.associateWith(::stateOf)
@@ -352,12 +354,20 @@ class BookingTools internal constructor(private val api: OccupyApi, private val 
         if (pending && type == UsageType.BLOCK) bad("대여불가는 확정 전 예약(pending)으로 등록할 수 없습니다.")
         if (a.has("weekly") == a.has("dates")) badFormat("weekly와 dates 중 하나만 넣으세요.")
         val rooms = api.classrooms()
+        // 등록될 날짜를 하나씩 세기 전에 기간과 횟수를 어림해, 지나치게 큰 요청은 계산하지 않고 차단한다.
+        var uses = 0L
         val rules = a.objects("weekly", setOf("from", "to", "days", "start", "end", "rooms")).map { r ->
+            val from = r.date("from")
+            val to = r.date("to")
+            val days = from.daysUntil(to)
+            if (days > AiLimits.MAX_PERIOD_DAYS) abnormal(AiLimits.PERIOD)
             BookingByWeeklyPeriodicalRule(
                 days = r.days("days"), startDate = r.time("start").hm(), endDate = r.time("end").hm(),
-                rooms = r.texts("rooms").map { roomId(it, rooms) }.distinct(), sinceDate = r.date("from").toString(), untilDate = r.date("to").toString(),
-            )
+                rooms = r.texts("rooms").map { roomId(it, rooms) }.distinct(), sinceDate = from.toString(), untilDate = to.toString(),
+            ).also { uses += (days.coerceAtLeast(0) / 7 + 1L) * it.days.size * it.rooms.size }
         }
+        uses += (json["dates"] as? JsonArray)?.size ?: 0
+        if (uses > AiLimits.MAX_USES) abnormal(AiLimits.USES)
         val dates = a.objects("dates", setOf("date", "start", "end", "room")).map { d ->
             d.date("date") to BookingByEachDate(d.time("start").hm(), d.time("end").hm(), roomId(d.text("room"), rooms))
         }.groupBy({ it.first }, { it.second })

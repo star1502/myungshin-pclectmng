@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.mcp
 
+import com.example.pclectmng.occupy.api.AiLimits
 import com.example.pclectmng.occupy.format.parseTime
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -19,6 +20,14 @@ import kotlinx.serialization.json.intOrNull
 class BadArgument(override val message: String, val wrongFormat: Boolean = false) : RuntimeException(message)
 
 internal fun bad(message: String): Nothing = throw BadArgument(message)
+
+/**
+ * 자동 차단 정책([AiLimits])에 해당하는 비정상적인 요청. 이 요청이 들어오면 AI 요청 차단 스위치가 꺼진다.
+ * [message]는 꺼진 까닭으로 앱 화면에 보인다.
+ */
+class AbnormalRequest(override val message: String) : RuntimeException(message)
+
+internal fun abnormal(reason: String): Nothing = throw AbnormalRequest(reason)
 
 internal fun badFormat(message: String): Nothing = throw BadArgument(message, wrongFormat = true)
 
@@ -69,7 +78,11 @@ internal class Arguments(private val json: JsonObject, private val known: Set<St
 
     private fun array(key: String): List<JsonElement> = value(key)?.let { it as? JsonArray ?: badFormat("$where${key}에는 배열을 넣으세요.") }.orEmpty()
 
-    private fun text(e: JsonElement, key: String): String = (e as? JsonPrimitive)?.takeIf { it.isString }?.content ?: badFormat("$where${key}에는 문자열을 넣으세요.")
+    private fun text(e: JsonElement, key: String): String {
+        val text = (e as? JsonPrimitive)?.takeIf { it.isString }?.content ?: badFormat("$where${key}에는 문자열을 넣으세요.")
+        if (text.length > AiLimits.MAX_TEXT) abnormal(AiLimits.TEXT)
+        return text
+    }
 
     private fun missing(key: String): Nothing = badFormat("$where${key} 값이 필요합니다.")
 }

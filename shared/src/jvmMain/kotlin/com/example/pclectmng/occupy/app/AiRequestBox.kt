@@ -3,6 +3,7 @@ package com.example.pclectmng.occupy.app
 import com.example.pclectmng.occupy.DTO.McpActivityDTO
 import com.example.pclectmng.occupy.DTO.McpOutcome
 import com.example.pclectmng.occupy.api.AiAnswer
+import com.example.pclectmng.occupy.api.AiLimits
 import com.example.pclectmng.occupy.api.AiRequest
 import com.example.pclectmng.occupy.api.AiRequests
 import com.example.pclectmng.occupy.api.BookingByEachDate
@@ -77,6 +78,27 @@ class AiRequestBox(private val folder: Path = Path.of(System.getProperty("user.h
                 .sortedBy { (_, p) -> p.getProperty("at").toLong() }
                 .mapNotNull { (f, p) -> runCatching { AiRequest(f.nameWithoutExtension, p.decodeBooking()) }.getOrNull() }
 
+            /**
+             * MCP 서버에서 넣은 요청은 늘 읽히고 정해진 값만 들어 있다. 그렇지 않은 파일은 다른 프로그램에서 넣은 것이다.
+             * 다른 파일에 보낸 요청은 이 파일의 것이 아니므로 세지 않는다.
+             */
+            override fun abnormal(): String? {
+                val mine = files().filter { it.extension == REQUEST }.mapNotNull { f ->
+                    if (runCatching { Files.size(f) }.getOrDefault(0L) > AiLimits.MAX_REQUEST_BYTES) return AiLimits.FILE
+                    val p = runCatching { read(f) }.getOrElse { return AiLimits.FILE } ?: return@mapNotNull null
+                    p.takeIf { it.getProperty("database") == database.key() }
+                }
+                if (mine.size > AiLimits.MAX_REQUESTS) return AiLimits.REQUESTS
+                val broken = mine.any { p ->
+                    p.stringPropertyNames().any { !KNOWN_KEY.matches(it) } || p.getProperty("at")?.toLongOrNull() == null || runCatching { p.decodeBooking() }.isFailure
+                }
+                return AiLimits.FILE.takeIf { broken }
+            }
+
+            override fun discardAll() {
+                files().filter { it.extension == REQUEST }.forEach(Files::deleteIfExists)
+            }
+
             override fun answer(request: AiRequest, answer: AiAnswer) {
                 // 내역을 남기지 못해도 AI에는 결과를 알린다.
                 val logged = runCatching { log.append(activity(request, answer)) }
@@ -139,6 +161,9 @@ class AiRequestBox(private val folder: Path = Path.of(System.getProperty("user.h
         const val REQUEST = "request"
         const val ANSWER = "answer"
         const val DRAFT = "tmp"
+
+        /** 요청 파일에 적는 이름([encode]). 이 밖의 이름이 있으면 MCP 서버에서 만든 파일이 아니다. */
+        val KNOWN_KEY = Regex("""database|at|type|pending|semester|name|headcount|department|memo|appliedOn|weekly|from|to|programs|rule\.\d+\.(days|start|end|rooms|since|until)|date\.\d+\.(date|start|end|room)""")
 
         fun Path.key() = toAbsolutePath().normalize().toString()
     }

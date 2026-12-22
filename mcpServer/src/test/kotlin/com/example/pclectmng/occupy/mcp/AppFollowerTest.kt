@@ -1,7 +1,9 @@
 package com.example.pclectmng.occupy.mcp
 
 import com.example.pclectmng.occupy.api.AiAnswer
+import com.example.pclectmng.occupy.api.AiLimits
 import com.example.pclectmng.occupy.app.AiRequestBox
+import com.example.pclectmng.occupy.app.AiSwitch
 import com.example.pclectmng.occupy.app.McpActivityLog
 import com.example.pclectmng.occupy.model.RoomUsageId
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
@@ -40,13 +42,15 @@ class AppFollowerTest {
     private lateinit var shared: OpenDatabase
     private lateinit var app: AppFollower
     private lateinit var requests: AiRequestBox
+    private lateinit var switch: AiSwitch
 
     @BeforeTest
     fun setUp() {
         dir = Files.createTempDirectory("pclectmng-follow")
         shared = OpenDatabase(dir.resolve("state/open-database"))
         requests = AiRequestBox(dir.resolve("requests"))
-        app = AppFollower(shared::current, requests)
+        switch = AiSwitch(dir.resolve("state/ai-switch-off"))
+        app = AppFollower(shared::current, requests, switch)
     }
 
     @AfterTest
@@ -90,6 +94,48 @@ class AppFollowerTest {
         assertEquals("a.db", value(text, "file"))
         shared.clear()
         assertEquals(APP_IS_OFF to true, call("get_reference_data"))
+    }
+
+    @Test
+    fun nothingWorksWhileTheSwitchIsOff() {
+        shared.publish(database("a.db"))
+        switch.turnOff(null)
+        assertEquals(AI_IS_OFF to true, call("get_reference_data"))
+        assertEquals(AI_IS_OFF to true, call("get_user_guide"))
+        switch.turnOn()
+        assertTrue(!call("get_reference_data").second)
+    }
+
+    @Test
+    fun anAbnormalRequestTurnsTheSwitchOff() {
+        val file = database("a.db")
+        shared.publish(file)
+        fun weekly(from: String, to: String, rooms: String = """["A101"]""") = """{"type":"대여불가","pending":false,"semester":"2027-1","name":"점검",
+            "weekly":[{"from":"$from","to":"$to","days":["월","화","수","목","금","토","일"],"start":"09:00","end":"10:00","rooms":$rooms}]}"""
+
+        // 한도 안의 요청은 그대로 된다(3년).
+        assertTrue(!call("review_booking", weekly("2027-03-02", "2030-03-01")).second)
+        assertTrue(switch.state().on)
+
+        // 기간이 3년을 넘으면 계산하지 않고 스위치가 꺼진다. 그 뒤로는 조회도 거절된다.
+        val (text, failed) = call("review_booking", weekly("0001-01-01", "9999-12-31"))
+        assertTrue(failed)
+        assertTrue(text.startsWith(AI_IS_OFF) && AiLimits.PERIOD in text, text)
+        assertEquals(AiLimits.PERIOD, switch.state().reason)
+        assertEquals(AI_IS_OFF to true, call("get_reference_data"))
+        assertTrue(McpActivityLog(file).readIfChanged().orEmpty().last().summary.endsWith(AiLimits.PERIOD))
+
+        // 그 밖의 한도
+        fun trips(tool: String, json: String): String? {
+            switch.turnOn()
+            call(tool, json)
+            return switch.state().reason
+        }
+        assertEquals(AiLimits.TEXT, trips("search_usages", """{"semester":"2027-1","text":"${"가".repeat(AiLimits.MAX_TEXT + 1)}"}"""))
+        assertEquals(null, trips("search_usages", """{"semester":"2027-1","text":"${"가".repeat(AiLimits.MAX_TEXT)}"}"""))
+        assertEquals(AiLimits.REQUESTS, trips("request_booking", """{"review_ids":[${(0..AiLimits.MAX_REQUESTS).joinToString { "\"r$it\"" }}]}"""))
+        val manyDates = (0..AiLimits.MAX_USES).joinToString(",") { """{"date":"2027-05-06","start":"09:00","end":"10:00","room":"A101"}""" }
+        assertEquals(AiLimits.USES, trips("review_booking", """{"type":"대여불가","pending":false,"semester":"2027-1","name":"점검","dates":[$manyDates]}"""))
     }
 
     @Test

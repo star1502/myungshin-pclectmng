@@ -27,4 +27,10 @@ interface AiRequests {
 
     /** 처리 결과를 AI에 알리고 ‘AI 사용 등록’ 내역에 남긴다. */
     fun answer(request: AiRequest, answer: AiAnswer)
+
+    /** 들어온 요청이 자동 차단 정책에 해당하면 그 까닭. 없으면 null */
+    fun abnormal(): String? = null
+
+    /** 처리하지 않은 요청을 모두 버린다(AI 요청 차단 스위치가 꺼졌을 때). */
+    fun discardAll() {}
 }
