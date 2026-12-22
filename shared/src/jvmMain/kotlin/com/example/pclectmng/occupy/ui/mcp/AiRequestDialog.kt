@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
@@ -38,6 +40,7 @@ private const val SAVING_SLOW = "저장이 늦어지고 있습니다. 공유 폴
 
 /**
  * AI의 등록 요청을 확인하는 창. ‘등록’을 눌러야 저장된다.
+ * 사용자·연락처·신청서 작성자는 AI에서 받지 않고 이 창에서 입력한다. 사용자를 입력해야 등록할 수 있다.
  * 한 건이면 내용을 바로 보여 주고([SingleRequest]), 여러 건이면 표에서 골라 한 번에 등록한다([SeveralRequests]).
  */
 @Composable
@@ -82,8 +85,8 @@ private fun SingleRequest(appState: AppState, approval: AiApproval, row: AiRow, 
         row.unchecked -> "중복을 확인하지 못했습니다" to "아직 등록되지 않았습니다. 잠시 후 다시 확인하세요."
         blocked -> "이 사용은 등록할 수 없습니다" to "AI 앱에서 내용을 고쳐 다시 요청하세요."
         conflicted -> "중복이 있는 사용을 등록할까요?" to "등록하면 두 일정이 모두 저장되고, 중복은 ‘처리할 중복’에 남습니다."
-        row.warnings.isNotEmpty() -> "이 사용을 등록할까요?" to "확인할 사항이 있습니다. 그대로 등록할 수 있습니다."
-        else -> "이 사용을 등록할까요?" to "AI에서 등록을 요청했습니다. ‘등록’을 누르면 시간표에 저장됩니다."
+        row.warnings.isNotEmpty() -> "이 사용을 등록할까요?" to "확인할 사항이 있습니다. 사용자를 입력하면 그대로 등록할 수 있습니다."
+        else -> "이 사용을 등록할까요?" to "AI에서 등록을 요청했습니다. 사용자를 입력하고 ‘등록’을 누르면 시간표에 저장됩니다."
     }
     MSDialog(
         title, subtitle, width = 600.dp, warning = stage == 0 && (blocked || conflicted || failure != null), saving = stage > 0,
@@ -109,6 +112,7 @@ private fun SingleRequest(appState: AppState, approval: AiApproval, row: AiRow, 
                 Txt(row.request.booking.name, MSType.title2, modifier = Modifier.weight(1f, fill = false))
                 MSTag(kindOf(row.request.booking.type, row.request.booking.pending))
             }
+            if (!blocked) PersonFields(approval, row)
             RequestDetail(row, rooms)
             if (!blocked && row.warnings.isEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
                 Ic(Lucide.check, c.textLink)
@@ -117,6 +121,27 @@ private fun SingleRequest(appState: AppState, approval: AiApproval, row: AiRow, 
         }
     }
 }
+
+@Composable
+private fun PersonFields(approval: AiApproval, row: AiRow) {
+    val person = approval.person(row)
+    val missing = approval.attempts > 0 && approval.lacksUser(row)
+    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
+        MSField("사용자", Modifier.weight(1f), error = if (missing) "사용자를 입력하세요." else null) {
+            MSInput(person.user, { approval.enter(row, person.copy(user = it)) }, Modifier.fillMaxWidth(), USER_EXAMPLE, invalid = missing, enabled = !approval.running)
+        }
+        MSField("연락처", Modifier.weight(1f), optional = true) {
+            MSInput(person.contact, { approval.enter(row, person.copy(contact = it)) }, Modifier.fillMaxWidth(), CONTACT_EXAMPLE, enabled = !approval.running)
+        }
+        MSField("신청서 작성자", Modifier.weight(1f), optional = true) {
+            MSInput(person.applicant, { approval.enter(row, person.copy(applicant = it)) }, Modifier.fillMaxWidth(), APPLICANT_EXAMPLE, enabled = !approval.running)
+        }
+    }
+}
+
+private const val USER_EXAMPLE = "담당 교수 등 실제 사용자"
+private const val APPLICANT_EXAMPLE = "사용자와 다를 때"
+private const val CONTACT_EXAMPLE = "02-710-9312"
 
 /** 창이 갑자기 떠도 입력하던 Enter로 등록되지 않게, 단추 대신 내용에 먼저 포커스를 둔다. */
 private fun Modifier.startsFocus() = focusable()
@@ -138,12 +163,12 @@ private fun RowScope.FooterLead(appState: AppState, approval: AiApproval) {
 //  내용(한 건의 창과 표의 펼친 줄에서 함께 쓴다)
 // ---------------------------------------------------------------------------
 
-/** 신청 하나의 강의실·시간·기간·사용자와 날짜. 등록 전의 요청과 등록된 사용을 같은 모양으로 보여 준다. */
+/** 신청 하나의 강의실·시간·기간·사용자와 날짜. 사용자를 아직 입력하지 않은 요청이면 [user]가 null이다. 등록 전의 요청과 등록된 사용을 같은 모양으로 보여 준다. */
 internal class UseFacts(
-    val uses: List<AiUse>, val weekly: Boolean, val semester: SemesterDTO?, val user: String, val department: String?, val headcount: String?,
+    val uses: List<AiUse>, val weekly: Boolean, val semester: SemesterDTO?, val user: String?, val department: String?, val headcount: String?,
 )
 
-private fun AiRow.facts() = request.booking.let { UseFacts(uses, it.weekly, semester, it.user, it.department, it.headcount) }
+private fun AiRow.facts() = request.booking.let { UseFacts(uses, it.weekly, semester, null, it.department, it.headcount) }
 
 @Composable
 private fun RequestDetail(row: AiRow, rooms: List<ClassroomDTO>) {
@@ -154,7 +179,7 @@ private fun RequestDetail(row: AiRow, rooms: List<ClassroomDTO>) {
         row.warnings.forEach { MSBannerText(Tone.Warning, it) }
         UseDetail(row.facts(), "등록할 날짜", rooms)
         val extras = listOf(
-            "신청서 작성자" to booking.applicant, "연락처" to booking.contact.ifBlank { null }?.let(::phone).orEmpty(), "신청일" to booking.appliedOn,
+            "신청일" to booking.appliedOn,
             "프로그램" to row.programs.joinToString(", "), "메모" to booking.memo,
         ).filter { it.second.isNotBlank() }
         if (extras.isNotEmpty() || row.infos.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
@@ -181,7 +206,11 @@ internal fun UseDetail(facts: UseFacts, datesTitle: String, rooms: List<Classroo
                 add(Triple("시간", times.single().let { timeRange(it.first, it.second) }, if (facts.weekly) weekly(uses.map { it.date.dayOfWeek }.toSet()) else "날짜 지정"))
             }
             if (dates.isNotEmpty()) add(Triple("기간", shortSpan(dates.first(), dates.last()), listOfNotNull(facts.semester?.name, termKind(facts.semester, dates.first())).joinToString(" · ")))
-            add(Triple("사용자", facts.user, listOfNotNull(facts.department?.ifBlank { null }, facts.headcount?.ifBlank { null }?.let { "${it}명" }).joinToString(" · ")))
+            val department = facts.department?.ifBlank { null }
+            val people = facts.headcount?.ifBlank { null }?.let { "${it}명" }
+            if (facts.user != null) add(Triple("사용자", facts.user, listOfNotNull(department, people).joinToString(" · ")))
+            else if (people != null) add(Triple("사용 인원", people, department.orEmpty()))
+            else if (department != null) add(Triple("사용 부서", department, ""))
         }
         CellGrid(cells)
         if (uses.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
@@ -237,11 +266,13 @@ private fun CellGrid(cells: List<Triple<String, String, String>>) {
 // ---------------------------------------------------------------------------
 
 internal val CheckWidth = 24.dp
+private val NameWidth = 164.dp
 private val RoomWidth = 152.dp
 private val WhenWidth = 256.dp
 private val CountWidth = 44.dp
 private val KindWidth = 80.dp
 private val RowHeight = 40.dp
+private val PersonHeight = 44.dp
 internal val ListHeight = 384.dp
 
 @Composable
@@ -252,7 +283,7 @@ private fun SeveralRequests(appState: AppState, approval: AiApproval, rows: List
     val (title, subtitle) = when {
         progress != null -> SAVING_TITLE to SAVING_HELP
         saved > 0 -> "남은 요청 ${rows.size}건을 확인하세요" to "${saved}건을 등록했습니다. 남은 요청은 저장되지 않았습니다."
-        else -> "등록할 사용을 선택하세요" to "AI에서 ${rows.size}건의 등록을 요청했습니다. 선택한 사용만 시간표에 저장됩니다."
+        else -> "등록할 사용을 선택하고 사용자를 입력하세요" to "AI에서 ${rows.size}건의 등록을 요청했습니다. 선택한 사용만 시간표에 저장됩니다."
     }
     MSDialog(
         title, subtitle, width = 1120.dp,
@@ -285,10 +316,20 @@ private fun ChoiceList(approval: AiApproval, rows: List<AiRow>, chosen: List<AiR
     val c = LocalPalette.current
     var filter by remember { mutableStateOf<AiRowState?>(null) }
     var opened by remember { mutableStateOf<String?>(null) }
+    val list = rememberLazyListState()
+    LaunchedEffect(approval.attempts) {
+        if (approval.attempts == 0) return@LaunchedEffect
+        // 비어 있는 입력란이 가려져 있지 않게, 전체를 보여 주고 첫 번째 것으로 옮긴다.
+        filter = null
+        withFrameNanos { }
+        list.scrollToItem(rows.indexOfFirst { r -> approval.lacksUser(r) && chosen.any { it.request.id == r.request.id } }.coerceAtLeast(0))
+    }
     val counts = rows.groupingBy { it.state }.eachCount()
     // 저장한 뒤 그 상태의 요청이 하나도 남지 않으면 전체를 보여 준다.
     val shownState = filter?.takeIf { it in counts }
     val shown = rows.filter { shownState == null || it.state == shownState }
+    val missing = chosen.count(approval::lacksUser)
+    if (approval.attempts > 0 && missing > 0) MSBannerText(Tone.Danger, "선택한 사용 ${missing}건에 사용자를 입력하지 않았습니다. 사용자를 입력하거나 선택을 해제하세요.")
     Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
         CountTile("전체", rows.size, shownState == null, c.text) { filter = null }
         CountTile("바로 등록 가능", counts[AiRowState.Ready] ?: 0, shownState == AiRowState.Ready, c.text) { filter = AiRowState.Ready }
@@ -300,7 +341,10 @@ private fun ChoiceList(approval: AiApproval, rows: List<AiRow>, chosen: List<AiR
     val usable = shown.filter { it.state != AiRowState.Blocked }
     val on = usable.count { it.request.id in ids }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Txt("${chosen.size}건 선택됨", MSType.tableStrong.tnum(), modifier = Modifier.weight(1f))
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+            Txt("${chosen.size}건 선택됨", MSType.tableStrong.tnum())
+            if (missing > 0) Txt("사용자 미입력 ${missing}건", MSType.table.tnum(), c.textSecondary)
+        }
         val all = usable.isNotEmpty() && on == usable.size
         MSButton(if (all) "모두 해제" else "모두 선택", { approval.choose(rows, shown, !all) }, size = BtnSize.Sm, enabled = usable.isNotEmpty())
     }
@@ -312,13 +356,13 @@ private fun ChoiceList(approval: AiApproval, rows: List<AiRow>, chosen: List<AiR
         },
         last = "확인할 사항",
     ) {
-        LazyColumn(Modifier.heightIn(max = ListHeight)) {
+        LazyColumn(Modifier.heightIn(max = ListHeight), list) {
             itemsIndexed(shown, key = { _, r -> r.request.id }) { i, row ->
                 val id = row.request.id
                 Column {
                     RequestRow(i, row, rooms, id in ids, { opened = if (opened == id) null else id }, mark = {
                         MSCheckbox(id in ids, { approval.choose(rows, listOf(row), id !in ids) }, enabled = row.state != AiRowState.Blocked)
-                    }) {
+                    }, second = if (row.state == AiRowState.Blocked) null else ({ PersonLine(approval, row, id in ids) })) {
                         when (row.state) {
                             AiRowState.Ready -> Cell("없음", Modifier.weight(1f), muted = true)
                             AiRowState.Check -> { MSBadge("확인", Badge.Warning); Cell(row.warnings.joinToString(" "), Modifier.weight(1f)) }
@@ -339,6 +383,29 @@ private fun ChoiceList(approval: AiApproval, rows: List<AiRow>, chosen: List<AiR
         }
     }
     Txt("줄을 누르면 날짜와 신청 내용이 모두 나옵니다." + if (AiRowState.Conflict in counts) " 중복이 있는 사용을 등록하면 ‘처리할 중복’에 남습니다." else "", MSType.caption, c.textSecondary)
+}
+
+/** 표에서 요청마다 둘째 줄에 놓는 입력란 */
+@Composable
+private fun RowScope.PersonLine(approval: AiApproval, row: AiRow, selected: Boolean) {
+    val c = LocalPalette.current
+    val person = approval.person(row)
+    // 여러 건의 표에서는 입력란의 Enter로 모두 등록되지 않게 한다.
+    CompositionLocalProvider(LocalInputDialog provides null) {
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
+            Txt("사용자", MSType.table, c.textSecondary)
+            MSInput(
+                person.user, { approval.enter(row, person.copy(user = it)) }, Modifier.weight(1f), USER_EXAMPLE,
+                invalid = selected && approval.attempts > 0 && approval.lacksUser(row),
+            )
+            Spacer(Modifier.width(MSSpace.md))
+            Txt("연락처 (선택)", MSType.table, c.textSecondary)
+            MSInput(person.contact, { approval.enter(row, person.copy(contact = it)) }, Modifier.width(136.dp))
+            Spacer(Modifier.width(MSSpace.md))
+            Txt("신청서 작성자 (선택)", MSType.table, c.textSecondary)
+            MSInput(person.applicant, { approval.enter(row, person.copy(applicant = it)) }, Modifier.weight(1f), APPLICANT_EXAMPLE)
+        }
+    }
 }
 
 /** 저장하는 동안의 표. 저장 중인 줄이 보이도록 따라 내려간다. */
@@ -383,12 +450,12 @@ internal fun ListFrame(head: @Composable RowScope.() -> Unit, last: String, firs
     Column(Modifier.fillMaxWidth().clip(MSShape.lg).border(MSStroke.thin, c.line, MSShape.lg)) {
         HeadRow(Modifier.background(c.surfaceWindow), horizontalPadding = MSSpace.lg) {
             head()
-            Head(first, Modifier.weight(1f))
+            Head(first, Modifier.width(NameWidth))
             Head("구분", Modifier.width(KindWidth))
             Head("강의실", Modifier.width(RoomWidth))
             Head("일정", Modifier.width(WhenWidth))
             Head("횟수", Modifier.width(CountWidth), TextAlign.End)
-            Head(last, Modifier.weight(1.6f))
+            Head(last, Modifier.weight(1f))
         }
         body()
     }
@@ -397,27 +464,40 @@ internal fun ListFrame(head: @Composable RowScope.() -> Unit, last: String, firs
 @Composable
 private fun RequestRow(
     index: Int, row: AiRow, rooms: List<ClassroomDTO>, selected: Boolean, onClick: (() -> Unit)?,
-    mark: @Composable () -> Unit, last: @Composable RowScope.() -> Unit,
+    mark: @Composable () -> Unit, second: (@Composable RowScope.() -> Unit)? = null, last: @Composable RowScope.() -> Unit,
 ) {
     val booking = row.request.booking
-    UseRow(index, booking.name, kindOf(booking.type, booking.pending), row.facts(), rooms, selected, onClick, mark, last)
+    UseRow(index, booking.name, kindOf(booking.type, booking.pending), row.facts(), rooms, selected, onClick, mark, second, last)
 }
 
-/** 사용 하나의 줄. 요청과 등록된 사용의 표에서 함께 쓴다. */
+/**
+ * 사용 하나의 줄. 요청과 등록된 사용의 표에서 함께 쓴다.
+ * [second]가 있으면 두 줄 높이가 되고, 표시와 사용 이름은 두 줄의 가운데에, [second]는 이름 옆의 둘째 줄에 놓인다.
+ */
 @Composable
 internal fun UseRow(
     index: Int, name: String, kind: Kind, facts: UseFacts, rooms: List<ClassroomDTO>, selected: Boolean, onClick: (() -> Unit)?,
-    mark: @Composable () -> Unit, last: @Composable RowScope.() -> Unit,
+    mark: @Composable () -> Unit, second: (@Composable RowScope.() -> Unit)? = null, last: @Composable RowScope.() -> Unit,
 ) {
-    TableRow(index, selected, onClick, height = RowHeight, horizontalPadding = MSSpace.lg) {
-        Box(Modifier.width(CheckWidth)) { mark() }
-        Cell(name, Modifier.weight(1f), strong = true)
-        Box(Modifier.width(KindWidth)) { MSTag(kind) }
-        val used = facts.uses.map { it.room }.distinct()
-        Cell(used.singleOrNull()?.let(rooms::nameOf) ?: "강의실 ${used.size}곳", Modifier.width(RoomWidth))
-        Cell(facts.whenText(), Modifier.width(WhenWidth))
-        Cell("${facts.uses.size}회", Modifier.width(CountWidth), align = TextAlign.End)
-        Row(Modifier.weight(1.6f), horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalAlignment = Alignment.CenterVertically, content = last)
+    val height = if (second == null) RowHeight else RowHeight + PersonHeight
+    Box(Modifier.fillMaxWidth().height(height)) {
+        // 입력란에서 누른 Enter와 빈칸이 줄을 누른 것으로 처리되지 않게, 누르는 바탕을 내용과 겹쳐 따로 둔다.
+        TableRow(index, selected, onClick, Modifier.semantics { contentDescription = name }, height = height) {}
+        Row(Modifier.fillMaxSize().padding(horizontal = MSSpace.lg), horizontalArrangement = Arrangement.spacedBy(MSSpace.lg), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(CheckWidth)) { mark() }
+            Txt(name, MSType.tableStrong, modifier = Modifier.width(NameWidth), maxLines = if (second == null) 1 else 2)
+            Column(Modifier.weight(1f)) {
+                Row(Modifier.height(RowHeight), horizontalArrangement = Arrangement.spacedBy(MSSpace.lg), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(KindWidth)) { MSTag(kind) }
+                    val used = facts.uses.map { it.room }.distinct()
+                    Cell(used.singleOrNull()?.let(rooms::nameOf) ?: "강의실 ${used.size}곳", Modifier.width(RoomWidth))
+                    Cell(facts.whenText(), Modifier.width(WhenWidth))
+                    Cell("${facts.uses.size}회", Modifier.width(CountWidth), align = TextAlign.End)
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalAlignment = Alignment.CenterVertically, content = last)
+                }
+                if (second != null) Row(Modifier.height(PersonHeight), verticalAlignment = Alignment.CenterVertically, content = second)
+            }
+        }
     }
 }
 

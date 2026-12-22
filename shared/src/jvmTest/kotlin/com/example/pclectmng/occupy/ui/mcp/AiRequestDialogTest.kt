@@ -6,6 +6,12 @@ import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import com.example.pclectmng.occupy.api.AiAnswer
 import com.example.pclectmng.occupy.api.AiRequest
@@ -86,7 +92,8 @@ class AiRequestDialogTest {
         rules = listOf(BookingByWeeklyPeriodicalRule(setOf(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY), "06:00", "07:00", listOf(rooms[0].id), sinceDate = "2026-11-03", untilDate = "2026-11-26")),
     )
 
-    private fun ask(vararg bookings: BookingRequest) = bookings.forEach { asked.list += AiRequest("r${asked.list.size}", it) }
+    private fun ask(vararg bookings: BookingRequest) = bookings.forEach { asked.list += AiRequest("r${asked.list.size}", it.copy(user = "", contact = "")) }
+    private fun fill(rows: List<AiRow>) = rows.onEach { approval.enter(it, AiPerson("시험", "0100000000")) }
     private fun poll(times: Int = 2) = repeat(times) { state.receiveMcp(state.pollMcp()) }
     private val approval get() = assertIs<Sheet.AiRequests>(state.sheet).approval
     private fun rows() = api.readAiRows(approval.requests)
@@ -119,7 +126,7 @@ class AiRequestDialogTest {
         assertTrue("보충수업" !in names())
         assertEquals(emptyMap(), asked.answers)
 
-        approval.register(rows())
+        approval.register(fill(rows()))
         assertTrue("보충수업" in names())
         val answer = assertIs<AiAnswer.Registered>(asked.answers["r0"])
         assertEquals(8, answer.total)
@@ -128,6 +135,57 @@ class AiRequestDialogTest {
         state.sheet = null
         poll()
         assertNull(state.sheet, "처리한 요청은 다시 뜨지 않는다")
+    }
+
+    @Test
+    fun nothingIsSavedUntilTheUserIsEntered() = scene { scene ->
+        ask(booking("하나"), booking("둘", room = 1), booking("셋", start = "05:00", end = "06:00"))
+        poll()
+        val rows = rows()
+        assertTrue(rows.all { it.state == AiRowState.Ready }, "사용자가 비어 있어도 입력 오류로 보지 않는다")
+        approval.enter(rows[0], AiPerson("김교수", "0212345678", "박조교"))
+        approval.register(rows)
+        assertEquals(emptyMap(), asked.answers, "한 건이라도 비어 있으면 저장하지 않는다")
+        assertNull(approval.progress)
+        scene.shot("ai-10-missing")
+
+        approval.enter(rows[1], AiPerson("이강사"))
+        approval.choose(rows, listOf(rows[2]), false)
+        approval.register(approval.chosen(rows))
+        val saved = api.allUsages().associate { it.usageName to (it.userName to it.userContact) }
+        assertEquals("김교수" to "0212345678", saved["하나"])
+        assertEquals("박조교", api.allUsages().single { it.usageName == "하나" }.applicantName)
+        assertEquals("이강사", saved.getValue("둘").first)
+        assertTrue("셋" !in saved)
+    }
+
+    /** 누르는 바탕이 내용 아래에 있어도, 내용을 누르면 펼쳐지고 입력란을 누르면 펼쳐지지 않는다. */
+    @Test
+    fun pressingTheRowOpensItsDetailButPressingAnInputDoesNot() = scene { scene ->
+        ask(booking("하나"), booking("둘", room = 1))
+        poll()
+        scene.shot("ai-12-closed")
+        fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::all)
+        fun nodes() = scene.semanticsOwners.flatMap { all(it.unmergedRootSemanticsNode) }
+        fun click(node: SemanticsNode) {
+            val at = node.boundsInRoot.center
+            listOf(PointerEventType.Move, PointerEventType.Press, PointerEventType.Release).forEach { scene.sendPointerEvent(it, at, button = PointerButton.Primary.takeIf { _ -> it != PointerEventType.Move }) }
+            repeat(4) { scene.render(System.nanoTime()).close() }
+        }
+        fun text(text: String) = nodes().filter { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true }
+        click(nodes().first { it.config.contains(SemanticsActions.SetText) })
+        assertEquals(0, text("등록할 날짜").size)
+        click(text("하나").single())
+        assertEquals(1, text("등록할 날짜").size)
+    }
+
+    @Test
+    fun oneRequestWithoutTheUserIsNotSaved() = scene { scene ->
+        ask(booking("한 건"))
+        poll()
+        approval.register(rows())
+        assertEquals(emptyMap(), asked.answers)
+        scene.shot("ai-11-single-missing")
     }
 
     @Test
@@ -171,7 +229,7 @@ class AiRequestDialogTest {
         assertEquals(listOf(34, 3, 1, 0), AiRowState.entries.map { s -> rows.count { it.state == s } })
         assertEquals(34, approval.chosen(rows).size, "확인할 사항이 있는 요청은 직접 골라야 한다")
 
-        approval.register(approval.chosen(rows))
+        approval.register(fill(approval.chosen(rows)))
         assertEquals(34, asked.answers.values.count { it is AiAnswer.Registered })
         assertEquals(4, approval.requests.size)
         assertTrue("중복" !in names() && "정원 초과" !in names())
@@ -181,7 +239,7 @@ class AiRequestDialogTest {
         val left = rows()
         assertEquals(0, approval.chosen(left).size)
         approval.choose(left, left, true)
-        approval.register(approval.chosen(left))
+        approval.register(fill(approval.chosen(left)))
         assertTrue(names().containsAll(listOf("서로 겹침 1", "서로 겹침 2", "정원 초과", "중복")))
         assertEquals(1, assertIs<AiAnswer.Registered>(asked.answers["r35"]).conflicts)
         assertEquals(2, assertIs<AiAnswer.Registered>(asked.answers["r37"]).conflicts, "‘정원 초과’와 ‘서로 겹침 1’")
@@ -197,13 +255,13 @@ class AiRequestDialogTest {
         val rows = rows()
         DriverManager.getConnection("jdbc:sqlite:$file").use { other ->
             other.createStatement().use { it.execute("BEGIN IMMEDIATE") }
-            approval.register(rows)
+            approval.register(fill(rows))
             other.createStatement().use { it.execute("ROLLBACK") }
         }
         assertNotNull(approval.failure)
         assertEquals(2, approval.requests.size)
         scene.shot("ai-5-failed")
-        approval.register(rows())
+        approval.register(fill(rows()))
         assertTrue(names().containsAll(listOf("하나", "둘")))
     }
 
@@ -216,7 +274,7 @@ class AiRequestDialogTest {
         val before = api.conflicts().size
         assertEquals(AiRowState.Conflict, rows().single().state)
         assertEquals(0, approval.chosen(rows()).size, "중복이 있는 요청은 직접 골라야 한다")
-        approval.register(rows())
+        approval.register(fill(rows()))
         assertEquals(1, assertIs<AiAnswer.Registered>(asked.answers["r0"]).conflicts)
         assertEquals(before + 1, api.conflicts().size)
     }
@@ -227,7 +285,7 @@ class AiRequestDialogTest {
         poll()
         val shown = rows()
         api.saveBooking(booking("그사이 등록"))
-        approval.register(shown)
+        approval.register(fill(shown))
         assertTrue("요청" !in names())
         assertEquals(1, approval.requests.size)
         assertEquals(AiRowState.Conflict, rows().single().state)
@@ -256,7 +314,7 @@ class AiRequestDialogTest {
         poll()
         scene { scene ->
             repeat(5) { runAll(); scene.render(System.nanoTime()).close() }
-            approval.register(rows())
+            approval.register(fill(rows()))
             held.removeFirst().run()
             held.removeFirst().run()
             Thread.sleep(400)
@@ -280,7 +338,7 @@ class AiRequestDialogTest {
         poll()
         scene { scene ->
             repeat(5) { while (held.isNotEmpty()) held.removeFirst().run(); scene.render(System.nanoTime()).close() }
-            approval.register(rows())
+            approval.register(fill(rows()))
             scene.shot("ai-8-before")
             Thread.sleep(450)
             scene.shot("ai-8-saving")

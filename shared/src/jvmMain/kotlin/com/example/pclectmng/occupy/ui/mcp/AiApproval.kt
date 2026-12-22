@@ -1,16 +1,19 @@
 package com.example.pclectmng.occupy.ui.mcp
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.api.AiAnswer
 import com.example.pclectmng.occupy.api.AiRequest
+import com.example.pclectmng.occupy.api.BookingRequest
 import com.example.pclectmng.occupy.api.BookingReview
 import com.example.pclectmng.occupy.api.ConflictApproval
 import com.example.pclectmng.occupy.api.OccupyApi
 import com.example.pclectmng.occupy.api.SaveResult
+import com.example.pclectmng.occupy.api.reviewAiRequest
 import com.example.pclectmng.occupy.format.label
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.model.RoomOccupancyId
@@ -23,6 +26,9 @@ import kotlinx.datetime.LocalTime
 
 /** 여러 건을 저장하는 진행 상황. [queue]는 이번에 저장하는 요청, [saved]는 저장이 끝난 것, [current]는 저장 중인 것이다. */
 internal data class AiProgress(val queue: List<AiRequest>, val saved: Set<String>, val current: String)
+
+/** 등록하는 사람이 창에서 입력하는 값. AI에서는 받지 않는다. */
+internal data class AiPerson(val user: String = "", val contact: String = "", val applicant: String = "")
 
 /**
  * AI의 등록 요청을 확인하는 창의 상태. 창이 열려 있는 동안의 [requests]만 다룬다.
@@ -42,6 +48,11 @@ class AiApproval internal constructor(private val app: AppState, first: List<AiR
 
     /** 사용자가 고른 요청. 아직 고르지 않았으면 null이고, 확인할 사항이 없는 요청이 모두 골라져 있다. */
     private var picked by mutableStateOf<Set<String>?>(null)
+    private val people = mutableStateMapOf<String, AiPerson>()
+
+    /** 사용자를 입력하지 않고 ‘등록’을 누른 횟수. 0보다 크면 비어 있는 입력란을 표시한다. */
+    internal var attempts by mutableStateOf(0)
+        private set
     internal var progress by mutableStateOf<AiProgress?>(null)
         private set
     internal var failure by mutableStateOf<String?>(null)
@@ -78,9 +89,22 @@ class AiApproval internal constructor(private val app: AppState, first: List<AiR
         picked = if (on) now + ids else now - ids
     }
 
-    /** [rows]를 차례로 저장한다. */
+    internal fun person(row: AiRow): AiPerson = people[row.request.id] ?: AiPerson()
+
+    internal fun enter(row: AiRow, person: AiPerson) {
+        people[row.request.id] = person
+    }
+
+    internal fun lacksUser(row: AiRow): Boolean = person(row).user.isBlank()
+
+    /** [rows]를 차례로 저장한다. 사용자를 입력하지 않은 것이 하나라도 있으면 아무것도 저장하지 않는다. */
     internal fun register(rows: List<AiRow>) {
         if (running || app.saving || rows.isEmpty()) return
+        if (rows.any(::lacksUser)) {
+            attempts++
+            return
+        }
+        attempts = 0
         failure = null
         stopping = false
         progress = AiProgress(rows.map { it.request }, emptySet(), rows.first().request.id)
@@ -96,7 +120,8 @@ class AiApproval internal constructor(private val app: AppState, first: List<AiR
         val row = rest.firstOrNull()
         if (row == null || stopping) return finish(saved)
         progress = progress?.copy(current = row.request.id)
-        app.saveAiRequest(row.request, { saveSeen(row, saved.toSet()) }) { result ->
+        val booking = person(row).let { row.request.booking.copy(user = it.user, contact = it.contact, applicant = it.applicant) }
+        app.saveAiRequest(row.request, { saveSeen(row, booking, saved.toSet()) }) { result ->
             val id = result.getOrElse {
                 // 파일을 쓸 수 없으면 다음 건도 실패하므로 멈추고 까닭을 보여 준다.
                 failure = sentenceOf(it)
@@ -133,15 +158,15 @@ class AiApproval internal constructor(private val app: AppState, first: List<AiR
  * 화면에 보인 중복은 ‘처리할 중복’에 남기고 저장한다. [together]는 함께 골라 먼저 저장한 신청이며, 이들과 겹치는 것도 화면에서 알린 중복이다.
  * 그 밖의 중복이 새로 생겼으면 저장하지 않고 null을 돌려준다.
  */
-private fun OccupyApi.saveSeen(row: AiRow, together: Set<RoomUsageId>): AiAnswer.Registered? {
+private fun OccupyApi.saveSeen(row: AiRow, booking: BookingRequest, together: Set<RoomUsageId>): AiAnswer.Registered? {
     val total = row.review.total
-    return when (val first = saveBooking(row.request.booking)) {
+    return when (val first = saveBooking(booking)) {
         is SaveResult.Saved -> AiAnswer.Registered(first.value, total)
         is SaveResult.Conflicted -> {
             // 미리보기에서 새 신청에 붙은 번호는 앞의 건을 저장하면 다시 쓰이므로, 번호가 아니라 상대 일정과 시간으로 견준다.
             val others = othersOf(first.conflicts)
             if (others.any { (it, other) -> other !in row.shown && it.usageId1 !in together && it.usageId2 !in together }) return null
-            val saved = saveBooking(row.request.booking, ConflictApproval(first.conflicts, "", leaveUnresolved = true))
+            val saved = saveBooking(booking, ConflictApproval(first.conflicts, "", leaveUnresolved = true))
             (saved as? SaveResult.Saved)?.let { AiAnswer.Registered(it.value, total, first.conflicts.distinctBy { c -> c.occupancyId1 to c.occupancyId2 }.size) }
         }
     }
@@ -194,7 +219,7 @@ internal fun OccupyApi.readAiRows(requests: List<AiRequest>): List<AiRow> {
     val semesters = semesters()
     val programs = programs().associate { it.id to it.name }
     val holidays = holidays().associate { it.date to it.name }
-    val reviews = requests.map { it to reviewBooking(it.booking) }
+    val reviews = requests.map { it to reviewAiRequest(it.booking) }
     val byDay = reviews.flatMap { (r, review) -> usesOf(review).map { r to it } }.groupBy { (_, use) -> use.date to use.room }
     val names = reviews.flatMap { (_, v) -> v.conflicts.flatMap { listOf(it.usageId1, it.usageId2) } }.distinct().associateWith { findUsage(it)?.usageName }
     return reviews.map { (request, review) ->

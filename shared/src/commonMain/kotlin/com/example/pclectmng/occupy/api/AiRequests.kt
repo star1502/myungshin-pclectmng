@@ -2,8 +2,11 @@ package com.example.pclectmng.occupy.api
 
 import com.example.pclectmng.occupy.model.RoomUsageId
 
-/** AI에서 보낸 등록 요청 하나. 사용자가 ‘등록’을 누르기 전에는 저장되지 않는다. */
+/** AI에서 보낸 등록 요청 하나. 사용자가 ‘등록’을 누르기 전에는 저장되지 않는다. [booking]의 사용자·연락처·신청서 작성자는 비어 있고, 등록할 때 사람이 입력한다. */
 data class AiRequest(val id: String, val booking: BookingRequest)
+
+/** 등록 요청의 신청을 확인한다. 사용자는 등록할 때 입력하므로, 비어 있어도 입력 오류로 세지 않는다. */
+fun OccupyApi.reviewAiRequest(booking: BookingRequest): BookingReview = reviewBooking(booking.copy(user = "미입력"))
 
 /** 등록 요청의 처리 결과 */
 sealed interface AiAnswer {
