@@ -21,6 +21,8 @@ import com.example.pclectmng.occupy.ui.edit.*
 import com.example.pclectmng.occupy.ui.export.ExportSheet
 import com.example.pclectmng.occupy.ui.find.FindScreen
 import com.example.pclectmng.occupy.ui.list.ListScreen
+import com.example.pclectmng.occupy.ui.mcp.AiRegisteredDialog
+import com.example.pclectmng.occupy.ui.mcp.McpScreen
 import com.example.pclectmng.occupy.ui.overview.OverviewScreen
 import com.example.pclectmng.occupy.ui.peek.*
 import com.example.pclectmng.occupy.ui.settings.about.AboutScreen
@@ -30,7 +32,9 @@ import com.example.pclectmng.occupy.ui.settings.rooms.RoomsScreen
 import com.example.pclectmng.occupy.ui.settings.semesters.SemestersScreen
 import com.example.pclectmng.occupy.ui.start.StartScreen
 import com.example.pclectmng.occupy.ui.week.WeekScreen
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.nio.file.Path
 
 /**
@@ -58,6 +62,13 @@ fun App(state: AppState?, onOpen: (Path) -> Unit, openError: String? = null, onC
 @Composable
 fun MainWindow(appState: AppState, onOpen: (Path) -> Unit, onCreate: (Path) -> Unit = onOpen) {
     val c = LocalPalette.current
+    // MCP 서버는 다른 프로세스라서 1초마다 기록을 보고 새 등록을 반영한다. 조회에 실패한 화면에서도 계속 확인한다.
+    LaunchedEffect(appState) {
+        while (true) {
+            delay(1_000)
+            appState.receiveMcp(withContext(Dispatchers.IO) { appState.pollMcp() })
+        }
+    }
     val (rooms, conflicts, holidays) = appState.screenData { Triple(classrooms(), conflicts(), holidays().associate { it.date to it.name }) } ?: return
     CompositionLocalProvider(LocalHolidays provides holidays) {
         BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
@@ -112,6 +123,7 @@ private fun SheetDialogs(appState: AppState, rooms: List<ClassroomDTO>) {
         Sheet.NewBooking -> BookingSheet(appState, rooms, defaultType = UsageType.NON_REGULAR_CLASS.takeIf { appState.view == View.List })
         is Sheet.NewBookingAt -> BookingSheet(appState, rooms, slot = sheet)
         Sheet.Export -> ExportSheet(appState, rooms)
+        is Sheet.AiRegistered -> AiRegisteredDialog(appState, sheet, rooms)
         is Sheet.Edit -> EditDialog(appState, sheet.target, rooms)
         is Sheet.EditInfo -> UsageInfoDialog(appState, sheet.usageId, rooms)
         is Sheet.Changes -> ChangeHistoryDialog(appState, rooms, sheet)
@@ -151,6 +163,7 @@ private fun Body(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<
     View.FindVacant -> FindScreen(appState, rooms)
     View.List, View.Classes -> ListScreen(appState, rooms, conflicts)
     View.Conflicts -> ConflictsScreen(appState, rooms, conflicts)
+    View.Mcp -> McpScreen(appState)
     View.Rooms -> RoomsScreen(appState)
     View.Programs -> ProgramsScreen(appState, rooms)
     View.Semesters -> SemestersScreen(appState)
@@ -236,12 +249,13 @@ private val NavEntries = listOf(
     NavEntry(View.Semesters, Lucide.calendarRange, section = "설정", railIcon = Lucide.history),
     NavEntry(View.Holidays, Lucide.calendarX, section = "설정"),
     NavEntry(View.About, Lucide.info, section = "설정", railIcon = null),
+    NavEntry(View.Mcp, Lucide.terminal, section = "AI"),
 )
 
 /**
  * 사이드바. 위에서부터:
  *  1. 학기 선택과 사이드바 접기
- *  2. 보기·빈 강의실 찾기 → 강의실별 시간표 → 설정. 이 목록만 스크롤된다.
+ *  2. 보기·빈 강의실 찾기 → 강의실별 시간표 → 설정 → AI 사용 등록. 이 목록만 스크롤된다.
  *  3. 아래 고정: 미니 달력 → 열린 파일. 창 높이가 680보다 낮으면 미니 달력을 숨긴다.
  */
 @Composable
@@ -294,7 +308,7 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
         val short = maxHeight < 680.dp
         Column(Modifier.fillMaxSize().padding(MSSpace.md), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             firstRow()
-            // 2. 보기 → 강의실별 시간표 → 설정
+            // 2. 보기 → 강의실별 시간표 → 설정 → AI 사용 등록
             Column(Modifier.weight(1f).fadingVerticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 // 사용 목록에는 단축키, 중복에는 겹친 일정 쌍의 수 배지가 붙는다.
                 NavEntrySection(appState, "보기") { view ->
@@ -302,6 +316,7 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                 }
                 roomSection()
                 NavEntrySection(appState, "설정")
+                NavEntrySection(appState, "AI")
             }
             // 아래 고정: 미니 달력 → 열린 파일
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(1.dp)) {

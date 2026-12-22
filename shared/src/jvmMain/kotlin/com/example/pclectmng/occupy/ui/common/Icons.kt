@@ -62,6 +62,7 @@ object Lucide {
     val download = icon("download", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M7 10l5 5 5-5", "M12 15V3")
     val search = icon("search", circle(11, 11, 8), "m21 21-4.3-4.3")
     val arrowDown = icon("arrow-down", "M12 5v14", "m19 12-7 7-7-7")
+    val terminal = icon("terminal", "m4 17 6-6-6-6", "M12 19h8")
     val x = icon("x", "M18 6 6 18", "m6 6 12 12")
     val menu = icon("menu", "M4 12h16", "M4 6h16", "M4 18h16")
     val folderOpen = icon(

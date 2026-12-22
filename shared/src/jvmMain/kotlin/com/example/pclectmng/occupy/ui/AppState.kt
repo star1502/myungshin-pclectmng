@@ -21,6 +21,8 @@ import com.example.pclectmng.occupy.api.OccupyApi
 import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.DTO.ConflictDTO
+import com.example.pclectmng.occupy.DTO.McpActivityDTO
+import com.example.pclectmng.occupy.DTO.McpOutcome
 import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.model.ProgramId
 import com.example.pclectmng.occupy.model.RoomOccupancyId
@@ -56,6 +58,7 @@ enum class View(val title: String) {
     Semesters("학기"),
     Holidays("공휴일"),
     About("프로그램 정보"),
+    Mcp("AI 사용 등록"),
     ;
 }
 
@@ -100,6 +103,8 @@ sealed interface Sheet {
         val until: LocalDate? = null,
     ) : Sheet
     data object Export : Sheet
+    /** AI로 새로 등록된 사용의 결과 */
+    data class AiRegistered(val ids: List<RoomUsageId>) : Sheet
     data class Edit(val target: PeekTarget) : Sheet
     data class EditInfo(val usageId: RoomUsageId) : Sheet
     data class Changes(val ids: List<RoomUsageId>, val month: LocalDate? = null) : Sheet
@@ -116,12 +121,15 @@ sealed interface Sheet {
  * [worker]가 있으면 조회·저장·내보내기가 모두 거기서(화면 스레드 밖에서) 실행되고, 결과는 [post]로 화면 스레드에 전달된다.
  * [api] 뒤가 느린 저장소나 서버여도 창이 멈추지 않는다. [worker]는 작업을 하나씩 차례로 실행해야 한다.
  * [worker]가 없으면 부른 자리에서 바로 실행하고 결과도 그 자리에서 전달된다(테스트).
+ *
+ * [readMcpActivities]로 MCP 동작 기록 전체를 읽는다. 앞서 읽은 뒤로 바뀐 것이 없으면 null이다.
  */
 class AppState(
     val api: OccupyApi,
     val file: Path,
     private val worker: Executor? = null,
     private val post: (() -> Unit) -> Unit = { SwingUtilities.invokeLater(it) },
+    private val readMcpActivities: () -> List<McpActivityDTO>? = { null },
     private val onClose: () -> Unit = {},
 ) {
     var revision by mutableIntStateOf(0)
@@ -397,6 +405,36 @@ class AppState(
                 done(result)
             }
         }
+    }
+
+    // ---- MCP ----
+
+    /** MCP로 수행된 동작(오래된 것부터) */
+    var mcpActivities by mutableStateOf(runCatching(readMcpActivities).getOrNull().orEmpty())
+        private set
+
+    /** 새로 등록됐지만 아직 결과 창으로 알리지 않은 신청 */
+    private var aiPending = emptyList<RoomUsageId>()
+
+    /** MCP 동작 기록을 읽는다. 파일을 읽으므로 화면 스레드 밖에서 부른다. 읽지 못하면 다음 차례에 다시 읽는다. */
+    internal fun pollMcp(): List<McpActivityDTO>? = runCatching(readMcpActivities).getOrNull()
+
+    /**
+     * [pollMcp]의 결과를 반영한다. 새 등록이 있으면 결과 창([Sheet.AiRegistered])을 띄우고 뒤의 화면을 다시 읽는다.
+     * 다른 창이 열려 있거나 저장하는 중이면 끝난 뒤로 미룬다. 입력하던 내용이나 수정 창에서 견줄 원래 값이 바뀌지 않게 한다.
+     */
+    internal fun receiveMcp(activities: List<McpActivityDTO>?) {
+        if (activities != null) {
+            // 기록 파일을 지워 새로 시작했으면 지금 있는 것이 모두 새 기록이다.
+            val known = mcpActivities.size.takeIf { activities.take(it) == mcpActivities } ?: 0
+            aiPending += activities.drop(known).filter { it.outcome == McpOutcome.REGISTERED }.mapNotNull { it.usageId }
+            mcpActivities = activities
+        }
+        val open = sheet
+        if (aiPending.isEmpty() || open != null && open !is Sheet.AiRegistered || saving || busy != null) return
+        sheet = Sheet.AiRegistered((open as? Sheet.AiRegistered)?.ids.orEmpty() + aiPending)
+        aiPending = emptyList()
+        revision++
     }
 
     fun toggleSidebar(wide: Boolean) {
