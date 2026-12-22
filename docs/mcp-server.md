@@ -1,6 +1,6 @@
 # 로컬 MCP 서버
 
-Claude 데스크톱 앱이나 Claude Code에서 데이터베이스 파일을 조회하고 새 사용을 등록하는 서버다. 내 PC 안에서만 실행되고 네트워크 포트를 열지 않는다. 코드는 `mcpServer/`에 있다.
+Claude 데스크톱 앱이나 Claude Code에서, ‘강의실 사용관리’ 앱에 열어 둔 데이터베이스 파일을 조회하고 새 사용을 등록하는 서버다. 내 PC 안에서만 실행되고 네트워크 포트를 열지 않는다. 코드는 `mcpServer/`에 있다.
 
 ## 설치
 
@@ -12,7 +12,7 @@ Claude 데스크톱 앱이나 Claude Code에서 데이터베이스 파일을 조
 
 ## 연결
 
-경로는 모두 절대 경로로 적는다. 처음에는 실제 파일 대신 **복사본**으로 시험한다.
+실행 파일의 경로는 절대 경로로 적는다. 데이터베이스 파일의 경로는 적지 않는다. 적으면 서버가 실행되지 않으므로, 이전 설정의 `args`는 지운다. 처음에는 앱에서 실제 파일 대신 **복사본**을 열어 시험한다.
 
 Claude 데스크톱 앱은 설정 → 개발자 → 구성 편집에서 여는 `claude_desktop_config.json`에 아래 항목을 더하고 앱을 다시 시작한다.
 
@@ -20,8 +20,7 @@ Claude 데스크톱 앱은 설정 → 개발자 → 구성 편집에서 여는 `
 {
   "mcpServers": {
     "pclectmng": {
-      "command": "/저장소/mcpServer/build/install/pclectmng-mcp/bin/pclectmng-mcp",
-      "args": ["/데이터/사본.db"]
+      "command": "/저장소/mcpServer/build/install/pclectmng-mcp/bin/pclectmng-mcp"
     }
   }
 }
@@ -32,8 +31,22 @@ Windows에서는 `bin\pclectmng-mcp.bat`을 쓴다(아직 시험하지 않았다
 Claude Code에서는 다음과 같이 더한다.
 
 ```bash
-claude mcp add pclectmng -- "/저장소/mcpServer/build/install/pclectmng-mcp/bin/pclectmng-mcp" "/데이터/사본.db"
+claude mcp add pclectmng -- "/저장소/mcpServer/build/install/pclectmng-mcp/bin/pclectmng-mcp"
 ```
+
+## 앱과 함께 켜지고 꺼지는 방식
+
+서버 프로세스는 Claude에서 실행하고 끝낸다. 대신 앱이 켜져 있는 동안에만 동작하므로, 쓰는 사람에게는 앱과 함께 켜지고 꺼지는 것과 같다.
+
+| 앱 | 서버 |
+|---|---|
+| 파일을 열어 둠 | 그 파일로 조회·등록한다. 결과의 `file`에 파일 이름이 나온다 |
+| 다른 파일을 엶 | 새 파일로 바뀐다. 앞 파일에서 받은 확인 번호는 쓸 수 없다 |
+| 꺼져 있거나 시작 화면 | 모든 요청을 거절하고, 앱을 켜고 파일을 열라고 안내한다 |
+
+- 앱을 다시 켜면 Claude를 다시 시작하지 않아도 이어서 쓸 수 있다.
+- 앱에서 열어 둔 파일의 경로는 사용자 폴더의 `.pclectmng/open-database`에 적힌다. 앱이 강제로 끝나 이 파일이 남아도 꺼진 것으로 본다.
+- 앱과 Claude는 같은 PC의 같은 사용자 계정에서 실행해야 한다.
 
 ## 도구
 
@@ -66,7 +79,7 @@ claude mcp add pclectmng -- "/저장소/mcpServer/build/install/pclectmng-mcp/bi
 - **공휴일도 사용으로 등록한다.** 건너뛰지 않고 `holidays`로 알린다.
 - **확정 여부는 반드시 적는다.** 기본값을 두지 않아, 분명하지 않으면 사용자에게 묻게 한다.
 - **틀린 이름은 거절한다.** 없는 강의실·프로그램·학기나 알 수 없는 인자를 빼고 등록하지 않는다.
-- **같은 확인 번호는 한 번만 등록한다.** 확인 번호는 서버가 꺼지면 사라진다.
+- **같은 확인 번호는 한 번만 등록한다.** 확인 번호는 앱을 끄거나 다른 파일을 열면 사라진다.
 - **조회 결과에 연락처·메모·신청서 작성자는 싣지 않는다.** 사용 이름·사용자·부서는 나간다.
 - 강의실별 배정 인원은 아직 받지 않는다. 필요하면 데스크톱 앱에서 등록한다.
 
@@ -75,4 +88,3 @@ claude mcp add pclectmng -- "/저장소/mcpServer/build/install/pclectmng-mcp/bi
 - **사용자 승인은 서버에서 강제되지 않는다.** 서버의 안내문으로 요청할 뿐이다. Claude에서 `register_booking`을 ‘항상 허용’으로 두지 않으면, 부를 때마다 확인 창이 뜬다.
 - 조회 결과와 대화에 넣은 신청서는 Claude로 전송된다. 실제 자료를 연결하기 전에 기관의 개인정보 규정을 확인한다.
 - 동작 기록을 남기지 못하면(폴더에 쓸 권한이 없는 경우 등) 등록은 되지만 화면이 저절로 새로고침되지 않는다. 파일을 다시 열면 보인다.
-- 이전 버전의 데이터베이스 파일은 데스크톱 앱과 마찬가지로 열 때 새 버전으로 바뀐다.
