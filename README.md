@@ -1,6 +1,8 @@
 사소한거 정책 하나하나 문서화해둬야겠음
 AI가 자의적으로 정해버려서 내가 놓쳐버리는것들이 많음
 
+구현은 딸깍인데 정책 정하는게 딸깍이 아니네
+
 This is a Kotlin Multiplatform project targeting Desktop (JVM).
 
 * [/shared](./shared/src) is for code that will be shared across your Compose Multiplatform applications.
