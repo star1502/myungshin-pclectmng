@@ -21,11 +21,14 @@ options:
     - Hot reload: `./gradlew :desktopApp:hotRun --auto`
     - Standard run: `./gradlew :desktopApp:run`
 
+- 로컬 MCP 서버(Claude에서 조회·등록): [docs/mcp-server.md](docs/mcp-server.md)
+
 ### Running tests
 
 Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
 
 - Desktop tests: `./gradlew :shared:jvmTest`
+- MCP server tests: `./gradlew :mcpServer:test`
 
 기본 테스트는 임시 DB에 2026-2 초기 데이터를 넣어 업무 시나리오 147개와 신청서 찾아보기·합계 84개를 검사한다.
 부분 일치, 불일치, 미수행, 실행 오류가 있으면 테스트가 실패한다. 보고서가 필요하면 다음처럼 실행한다.
