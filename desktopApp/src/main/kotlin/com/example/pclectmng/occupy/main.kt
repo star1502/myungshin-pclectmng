@@ -14,6 +14,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.example.pclectmng.occupy.ui.App
+import com.example.pclectmng.occupy.app.AiRequestBox
 import com.example.pclectmng.occupy.app.OpenDatabase
 import com.example.pclectmng.occupy.app.SingleInstanceLock
 import com.example.pclectmng.occupy.app.openLocalApp
@@ -21,8 +22,11 @@ import com.example.pclectmng.occupy.mcp.AiConnector
 import com.example.pclectmng.occupy.mcp.MCP_ARGUMENT
 import com.example.pclectmng.occupy.mcp.runMcpServer
 import com.example.pclectmng.occupy.ui.AppState
+import com.example.pclectmng.occupy.ui.Sheet
 import org.jetbrains.skia.Image
 import java.awt.Dimension
+import java.awt.Taskbar
+import java.awt.Window
 import java.nio.file.Path
 import javax.imageio.ImageIO
 import javax.swing.JOptionPane
@@ -100,6 +104,16 @@ private fun shareOpenFile(change: OpenDatabase.() -> Unit) {
     runCatching { OpenDatabase().change() }.onFailure { System.err.println("열어 둔 파일을 AI 연결에 알리지 못함: $it") }
 }
 
+/** 다른 프로그램을 쓰는 중에 AI의 등록 요청이 들어오면 작업 표시줄(Dock)의 아이콘으로 알린다. 창을 앞으로 꺼내 하던 일을 가로막지는 않는다. */
+private fun callAttention(window: Window) {
+    if (window.isActive || !Taskbar.isTaskbarSupported()) return
+    val taskbar = Taskbar.getTaskbar()
+    runCatching {
+        if (taskbar.isSupported(Taskbar.Feature.USER_ATTENTION_WINDOW)) taskbar.requestWindowUserAttention(window)
+        else if (taskbar.isSupported(Taskbar.Feature.USER_ATTENTION)) taskbar.requestUserAttention(true, false)
+    }.onFailure { System.err.println("등록 요청을 작업 표시줄에 알리지 못함: $it") }
+}
+
 private fun runApp(args: Array<String>) = application {
     var app by remember { mutableStateOf<AppState?>(null) }
     var openError by remember { mutableStateOf<String?>(null) }
@@ -107,7 +121,7 @@ private fun runApp(args: Array<String>) = application {
     val windowState = rememberWindowState(size = DpSize(1600.dp, 900.dp))
 
     fun open(path: Path, create: Boolean = false) {
-        runCatching { openLocalApp(path, create, aiConnections) }
+        runCatching { openLocalApp(path, create, aiConnections, AiRequestBox()) }
             .onSuccess {
                 app?.close()
                 app = it
@@ -134,6 +148,8 @@ private fun runApp(args: Array<String>) = application {
         onKeyEvent = { e -> app?.onKey(e, wide = windowState.size.width >= 1280.dp) ?: false },
     ) {
         LaunchedEffect(Unit) { window.minimumSize = Dimension(720, 560) }
+        val asking = app?.sheet is Sheet.AiRequests
+        LaunchedEffect(asking) { if (asking) callAttention(window) }
         App(app, { open(it) }, openError, onCreate = { open(it, create = true) })
     }
 }
