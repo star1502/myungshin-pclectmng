@@ -62,7 +62,7 @@ class BookingToolsTest {
     private fun room(name: String, seats: Int, campus: Campus = Campus.CAMPUS_1) =
         api.saveClassroom(ClassroomDTO(campus = campus, name = name, capacity = seats, programs = emptyList()), emptyList())
 
-    private fun call(name: String, json: String): JsonObject = tools.all.single { it.name == name }.run(Json.parseToJsonElement(json).jsonObject)
+    private fun call(name: String, json: String): JsonObject = BookingTools.all.single { it.name == name }.run(tools, Json.parseToJsonElement(json).jsonObject)
 
     private fun booking(name: String = "통계학", room: String = "A101", extra: String = "") = """
         {"type":"정규수업","pending":false,"semester":"2027-1","name":"$name","user":"김교수","headcount":30,$extra
@@ -178,7 +178,7 @@ class BookingToolsTest {
     @Test
     fun everyCallIsRecordedAndOnlyARealRegistrationCountsAsOne() {
         val log = mutableListOf<McpActivityDTO>()
-        fun ask(name: String, json: String) = answer(tools.all.single { it.name == name }, Json.parseToJsonElement(json).jsonObject, log::add)
+        fun ask(name: String, json: String) = answer(BookingTools.all.single { it.name == name }, tools, Json.parseToJsonElement(json).jsonObject, "a.db", log::add)
         ask("search_usages", """{"semester":"2027-1"}""")
         assertEquals(true, ask("search_usages", """{"semester":"없음"}""").isError)
         val id = call("review_booking", booking()).id()
@@ -189,14 +189,14 @@ class BookingToolsTest {
 
         // 기록에 실패해도 저장된 등록을 실패로 알리지 않는다.
         val other = call("review_booking", booking(name = "경제학", room = "B201").replace("\"headcount\":30,", "")).id()
-        val result = answer(tools.all.single { it.name == "register_booking" }, Json.parseToJsonElement("""{"review_id":"$other"}""").jsonObject) { error("디스크 오류") }
+        val result = answer(BookingTools.all.single { it.name == "register_booking" }, tools, Json.parseToJsonElement("""{"review_id":"$other"}""").jsonObject, "a.db") { error("디스크 오류") }
         assertEquals(null, result.isError)
         assertEquals(2, result.content.size)
     }
 
     @Test
     fun registeringIsTheOnlyToolThatWrites() {
-        assertEquals(listOf("register_booking"), tools.all.filter { it.writes }.map { it.name })
-        assertEquals(6, tools.all.size)
+        assertEquals(listOf("register_booking"), BookingTools.all.filter { it.writes }.map { it.name })
+        assertEquals(6, BookingTools.all.size)
     }
 }

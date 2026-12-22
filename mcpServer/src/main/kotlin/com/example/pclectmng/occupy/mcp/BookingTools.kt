@@ -51,7 +51,7 @@ internal class McpTool(
     val schema: ToolSchema,
     val writes: Boolean = false,
     val summary: (arguments: JsonObject, result: JsonObject) -> String,
-    val run: (JsonObject) -> JsonObject,
+    val run: (tools: BookingTools, arguments: JsonObject) -> JsonObject,
 ) {
     fun activity(arguments: JsonObject, result: Result<JsonObject>): McpActivityDTO {
         val value = result.getOrNull()
@@ -86,64 +86,6 @@ class BookingTools(private val api: OccupyApi) {
     private class Reviewed(val request: BookingRequest, val review: BookingReview, var savedId: Long? = null)
 
     private val reviewed = mutableMapOf<String, Reviewed>()
-
-    internal val all: List<McpTool> = listOf(
-        McpTool(
-            "get_reference_data", "학기·강의실 정보 조회",
-            "학기(기간 포함), 강의실(정원·설치 프로그램·운영 메모), 프로그램, 공휴일 목록을 조회한다. 다른 도구에는 여기 나온 이름을 그대로 쓴다.",
-            schema(),
-            summary = { _, _ -> "학기·강의실·프로그램·공휴일" },
-            run = ::referenceData,
-        ),
-        McpTool(
-            "find_free_rooms", "빈 강의실 찾기",
-            "지정한 모든 날짜의 같은 시간에 비어 있는 강의실을 찾는다. 날짜는 dates로 나열하거나, from·to·days로 매주 반복을 지정한다.",
-            schema(
-                "dates" to list(text("YYYY-MM-DD")), "from" to text("반복 시작일 YYYY-MM-DD"), "to" to text("반복 종료일 YYYY-MM-DD"), "days" to DAYS,
-                "start" to text("시작 시각 HH:MM"), "end" to text("종료 시각 HH:MM"), "headcount" to int("필요한 자리 수"),
-                "programs" to list(text("필요한 프로그램 이름")), "campus" to choice(Campus.entries.map { it.label }),
-                required = listOf("start", "end"),
-            ),
-            summary = { a, r -> "${r.text("first_date")}~${r.text("last_date")} 중 ${r.text("date_count")}일, ${a.text("start")}~${a.text("end")}: ${r.count("available")}곳" },
-            run = ::freeRooms,
-        ),
-        McpTool(
-            "list_schedule", "날짜별 사용 조회",
-            "기간 안의 실제 사용을 날짜순으로 조회한다(휴강·일시 변경 반영, 취소된 신청 제외). 기간은 최대 ${MAX_SCHEDULE_DAYS}일이다.",
-            schema(
-                "from" to text("YYYY-MM-DD"), "to" to text("YYYY-MM-DD"), "room" to text("강의실 이름. 없으면 모든 강의실"),
-                required = listOf("from", "to"),
-            ),
-            summary = { a, r -> "${a.text("from")}~${a.text("to")} ${a.text("room").ifEmpty { "모든 강의실" }}: ${r.text("total")}건" },
-            run = ::schedule,
-        ),
-        McpTool(
-            "search_usages", "신청 검색",
-            "한 학기의 신청을 사용 이름·사용자·부서로 검색한다. 이미 등록된 신청인지 확인할 때 쓴다. 최대 ${MAX_USAGES}건을 돌려주고 전체 건수는 total에 있다.",
-            schema(
-                "semester" to text("학기 이름. 예: 2026-2"), "text" to text("검색어. 없으면 전체"),
-                required = listOf("semester"),
-            ),
-            summary = { a, r -> "${a.text("semester")} ${a.text("text").ifEmpty { "전체" }}: ${r.text("total")}건" },
-            run = ::searchUsages,
-        ),
-        McpTool(
-            "review_booking", "등록 전 확인",
-            "새 사용을 등록하기 전에 만들어질 일정, 입력 오류, 확인 사항, 중복을 확인한다. 저장하지 않는다. 등록할 수 있으면 review_id가 나온다. " +
-                "매주 반복이면 weekly, 날짜를 따로 정하면 dates 중 하나만 넣는다.",
-            bookingSchema(),
-            summary = { _, r -> "‘${r.text("name")}’ ${r.text("total_uses")}회: ${if (r.text("can_register") == "true") "등록 가능" else "등록 불가(중복 ${r.count("conflicts")}건, 입력 오류 ${r.count("problems")}건)"}" },
-            run = ::review,
-        ),
-        McpTool(
-            "register_booking", "사용 등록",
-            "review_booking으로 확인한 내용을 그대로 등록한다. 확인 결과를 사용자에게 보여 주고 승인을 받은 뒤에만 부른다.",
-            schema("review_id" to text("review_booking에서 받은 번호"), required = listOf("review_id")),
-            writes = true,
-            summary = { _, r -> if (r.text("already_registered") == "true") "이미 등록된 확인 번호: ‘${r.text("name")}’" else "‘${r.text("name")}’ 사용 ${r.text("total_uses")}회가 등록됨" },
-            run = ::register,
-        ),
-    )
 
     // ---------------------------------------------------------------------
     //  조회
@@ -429,9 +371,67 @@ class BookingTools(private val api: OccupyApi) {
         }
     }
 
-    private companion object {
-        const val MAX_SCHEDULE_DAYS = 31
-        const val MAX_SEARCH_DAYS = 366
-        const val MAX_USAGES = 50
+    internal companion object {
+        private const val MAX_SCHEDULE_DAYS = 31
+        private const val MAX_SEARCH_DAYS = 366
+        private const val MAX_USAGES = 50
+
+        internal val all: List<McpTool> = listOf(
+            McpTool(
+                "get_reference_data", "학기·강의실 정보 조회",
+                "학기(기간 포함), 강의실(정원·설치 프로그램·운영 메모), 프로그램, 공휴일 목록을 조회한다. 다른 도구에는 여기 나온 이름을 그대로 쓴다.",
+                schema(),
+                summary = { _, _ -> "학기·강의실·프로그램·공휴일" },
+                run = BookingTools::referenceData,
+            ),
+            McpTool(
+                "find_free_rooms", "빈 강의실 찾기",
+                "지정한 모든 날짜의 같은 시간에 비어 있는 강의실을 찾는다. 날짜는 dates로 나열하거나, from·to·days로 매주 반복을 지정한다.",
+                schema(
+                    "dates" to list(text("YYYY-MM-DD")), "from" to text("반복 시작일 YYYY-MM-DD"), "to" to text("반복 종료일 YYYY-MM-DD"), "days" to DAYS,
+                    "start" to text("시작 시각 HH:MM"), "end" to text("종료 시각 HH:MM"), "headcount" to int("필요한 자리 수"),
+                    "programs" to list(text("필요한 프로그램 이름")), "campus" to choice(Campus.entries.map { it.label }),
+                    required = listOf("start", "end"),
+                ),
+                summary = { a, r -> "${r.text("first_date")}~${r.text("last_date")} 중 ${r.text("date_count")}일, ${a.text("start")}~${a.text("end")}: ${r.count("available")}곳" },
+                run = BookingTools::freeRooms,
+            ),
+            McpTool(
+                "list_schedule", "날짜별 사용 조회",
+                "기간 안의 실제 사용을 날짜순으로 조회한다(휴강·일시 변경 반영, 취소된 신청 제외). 기간은 최대 ${MAX_SCHEDULE_DAYS}일이다.",
+                schema(
+                    "from" to text("YYYY-MM-DD"), "to" to text("YYYY-MM-DD"), "room" to text("강의실 이름. 없으면 모든 강의실"),
+                    required = listOf("from", "to"),
+                ),
+                summary = { a, r -> "${a.text("from")}~${a.text("to")} ${a.text("room").ifEmpty { "모든 강의실" }}: ${r.text("total")}건" },
+                run = BookingTools::schedule,
+            ),
+            McpTool(
+                "search_usages", "신청 검색",
+                "한 학기의 신청을 사용 이름·사용자·부서로 검색한다. 이미 등록된 신청인지 확인할 때 쓴다. 최대 ${MAX_USAGES}건을 돌려주고 전체 건수는 total에 있다.",
+                schema(
+                    "semester" to text("학기 이름. 예: 2026-2"), "text" to text("검색어. 없으면 전체"),
+                    required = listOf("semester"),
+                ),
+                summary = { a, r -> "${a.text("semester")} ${a.text("text").ifEmpty { "전체" }}: ${r.text("total")}건" },
+                run = BookingTools::searchUsages,
+            ),
+            McpTool(
+                "review_booking", "등록 전 확인",
+                "새 사용을 등록하기 전에 만들어질 일정, 입력 오류, 확인 사항, 중복을 확인한다. 저장하지 않는다. 등록할 수 있으면 review_id가 나온다. " +
+                    "매주 반복이면 weekly, 날짜를 따로 정하면 dates 중 하나만 넣는다.",
+                bookingSchema(),
+                summary = { _, r -> "‘${r.text("name")}’ ${r.text("total_uses")}회: ${if (r.text("can_register") == "true") "등록 가능" else "등록 불가(중복 ${r.count("conflicts")}건, 입력 오류 ${r.count("problems")}건)"}" },
+                run = BookingTools::review,
+            ),
+            McpTool(
+                "register_booking", "사용 등록",
+                "review_booking으로 확인한 내용을 그대로 등록한다. 확인 결과를 사용자에게 보여 주고 승인을 받은 뒤에만 부른다.",
+                schema("review_id" to text("review_booking에서 받은 번호"), required = listOf("review_id")),
+                writes = true,
+                summary = { _, r -> if (r.text("already_registered") == "true") "이미 등록된 확인 번호: ‘${r.text("name")}’" else "‘${r.text("name")}’ 사용 ${r.text("total_uses")}회가 등록됨" },
+                run = BookingTools::register,
+            ),
+        )
     }
 }
