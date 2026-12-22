@@ -14,6 +14,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.example.pclectmng.occupy.ui.App
+import com.example.pclectmng.occupy.app.OpenDatabase
 import com.example.pclectmng.occupy.app.SingleInstanceLock
 import com.example.pclectmng.occupy.app.openLocalApp
 import com.example.pclectmng.occupy.ui.AppState
@@ -85,6 +86,11 @@ private val appIcon: Painter by lazy {
     BitmapPainter(Image.makeFromEncoded(bytes).toComposeImageBitmap())
 }
 
+/** 열어 둔 파일을 AI 연결(MCP 서버)에 알린다. 알리지 못해도 앱은 그대로 쓸 수 있다. */
+private fun shareOpenFile(change: OpenDatabase.() -> Unit) {
+    runCatching { OpenDatabase().change() }.onFailure { System.err.println("열어 둔 파일을 AI 연결에 알리지 못함: $it") }
+}
+
 private fun runApp(args: Array<String>) = application {
     var app by remember { mutableStateOf<AppState?>(null) }
     var openError by remember { mutableStateOf<String?>(null) }
@@ -96,6 +102,7 @@ private fun runApp(args: Array<String>) = application {
                 app?.close()
                 app = it
                 openError = null
+                shareOpenFile { publish(it.file) }
             }
             .onFailure { e ->
                 val message = "파일 열기에 실패했습니다. 올바른 파일인지 확인하세요. (${e.message})"
@@ -107,6 +114,7 @@ private fun runApp(args: Array<String>) = application {
 
     Window(
         onCloseRequest = {
+            shareOpenFile { clear() }
             app?.close()
             exitApplication()
         },
