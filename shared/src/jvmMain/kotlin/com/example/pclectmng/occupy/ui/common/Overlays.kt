@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.common
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.*
 import androidx.compose.foundation.layout.*
@@ -7,6 +8,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.focus.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.*
@@ -276,11 +279,13 @@ fun MSModal(width: Dp, modifier: Modifier = Modifier, content: @Composable Colum
 /**
  * 확인·오류 대화상자(cr-dialog).
  * [warning]이면 경고 대화상자(alertdialog)로, 제목 왼쪽에 경고 아이콘을 둔다. 경고 대화상자의 문장은 명사형으로 쓴다.
+ * [done]이면 제목 왼쪽에 완료 표시를 둔다.
+ * [saving]이면 위쪽 끝에 끝을 알 수 없는 진행 막대를 그린다.
  * [dialogKeys]로 본문과 [footer]의 단추를 키보드로 오간다.
  */
 @Composable
 fun MSDialog(
-    title: String, subtitle: String? = null, width: Dp = 480.dp, warning: Boolean = false,
+    title: String, subtitle: String? = null, width: Dp = 480.dp, warning: Boolean = false, saving: Boolean = false, done: Boolean = false,
     modifier: Modifier = Modifier, footer: @Composable RowScope.() -> Unit,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
@@ -288,8 +293,10 @@ fun MSDialog(
     val buttons = remember { DialogButtons() }
     val body = content?.let { remember { FocusRequester() } }
     MSModal(width, modifier.dialogKeys(buttons, body)) {
-        Row(Modifier.padding(start = MSSpace.xxxl, end = MSSpace.xxxl, top = MSSpace.xxxl, bottom = MSSpace.md), horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
+        if (saving) SavingBar()
+        Row(Modifier.padding(start = MSSpace.xxxl, end = MSSpace.xxxl, top = MSSpace.xxxl - if (saving) SavingBarHeight else 0.dp, bottom = MSSpace.md), horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
             if (warning) Ic(Lucide.triangleAlert, c.warningStrong, Modifier.padding(top = 5.dp), 18.dp)
+            if (done) Box(Modifier.size(32.dp).background(c.accent, MSShape.pill), contentAlignment = Alignment.Center) { Ic(Lucide.check, c.textOnAccent, size = 18.dp) }
             Column(verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
                 Txt(title, MSType.title2)
                 if (subtitle != null) Txt(subtitle, MSType.body, c.textSecondary)
@@ -308,6 +315,18 @@ fun MSDialog(
             horizontalArrangement = Arrangement.spacedBy(MSSpace.md, Alignment.End), verticalAlignment = Alignment.CenterVertically,
         ) { ProvideDialogButtons(buttons) { footer() } }
     }
+}
+
+private val SavingBarHeight = 4.dp
+
+@Composable
+private fun SavingBar() {
+    val c = LocalPalette.current
+    val at by rememberInfiniteTransition().animateFloat(-0.4f, 1f, infiniteRepeatable(tween(1_400)))
+    Box(
+        Modifier.fillMaxWidth().height(SavingBarHeight).background(c.surfaceSelectedMuted)
+            .drawBehind { drawRect(c.accent, Offset(size.width * at, 0f), Size(size.width * 0.4f, size.height)) },
+    )
 }
 
 @Composable

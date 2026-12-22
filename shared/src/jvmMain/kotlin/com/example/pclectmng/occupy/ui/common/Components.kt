@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.common
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.interaction.*
@@ -30,6 +31,19 @@ inline fun Modifier.thenIf(condition: Boolean, block: Modifier.() -> Modifier): 
 @Composable
 fun Ic(icon: ImageVector, tint: Color, modifier: Modifier = Modifier, size: Dp = 16.dp) {
     Image(icon, contentDescription = null, modifier = modifier.size(size), colorFilter = ColorFilter.tint(tint))
+}
+
+/** 진행 중임을 나타내는 도는 고리 */
+@Composable
+fun Spinner(color: Color, modifier: Modifier = Modifier, size: Dp = 16.dp) {
+    val angle by rememberInfiniteTransition().animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)))
+    Canvas(modifier.size(size)) {
+        val line = Stroke(2.dp.toPx(), cap = StrokeCap.Round)
+        val inset = Offset(line.width, line.width)
+        val ring = Size(this.size.width - 2 * line.width, this.size.height - 2 * line.width)
+        drawArc(color.copy(alpha = 0.3f), 0f, 360f, false, inset, ring, style = line)
+        drawArc(color, angle - 90f, 90f, false, inset, ring, style = line)
+    }
 }
 
 @Composable
@@ -142,7 +156,7 @@ enum class BtnSize(val height: Dp, val padding: Dp, val font: TextUnit) {
 fun MSButton(
     text: String?, onClick: () -> Unit, modifier: Modifier = Modifier,
     kind: Btn = Btn.Secondary, size: BtnSize = BtnSize.Md, icon: ImageVector? = null,
-    enabled: Boolean = true, tooltip: String? = null, focusable: Boolean = true,
+    enabled: Boolean = true, tooltip: String? = null, focusable: Boolean = true, busy: Boolean = false,
 ) {
     val c = LocalPalette.current
     // base, hover, pressed, 글자, 테두리
@@ -185,6 +199,7 @@ fun MSButton(
             horizontalArrangement = Arrangement.spacedBy(MSSpace.sm, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (busy) Spinner(colors[3])
             if (icon != null) Ic(icon, colors[3])
             if (text != null) Txt(text, MSType.bodyStrong.copy(fontSize = size.font, lineHeight = 20.sp), colors[3], maxLines = 1)
         }
