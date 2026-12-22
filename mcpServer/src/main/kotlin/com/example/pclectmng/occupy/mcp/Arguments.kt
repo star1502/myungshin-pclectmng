@@ -39,6 +39,8 @@ internal class Arguments(private val json: JsonObject, private val known: Set<St
     fun boolean(key: String): Boolean =
         (value(key) ?: missing(key)).let { (it as? JsonPrimitive)?.takeUnless { p -> p.isString }?.booleanOrNull ?: bad("$where${key}에는 true나 false를 넣으세요.") }
 
+    fun ints(key: String): List<Int> = array(key).map { (it as? JsonPrimitive)?.takeUnless { p -> p.isString }?.intOrNull ?: bad("$where${key}에는 정수를 넣으세요.") }
+
     fun texts(key: String): List<String> = array(key).map { text(it, key).trim() }
 
     fun objects(key: String, known: Set<String>): List<Arguments> = array(key).mapIndexed { i, e ->

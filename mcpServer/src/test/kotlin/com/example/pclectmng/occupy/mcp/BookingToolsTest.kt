@@ -197,6 +197,13 @@ class BookingToolsTest {
     @Test
     fun registeringIsTheOnlyToolThatWrites() {
         assertEquals(listOf("register_booking"), BookingTools.all.filter { it.writes }.map { it.name })
-        assertEquals(6, BookingTools.all.size)
+        assertEquals(7, BookingTools.all.size)
+    }
+
+    @Test
+    fun guideRejectsWrongPages() {
+        for (json in listOf("""{"pages":"70"}""", """{"pages":["70"]}""", """{"pages":[1]}""", """{"pages":[3,4,5,6,7,8]}""", """{"pages":[70],"text":"휴강"}""")) {
+            assertFailsWith<BadArgument>(json) { call("get_user_guide", json) }
+        }
     }
 }

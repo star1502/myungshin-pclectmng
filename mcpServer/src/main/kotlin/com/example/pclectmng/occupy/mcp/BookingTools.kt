@@ -74,7 +74,7 @@ private fun JsonObject.text(key: String): String = (get(key) as? JsonPrimitive)?
 private fun JsonObject.count(key: String): Int = (get(key) as? JsonArray)?.size ?: 0
 
 /**
- * AI에 여는 기능. 조회와 새 사용 등록뿐이고, 수정·취소·삭제와 중복 무시는 없다.
+ * AI에 여는 기능. 조회와 새 사용 등록뿐이고, 수정·취소·삭제와 중복 무시는 없다. 없는 기능은 설명서에서 앱 화면의 방법을 찾아 안내한다.
  *
  *  - 등록은 [review]로 확인해 받은 확인 번호로만 한다. 확인한 내용과 다른 내용은 등록되지 않는다.
  *  - 입력 오류나 중복이 있으면 확인 번호를 주지 않는다.
@@ -372,11 +372,42 @@ class BookingTools(private val api: OccupyApi) {
     }
 
     internal companion object {
+        private fun userGuide(json: JsonObject): JsonObject {
+            val a = Arguments(json, setOf("text", "pages"))
+            if (a.has("text") && a.has("pages")) bad("text와 pages 중 하나만 넣으세요.")
+            val numbers = a.ints("pages")
+            if (numbers.size > MAX_GUIDE_PAGES) bad("한 번에 읽을 수 있는 쪽은 ${MAX_GUIDE_PAGES}쪽입니다.")
+            val found = if (numbers.isEmpty()) a.textOrNull("text")?.let(UserGuide::search).orEmpty()
+            else numbers.distinct().map { n -> UserGuide.pages.find { it.number == n } ?: bad("설명서에 없는 쪽이거나 표지·목차입니다: $n") }
+            return buildJsonObject {
+                put("source", "강의실 사용관리 사용자 설명서")
+                putJsonArray("pages") {
+                    found.take(MAX_GUIDE_PAGES).forEach { page ->
+                        addJsonObject { page.number?.let { put("page", it) }; put("title", page.title); put("text", page.text) }
+                    }
+                }
+                // 찾은 것이 없으면 AI에서 쪽을 고를 수 있게 차례를 준다.
+                putJsonArray(if (found.isEmpty()) "contents" else "more") {
+                    found.drop(MAX_GUIDE_PAGES).ifEmpty { UserGuide.pages.takeIf { found.isEmpty() }.orEmpty() }.forEach { add("${it.number?.let { n -> "${n}쪽 " }.orEmpty()}${it.title}") }
+                }
+            }
+        }
+
         private const val MAX_SCHEDULE_DAYS = 31
         private const val MAX_SEARCH_DAYS = 366
         private const val MAX_USAGES = 50
 
+        private const val MAX_GUIDE_PAGES = 5
+
         internal val all: List<McpTool> = listOf(
+            McpTool(
+                "get_user_guide", "사용 설명서 찾기",
+                "이 프로그램의 화면(GUI)에서 할 수 있는 기능과 하는 방법을 사용자 설명서에서 찾는다. 수정·예약 확정·취소·삭제·휴강·강의실 이동·중복 처리·설정·내보내기·단축키 등 " +
+                    "이 도구들로 직접 할 수 없는 일도 나온다. text로 찾거나 pages로 쪽을 읽는다. 둘 다 없으면 차례를 준다.",
+                schema("text" to text("찾을 낱말. 화면에 나오는 말로 짧게. 예: 휴강 해제"), "pages" to list(int("쪽 번호"), "읽을 쪽. 최대 ${MAX_GUIDE_PAGES}쪽")),
+                summary = { a, r -> "${a.text("text").ifEmpty { if (r.count("pages") == 0) "차례" else "쪽 읽기" }}: ${r.count("pages")}쪽" },
+                run = { _, a -> userGuide(a) },
+            ),
             McpTool(
                 "get_reference_data", "학기·강의실 정보 조회",
                 "학기(기간 포함), 강의실(정원·설치 프로그램·운영 메모), 프로그램, 공휴일 목록을 조회한다. 다른 도구에는 여기 나온 이름을 그대로 쓴다.",
