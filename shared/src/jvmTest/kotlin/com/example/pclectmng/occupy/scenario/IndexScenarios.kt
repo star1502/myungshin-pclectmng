@@ -40,7 +40,7 @@ fun indexScenarios(r: MutableList<Sc>) {
             eq("예시 DB 에서 센 합계", 451, dbSum)
         }
 
-        r.scenario("TOT-79", "신청서 79건의 구성", "79건 = 별도 신청 75건 + 기존 수업 변경 1건(#73) + 보류 3건(#31·38·58). 별도 신청에는 취소 1건(#21)과 부분 반영 1건(#39)이 포함된다.") {
+        r.scenario("TOT-79", "신청서 79건의 구성", "79건 = 별도 신청 75건 + 기존 수업 변경 1건(#73) + 미등록 3건(#31·38·58). 별도 신청에는 취소 1건(#21)과 부분 반영 1건(#39)이 포함된다.") {
             eq("메모 ‘신청서 #N’ 별도 신청 75건", 75, apps.size)
             eq("별도 신청이 없는 번호", listOf(31, 38, 58, 73), (1..79).filter { it !in apps })
             eq("취소된 신청은 #21 하나", listOf(21), apps.filterValues { l -> l.any { it.isCanceled } }.keys.sorted())
