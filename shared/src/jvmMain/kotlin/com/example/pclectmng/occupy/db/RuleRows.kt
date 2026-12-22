@@ -25,10 +25,9 @@ internal class RuleRows(private val sql: SqliteSession) {
             it.toOccupancyException()
         }
 
-    fun shorten(id: RoomOccupancyId, last: LocalDate) {
-        sql.execute("DELETE FROM room_occupancy_delta WHERE occupancy_id = ? AND start_date > ?", id, last)
-        sql.execute("UPDATE room_occupancy_delta SET end_date = ? WHERE occupancy_id = ? AND end_date > ?", last, id, last)
-        sql.execute("UPDATE room_occupancy SET end_date = ? WHERE id = ?", last, id)
+    fun shorten(old: RoomOccupancyEntity, last: LocalDate) {
+        clearExceptionsIn(old, last.plus(1, DateTimeUnit.DAY)..old.endDate)
+        sql.execute("UPDATE room_occupancy SET end_date = ? WHERE id = ?", last, old.id)
     }
 
     fun removeRule(id: RoomOccupancyId) {
@@ -55,17 +54,27 @@ internal class RuleRows(private val sql: SqliteSession) {
         val dayAfter = range.endInclusive.plus(1, DateTimeUnit.DAY)
         for (x in exceptionsOf(occupancy.id)) {
             if (x.type !in types || x.endDate < range.start || x.startDate > range.endInclusive) continue
-            val before = if (x.startDate <= dayBefore) x.startDate..minOf(x.endDate, dayBefore) else null
-            val after = if (x.endDate >= dayAfter) maxOf(x.startDate, dayAfter)..x.endDate else null
-            when {
-                before != null && after != null -> {
+            val before = (x.startDate..dayBefore).takeIf(occupancy::hasOccurrenceIn)
+            val after = (dayAfter..x.endDate).takeIf(occupancy::hasOccurrenceIn)
+            keepParts(x, before, after, occupancy.id)
+        }
+    }
+
+    /** 예외를 나눈 뒤 사용일이 있는 조각만 저장한다. 한쪽만 남으면 기존 예외 번호를 유지한다. */
+    private fun keepParts(
+        x: RoomOccupancyDeltaEntity, before: ClosedRange<LocalDate>?, after: ClosedRange<LocalDate>?, afterId: RoomOccupancyId,
+    ) {
+        when {
+            before != null -> {
+                if (before.endInclusive != x.endDate) {
                     sql.execute("UPDATE room_occupancy_delta SET end_date = ? WHERE id = ?", before.endInclusive, x.id)
-                    insertException(x.copy(id = RoomOccupancyDeltaId(0), startDate = after.start))
                 }
-                before != null -> sql.execute("UPDATE room_occupancy_delta SET end_date = ? WHERE id = ?", before.endInclusive, x.id)
-                after != null -> sql.execute("UPDATE room_occupancy_delta SET start_date = ? WHERE id = ?", after.start, x.id)
-                else -> sql.execute("DELETE FROM room_occupancy_delta WHERE id = ?", x.id)
+                if (after != null) insertException(x.copy(id = RoomOccupancyDeltaId(0), occupancyId = afterId, startDate = after.start))
             }
+            after != null -> sql.execute(
+                "UPDATE room_occupancy_delta SET occupancy_id = ?, start_date = ? WHERE id = ?", afterId, after.start, x.id,
+            )
+            else -> sql.execute("DELETE FROM room_occupancy_delta WHERE id = ?", x.id)
         }
     }
 
@@ -79,18 +88,12 @@ internal class RuleRows(private val sql: SqliteSession) {
         require(from > old.firstOccurrence) { "$from 은(는) 첫 사용일(${old.firstOccurrence}) 뒤가 아니어서 나눌 수 없습니다." }
         val dayBefore = from.minus(1, DateTimeUnit.DAY)
         // 1) from부터의 새 규칙(트리거가 예외 기간을 검사하므로 새 규칙을 먼저 만든다)
-        val newId = insertOccupancy(change.applyTo(old, startDate = from))
+        val next = change.applyTo(old, startDate = from)
+        val newId = insertOccupancy(next)
         // 2) 예외를 기간에 맞게 나누거나 옮긴다. 나누는 기간은 저장 전 검사와 같은 [splitAt]으로 정한다.
         for (x in exceptionsOf(old.id)) {
             val (before, after) = (x.startDate..x.endDate).splitAt(from)
-            when {
-                after == null -> Unit
-                before == null -> sql.execute("UPDATE room_occupancy_delta SET occupancy_id = ? WHERE id = ?", newId, x.id)
-                else -> {
-                    sql.execute("UPDATE room_occupancy_delta SET end_date = ? WHERE id = ?", before.endInclusive, x.id)
-                    insertException(x.copy(id = RoomOccupancyDeltaId(0), occupancyId = newId, startDate = after.start))
-                }
-            }
+            keepParts(x, before?.takeIf(old::hasOccurrenceIn), after?.takeIf(next::hasOccurrenceIn), newId)
         }
         // 3) 기존 규칙을 from 전날까지로 줄인다.
         sql.execute("UPDATE room_occupancy SET end_date = ? WHERE id = ?", dayBefore, old.id)
@@ -104,6 +107,10 @@ internal class RuleRows(private val sql: SqliteSession) {
     ) { RoomOccupancyId(it) }
 
     fun updateOccupancy(o: RoomOccupancyEntity) {
+        // 이전 버전의 빈 예외도 새 기본 시간에 대한 DB 검증 전에 정리한다.
+        for (x in exceptionsOf(o.id)) {
+            if (!o.hasOccurrenceIn(x.startDate..x.endDate)) sql.execute("DELETE FROM room_occupancy_delta WHERE id = ?", x.id)
+        }
         sql.execute(
             """UPDATE room_occupancy
                   SET usage_id = ?, days = ?, start_date = ?, end_date = ?, classroom_id = ?, start_time = ?, end_time = ?, headcount = ?

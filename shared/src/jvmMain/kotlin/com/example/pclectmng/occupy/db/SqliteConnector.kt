@@ -365,7 +365,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
                     duplicateGuard.divideSuppressDuplicates(id, ruleRows.splitOccupancy(old, date.plus(1, DateTimeUnit.DAY), ScheduleChange(days = old.days)))
                 }
                 if (date == old.firstOccurrence) ruleRows.removeRule(id)
-                else ruleRows.shorten(id, date.minus(1, DateTimeUnit.DAY))
+                else ruleRows.shorten(old, date.minus(1, DateTimeUnit.DAY))
             }
             is RuleDeletion.CutPeriod -> {
                 val last = old.occurrenceDates().last()
@@ -373,9 +373,9 @@ class SqliteConnector private constructor(private val connection: Connection, fi
                     duplicateGuard.divideSuppressDuplicates(id, ruleRows.splitOccupancy(old, deletion.to.plus(1, DateTimeUnit.DAY), ScheduleChange(days = old.days)))
                 }
                 if (deletion.from <= old.firstOccurrence) ruleRows.removeRule(id)
-                else ruleRows.shorten(id, deletion.from.minus(1, DateTimeUnit.DAY))
+                else ruleRows.shorten(old, deletion.from.minus(1, DateTimeUnit.DAY))
             }
-            is RuleDeletion.ShortenTo -> ruleRows.shorten(id, deletion.last)
+            is RuleDeletion.ShortenTo -> ruleRows.shorten(old, deletion.last)
             RuleDeletion.Remove -> ruleRows.removeRule(id)
         }
         val remaining = occupanciesOf(old.usageId)
@@ -558,7 +558,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
                     }
                     if (cursor <= edit.to) segments += cursor..edit.to
                     for (seg in segments) {
-                        if (old.occurrenceDates().any { it in seg }) {
+                        if (old.hasOccurrenceIn(seg)) {
                             ruleRows.insertException(
                                 RoomOccupancyDeltaEntity.modify(
                                     occupancyId = occupancyId,
@@ -583,8 +583,9 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     fun addException(x: RoomOccupancyDeltaEntity, suppressReason: String? = null): SaveResult<RoomOccupancyDeltaId> {
         require(x.id.value == 0L) { "이미 저장된 예외입니다: ${x.id}" }
         return duplicateGuard.saveCheckingDuplicates(suppressReason, x.startDate, x.endDate) {
+            val target = findOccupancy(x.occupancyId) ?: missing(TargetKind.OCCUPANCY)
+            rule(target.hasOccurrenceIn(x.startDate..x.endDate)) { "선택한 기간에 일정이 없습니다." }
             if (x.type == ExceptionType.CANCEL) {
-                val target = findOccupancy(x.occupancyId) ?: missing(TargetKind.OCCUPANCY)
                 rule(findUsage(target.usageId)?.usageType != UsageType.BLOCK) { "대여불가는 취소할 수 없습니다." }
             }
             ruleRows.insertException(x)
@@ -667,6 +668,7 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         transaction {
             rule(from <= to) { "기간의 시작일과 종료일을 확인하세요." }
             val occupancy = findOccupancy(occupancyId) ?: missing(TargetKind.OCCUPANCY)
+            rule(occupancy.hasOccurrenceIn(from..to)) { "선택한 기간에 일정이 없습니다." }
             rule(findUsage(occupancy.usageId)?.usageType != UsageType.BLOCK) { "대여불가는 취소할 수 없습니다." }
             ruleRows.clearExceptionsIn(occupancy, from..to)
             ruleRows.insertException(RoomOccupancyDeltaEntity.cancel(occupancyId, from, to))

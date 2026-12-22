@@ -60,6 +60,10 @@ interface WeeklyRule {
 
     /** [date]가 이 규칙의 사용 날짜인지. */
     fun occursOn(date: LocalDate): Boolean = date.dayOfWeek in days && date >= startDate && date <= endDate
+
+    /** 휴강도 한 회로 세어, 예외를 남길 반복 요일이 해당 기간에 있는지 검사한다. */
+    fun hasOccurrenceIn(period: ClosedRange<LocalDate>): Boolean =
+        firstOnOrAfter(maxOf(startDate, period.start), days) <= minOf(endDate, period.endInclusive)
 }
 
 /** 저장소와 화면에서 날짜별 변경을 같은 기준으로 검사한다. */

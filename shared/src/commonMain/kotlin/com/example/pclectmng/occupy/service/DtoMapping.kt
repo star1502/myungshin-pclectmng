@@ -91,7 +91,9 @@ internal fun RoomUsageDTO.toEntity() = RoomUsageEntity(
 
 internal fun RoomOccupancyEntity.toDTO(deltas: List<RoomOccupancyDeltaDTO>) = RoomOccupancyDTO(
     id = id, usageId = usageId, days = days, startDate = startDate, endDate = endDate,
-    classroomId = classroomId, startTime = startTime, endTime = endTime, deltas = deltas, headcount = headcount,
+    classroomId = classroomId, startTime = startTime, endTime = endTime, headcount = headcount,
+    // 이전 버전이 남긴, 반복 요일이 하나도 없는 예외는 상세·복원 대상에서 제외한다.
+    deltas = deltas.filter { hasOccurrenceIn(it.startDate..it.endDate) },
 )
 
 /** [RoomOccupancyDTO.deltas]는 버린다. */

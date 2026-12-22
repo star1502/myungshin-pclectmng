@@ -228,15 +228,58 @@ class SqliteConnectorTest {
         assertEquals(emptyList(), on(room302, "2026-05-04") + on(room301, "2026-05-04"))
         assertEquals(1, on(room302, "2026-05-11").size)
 
-        // 기간의 첫날·끝 날을 되돌리면 기간이 그만큼 줄어든다.
+        // 첫날·끝 날을 되돌리면 양쪽에 월요일이 남지 않아 가운데 휴강만 남는다.
         db.restoreOccurrence(mon.id, d("2026-04-27"))
         db.restoreOccurrence(mon.id, d("2026-05-11"))
         assertEquals(
-            listOf(d("2026-04-28") to d("2026-05-03"), d("2026-05-04") to d("2026-05-04"), d("2026-05-05") to d("2026-05-10")),
+            listOf(d("2026-05-04") to d("2026-05-04")),
             db.exceptionsOf(mon.id).map { it.startDate to it.endDate },
         )
         assertEquals(1, on(room301, "2026-04-27").size)
         assertEquals(1, on(room301, "2026-05-11").size)
+    }
+
+    @Test
+    fun splitAndShortenKeepOnlyPeriodsWithScheduledWeekdays() {
+        val id = createDbClass()
+        val mon = db.occupanciesOf(id).first { DayOfWeek.MONDAY in it.days }
+        val start = d("2026-03-03")
+        val sunday = d("2026-03-08")
+        assertFailsWith<RuleViolation> { db.addException(RoomOccupancyDeltaEntity.cancel(mon.id, start, sunday)) }
+        assertFailsWith<RuleViolation> { db.cancelOccurrences(mon.id, start, sunday) }
+        db.cancelOccurrences(mon.id, start, d("2026-03-09"))
+        val original = db.exceptionsOf(mon.id).single()
+        db.editOccupancy(mon.id, EditScope.From(d("2026-03-06")), ScheduleChange(classroomId = room302.id))
+        val after = db.occupanciesOf(id).single { it.startDate == d("2026-03-06") }
+        assertTrue(db.exceptionsOf(mon.id).isEmpty())
+        assertEquals(original.copy(occupancyId = after.id, startDate = after.startDate), db.exceptionsOf(after.id).single())
+
+        db.cancelOccurrences(after.id, d("2026-03-10"), d("2026-03-16"))
+        db.deleteOccupancy(after.id, EditScope.From(d("2026-03-16")))
+        assertEquals(listOf(d("2026-03-09")), db.exceptionsOf(after.id).map { it.endDate })
+    }
+
+    @Test
+    fun emptyLegacyExceptionDoesNotBlockAChangeOfTime() = withTempDb("legacy-delta.db") { file, url ->
+        val ruleId = SqliteConnector.open(file).use { store ->
+            store.insertSemester(semester.copy(id = SemesterId(0)))
+            store.insertClassroom(room301.copy(id = ClassroomId(0)))
+            val monday = rule(DayOfWeek.MONDAY, room301, "09:00", "11:00")
+            val id = assertIs<SaveResult.Saved<RoomUsageId>>(store.createUsage(usage("월 수업"), listOf(monday))).value
+            store.occupanciesOf(id).single().id
+        }
+        DriverManager.getConnection(url).use { c ->
+            c.createStatement().use { it.executeUpdate("""
+                INSERT INTO room_occupancy_delta (occupancy_id, exception_type, start_date, end_date, new_start_time)
+                VALUES (${ruleId.value}, 'MODIFY', '2026-03-03', '2026-03-08', '10:00')
+            """.trimIndent()) }
+        }
+        SqliteConnector.open(file).use { store ->
+            assertEquals(1, store.exceptionsOf(ruleId).size)
+            val change = ScheduleChange(startTime = t("08:00"), endTime = t("10:00"))
+            assertIs<SaveResult.Saved<Unit>>(store.editOccupancy(ruleId, EditScope.All, change))
+            assertTrue(store.exceptionsOf(ruleId).isEmpty())
+        }
     }
 
     @Test

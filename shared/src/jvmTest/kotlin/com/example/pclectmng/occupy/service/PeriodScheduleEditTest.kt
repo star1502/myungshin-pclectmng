@@ -83,6 +83,43 @@ class PeriodScheduleEditTest {
     }
 
     @Test
+    fun restoringOnlyMondayLeavesNoExceptionToBlockAnEarlierEndTime() {
+        val initial = rule()
+        val period = ScheduleEditRequest(
+            initial.id, d("2026-03-09"), EditRange.PERIOD, t("10:00"), t("10:30"), room301.id,
+            effectiveFrom = d("2026-03-03"), effectiveTo = d("2026-03-15"), seen = initial,
+        )
+        assertIs<SaveResult.Saved<Unit>>(api.saveScheduleEdit(period))
+        assertIs<SaveResult.Saved<Unit>>(api.restoreOccurrence(initial.id, period.date, rule()))
+        assertTrue(rule().deltas.isEmpty())
+        val earlier = ScheduleEditRequest(
+            initial.id, d("2026-03-16"), EditRange.ALL, t("08:00"), t("10:00"), room301.id, seen = rule(),
+        )
+        assertNull(api.reviewScheduleEdit(earlier).issue)
+        assertIs<SaveResult.Saved<Unit>>(api.saveScheduleEdit(earlier))
+        assertEquals(listOf(Triple("301", t("08:00"), t("10:00"))), on("2026-03-09"))
+    }
+
+    @Test
+    fun splittingAtLastModifiedMondayDropsOnlyTheEmptyTail() {
+        val initial = rule()
+        val period = ScheduleEditRequest(
+            initial.id, d("2026-03-09"), EditRange.PERIOD, t("10:00"), t("10:30"), room301.id,
+            effectiveFrom = d("2026-03-02"), effectiveTo = d("2026-03-15"), seen = initial,
+        )
+        assertIs<SaveResult.Saved<Unit>>(api.saveScheduleEdit(period))
+        val split = ScheduleEditRequest(
+            initial.id, period.date, EditRange.FROM, t("08:00"), t("10:00"), room301.id,
+            effectiveFrom = period.date, seen = rule(),
+        )
+        assertNull(api.reviewScheduleEdit(split).issue)
+        assertIs<SaveResult.Saved<Unit>>(api.saveScheduleEdit(split))
+        assertEquals(listOf(Triple("301", t("10:00"), t("10:30"))), on("2026-03-02"))
+        assertEquals(listOf(Triple("301", t("08:00"), t("10:00"))), on("2026-03-09"))
+        assertTrue(api.findUsage(usageId)!!.roomOccupancies.last().deltas.isEmpty())
+    }
+
+    @Test
     fun periodTemporaryModifyAndRestoreWorkAcrossMultipleWeeks() {
         val initial = rule()
         val req = ScheduleEditRequest(

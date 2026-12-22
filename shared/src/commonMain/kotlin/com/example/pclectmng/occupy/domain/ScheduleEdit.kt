@@ -89,6 +89,7 @@ private fun changesKeptBy(occ: RoomOccupancyDTO, edit: ScheduleEditRequest): Lis
     // 휴강한 날의 휴강은 걷지 않는다(저장할 때와 같다).
     val plan = ruleEditOf(scope, occ.firstOccurrence, occ::heldOn, alignModified = edit.dropsModified(occ), resetFirst = true)
     return occ.deltas.flatMap { x ->
-        plan.followingParts(x.startDate..x.endDate, x.type).map { x.copy(startDate = it.start, endDate = it.endInclusive) }
+        plan.followingParts(x.startDate..x.endDate, x.type).filter(occ::hasOccurrenceIn)
+            .map { x.copy(startDate = it.start, endDate = it.endInclusive) }
     }
 }
