@@ -161,6 +161,10 @@ fun MiniCalendar(
  * 달력 버튼 팝업. 왼쪽에 학기 주차 열, 아래에 안내와 단축키.
  * [hoverRows]면(주 보기) 마우스를 올린 줄 전체를 회색 띠로 짚어 ‘주 단위로 고른다’는 걸 보여 준다.
  * 키보드: ←→↑↓ 날짜, PgUp/PgDn 달, Home/End 주의 처음·끝, Enter 이동, Esc 닫기.
+ * 위에서부터:
+ *  1. 머리: 보고 있는 달, ‘오늘’, 이전 달·다음 달
+ *  2. 달력([CalendarGrid])
+ *  3. 안내([PickerGuide]): 그 달의 공휴일, 날짜를 누르면 어디로 옮기는지, 단축키
  */
 @Composable
 fun DatePickerPopup(
@@ -185,58 +189,85 @@ fun DatePickerPopup(
         else -> "그 날로"
     }
     val requester = remember { FocusRequester() }
-    Column(
-        Modifier.width(312.dp).shadow(8.dp, MSShape.lg).background(c.surface, MSShape.lg)
-            .border(MSStroke.thin, c.line, MSShape.lg).clip(MSShape.lg).focusRequester(requester).focusable()
-            .onPreviewKeyEvent { e ->
-                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when (e.key) {
-                    Key.DirectionLeft -> moveFocus(focus.minus(1, DateTimeUnit.DAY))
-                    Key.DirectionRight -> moveFocus(focus.plus(1, DateTimeUnit.DAY))
-                    Key.DirectionUp -> moveFocus(focus.minus(7, DateTimeUnit.DAY))
-                    Key.DirectionDown -> moveFocus(focus.plus(7, DateTimeUnit.DAY))
-                    Key.PageUp -> moveFocus(focus.minus(1, DateTimeUnit.MONTH))
-                    Key.PageDown -> moveFocus(focus.plus(1, DateTimeUnit.MONTH))
-                    Key.MoveHome -> moveFocus(focus.minus(focus.dayOfWeek.isoDayNumber % 7, DateTimeUnit.DAY))
-                    Key.MoveEnd -> moveFocus(focus.plus(6 - focus.dayOfWeek.isoDayNumber % 7, DateTimeUnit.DAY))
-                    Key.Enter, Key.NumPadEnter -> onPick(focus)
-                    Key.Escape -> onClose()
-                    else -> return@onPreviewKeyEvent false
-                }
-                true
-            }
-            .padding(start = MSSpace.lg, end = MSSpace.lg, top = MSSpace.lg),
-        verticalArrangement = Arrangement.spacedBy(MSSpace.xs),
-    ) {
-        // 열면 포커스는 지금 보고 있는 날짜에(키보드로 바로 옮길 수 있게)
-        LaunchedEffect(Unit) { requester.tryFocus() }
+
+    /** 팝업에 포커스가 있을 때의 키. 처리한 키면 true다. */
+    fun onKey(e: KeyEvent): Boolean {
+        if (e.type != KeyEventType.KeyDown) return false
+        when (e.key) {
+            Key.DirectionLeft -> moveFocus(focus.minus(1, DateTimeUnit.DAY))
+            Key.DirectionRight -> moveFocus(focus.plus(1, DateTimeUnit.DAY))
+            Key.DirectionUp -> moveFocus(focus.minus(7, DateTimeUnit.DAY))
+            Key.DirectionDown -> moveFocus(focus.plus(7, DateTimeUnit.DAY))
+            Key.PageUp -> moveFocus(focus.minus(1, DateTimeUnit.MONTH))
+            Key.PageDown -> moveFocus(focus.plus(1, DateTimeUnit.MONTH))
+            Key.MoveHome -> moveFocus(focus.minus(focus.dayOfWeek.isoDayNumber % 7, DateTimeUnit.DAY))
+            Key.MoveEnd -> moveFocus(focus.plus(6 - focus.dayOfWeek.isoDayNumber % 7, DateTimeUnit.DAY))
+            Key.Enter, Key.NumPadEnter -> onPick(focus)
+            Key.Escape -> onClose()
+            else -> return false
+        }
+        return true
+    }
+
+    /** 머리: 보고 있는 달, ‘오늘’(오늘을 바로 고른다), 이전 달·다음 달 */
+    @Composable
+    fun firstRow() {
         Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
             Txt(monthTitle(month), MSType.title3.copy(fontWeight = FontWeight.Bold).tnum(), modifier = Modifier.weight(1f).padding(start = MSSpace.xs), maxLines = 1)
             MSButton("오늘", { onPick(today()) }, kind = Btn.Plain, size = BtnSize.Sm)
             SmallIconButton(Lucide.chevronLeft, "이전 달") { month = month.minus(1, DateTimeUnit.MONTH) }
             SmallIconButton(Lucide.chevronRight, "다음 달") { month = month.plus(1, DateTimeUnit.MONTH) }
         }
+    }
+
+    Column(
+        Modifier.width(312.dp).shadow(8.dp, MSShape.lg).background(c.surface, MSShape.lg)
+            .border(MSStroke.thin, c.line, MSShape.lg).clip(MSShape.lg).focusRequester(requester).focusable()
+            .onPreviewKeyEvent(::onKey)
+            .padding(start = MSSpace.lg, end = MSSpace.lg, top = MSSpace.lg),
+        verticalArrangement = Arrangement.spacedBy(MSSpace.xs),
+    ) {
+        // 열면 포커스는 지금 보고 있는 날짜에(키보드로 바로 옮길 수 있게)
+        LaunchedEffect(Unit) { requester.tryFocus() }
+        // 1. 머리
+        firstRow()
+        // 2. 달력
         CalendarGrid(month, range, cell = 32.dp, onPick = onPick, weekLabels = labels.takeIf { semesters.isNotEmpty() }, hoverRows = hoverRows, focus = focus.takeIf { keyboard }, holidays = holidays)
+        // 3. 안내
         val monthHolidays = remember(month, holidays) {
             holidays.entries.filter { it.key.year == month.year && it.key.month == month.month }.sortedBy { it.key }
         }
-        Column(
-            Modifier.fillMaxWidth().padding(top = MSSpace.xs)
-                .drawBehind { drawLine(c.lineSubtle, Offset(-12.dp.toPx(), 0f), Offset(size.width + 12.dp.toPx(), 0f), 1f) }
-                .padding(top = MSSpace.md, bottom = MSSpace.ml),
-            verticalArrangement = Arrangement.spacedBy(MSSpace.sm),
-        ) {
-            if (monthHolidays.isNotEmpty()) {
-                Txt("공휴일 · " + monthHolidays.joinToString(", ") { "${it.key.day}일 ${it.value}" }, MSType.caption.copy(fontWeight = FontWeight.Medium).tnum(), c.danger, maxLines = 2)
-            }
-            val seasonal = labels.any { it.startsWith("계절") }
-            Txt("날짜를 누르면 $target 이동해요." + if (seasonal) " 계절1·계절2는 계절학기 주차예요." else "", MSType.caption.copy(fontWeight = FontWeight.Normal), c.textSecondary)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.xs), itemVerticalAlignment = Alignment.CenterVertically) {
-                KeyGroup("날짜", "←", "→")
-                KeyGroup("달", "PgUp", "PgDn")
-                KeyGroup("이동", "Enter")
-                KeyGroup("닫기", "Esc")
-            }
+        PickerGuide(monthHolidays, target, seasonal = labels.any { it.startsWith("계절") })
+    }
+}
+
+/**
+ * 달력 팝업 아래의 안내. 위에 구분선을 긋고, 위에서부터:
+ *  1. 그 달의 공휴일([monthHolidays]): 있을 때만
+ *  2. 날짜를 누르면 [target] 이동한다는 안내. 계절학기 주차가 보이면([seasonal]) 그 뜻도 붙인다.
+ *  3. 단축키
+ */
+@Composable
+private fun PickerGuide(monthHolidays: List<Map.Entry<LocalDate, String>>, target: String, seasonal: Boolean) {
+    val c = LocalPalette.current
+    Column(
+        Modifier.fillMaxWidth().padding(top = MSSpace.xs)
+            .drawBehind { drawLine(c.lineSubtle, Offset(-12.dp.toPx(), 0f), Offset(size.width + 12.dp.toPx(), 0f), 1f) }
+            .padding(top = MSSpace.md, bottom = MSSpace.ml),
+        verticalArrangement = Arrangement.spacedBy(MSSpace.sm),
+    ) {
+        // 1. 공휴일
+        if (monthHolidays.isNotEmpty()) {
+            Txt("공휴일 · " + monthHolidays.joinToString(", ") { "${it.key.day}일 ${it.value}" }, MSType.caption.copy(fontWeight = FontWeight.Medium).tnum(), c.danger, maxLines = 2)
+        }
+        // 2. 누르면 어디로
+        Txt("날짜를 누르면 $target 이동해요." + if (seasonal) " 계절1·계절2는 계절학기 주차예요." else "", MSType.caption.copy(fontWeight = FontWeight.Normal), c.textSecondary)
+        // 3. 단축키
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.xs), itemVerticalAlignment = Alignment.CenterVertically) {
+            KeyGroup("날짜", "←", "→")
+            KeyGroup("달", "PgUp", "PgDn")
+            KeyGroup("이동", "Enter")
+            KeyGroup("닫기", "Esc")
         }
     }
 }
@@ -263,6 +294,9 @@ private fun SmallIconButton(icon: ImageVector, tooltip: String, onClick: () -> U
 /**
  * 6주 × 7일 격자. [weekLabels]가 있으면 왼쪽에 학기 주차 열(36dp)을 둔다.
  * 날짜 칸에는 일정 점·숫자를 넣지 않는다. 작은 달력은 이동용이다.
+ * 위에서부터:
+ *  1. 요일 머리(주차 열이 있으면 ‘주차’부터)
+ *  2. 주 줄 여섯 개: 주차, 날짜 칸 일곱 개. 날짜 칸은 띠 위에 날짜 숫자 동그라미를 얹는다.
  */
 @Composable
 private fun CalendarGrid(
@@ -273,59 +307,73 @@ private fun CalendarGrid(
     val c = LocalPalette.current
     val todayDate = today()
     val big = cell > 24.dp
+    // 날짜 숫자 동그라미의 지름
     val dot = if (big) 28.dp else 22.dp
     val dayStyle = MSType.caption.copy(fontSize = if (big) 13.sp else 12.sp, fontWeight = FontWeight.Normal).tnum()
+
+    /**
+     * 날짜 숫자 동그라미: 오늘은 빨간 바탕에 굵은 글자, [hoverFill]이면(마우스를 올린 날) 회색 바탕,
+     * 키보드로 짚은 날([focus])은 파란 테두리
+     */
+    @Composable
+    fun dayCircle(d: LocalDate, hoverFill: Boolean, isHoliday: Boolean) {
+        val isToday = d == todayDate
+        val out = d.month != month.month
+        Box(
+            Modifier.widthIn(min = dot).height(dot).clip(CircleShape)
+                .background(
+                    when {
+                        isToday -> c.gridNow
+                        hoverFill -> c.surfaceHover
+                        else -> Color.Transparent
+                    },
+                )
+                .thenIf(d == focus) { border(MSStroke.thick, c.accent, CircleShape) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Txt(
+                "${d.day}", if (isToday) dayStyle.copy(fontWeight = FontWeight.Bold) else dayStyle,
+                dayTextColor(d, inMonth = !out, selected = isToday, isHoliday = isHoliday), maxLines = 1,
+            )
+        }
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
+        // 1. 요일 머리
         WeekdayHeader(
             Modifier.fillMaxWidth().height(18.dp),
             style = MSType.caption.copy(fontSize = 11.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold),
             leading = weekLabels?.let { { Txt("주차", MSType.caption.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold), c.textSecondary, Modifier.width(36.dp).padding(start = MSSpace.xxs)) } },
         )
+        // 2. 주 줄
         gridDays(month).forEachIndexed { r, week ->
             val rowSource = remember(month, r) { MutableInteractionSource() }
             val rowHovered by rowSource.collectIsHoveredAsState()
             Row(Modifier.fillMaxWidth().height(cell).hoverable(rowSource), verticalAlignment = Alignment.CenterVertically) {
                 if (weekLabels != null) Txt(weekLabels[r], MSType.micro.tnum(), c.textSecondary, Modifier.width(36.dp).padding(start = MSSpace.xxs), maxLines = 1)
                 week.forEachIndexed { i, d ->
+                    // 띠: 보고 있는 범위([range])는 파란 띠, 주 단위로 고를 때([hoverRows]) 마우스를 올린 줄은 회색 띠.
+                    // 띠는 범위의 처음·끝과 줄의 처음·끝에서 둥글게 깎는다.
                     val inRange = range != null && d in range
                     val rowBand = hoverRows && rowHovered && !inRange
-                    val round = dot / 2
-                    val startR = if ((inRange && (d == range.start || i == 0)) || (rowBand && i == 0)) round else 0.dp
-                    val endR = if ((inRange && (d == range.endInclusive || i == 6)) || (rowBand && i == 6)) round else 0.dp
+                    val radius = dot / 2
+                    val startRadius = if ((inRange && (d == range.start || i == 0)) || (rowBand && i == 0)) radius else 0.dp
+                    val endRadius = if ((inRange && (d == range.endInclusive || i == 6)) || (rowBand && i == 6)) radius else 0.dp
                     val band = when {
                         inRange -> c.surfaceSelectedMuted
                         rowBand -> c.surfaceHover
                         else -> Color.Transparent
                     }
-                    val source = remember(d) { MutableInteractionSource() }
-                    val hovered by source.collectIsHoveredAsState()
-                    val isToday = d == todayDate
-                    val out = d.month != month.month
+                    val cellSource = remember(d) { MutableInteractionSource() }
+                    val cellHovered by cellSource.collectIsHoveredAsState()
                     val holiday = holidays[d]
-                    val dayBox: @Composable () -> Unit = {
-                        Box(
-                            Modifier.widthIn(min = dot).height(dot).clip(CircleShape)
-                                .background(
-                                    when {
-                                        isToday -> c.gridNow
-                                        hovered && !rowBand -> c.surfaceHover
-                                        else -> Color.Transparent
-                                    },
-                                )
-                                .thenIf(d == focus) { border(MSStroke.thick, c.accent, CircleShape) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Txt(
-                                "${d.day}", if (isToday) dayStyle.copy(fontWeight = FontWeight.Bold) else dayStyle,
-                                dayTextColor(d, inMonth = !out, selected = isToday, isHoliday = holiday != null), maxLines = 1,
-                            )
-                        }
-                    }
+                    // 회색 띠가 있는 줄에서는 동그라미를 따로 칠하지 않는다.
+                    val circle: @Composable () -> Unit = { dayCircle(d, hoverFill = cellHovered && !rowBand, isHoliday = holiday != null) }
                     Box(
-                        Modifier.weight(1f).height(dot).background(band, RoundedCornerShape(startR, endR, endR, startR))
-                            .hoverable(source).pointerHoverIcon(PointerIcon.Hand).clickable(source, null) { onPick(d) },
+                        Modifier.weight(1f).height(dot).background(band, RoundedCornerShape(startRadius, endRadius, endRadius, startRadius))
+                            .hoverable(cellSource).pointerHoverIcon(PointerIcon.Hand).clickable(cellSource, null) { onPick(d) },
                         contentAlignment = Alignment.Center,
-                    ) { if (holiday != null) WithTooltip("공휴일 · $holiday") { dayBox() } else dayBox() }
+                    ) { if (holiday != null) WithTooltip("공휴일 · $holiday") { circle() } else circle() }
                 }
             }
         }

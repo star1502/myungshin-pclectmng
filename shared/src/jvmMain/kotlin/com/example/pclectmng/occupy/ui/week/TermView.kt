@@ -113,6 +113,9 @@ fun TermView(appState: AppState, room: ClassroomDTO, semester: SemesterDTO, part
 /**
  * 학기 보기의 본문. [print]면 내보내기용으로 그린다: 스크롤과 ‘지난 일정 숨기기’ 없이 [hourHeight]로 한 장에 맞추고,
  * 고른 일정의 강조를 그리지 않는다.
+ * 위에서부터:
+ *  1. 기간 일정: 대여불가와 공휴일, 오른쪽에 ‘지난 일정 숨기기’(화면에서만)
+ *  2. 요일별 격자: 요일 열마다 [TermColumn], 아래에 안내([TermFooter], 화면에서만). 사용이 없으면 빈 화면
  */
 @Composable
 fun TermBody(
@@ -129,15 +132,23 @@ fun TermBody(
         .map { g -> Triple(g.first(), g.minOf { it.date }, g.maxOf { it.date }) }.sortedBy { it.second }
     val items = termItems(shown.filter { it.usageType != UsageType.BLOCK }, range, holidays.keys, data.conflicts, data.suppressed)
         .filter { !hidePast || it.weekly || it.dates.last() >= todayDate }
-    val closed = holidays.filterKeys { it in range }.toSortedMap()
+    val closedDays = holidays.filterKeys { it in range }.toSortedMap()
 
-    Column(modifier.fillMaxSize()) {
-        // 기간 일정: 대여불가와 공휴일
+    /**
+     * 기간 일정. 왼쪽부터:
+     *  1. 대여불가: 신청마다 타일 하나(기간과 이름)
+     *  2. 휴관·공휴일: 그 기간의 공휴일 수와 이름들
+     *  3. 둘 다 없으면 ‘없음’
+     *  4. 오른쪽 끝에 ‘지난 일정 숨기기’(화면에서만)
+     */
+    @Composable
+    fun firstRow() {
         FlowRow(
             Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.md),
             horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.sm), itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Txt("기간 일정", MSType.tableStrong, c.textSecondary)
+            // 1. 대여불가
             blocks.forEach { (o, from, to) ->
                 // 한 타일이 신청 전체를 나타내므로 같은 신청이면 누른 타일과 같이 진하게 칠한다.
                 val mark = if (!print && appState.peekWhat?.usageId == o.usageId) TileMark.Picked else TileMark.None
@@ -150,18 +161,25 @@ fun TermBody(
                     Txt(o.usageName, MSType.caption, tile.textColor, maxLines = 1)
                 }
             }
-            if (closed.isNotEmpty()) Column(
+            // 2. 휴관·공휴일
+            if (closedDays.isNotEmpty()) Column(
                 Modifier.background(c.surfaceWindow, MSShape.sm).border(MSStroke.thin, c.line, MSShape.sm).padding(horizontal = MSSpace.md, vertical = MSSpace.xs),
             ) {
-                Txt("휴관 · 공휴일 ${closed.size}일", MSType.blockTitle.tnum(), c.danger, maxLines = 1)
-                Txt(closed.values.distinct().joinToString(" · "), MSType.caption, c.textSecondary, maxLines = 1)
+                Txt("휴관 · 공휴일 ${closedDays.size}일", MSType.blockTitle.tnum(), c.danger, maxLines = 1)
+                Txt(closedDays.values.distinct().joinToString(" · "), MSType.caption, c.textSecondary, maxLines = 1)
             }
-            if (blocks.isEmpty() && closed.isEmpty()) Txt("없음", MSType.table, c.textSecondary)
+            // 3. 없음
+            if (blocks.isEmpty() && closedDays.isEmpty()) Txt("없음", MSType.table, c.textSecondary)
+            // 4. 지난 일정 숨기기
             if (!print) {
                 Spacer(Modifier.weight(1f))
                 MSCheckbox(hidePast, { hidePast = !hidePast }, "지난 일정 숨기기")
             }
         }
+    }
+
+    Column(modifier.fillMaxSize()) {
+        firstRow()
         MSDivider(color = c.line)
         if (items.isEmpty()) {
             MSEmpty("이 기간에는 사용이 없어요", "$partLabel ${period(range.start, range.endInclusive)}에 등록된 사용이 없어요.", Modifier.fillMaxWidth())
@@ -170,88 +188,137 @@ fun TermBody(
         val days = DayOfWeek.entries.filter { d -> d != DayOfWeek.SUNDAY || items.any { it.day == d } }
         val fromHour = items.minOf { it.start.hour }
         val toHour = items.maxOf { if (it.end.minute == 0 && it.end.second == 0) it.end.hour else it.end.hour + 1 }.coerceAtLeast(fromHour + 1)
-        val hour = hourHeight ?: TermHour
+        val gridHourHeight = hourHeight ?: TermHour
         TimeGridShell(
-            columns = days, hours = fromHour..toHour, hourHeight = hour, print = print, modifier = Modifier.weight(1f),
+            columns = days, hours = fromHour..toHour, hourHeight = gridHourHeight, print = print, modifier = Modifier.weight(1f),
             fadeScroll = false, drawHalfHours = false, hourLabelStyle = MSType.caption.tnum(),
             // 요일 머리: 요일과 그 요일의 블록 수
             columnHeader = { d ->
                 Txt(dayName(d), MSType.title3, if (d == DayOfWeek.SUNDAY) c.danger else c.text)
                 Txt("${items.count { it.day == d }}건", MSType.caption.tnum(), c.textSecondary)
             },
-            footer = if (print) null else ({
-                Column(Modifier.padding(horizontal = MSSpace.xxxl, vertical = MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
-                    Txt("날짜가 없는 블록은 이 기간 내내 매주 있는 일정이에요.", MSType.caption, c.textSecondary)
-                    Txt("같은 시간대에 날짜가 다른 일정은 옆으로 나눠 그려요. 자리가 모자라면 ‘+n건’으로 묶고, 누르면 목록이 나와요. 같은 날짜에 실제로 겹칠 때만 ‘중복’을 붙여요.", MSType.caption, c.textSecondary)
-                    Txt("%02d:00–%02d:00 · 이 기간에 쓴 시간대만 보여요.".format(fromHour, toHour), MSType.caption.tnum(), c.textSecondary)
-                }
-            }),
-        ) { d -> TermColumn(appState, lanes(items.filter { it.day == d }), fromHour, todayDate, hour, print) }
+            footer = if (print) null else ({ TermFooter(fromHour, toHour) }),
+        ) { d -> TermColumn(appState, lanes(items.filter { it.day == d }), fromHour, todayDate, gridHourHeight, print) }
     }
 }
 
+/** 학기 격자 아래 안내 세 줄: 날짜가 없는 블록의 뜻, 겹치는 일정을 나눠 그리는 방법, 보이는 시간대([fromHour]~[toHour]) */
+@Composable
+private fun TermFooter(fromHour: Int, toHour: Int) {
+    val c = LocalPalette.current
+    Column(Modifier.padding(horizontal = MSSpace.xxxl, vertical = MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
+        Txt("날짜가 없는 블록은 이 기간 내내 매주 있는 일정이에요.", MSType.caption, c.textSecondary)
+        Txt("같은 시간대에 날짜가 다른 일정은 옆으로 나눠 그려요. 자리가 모자라면 ‘+n건’으로 묶고, 누르면 목록이 나와요. 같은 날짜에 실제로 겹칠 때만 ‘중복’을 붙여요.", MSType.caption, c.textSecondary)
+        Txt("%02d:00–%02d:00 · 이 기간에 쓴 시간대만 보여요.".format(fromHour, toHour), MSType.caption.tnum(), c.textSecondary)
+    }
+}
+
+/**
+ * 학기 격자의 요일 열 하나. [clusters]는 시간이 겹치는 블록 묶음이고, 묶음마다 블록을 칸으로 나눠 [TermBlock]으로 그린다.
+ * 칸이 모자라면 마지막 칸부터 뒤의 블록은 접고, 그 자리에 ‘+n건’ 상자([FoldedBlocks])를 그린다.
+ */
 @Composable
 private fun BoxWithConstraintsScope.TermColumn(
-    appState: AppState, clusters: List<List<Pair<TermItem, Int>>>, fromHour: Int, todayDate: LocalDate, hour: Dp, print: Boolean,
+    appState: AppState, clusters: List<List<Pair<TermItem, Int>>>, fromHour: Int, todayDate: LocalDate, hourHeight: Dp, print: Boolean,
 ) {
-    val c = LocalPalette.current
     val colWidth = maxWidth - 6.dp
     // 종이에서는 눌러서 펼 수 없으므로 더 좁은 칸까지 그려 접히는 일정을 줄인다.
     val maxLanes = maxOf(2, (colWidth / if (print) 44.dp else TermMinLane).toInt())
     // 누르면 다가오는 날짜(없으면 마지막 날짜)의 상세가 열린다.
     fun open(item: TermItem) { appState.peekWhat = PeekTarget(item.sample.usageId, item.sample.occupancyId, item.dates.firstOrNull { it >= todayDate } ?: item.dates.last()) }
-    fun top(t: LocalTime) = hour * (t.toSecondOfDay() / 3600f - fromHour)
+    fun top(t: LocalTime) = hourHeight * (t.toSecondOfDay() / 3600f - fromHour)
     clusters.forEach { cluster ->
         val laneCount = cluster.maxOf { it.second } + 1
         // 칸이 모자라면 마지막 칸을 ‘+n건’ 자리로 쓰고, 그 칸부터 뒤의 블록은 접는다.
         val folded = if (laneCount > maxLanes) cluster.filter { it.second >= maxLanes - 1 }.map { it.first } else emptyList()
         val laneWidth = colWidth / minOf(laneCount, maxLanes)
         cluster.filter { it.first !in folded }.forEach { (item, lane) ->
-            val o = item.sample
-            val mark = if (print) TileMark.None else appState.peekWhat.markOf(o.usageId) { id, day -> id == o.occupancyId && day in item.dates }
-            val tile = resolveTileStyle(o.usageType, o.isPending, mark)
-            val fg = tile.textColor
-            val height = maxOf(hour * ((item.end.toSecondOfDay() - item.start.toSecondOfDay()) / 3600f), 20.dp)
-            Column(
-                Modifier.offset(x = 3.dp + laneWidth * lane, y = top(item.start)).size(laneWidth - 3.dp, height - 1.dp)
-                    .thenIf(item.conflict) { border(MSStroke.thick, c.conflictLine, MSShape.sm) }
-                    .kindTile(tile.colors, mark, if (print) null else ({ open(item) }))
-                    .padding(start = tilePaddingStart(), end = MSSpace.xs, top = MSSpace.xxs),
-            ) {
-                if (item.conflict) MSBadge("중복", Badge.Warning) else if (item.suppressed) MSBadge("무시", Badge.Muted)
-                if (!item.weekly) Txt(termDates(item.dates), MSType.micro.tnum(), fg, maxLines = 1)
-                Txt(o.usageName, MSType.blockTitle.copy(fontWeight = if (item.weekly) FontWeight.Bold else FontWeight.SemiBold), fg, maxLines = if (height > 60.dp) 2 else 1)
-                if (height > 44.dp) Txt(timeRange(item.start, item.end), MSType.micro.tnum(), fg, maxLines = 1)
-            }
+            val height = maxOf(hourHeight * ((item.end.toSecondOfDay() - item.start.toSecondOfDay()) / 3600f), 20.dp)
+            TermBlock(appState, item, height, print, { open(item) }, Modifier.offset(x = 3.dp + laneWidth * lane, y = top(item.start)).size(laneWidth - 3.dp, height - 1.dp))
         }
         if (folded.isNotEmpty()) {
             var listing by remember(cluster) { mutableStateOf(false) }
             val from = folded.minOf { it.start }
             val height = maxOf(top(folded.maxOf { it.end }) - top(from), 20.dp)
-            val warn = folded.any { it.conflict }
-            Box(Modifier.offset(x = 3.dp + laneWidth * (maxLanes - 1), y = top(from)).size(laneWidth - 3.dp, height - 1.dp)) {
-                Column(
-                    Modifier.fillMaxSize().interactive({ listing = true }, MSShape.sm, c.surfaceWindow)
-                        .border(if (warn) MSStroke.thick else MSStroke.thin, if (warn) c.conflictLine else c.lineStrong, MSShape.sm)
-                        .padding(horizontal = MSSpace.sm, vertical = MSSpace.xxs),
-                ) {
-                    Txt("+${folded.size}건", MSType.blockTitle.tnum(), c.text, maxLines = 1)
-                    if (warn) MSBadge("중복", Badge.Warning)
-                    if (height > 44.dp && !print) Txt("눌러서 보기", MSType.micro, c.textSecondary, maxLines = 1)
-                }
-                MSMenu(listing, { listing = false }, Alignment.TopEnd, offsetY = 0.dp, width = 340.dp) {
-                    folded.sortedWith(compareBy({ it.start }, { it.dates.first() })).forEach { item ->
-                        val mark = if (item.conflict) "중복 · " else ""
-                        MSMenuItem(
-                            "$mark${if (item.weekly) "매주" else termDates(item.dates)} · ${item.sample.usageName}",
-                            {
-                                listing = false
-                                open(item)
-                            },
-                            trailing = timeRange(item.start, item.end),
-                        )
-                    }
-                }
+            FoldedBlocks(
+                folded, height, print, listing, { listing = it }, ::open,
+                Modifier.offset(x = 3.dp + laneWidth * (maxLanes - 1), y = top(from)).size(laneWidth - 3.dp, height - 1.dp),
+            )
+        }
+    }
+}
+
+/**
+ * 학기 격자의 블록 하나. 위에서부터:
+ *  1. ‘중복’ 또는 ‘무시’ 배지
+ *  2. 날짜: 매주 있는 일정이 아닐 때만
+ *  3. 사용 이름: 매주 있는 일정은 굵게, 블록이 60dp보다 높으면 두 줄까지
+ *  4. 시간 범위: 블록이 44dp보다 높을 때만
+ * 처리하지 않은 중복이면 블록 둘레에 굵은 테두리를 두른다. 누르면 [onOpen]이 실행된다(화면에서만).
+ */
+@Composable
+private fun TermBlock(appState: AppState, item: TermItem, height: Dp, print: Boolean, onOpen: () -> Unit, modifier: Modifier) {
+    val c = LocalPalette.current
+    val o = item.sample
+    val mark = if (print) TileMark.None else appState.peekWhat.markOf(o.usageId) { id, day -> id == o.occupancyId && day in item.dates }
+    val tile = resolveTileStyle(o.usageType, o.isPending, mark)
+    val fg = tile.textColor
+    Column(
+        modifier
+            .thenIf(item.conflict) { border(MSStroke.thick, c.conflictLine, MSShape.sm) }
+            .kindTile(tile.colors, mark, if (print) null else onOpen)
+            .padding(start = tilePaddingStart(), end = MSSpace.xs, top = MSSpace.xxs),
+    ) {
+        // 1. 배지
+        if (item.conflict) MSBadge("중복", Badge.Warning) else if (item.suppressed) MSBadge("무시", Badge.Muted)
+        // 2. 날짜
+        if (!item.weekly) Txt(termDates(item.dates), MSType.micro.tnum(), fg, maxLines = 1)
+        // 3. 사용 이름
+        Txt(o.usageName, MSType.blockTitle.copy(fontWeight = if (item.weekly) FontWeight.Bold else FontWeight.SemiBold), fg, maxLines = if (height > 60.dp) 2 else 1)
+        // 4. 시간 범위
+        if (height > 44.dp) Txt(timeRange(item.start, item.end), MSType.micro.tnum(), fg, maxLines = 1)
+    }
+}
+
+/**
+ * 칸이 모자라 접힌 블록들([folded]) 자리의 ‘+n건’ 상자. 위에서부터:
+ *  1. ‘+n건’
+ *  2. ‘중복’ 배지: 접힌 블록 중 처리하지 않은 중복이 있을 때만(상자 테두리도 굵어진다)
+ *  3. ‘눌러서 보기’: 화면에서, 상자가 44dp보다 높을 때만
+ * 누르면 접힌 일정의 목록이 메뉴로 열리고([listing]), 목록에서 누른 일정은 [onOpen]에 전달된다.
+ */
+@Composable
+private fun FoldedBlocks(
+    folded: List<TermItem>, height: Dp, print: Boolean,
+    listing: Boolean, onListing: (Boolean) -> Unit, onOpen: (TermItem) -> Unit, modifier: Modifier,
+) {
+    val c = LocalPalette.current
+    val warn = folded.any { it.conflict }
+    Box(modifier) {
+        Column(
+            Modifier.fillMaxSize().interactive({ onListing(true) }, MSShape.sm, c.surfaceWindow)
+                .border(if (warn) MSStroke.thick else MSStroke.thin, if (warn) c.conflictLine else c.lineStrong, MSShape.sm)
+                .padding(horizontal = MSSpace.sm, vertical = MSSpace.xxs),
+        ) {
+            // 1. 건수
+            Txt("+${folded.size}건", MSType.blockTitle.tnum(), c.text, maxLines = 1)
+            // 2. 중복
+            if (warn) MSBadge("중복", Badge.Warning)
+            // 3. 안내
+            if (height > 44.dp && !print) Txt("눌러서 보기", MSType.micro, c.textSecondary, maxLines = 1)
+        }
+        // 접힌 일정 목록: 시작 시간순. 중복이면 앞에 ‘중복 · ’을 붙이고, 매주 있는 일정은 ‘매주’, 아니면 날짜를 적는다.
+        MSMenu(listing, { onListing(false) }, Alignment.TopEnd, offsetY = 0.dp, width = 340.dp) {
+            folded.sortedWith(compareBy({ it.start }, { it.dates.first() })).forEach { item ->
+                val conflictPrefix = if (item.conflict) "중복 · " else ""
+                MSMenuItem(
+                    "$conflictPrefix${if (item.weekly) "매주" else termDates(item.dates)} · ${item.sample.usageName}",
+                    {
+                        onListing(false)
+                        onOpen(item)
+                    },
+                    trailing = timeRange(item.start, item.end),
+                )
             }
         }
     }

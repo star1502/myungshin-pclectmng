@@ -31,6 +31,8 @@ import org.apache.poi.xssf.usermodel.DefaultIndexedColorMap
 import org.apache.poi.xssf.usermodel.XSSFCellStyle
 import org.apache.poi.xssf.usermodel.XSSFColor
 import org.apache.poi.xssf.usermodel.XSSFFont
+import org.apache.poi.xssf.usermodel.XSSFRow
+import org.apache.poi.xssf.usermodel.XSSFSheet
 import org.apache.poi.xssf.usermodel.XSSFWorkbook
 import java.nio.file.Files
 import java.nio.file.Path
@@ -114,34 +116,9 @@ private fun writeFormSheet(
     sheet.defaultRowHeightInPoints = LINE_HEIGHT
     sheet.setZoom(70)
     FORM_COLUMNS.forEachIndexed { i, (_, width) -> sheet.setColumnWidth(FIRST_COL + i, (width * 256).toInt()) }
-    fun left(col: Int) = if (col == FIRST_COL || col == PERIOD_COL) BorderStyle.MEDIUM else BorderStyle.THIN
-    fun right(col: Int) = if (col == ROOM_COL || col == LAST_COL) BorderStyle.MEDIUM else BorderStyle.THIN
 
-    // 2행 제목
-    val title = "< " + listOf(termText, "실습실 사용신청서 목록").filter { it.isNotEmpty() }.joinToString(" ") + " >" +
-        (month?.let { " ${it.year}년 ${it.month.number}월" } ?: "")
-    sheet.createRow(1).apply {
-        heightInPoints = 38.25f
-        for (col in FIRST_COL..LAST_COL) createCell(col).cellStyle = styles[Look(
-            size = 16, bold = true, wrap = true, fill = GRAY, top = BorderStyle.MEDIUM, bottom = BorderStyle.NONE,
-            left = if (col == FIRST_COL) BorderStyle.MEDIUM else BorderStyle.NONE,
-            right = if (col == LAST_COL) BorderStyle.MEDIUM else BorderStyle.NONE,
-        )]
-        getCell(FIRST_COL).setCellValue(title)
-    }
-    sheet.addMergedRegion(CellRangeAddress(1, 1, FIRST_COL, LAST_COL))
-
-    // 3~4행 머리글: 열마다 두 행을 병합한다.
-    val headTop = sheet.createRow(2).apply { heightInPoints = LINE_HEIGHT }
-    val headBottom = sheet.createRow(3).apply { heightInPoints = 19.5f }
-    FORM_COLUMNS.forEachIndexed { i, (label, _) ->
-        val col = FIRST_COL + i
-        val look = Look(bold = true, wrap = true, fill = GRAY, left = left(col), right = right(col))
-        headTop.createCell(col).apply { cellStyle = styles[look.copy(top = BorderStyle.MEDIUM)]; setCellValue(label) }
-        headBottom.createCell(col).cellStyle = styles[look]
-        sheet.addMergedRegion(CellRangeAddress(2, 3, col, col))
-    }
-    sheet.createFreezePane(0, 4)
+    writeFormTitle(sheet, styles, termText, month)
+    writeFormHeader(sheet, styles)
 
     // 5행부터 신청 1건에 1행
     usages.forEachIndexed { i, u ->
@@ -155,35 +132,81 @@ private fun writeFormSheet(
             u.usageName, u.department, u.headcount, u.applicantName, u.userContact, u.userName, u.memo,
             if (restDay) "O" else "X", progress,
         )
-        val row = sheet.createRow(4 + i)
-        row.createCell(0).setCellValue((i + 1).toDouble())
-        var lines = 1
-        values.forEachIndexed { j, value ->
-            val col = FIRST_COL + j
-            val (fill, fontColor) = when (col) {
-                PERIOD_COL, ROOM_COL -> Pair(if (restDay) WEEKEND else null, null)
-                LAST_COL -> PROGRESS_COLORS[progress] ?: Pair(null, null)
-                else -> Pair(null, null)
-            }
-            val look = Look(
-                bold = col in BOLD_COLS, wrap = true, date = value is LocalDate, fill = fill, fontColor = fontColor,
-                left = left(col), right = right(col), bottom = if (i == usages.lastIndex) BorderStyle.MEDIUM else BorderStyle.THIN,
-            )
-            val cell = row.createCell(col).apply { cellStyle = styles[look] }
-            when (value) {
-                null -> Unit
-                is LocalDate -> cell.setCellValue(value.toJavaLocalDate())
-                is Int -> cell.setCellValue(value.toDouble())
-                else -> {
-                    cell.setCellValue(value.toString())
-                    lines = maxOf(lines, lineCount(value.toString(), FORM_COLUMNS[j].second, look.bold))
-                }
-            }
-        }
-        row.heightInPoints = lines * LINE_HEIGHT
+        writeFormRow(sheet.createRow(4 + i), styles, i + 1, values, restDay, progress, last = i == usages.lastIndex)
     }
 
-    // 인쇄: A4 가로, 열은 한 쪽 너비에 맞추고 머리글은 쪽마다 반복
+    setUpFormPrinting(sheet)
+}
+
+/** 신청서 목록 칸의 왼쪽·오른쪽 테두리. 표의 왼쪽·오른쪽 끝과, 사용 기간~배정 실습실 묶음의 양옆은 굵은 선이다. */
+private fun formLeftBorder(col: Int) = if (col == FIRST_COL || col == PERIOD_COL) BorderStyle.MEDIUM else BorderStyle.THIN
+private fun formRightBorder(col: Int) = if (col == ROOM_COL || col == LAST_COL) BorderStyle.MEDIUM else BorderStyle.THIN
+
+/** 2행 제목: `< 2026-2학기 실습실 사용신청서 목록 >`. 월별 목록에서 내보내면 뒤에 그 달이 붙는다. B~N열을 병합한다. */
+private fun writeFormTitle(sheet: XSSFSheet, styles: Styles, termText: String, month: LocalDate?) {
+    val title = "< " + listOf(termText, "실습실 사용신청서 목록").filter { it.isNotEmpty() }.joinToString(" ") + " >" +
+        (month?.let { " ${it.year}년 ${it.month.number}월" } ?: "")
+    sheet.createRow(1).apply {
+        heightInPoints = 38.25f
+        for (col in FIRST_COL..LAST_COL) createCell(col).cellStyle = styles[Look(
+            size = 16, bold = true, wrap = true, fill = GRAY, top = BorderStyle.MEDIUM, bottom = BorderStyle.NONE,
+            left = if (col == FIRST_COL) BorderStyle.MEDIUM else BorderStyle.NONE,
+            right = if (col == LAST_COL) BorderStyle.MEDIUM else BorderStyle.NONE,
+        )]
+        getCell(FIRST_COL).setCellValue(title)
+    }
+    sheet.addMergedRegion(CellRangeAddress(1, 1, FIRST_COL, LAST_COL))
+}
+
+/** 3~4행 머리글: 열마다 두 행을 병합한다. 머리글까지 틀을 고정한다. */
+private fun writeFormHeader(sheet: XSSFSheet, styles: Styles) {
+    val headTop = sheet.createRow(2).apply { heightInPoints = LINE_HEIGHT }
+    val headBottom = sheet.createRow(3).apply { heightInPoints = 19.5f }
+    FORM_COLUMNS.forEachIndexed { i, (label, _) ->
+        val col = FIRST_COL + i
+        val look = Look(bold = true, wrap = true, fill = GRAY, left = formLeftBorder(col), right = formRightBorder(col))
+        headTop.createCell(col).apply { cellStyle = styles[look.copy(top = BorderStyle.MEDIUM)]; setCellValue(label) }
+        headBottom.createCell(col).cellStyle = styles[look]
+        sheet.addMergedRegion(CellRangeAddress(2, 3, col, col))
+    }
+    sheet.createFreezePane(0, 4)
+}
+
+/**
+ * 신청 1건의 행: A열에 번호([number]), B열부터 [values]. 행 높이는 가장 많은 줄이 든 칸에 맞춘다.
+ * 주말·공휴일 사용([restDay])이면 사용 기간·배정 실습실 칸을 노랗게, 진행상황 칸은 [progress]에 맞는 색으로 칠한다.
+ * 마지막 행([last])은 아래 테두리가 굵다.
+ */
+private fun writeFormRow(row: XSSFRow, styles: Styles, number: Int, values: List<Any?>, restDay: Boolean, progress: String, last: Boolean) {
+    row.createCell(0).setCellValue(number.toDouble())
+    var lines = 1
+    values.forEachIndexed { j, value ->
+        val col = FIRST_COL + j
+        val (fill, fontColor) = when (col) {
+            PERIOD_COL, ROOM_COL -> Pair(if (restDay) WEEKEND else null, null)
+            LAST_COL -> PROGRESS_COLORS[progress] ?: Pair(null, null)
+            else -> Pair(null, null)
+        }
+        val look = Look(
+            bold = col in BOLD_COLS, wrap = true, date = value is LocalDate, fill = fill, fontColor = fontColor,
+            left = formLeftBorder(col), right = formRightBorder(col), bottom = if (last) BorderStyle.MEDIUM else BorderStyle.THIN,
+        )
+        val cell = row.createCell(col).apply { cellStyle = styles[look] }
+        when (value) {
+            null -> Unit
+            is LocalDate -> cell.setCellValue(value.toJavaLocalDate())
+            is Int -> cell.setCellValue(value.toDouble())
+            else -> {
+                cell.setCellValue(value.toString())
+                lines = maxOf(lines, lineCount(value.toString(), FORM_COLUMNS[j].second, look.bold))
+            }
+        }
+    }
+    row.heightInPoints = lines * LINE_HEIGHT
+}
+
+/** 인쇄: A4 가로, 열은 한 쪽 너비에 맞추고 머리글은 쪽마다 반복 */
+private fun setUpFormPrinting(sheet: XSSFSheet) {
     sheet.printSetup.apply { landscape = true; paperSize = PrintSetup.A4_PAPERSIZE; fitWidth = 1; fitHeight = 0 }
     sheet.fitToPage = true
     sheet.horizontallyCenter = true

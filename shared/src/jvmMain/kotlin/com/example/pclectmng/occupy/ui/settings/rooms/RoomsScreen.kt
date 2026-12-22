@@ -11,6 +11,12 @@ import com.example.pclectmng.occupy.model.*
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.*
 
+/**
+ * 설정 → 강의실. 위에서부터:
+ *  1. 머리: 제목과 강의실 수, 강의실 찾기, 강의실 추가
+ *  2. 왼쪽은 강의실 표, 오른쪽은 고른 강의실의 상세([RoomDetail])
+ * ‘강의실 추가’를 누르면 선택이 풀리고, 오른쪽에 새 강의실 칸이 열린다.
+ */
 @Composable
 fun RoomsScreen(appState: AppState) {
     val c = LocalPalette.current
@@ -29,6 +35,7 @@ fun RoomsScreen(appState: AppState) {
         })
         MasterDetailSplit(
             Modifier.weight(1f), detailWidth = RSDetailWidth,
+            // 강의실 표: 캠퍼스 | 강의실 | 정원 | 프로그램 | 미완료 사용
             list = {
                 HeadRow {
                     Head("캠퍼스", Modifier.width(RSCampusWidth))
@@ -39,12 +46,16 @@ fun RoomsScreen(appState: AppState) {
                 }
                 Column(Modifier.weight(1f).fadingVerticalScroll()) {
                     shown.forEachIndexed { i, r ->
+                        // 정원: 고장 PC가 있으면 ‘45(-2)’처럼 뒤에 붙는다.
+                        val seats = if (r.brokenSeats > 0) "${r.capacity}(-${r.brokenSeats})" else "${r.capacity}"
+                        val programCount = installs.count { it.classroomId == r.id }
+                        val upcomingCount = upcoming.filter { it.classroomId == r.id }.map { it.usageId }.distinct().size
                         TableRow(i, r.id == selected, { selected = r.id }) {
                             Cell(r.campus.label.take(2), Modifier.width(RSCampusWidth))
                             Cell(r.name, Modifier.weight(1f), strong = true)
-                            Cell(if (r.brokenSeats > 0) "${r.capacity}(-${r.brokenSeats})" else "${r.capacity}", Modifier.width(RSCapacityWidth), align = TextAlign.End)
-                            Cell("${installs.count { it.classroomId == r.id }}", Modifier.width(RSProgramCountWidth), align = TextAlign.End)
-                            Cell("${upcoming.filter { it.classroomId == r.id }.map { it.usageId }.distinct().size}", Modifier.width(RSUpcomingWidth), align = TextAlign.End)
+                            Cell(seats, Modifier.width(RSCapacityWidth), align = TextAlign.End)
+                            Cell("$programCount", Modifier.width(RSProgramCountWidth), align = TextAlign.End)
+                            Cell("$upcomingCount", Modifier.width(RSUpcomingWidth), align = TextAlign.End)
                         }
                     }
                     if (rooms.isEmpty()) MSEmpty(
@@ -63,6 +74,15 @@ fun RoomsScreen(appState: AppState) {
     }
 }
 
+/**
+ * 강의실 상세. [room]이 null이면 새 강의실을 추가하는 칸이다. 위에서부터:
+ *  1. 머리: 강의실 이름, 캠퍼스와 완료되지 않은 사용 건수
+ *  2. 이름·캠퍼스·정원
+ *  3. 운영 메모·고장 PC, 그 아래 좌석 안내와 정원 초과 경고
+ *  4. 설치된 프로그램: 추가 줄과 설치 목록
+ *  5. 아래 고정: 강의실 지우기, 되돌리기, 저장 확인
+ * [original]은 저장된 설치 목록이다. 설치 목록을 고친 것도 저장 확인을 누를 때 강의실과 함께 저장된다.
+ */
 @Composable
 private fun RoomDetail(
     appState: AppState, room: ClassroomDTO?, programs: List<ProgramDTO>,
@@ -76,6 +96,7 @@ private fun RoomDetail(
     var note by remember { mutableStateOf(room?.note.orEmpty()) }
     var confirmDelete by remember { mutableStateOf(false) }
     var installs by remember { mutableStateOf(original) }
+    // 설치 목록의 추가 줄에 적고 있는 값
     var addProgram by remember { mutableStateOf<ProgramDTO?>(null) }
     var addType by remember { mutableStateOf(InstallType.DEFAULT) }
     var addDate by remember { mutableStateOf(today().input()) }
@@ -83,73 +104,114 @@ private fun RoomDetail(
 
     val cap = capacity.toIntOrNull()
     val brokenCount = broken.toIntOrNull() ?: 0
+    // 인원과 비교하는 좌석 수: 정원에서 고장 PC를 뺀 값
     val usable = cap?.let { it - brokenCount }
+    val tooManyBroken = cap != null && brokenCount > cap
     val dirty = (if (room == null) 0 else listOf(name != room.name, campus != room.campus, capacity != room.capacity.toString(), brokenCount != room.brokenSeats, note.trim() != room.note.orEmpty()).count { it }) +
         (installs - original.toSet()).size + (original - installs.toSet()).size
     val valid = name.isNotBlank() && cap != null && cap >= 0 && brokenCount <= cap
     val usageCount = upcoming.map { it.usageId }.distinct().size
-    val over = if (usable != null) upcoming.filter { o -> o.headcount?.let { it > usable } == true }.map { it.usageId }.distinct().size else 0
+    // 지금 적은 좌석 수로는 인원이 넘치는 사용의 수
+    val overCount = if (usable != null) upcoming.filter { o -> o.headcount?.let { it > usable } == true }.map { it.usageId }.distinct().size else 0
+    fun programOf(install: ClassroomProgramDTO) = programs.firstOrNull { it.id == install.programId }
 
-    Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).fadingVerticalScroll().padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) {
-            Column {
-                Txt(room?.name ?: "새 강의실", MSType.title2)
-                if (room != null) Txt("${room.campus.label} · 완료되지 않은 사용 내역 ${usageCount}건", MSType.table, c.textSecondary)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
-                MSField("이름", Modifier.weight(1f)) { MSInput(name, { name = it }, Modifier.fillMaxWidth(), invalid = name.isBlank(), placeholder = "예: 명신관 301 PC실") }
-                MSField("캠퍼스") { MSSegmented(listOf("1캠퍼스", "2캠퍼스"), Campus.entries.indexOf(campus), { campus = Campus.entries[it] }) }
-                MSField("정원", Modifier.width(RSCapacityFieldWidth)) { MSInput(capacity, { capacity = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), suffix = "석", invalid = cap == null) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
-                MSField("운영 메모", Modifier.weight(1f), optional = true, help = "이 강의실을 배정할 때 표시됩니다.") { MSInput(note, { note = it }, Modifier.fillMaxWidth(), placeholder = "예: 최후순위 배정 · 순헌칼리지 통보 필수") }
-                MSField("고장 PC", Modifier.width(RSBrokenFieldWidth), optional = true, error = "정원 이하로 입력하세요.".takeIf { cap != null && brokenCount > cap }) { MSInput(broken, { broken = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), suffix = "대", invalid = cap != null && brokenCount > cap) }
-            }
-            if (brokenCount > 0 && usable != null && usable >= 0) HelpText("인원은 고장 PC를 뺀 ${usable}석과 비교합니다.", c.textSecondary)
-            if (room != null && usable != null && usable < room.usableSeats && over > 0) {
-                MSBannerText(Tone.Warning, "이렇게 강의실 정원이나 고장 PC 수를 수정하면 사용 인원이 초과되는 대여가 ${over}건 발생합니다. 이대로 저장하면 해당 대여에는 ‘정원 초과’ 경고가 표시됩니다.")
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(MSSpace.ml)) {
-                MSDivider()
-                SectionTitle("설치된 프로그램", "${installs.size}개 · 기본 제공 ${installs.count { it.installType == InstallType.DEFAULT }} · 사용자 설치 ${installs.count { it.installType == InstallType.USER_INSTALLED }}")
-                FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
-                    val candidates = programs.filter { p -> installs.none { it.programId == p.id } }
-                    MSSelect(addProgram?.name ?: "프로그램 고르기", candidates.map { it.name }, { addProgram = candidates[it] }, Modifier.width(RSProgramSelectWidth), enabled = candidates.isNotEmpty())
-                    MSSegmented(listOf("기본 제공", "사용자 설치"), InstallType.entries.indexOf(addType), { addType = InstallType.entries[it] })
-                    DateField(addDate, { addDate = it }, Modifier.width(RSInstallDateFieldWidth))
-                    if (addType == InstallType.USER_INSTALLED) MSInput(addBy, { addBy = it }, Modifier.width(RSInstallerFieldWidth), placeholder = "설치한 사람")
-                    MSButton("추가", {
-                        val p = addProgram ?: return@MSButton
-                        installs = installs + ClassroomProgramDTO(room?.id ?: ClassroomId(0), p.id, addType, parseDate(addDate), addBy.trim().takeIf { addType == InstallType.USER_INSTALLED })
-                        addProgram = null
-                        addBy = ""
-                    }, enabled = addProgram != null && parseDate(addDate) != null && (addType == InstallType.DEFAULT || addBy.isNotBlank()))
-                }
-                if (programs.isEmpty()) HelpText("등록된 프로그램이 없어요. 설정의 ‘프로그램’에서 먼저 추가해 주세요.", c.textSecondary)
-                MSPanel(Modifier.fillMaxWidth()) {
-                    HeadRow {
-                        Head("프로그램", Modifier.weight(1f))
-                        Head("구분", Modifier.width(RSInstallTypeWidth))
-                        Head("설치일", Modifier.width(RSInstalledOnWidth))
-                        Head("설치한 사람", Modifier.width(RSInstallerWidth))
-                        Spacer(Modifier.width(RSInstallRemoveWidth))
-                    }
-                    installs.sortedBy { cp -> programs.firstOrNull { it.id == cp.programId }?.name }.forEachIndexed { i, cp ->
-                        val p = programs.firstOrNull { it.id == cp.programId } ?: return@forEachIndexed
-                        TableRow(i, false, {}) {
-                            Cell(p.name, Modifier.weight(1f), strong = true)
-                            Box(Modifier.width(RSInstallTypeWidth)) { MSBadge(if (cp.installType == InstallType.DEFAULT) "기본 제공" else "사용자 설치", if (cp.installType == InstallType.DEFAULT) Badge.Muted else Badge.Neutral) }
-                            Cell(cp.installedOn?.input() ?: "—", Modifier.width(RSInstalledOnWidth))
-                            Cell(cp.installerName ?: "—", Modifier.width(RSInstallerWidth))
-                            MSButton(null, { installs = installs - cp }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.x, tooltip = "목록에서 빼기")
-                        }
-                    }
-                }
-                Txt("목록에서 빼도 그 프로그램을 필요로 하는 사용은 지워지지 않고, ‘프로그램 없음’ 안내만 생겨요.", MSType.caption, c.textSecondary)
-            }
+    /** 1. 머리: 강의실 이름(새로 추가할 때는 ‘새 강의실’), 그 아래 캠퍼스와 완료되지 않은 사용 건수 */
+    @Composable
+    fun firstRow() {
+        Column {
+            Txt(room?.name ?: "새 강의실", MSType.title2)
+            if (room != null) Txt("${room.campus.label} · 완료되지 않은 사용 내역 ${usageCount}건", MSType.table, c.textSecondary)
         }
+    }
+
+    /** 2. 이름, 캠퍼스, 정원 */
+    @Composable
+    fun secondRow() {
+        Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
+            MSField("이름", Modifier.weight(1f)) { MSInput(name, { name = it }, Modifier.fillMaxWidth(), invalid = name.isBlank(), placeholder = "예: 명신관 301 PC실") }
+            MSField("캠퍼스") { MSSegmented(listOf("1캠퍼스", "2캠퍼스"), Campus.entries.indexOf(campus), { campus = Campus.entries[it] }) }
+            MSField("정원", Modifier.width(RSCapacityFieldWidth)) { MSInput(capacity, { capacity = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), suffix = "석", invalid = cap == null) }
+        }
+    }
+
+    /** 3. 운영 메모, 고장 PC. 그 아래에 고장 PC를 뺀 좌석 안내와 정원 초과 경고가 붙는다. */
+    @Composable
+    fun thirdRow() {
+        Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
+            MSField("운영 메모", Modifier.weight(1f), optional = true, help = "이 강의실을 배정할 때 표시됩니다.") { MSInput(note, { note = it }, Modifier.fillMaxWidth(), placeholder = "예: 최후순위 배정 · 순헌칼리지 통보 필수") }
+            MSField("고장 PC", Modifier.width(RSBrokenFieldWidth), optional = true, error = "정원 이하로 입력하세요.".takeIf { tooManyBroken }) { MSInput(broken, { broken = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), suffix = "대", invalid = tooManyBroken) }
+        }
+        // 고장 PC가 있을 때: 인원과 비교하는 좌석 수
+        if (brokenCount > 0 && usable != null && usable >= 0) HelpText("인원은 고장 PC를 뺀 ${usable}석과 비교합니다.", c.textSecondary)
+        // 저장된 강의실의 좌석을 줄여 인원이 넘치는 사용이 생길 때: 정원 초과 경고
+        if (room != null && usable != null && usable < room.usableSeats && overCount > 0) {
+            MSBannerText(Tone.Warning, "이렇게 강의실 정원이나 고장 PC 수를 수정하면 사용 인원이 초과되는 대여가 ${overCount}건 발생합니다. 이대로 저장하면 해당 대여에는 ‘정원 초과’ 경고가 표시됩니다.")
+        }
+    }
+
+    /**
+     * 4. 설치된 프로그램. 위에서부터:
+     *  1. 제목: 설치된 프로그램 수와 기본 제공·사용자 설치 수
+     *  2. 추가 줄: 프로그램 고르기, 기본 제공|사용자 설치, 설치일, 설치한 사람(사용자 설치일 때만), 추가
+     *  3. 등록된 프로그램이 하나도 없을 때의 안내
+     *  4. 설치 목록 표: 프로그램 | 구분 | 설치일 | 설치한 사람 | 빼기
+     *  5. 목록에서 빼도 사용은 남는다는 안내
+     */
+    @Composable
+    fun programSection() {
+        Column(verticalArrangement = Arrangement.spacedBy(MSSpace.ml)) {
+            MSDivider()
+            // 1. 제목
+            SectionTitle("설치된 프로그램", "${installs.size}개 · 기본 제공 ${installs.count { it.installType == InstallType.DEFAULT }} · 사용자 설치 ${installs.count { it.installType == InstallType.USER_INSTALLED }}")
+            // 2. 추가 줄: 자리가 모자라면 다음 줄로 넘어간다.
+            FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
+                // 아직 설치 목록에 없는 프로그램만 고를 수 있다.
+                val candidates = programs.filter { p -> installs.none { it.programId == p.id } }
+                MSSelect(addProgram?.name ?: "프로그램 고르기", candidates.map { it.name }, { addProgram = candidates[it] }, Modifier.width(RSProgramSelectWidth), enabled = candidates.isNotEmpty())
+                MSSegmented(listOf("기본 제공", "사용자 설치"), InstallType.entries.indexOf(addType), { addType = InstallType.entries[it] })
+                DateField(addDate, { addDate = it }, Modifier.width(RSInstallDateFieldWidth))
+                if (addType == InstallType.USER_INSTALLED) MSInput(addBy, { addBy = it }, Modifier.width(RSInstallerFieldWidth), placeholder = "설치한 사람")
+                MSButton("추가", {
+                    val p = addProgram ?: return@MSButton
+                    installs = installs + ClassroomProgramDTO(room?.id ?: ClassroomId(0), p.id, addType, parseDate(addDate), addBy.trim().takeIf { addType == InstallType.USER_INSTALLED })
+                    addProgram = null
+                    addBy = ""
+                }, enabled = addProgram != null && parseDate(addDate) != null && (addType == InstallType.DEFAULT || addBy.isNotBlank()))
+            }
+            // 3. 고를 프로그램이 아예 없을 때
+            if (programs.isEmpty()) HelpText("등록된 프로그램이 없어요. 설정의 ‘프로그램’에서 먼저 추가해 주세요.", c.textSecondary)
+            // 4. 설치 목록 표(프로그램 이름순)
+            MSPanel(Modifier.fillMaxWidth()) {
+                HeadRow {
+                    Head("프로그램", Modifier.weight(1f))
+                    Head("구분", Modifier.width(RSInstallTypeWidth))
+                    Head("설치일", Modifier.width(RSInstalledOnWidth))
+                    Head("설치한 사람", Modifier.width(RSInstallerWidth))
+                    Spacer(Modifier.width(RSInstallRemoveWidth))
+                }
+                installs.sortedBy { programOf(it)?.name }.forEachIndexed { i, cp ->
+                    val p = programOf(cp) ?: return@forEachIndexed
+                    val isDefault = cp.installType == InstallType.DEFAULT
+                    TableRow(i, false, {}) {
+                        Cell(p.name, Modifier.weight(1f), strong = true)
+                        Box(Modifier.width(RSInstallTypeWidth)) { MSBadge(if (isDefault) "기본 제공" else "사용자 설치", if (isDefault) Badge.Muted else Badge.Neutral) }
+                        Cell(cp.installedOn?.input() ?: "—", Modifier.width(RSInstalledOnWidth))
+                        Cell(cp.installerName ?: "—", Modifier.width(RSInstallerWidth))
+                        MSButton(null, { installs = installs - cp }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.x, tooltip = "목록에서 빼기")
+                    }
+                }
+            }
+            // 5. 빼기 안내
+            Txt("목록에서 빼도 그 프로그램을 필요로 하는 사용은 지워지지 않고, ‘프로그램 없음’ 안내만 생겨요.", MSType.caption, c.textSecondary)
+        }
+    }
+
+    /** 5. 아래 고정: 왼쪽에 강의실 지우기(저장된 강의실일 때만), 오른쪽에 저장하지 않은 변경 수·되돌리기·저장 확인 */
+    @Composable
+    fun footer() {
         DetailFooter(
             dirty = dirty,
+            // 되돌리기: 모든 칸을 저장된 값으로 되돌리고, 추가 줄에서 고른 프로그램도 비운다.
             onRevert = {
                 installs = original
                 addProgram = null
@@ -159,6 +221,7 @@ private fun RoomDetail(
                 broken = room?.brokenSeats?.takeIf { it > 0 }?.toString() ?: ""
                 note = room?.note.orEmpty()
             },
+            // 저장 확인: 강의실과 설치 목록을 함께 저장하고, 저장된 강의실을 목록에서 고른 상태로 둔다.
             onSave = {
                 appState.write(
                     "강의실 저장 완료",
@@ -174,19 +237,36 @@ private fun RoomDetail(
             saveLabel = "저장 확인", canSave = valid && (room == null || dirty > 0),
         ) { if (room != null) MSButton("강의실 지우기…", { confirmDelete = true }, kind = Btn.DangerWeak, size = BtnSize.Sm) }
     }
-    if (confirmDelete && room != null) MSConfirmDialog(
-        if (usageCount > 0) "${room.name}에 미완료 사용 ${usageCount}건 있음" else "‘${room.name}’ 강의실을 삭제하시겠습니까?",
-        "지난 사용과 취소된 신청을 포함해 사용 기록이나 설치된 프로그램이 남아 있으면 삭제할 수 없습니다.",
-        confirmLabel = "삭제 확인", cancelLabel = "닫기", confirmKind = Btn.Danger, spacerBeforeButtons = true, onDismiss = { confirmDelete = false },
-        onConfirm = if (usageCount == 0) ({
-            confirmDelete = false
-            appState.write(
-                "강의실 ${quoted(room.name, "이", "가")} 삭제됨",
-                then = {
-                    if (appState.roomId == room.id) appState.roomId = null
-                    onSelect(null)
-                },
-            ) { deleteClassroom(room.id) }
-        }) else null,
-    )
+
+    /** 강의실 지우기 확인 창. 완료되지 않은 사용이 있으면 제목에 그 건수가 나오고 삭제 확인 단추가 없다. */
+    @Composable
+    fun deleteDialog() {
+        if (confirmDelete && room != null) MSConfirmDialog(
+            if (usageCount > 0) "${room.name}에 미완료 사용 ${usageCount}건 있음" else "‘${room.name}’ 강의실을 삭제하시겠습니까?",
+            "지난 사용과 취소된 신청을 포함해 사용 기록이나 설치된 프로그램이 남아 있으면 삭제할 수 없습니다.",
+            confirmLabel = "삭제 확인", cancelLabel = "닫기", confirmKind = Btn.Danger, spacerBeforeButtons = true, onDismiss = { confirmDelete = false },
+            onConfirm = if (usageCount == 0) ({
+                confirmDelete = false
+                appState.write(
+                    "강의실 ${quoted(room.name, "이", "가")} 삭제됨",
+                    then = {
+                        if (appState.roomId == room.id) appState.roomId = null
+                        onSelect(null)
+                    },
+                ) { deleteClassroom(room.id) }
+            }) else null,
+        )
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        // 1~4번은 스크롤되고, 5번은 아래에 고정된다.
+        Column(Modifier.weight(1f).fadingVerticalScroll().padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) {
+            firstRow()
+            secondRow()
+            thirdRow()
+            programSection()
+        }
+        footer()
+    }
+    deleteDialog()
 }

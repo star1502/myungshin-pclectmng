@@ -101,46 +101,62 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
         }
     }
 
+    // 대여불가는 새로 등록할 때와 대여불가를 수정할 때에만 고를 수 있다.
     val types = UsageType.entries.filter { it != UsageType.BLOCK || editing == null || editing.usageType == UsageType.BLOCK }
+
+    /** 머리: 제목(사용 등록·사용 신청 수정), 사용 유형, 확정 전 예약 체크(대여불가에는 없음), 오른쪽 끝에 단축키 안내 */
+    @Composable
+    fun headerRow() {
+        FlowRow(Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.lg), horizontalArrangement = Arrangement.spacedBy(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.sm), itemVerticalAlignment = Alignment.CenterVertically) {
+            Txt(if (editing == null) "사용 등록" else "사용 신청 수정", MSType.title2)
+            MSSegmented(types.map { it.label }, types.indexOf(type).coerceAtLeast(0), { form.selectType(types[it]) }, large = true)
+            if (type != UsageType.BLOCK) MSCheckbox(pending, { pending = !pending }, "확정 전 예약으로 두기")
+            Spacer(Modifier.weight(1f))
+            Txt("Tab 다음 칸 · Esc 닫기 · Ctrl+Enter 저장", MSType.caption, c.textSecondary)
+        }
+    }
+
+    /**
+     * 바닥: 둘 중 하나가 놓인다.
+     *  1. 정규수업 변경 확인 띠: 정규수업의 강의실·일정을 바꾸고 저장을 누른 뒤. 쓰이는 강의실을 보이고 한 번 더 묻는다.
+     *  2. 단추 줄: 그 밖의 때. 중복 확인에 실패했으면 실패 문구와 다시 확인, 오른쪽 끝에 닫기와 등록(수정) 확인
+     */
+    @Composable
+    fun footerRow() {
+        if (dialog == BookingDialog.Move) {
+            // 1. 정규수업 변경 확인 띠
+            Row(Modifier.fillMaxWidth().background(c.warningTint).padding(horizontal = MSSpace.xxxl, vertical = MSSpace.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+                Ic(Lucide.triangleAlert, c.warningStrong)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
+                    Txt("정규수업 강의실·일정을 변경하시겠습니까?", MSType.bodyStrong)
+                    if (usedRooms.isNotEmpty()) Txt(usedRooms.joinToString { it.name }, MSType.caption, c.textSecondary)
+                }
+                MSButton("돌아가기", { dismiss() }, size = BtnSize.Lg)
+                MSButton("변경 확인", { confirmMove(canSave, conflicts.isNotEmpty()) { register() } }, kind = Btn.Primary, size = BtnSize.Lg)
+            }
+        } else MSSheetFooter {
+            // 2. 단추 줄. 입력 오류와 중복은 오른쪽 칸에만 나온다.
+            if (review.conflictCheckFailed) {
+                HelpText("중복 확인 실패", c.danger, Lucide.circleAlert)
+                MSButton("다시 확인", check.retry)
+            }
+            Spacer(Modifier.weight(1f))
+            MSButton("닫기", { appState.sheet = null }, size = BtnSize.Lg)
+            MSButton(if (editing == null) "${total}회 등록 확인" else "수정 확인", { submit() }, kind = Btn.Primary, size = BtnSize.Lg, enabled = !review.conflictCheckFailed)
+        }
+    }
+
     MSSheet(
         width = 1120.dp,
+        // Ctrl+Enter(맥에서는 ⌘+Enter): 어느 입력란에 있든 저장한다.
         modifier = Modifier.keyboardNavTracking(onInitialFocus = false, onChange = onKeyboard).onPreviewKeyEvent { e ->
             if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter) && (e.isCtrlPressed || e.isMetaPressed)) {
                 submit()
                 true
             } else false
         },
-        header = {
-            FlowRow(Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.lg), horizontalArrangement = Arrangement.spacedBy(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.sm), itemVerticalAlignment = Alignment.CenterVertically) {
-                Txt(if (editing == null) "사용 등록" else "사용 신청 수정", MSType.title2)
-                MSSegmented(types.map { it.label }, types.indexOf(type).coerceAtLeast(0), { form.selectType(types[it]) }, large = true)
-                if (type != UsageType.BLOCK) MSCheckbox(pending, { pending = !pending }, "확정 전 예약으로 두기")
-                Spacer(Modifier.weight(1f))
-                Txt("Tab 다음 칸 · Esc 닫기 · Ctrl+Enter 저장", MSType.caption, c.textSecondary)
-            }
-        },
-        footer = {
-            if (dialog == BookingDialog.Move) {
-                Row(Modifier.fillMaxWidth().background(c.warningTint).padding(horizontal = MSSpace.xxxl, vertical = MSSpace.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-                    Ic(Lucide.triangleAlert, c.warningStrong)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
-                        Txt("정규수업 강의실·일정을 변경하시겠습니까?", MSType.bodyStrong)
-                        if (usedRooms.isNotEmpty()) Txt(usedRooms.joinToString { it.name }, MSType.caption, c.textSecondary)
-                    }
-                    MSButton("돌아가기", { dismiss() }, size = BtnSize.Lg)
-                    MSButton("변경 확인", { confirmMove(canSave, conflicts.isNotEmpty()) { register() } }, kind = Btn.Primary, size = BtnSize.Lg)
-                }
-            } else MSSheetFooter {
-                // 입력 오류와 중복은 오른쪽 칸에만 나온다.
-                if (review.conflictCheckFailed) {
-                    HelpText("중복 확인 실패", c.danger, Lucide.circleAlert)
-                    MSButton("다시 확인", check.retry)
-                }
-                Spacer(Modifier.weight(1f))
-                MSButton("닫기", { appState.sheet = null }, size = BtnSize.Lg)
-                MSButton(if (editing == null) "${total}회 등록 확인" else "수정 확인", { submit() }, kind = Btn.Primary, size = BtnSize.Lg, enabled = !review.conflictCheckFailed)
-            }
-        },
+        header = { headerRow() },
+        footer = { footerRow() },
     ) {
         BoxWithConstraints(Modifier.weight(1f)) {
             // 창이 좁으면 입력란이 잘리지 않도록 확인 칸을 입력란 아래에 둔다.
@@ -155,30 +171,16 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
         }
     }
 
+    // 저장 전에 한 번 더 묻는 창. 둘 중 하나만 뜬다.
     if (dialog == BookingDialog.DropChanges) {
-        MSDialog(
-            title = "날짜별 변경·휴강 기록을 지우시겠습니까?",
-            subtitle = "새 일정에 포함되지 않는 날짜입니다. 저장하면 아래 기록을 복구할 수 없습니다.",
-            warning = true,
-            modifier = Modifier.onPreviewKeyEvent { e ->
-                if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) {
-                    dismiss()
-                    true
-                } else false
+        DropChangesDialog(
+            review.droppedChanges, canSave,
+            onBack = { dismiss() },
+            onContinue = {
+                dismiss()
+                form.submit(canSave, movingClass, conflicts.isNotEmpty()) { register() }
             },
-            footer = {
-                MSButton("돌아가기", { dismiss() })
-                MSButton(
-                    "기록 삭제에 동의하고 계속",
-                    {
-                        dismiss()
-                        form.submit(canSave, movingClass, conflicts.isNotEmpty()) { register() }
-                    },
-                    kind = Btn.Danger,
-                    enabled = canSave,
-                )
-            },
-        ) { review.droppedChanges.forEach { Txt(it, MSType.body) } }
+        )
     } else if (dialog == BookingDialog.Conflicts && ready && conflicts.isNotEmpty()) {
         UnresolvedConflictsDialog(
             conflictDescriptions(review, rooms, conflictOthers), editing != null, reason, { reason = it },
@@ -188,19 +190,53 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
     }
 }
 
+/**
+ * 날짜별 변경·휴강 기록 삭제 확인. 새 일정에 들지 않는 날짜의 기록([changes])이 있으면 저장 전에 뜬다.
+ * 돌아가기 단추와 Esc는 [onBack]으로, 동의 단추는 [onContinue]로 이어진다. [canSave]가 아니면 동의 단추가 꺼진다.
+ */
+@Composable
+private fun DropChangesDialog(changes: List<String>, canSave: Boolean, onBack: () -> Unit, onContinue: () -> Unit) {
+    MSDialog(
+        title = "날짜별 변경·휴강 기록을 지우시겠습니까?",
+        subtitle = "새 일정에 포함되지 않는 날짜입니다. 저장하면 아래 기록을 복구할 수 없습니다.",
+        warning = true,
+        modifier = Modifier.onPreviewKeyEvent { e ->
+            if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) {
+                onBack()
+                true
+            } else false
+        },
+        footer = {
+            MSButton("돌아가기", onBack)
+            MSButton("기록 삭제에 동의하고 계속", onContinue, kind = Btn.Danger, enabled = canSave)
+        },
+    ) { changes.forEach { Txt(it, MSType.body) } }
+}
+
+/**
+ * 오른쪽(창이 좁으면 아래) 저장 전 확인 칸. 위에서부터 다섯 부분이다.
+ *  1. 요약: 횟수·일정 수, 기간·강의실 수
+ *  2. 입력 오류: 있을 때만
+ *  3. 중복: 상대 사용마다 펼칠 수 있는 칸. 없으면 ‘중복 없음’, 일정이 없거나 확인에 실패했으면 안내 문구
+ *  4. 정규수업 변경 경고: 정규수업의 강의실·일정이 바뀔 때만
+ *  5. 확인 사항: 있을 때만
+ */
 @Composable
 private fun BookingPreview(review: BookingReview, shownProblems: List<String>, conflictOthers: Map<RoomUsageDTO?, List<ConflictDTO>>, modifier: Modifier) = with(review) {
     val c = LocalPalette.current
     Column(Modifier.background(c.surfaceWindow).then(modifier).padding(MSSpace.xxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
+        // 1. 요약
         Column(verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
             Txt("저장 전 확인", MSType.caption, c.textSecondary)
             Txt("${total}회 · 일정 ${occupancies.size}개", MSType.title2.tnum())
             if (start != null && end != null) Txt("${period(start, end)} · 강의실 ${usedRooms.size}곳", MSType.table.tnum(), c.textSecondary)
         }
+        // 2. 입력 오류
         if (shownProblems.isNotEmpty()) {
             Txt("입력 오류 · ${shownProblems.distinct().size}", MSType.caption, c.textSecondary)
             shownProblems.distinct().forEach { MSBannerText(Tone.Danger, it) }
         }
+        // 3. 중복
         if (conflictOthers.isNotEmpty()) {
             // 사용마다 겹치는 횟수. 새 일정끼리는 줄 수, 다른 사용과는 겹치는 날짜 수로 센다.
             val counts = conflictOthers.mapValues { (other, list) -> if (other == null) list.size else list.map { it.date }.distinct().size }
@@ -219,7 +255,9 @@ private fun BookingPreview(review: BookingReview, shownProblems: List<String>, c
             Ic(Lucide.check, c.textLink)
             Txt("중복 없음", MSType.tableStrong)
         }
+        // 4. 정규수업 변경 경고
         if (movingClass) MSBannerText(Tone.Warning, "정규수업의 강의실 또는 일정이 변경됩니다.")
+        // 5. 확인 사항
         if (notes.isNotEmpty()) {
             Txt("확인 사항 · ${notes.size}", MSType.caption, c.textSecondary)
             notes.forEach { MSBannerText(Tone.Warning, it) }
@@ -252,6 +290,10 @@ private fun conflictDescriptions(review: BookingReview, rooms: List<ClassroomDTO
  * [pairs]는 중복 쌍마다 (제목 줄, 강의실·날짜·시간 줄). 선택지는 셋이다: 취소([onBack]),
  * 중복을 처리하지 않고 그대로 등록([onLeave], 중복은 ‘처리할 중복’에 남는다), 사유를 입력하고 저장([onRegister], 사유는 체크한 중복에 기록된다).
  * 묶음이 둘 이상이면 묶음마다 체크 상자가 붙는다. [unchecked]는 체크를 끈 묶음의 순번으로, 그 중복은 사유 없이 ‘처리할 중복’에 남는다.
+ * 본문은 위에서부터 세 부분이다.
+ *  1. 안내: 묶음이 둘 이상일 때만
+ *  2. 묶음마다 한 칸([ConflictPairCard])
+ *  3. 무시 사유 입력
  */
 @Composable
 internal fun UnresolvedConflictsDialog(
@@ -261,7 +303,7 @@ internal fun UnresolvedConflictsDialog(
 ) {
     val c = LocalPalette.current
     val focus = remember { FocusRequester() }
-    val chosen = pairs.size - unchecked.count { it in pairs.indices }
+    val checkedCount = pairs.size - unchecked.count { it in pairs.indices }
     MSDialog(
         title = "처리되지 않은 중복 ${pairs.size}건",
         subtitle = "이대로 저장하면 아래 ${if (pairs.size == 1) "두 사용이" else "사용들이"} 같은 강의실·같은 시간대에 중복됩니다.",
@@ -280,26 +322,38 @@ internal fun UnresolvedConflictsDialog(
         footer = {
             MSButton("취소", onBack)
             MSButton(if (editing) "처리할 중복으로 남기고 저장" else "처리할 중복으로 남기고 등록", onLeave, kind = Btn.Danger)
-            MSButton(if (chosen == pairs.size) "중복 사유를 입력하고 저장" else "체크한 ${chosen}건에 사유를 입력하고 저장", onRegister, kind = Btn.Primary, enabled = reason.isNotBlank() && chosen > 0)
+            MSButton(if (checkedCount == pairs.size) "중복 사유를 입력하고 저장" else "체크한 ${checkedCount}건에 사유를 입력하고 저장", onRegister, kind = Btn.Primary, enabled = reason.isNotBlank() && checkedCount > 0)
         },
     ) {
         val many = pairs.size > 1
+        // 1. 안내
         if (many) Txt("사유를 남길 중복을 체크하세요. 체크를 끈 중복은 처리할 중복에 남습니다.", MSType.table, c.textSecondary)
-        pairs.forEachIndexed { i, (title, sub) ->
-            val on = i !in unchecked
-            Row(Modifier.fillMaxWidth().background(if (on) c.warningTint else c.surface, MSShape.lg).border(MSStroke.thin, if (on) c.warningStrong else c.line, MSShape.lg).padding(horizontal = MSSpace.lg, vertical = MSSpace.ml), horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-                if (many) MSCheckbox(on, { onToggle(i) })
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
-                    Txt(title, MSType.tableStrong)
-                    Txt(sub, MSType.table.tnum(), c.textSecondary)
-                }
-            }
+        // 2. 묶음마다 한 칸
+        pairs.forEachIndexed { i, (title, detail) ->
+            ConflictPairCard(title, detail, checked = i !in unchecked, checkable = many, onToggle = { onToggle(i) })
         }
+        // 3. 무시 사유: 창이 열리면 바로 적을 수 있게 입력란에 포커스를 둔다.
         Column(verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
             Txt("무시 사유", MSType.tableStrong)
             SuppressReasonInput(reason, onReason, placeholder = "예: 담당 교수 협의 완료 — 1월 8일 수업 휴강", inputModifier = Modifier.focusRequester(focus), spacing = MSSpace.md)
             LaunchedEffect(Unit) { focus.requestFocus() }
             HelpText("사유 없이 등록하면 이 중복은 ‘중복’ 화면의 처리할 중복에 남습니다.", c.textSecondary)
+        }
+    }
+}
+
+/**
+ * 처리하지 않은 중복 경고의 묶음 한 칸: [title](제목 줄)과 [detail](강의실·날짜·시간 줄).
+ * [checked]면 경고 색으로 칠한다. [checkable]이면(묶음이 둘 이상) 왼쪽에 체크 상자가 붙고, 누르면 [onToggle]로 이어진다.
+ */
+@Composable
+private fun ConflictPairCard(title: String, detail: String, checked: Boolean, checkable: Boolean, onToggle: () -> Unit) {
+    val c = LocalPalette.current
+    Row(Modifier.fillMaxWidth().background(if (checked) c.warningTint else c.surface, MSShape.lg).border(MSStroke.thin, if (checked) c.warningStrong else c.line, MSShape.lg).padding(horizontal = MSSpace.lg, vertical = MSSpace.ml), horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+        if (checkable) MSCheckbox(checked, onToggle)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
+            Txt(title, MSType.tableStrong)
+            Txt(detail, MSType.table.tnum(), c.textSecondary)
         }
     }
 }

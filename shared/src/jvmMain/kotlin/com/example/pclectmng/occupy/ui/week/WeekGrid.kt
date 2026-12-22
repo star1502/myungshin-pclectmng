@@ -143,6 +143,10 @@ internal fun <T> TimeGridShell(
     }
 }
 
+/**
+ * 주간 시간표 격자. [TimeGridShell]의 열 머리에는 [DayHeader]를, 열마다 [DayColumnContent]를 넣는다.
+ * [print]면 내보내기용으로 그리고, 지금 선과 오늘 표시를 넣지 않는다.
+ */
 @Composable
 fun WeekGrid(
     days: List<LocalDate>,
@@ -179,29 +183,48 @@ fun WeekGrid(
     TimeGridShell(
         columns = days, hours = hours, hourHeight = hourHeight, print = print, modifier = modifier,
         fadeScroll = true, drawHalfHours = true, nowMinute = nowMinute, now = now,
-        columnHeader = { d ->
-            val holiday = holidays[d]
-            val isRed = holiday != null || d.dayOfWeek == DayOfWeek.SUNDAY
-            val isToday = d == todayDate && !print
-            Box(Modifier.background(if (isToday) c.gridNow else Color.Transparent, MSShape.sm).padding(horizontal = if (isToday) MSSpace.sm else 0.dp)) {
-                Txt(
-                    "${d.day}",
-                    (if (print) MSType.printBlock.copy(fontSize = 12.sp) else MSType.title3).tnum(),
-                    when {
-                        isToday -> c.textOnAccent
-                        isRed && !print -> c.danger
-                        else -> c.text
-                    },
-                )
-            }
-            Txt(if (print) "(${dayName(d.dayOfWeek)})" else dayName(d.dayOfWeek), if (print) MSType.printMeta else MSType.caption, if (isRed && !print) c.danger else c.textSecondary)
-            if (holiday != null) Txt("공휴일 · $holiday", if (print) MSType.printMeta else MSType.caption, if (print) c.text else c.danger, maxLines = 1)
-        },
+        columnHeader = { d -> DayHeader(d, holidays[d], isToday = d == todayDate && !print, print) },
     ) { d ->
         DayColumnContent(d, byDay[d].orEmpty(), hours.first, hourHeight, minBlock, selected, onSelect, onDoubleSelect, onEmpty, onDragRange, print, now.takeIf { d == todayDate && nowMinute != null })
     }
 }
 
+/**
+ * 주간 격자의 요일 머리. 왼쪽부터:
+ *  1. 날짜 숫자: 오늘이면 빨간 바탕에 흰 글자
+ *  2. 요일: 종이에서는 괄호로 감싼다.
+ *  3. 공휴일 이름: 공휴일일 때만
+ * 일요일·공휴일은 화면에서만 빨간 글자로 쓴다.
+ */
+@Composable
+private fun DayHeader(d: LocalDate, holiday: String?, isToday: Boolean, print: Boolean) {
+    val c = LocalPalette.current
+    val isRed = holiday != null || d.dayOfWeek == DayOfWeek.SUNDAY
+    // 1. 날짜 숫자
+    Box(Modifier.background(if (isToday) c.gridNow else Color.Transparent, MSShape.sm).padding(horizontal = if (isToday) MSSpace.sm else 0.dp)) {
+        Txt(
+            "${d.day}",
+            (if (print) MSType.printBlock.copy(fontSize = 12.sp) else MSType.title3).tnum(),
+            when {
+                isToday -> c.textOnAccent
+                isRed && !print -> c.danger
+                else -> c.text
+            },
+        )
+    }
+    // 2. 요일
+    Txt(if (print) "(${dayName(d.dayOfWeek)})" else dayName(d.dayOfWeek), if (print) MSType.printMeta else MSType.caption, if (isRed && !print) c.danger else c.textSecondary)
+    // 3. 공휴일 이름
+    if (holiday != null) Txt("공휴일 · $holiday", if (print) MSType.printMeta else MSType.caption, if (print) c.text else c.danger, maxLines = 1)
+}
+
+/**
+ * 주간 격자의 하루 열. 그리는 순서대로(뒤에 그린 것이 위에 놓인다):
+ *  1. 빈 칸 입력: 누르면 [onEmpty], 세로로 드래그하면 [onDragRange]
+ *  2. 블록: 일정마다 [Block], 옮겨 간 일정의 원래 자리는 [MovedBlock]
+ *  3. 드래그 중인 범위([DragPreview])
+ *  4. 지금 선([NowLine]): [now]가 있을 때(오늘 열)만
+ */
 @Composable
 private fun BoxWithConstraintsScope.DayColumnContent(
     date: LocalDate, placed: List<Placed>, fromHour: Int, hourHeight: Dp, minBlock: Dp,
@@ -209,17 +232,23 @@ private fun BoxWithConstraintsScope.DayColumnContent(
     onEmpty: ((LocalDate, LocalTime) -> Unit)?, onDragRange: ((LocalDate, LocalTime, LocalTime) -> Unit)?,
     print: Boolean, now: LocalTime?,
 ) {
-    val c = LocalPalette.current
     val currentOnEmpty by rememberUpdatedState(onEmpty)
     val currentOnDragRange by rememberUpdatedState(onDragRange)
+    // 드래그 중인 범위의 처음과 지금 자리(자정부터 센 분). 드래그하지 않을 때는 둘 다 null이다.
     var dragStart by remember(date) { mutableStateOf<Int?>(null) }
     var dragEnd by remember(date) { mutableStateOf<Int?>(null) }
     fun yToMinute(y: Float, pxPerHour: Float) = (fromHour * 60 + (y / pxPerHour * 60).toInt()).coerceIn(fromHour * 60, 23 * 60 + 30) / 30 * 30
-    fun toTime(m: Int) = LocalTime(m / 60, m % 60)
-    if (onEmpty != null || onDragRange != null) {
+    fun clearDrag() {
+        dragStart = null
+        dragEnd = null
+    }
+
+    /** 1. 빈 칸 입력: 열 전체를 덮는 투명한 상자로, 블록 아래에 깔린다. */
+    @Composable
+    fun emptyCellInput() {
         Box(
             Modifier.fillMaxSize()
-                .thenIf(onEmpty != null) { pointerInput(date, fromHour, hourHeight) { detectTapGestures { at -> currentOnEmpty?.invoke(date, toTime(yToMinute(at.y, hourHeight.toPx()))) } } }
+                .thenIf(onEmpty != null) { pointerInput(date, fromHour, hourHeight) { detectTapGestures { at -> currentOnEmpty?.invoke(date, minuteToTime(yToMinute(at.y, hourHeight.toPx()))) } } }
                 .thenIf(onDragRange != null) {
                     pointerInput(date, fromHour, hourHeight) {
                         detectDragGestures(
@@ -231,24 +260,23 @@ private fun BoxWithConstraintsScope.DayColumnContent(
                             onDrag = { change, _ -> dragEnd = yToMinute(change.position.y, hourHeight.toPx()) },
                             onDragEnd = {
                                 val (a, b) = dragStart to dragEnd
-                                dragStart = null
-                                dragEnd = null
+                                clearDrag()
                                 if (a != null && b != null) {
-                                    val lo = minOf(a, b)
-                                    val hi = maxOf(maxOf(a, b) + 30, lo + 30).coerceAtMost(24 * 60 - 1)
-                                    currentOnDragRange?.invoke(date, toTime(lo), toTime(hi))
+                                    val (lo, hi) = dragMinutes(a, b)
+                                    currentOnDragRange?.invoke(date, minuteToTime(lo), minuteToTime(hi))
                                 }
                             },
-                            onDragCancel = {
-                                dragStart = null
-                                dragEnd = null
-                            },
+                            onDragCancel = { clearDrag() },
                         )
                     }
                 },
         )
     }
+
     val colWidth = maxWidth - 6.dp
+    // 1. 빈 칸 입력
+    if (onEmpty != null || onDragRange != null) emptyCellInput()
+    // 2. 블록
     placed.forEach { p ->
         // 너무 짧아 보이지 않을 사용은 최소 높이로 그리고, 격자 아래로 넘치면 위로 당긴다.
         val height = maxOf(hourHeight * ((p.o.endTime.toSecondOfDay() - p.o.startTime.toSecondOfDay()) / 3600f), minBlock + 1.dp)
@@ -258,20 +286,43 @@ private fun BoxWithConstraintsScope.DayColumnContent(
         if (p.moved != null) MovedBlock(p.moved, selected.markOf(p.o), onSelect?.let { { it(p.o) } }, boxMod)
         else Block(p, if (print) TileMark.None else selected.markOf(p.o), print, onSelect?.let { { it(p.o) } }, onDoubleSelect?.let { { it(p.o) } }, boxMod)
     }
+    // 3. 드래그 중인 범위
     if (dragStart != null && dragEnd != null) {
-        val lo = minOf(dragStart!!, dragEnd!!)
-        val hi = maxOf(maxOf(dragStart!!, dragEnd!!) + 30, lo + 30).coerceAtMost(24 * 60 - 1)
-        Box(
-            Modifier.offset(x = 3.dp, y = hourHeight * (lo / 60f - fromHour)).size(colWidth - 3.dp, maxOf(hourHeight * ((hi - lo) / 60f), minBlock))
-                .background(c.surfaceSelectedMuted.copy(alpha = 0.85f), MSShape.sm).border(MSStroke.thin, c.accent, MSShape.sm).padding(horizontal = MSSpace.sm, vertical = MSSpace.xxs),
-        ) { Txt(timeRange(toTime(lo), toTime(hi)), MSType.blockTitle.tnum(), c.textLink, maxLines = 1) }
+        val (lo, hi) = dragMinutes(dragStart!!, dragEnd!!)
+        DragPreview(lo, hi, fromHour, hourHeight, colWidth, minBlock)
     }
-    if (now != null) {
-        val y = hourHeight * ((now.toSecondOfDay() / 3600f) - fromHour)
-        if (y in 0.dp..maxHeight) {
-            Box(Modifier.offset(y = y - 1.dp).fillMaxWidth().height(2.dp).background(c.gridNow))
-            Box(Modifier.offset(x = (-4).dp, y = y - 4.dp).size(8.dp).background(c.gridNow, CircleShape))
-        }
+    // 4. 지금 선
+    if (now != null) NowLine(now, fromHour, hourHeight)
+}
+
+/** 자정부터 센 분을 시각으로 바꾼다. */
+private fun minuteToTime(m: Int) = LocalTime(m / 60, m % 60)
+
+/** 드래그한 두 자리(분)를 (시작, 끝)으로 정리한다. 적어도 30분이고, 끝은 23:59를 넘지 않는다. */
+private fun dragMinutes(a: Int, b: Int): Pair<Int, Int> {
+    val lo = minOf(a, b)
+    val hi = maxOf(maxOf(a, b) + 30, lo + 30).coerceAtMost(24 * 60 - 1)
+    return lo to hi
+}
+
+/** 빈 칸을 드래그하는 동안 [fromMinute]~[toMinute]을 짚는 상자: 옅은 파란 바탕, 파란 테두리, 시간 범위 */
+@Composable
+private fun DragPreview(fromMinute: Int, toMinute: Int, fromHour: Int, hourHeight: Dp, colWidth: Dp, minBlock: Dp) {
+    val c = LocalPalette.current
+    Box(
+        Modifier.offset(x = 3.dp, y = hourHeight * (fromMinute / 60f - fromHour)).size(colWidth - 3.dp, maxOf(hourHeight * ((toMinute - fromMinute) / 60f), minBlock))
+            .background(c.surfaceSelectedMuted.copy(alpha = 0.85f), MSShape.sm).border(MSStroke.thin, c.accent, MSShape.sm).padding(horizontal = MSSpace.sm, vertical = MSSpace.xxs),
+    ) { Txt(timeRange(minuteToTime(fromMinute), minuteToTime(toMinute)), MSType.blockTitle.tnum(), c.textLink, maxLines = 1) }
+}
+
+/** 오늘 열의 지금 선: 열을 가로지르는 2dp 빨간 선과 왼쪽 끝의 점. 지금이 격자 밖이면 그리지 않는다. */
+@Composable
+private fun BoxWithConstraintsScope.NowLine(now: LocalTime, fromHour: Int, hourHeight: Dp) {
+    val c = LocalPalette.current
+    val y = hourHeight * ((now.toSecondOfDay() / 3600f) - fromHour)
+    if (y in 0.dp..maxHeight) {
+        Box(Modifier.offset(y = y - 1.dp).fillMaxWidth().height(2.dp).background(c.gridNow))
+        Box(Modifier.offset(x = (-4).dp, y = y - 4.dp).size(8.dp).background(c.gridNow, CircleShape))
     }
 }
 
@@ -297,6 +348,13 @@ private fun MovedBlock(slot: MovedSlot, mark: TileMark, onClick: (() -> Unit)?, 
     }
 }
 
+/**
+ * 주간 격자의 일정 블록. 30분 이하인 블록은 한 줄에 이어 쓰고, 그보다 길면 위에서부터 쌓는다.
+ *  1. 깃발: 중복·무시·일시 변경([Flags]). 화면에서만 그리고, 종이에서는 제목 앞에 글자로 적는다.
+ *  2. 제목: 유형 표기와 사용 이름
+ *  3. 시간 범위와 사람(담당자나 부서)
+ * 처리하지 않은 중복이면 블록 둘레에 외곽선을 두른다.
+ */
 @Composable
 private fun Block(p: Placed, mark: TileMark, print: Boolean, onClick: (() -> Unit)?, onDoubleClick: (() -> Unit)? = null, modifier: Modifier) {
     val c = LocalPalette.current
@@ -305,18 +363,13 @@ private fun Block(p: Placed, mark: TileMark, print: Boolean, onClick: (() -> Uni
     val fg = tile.textColor
     val compact = o.startTime.toSecondOfDay() + 30 * 60 >= o.endTime.toSecondOfDay()
     Box(
-        modifier.thenIf(p.conflict) {
-            drawWithContent {
-                drawContent()
-                // 중복: 거의 검정 2dp 외곽선을 1dp 띄워서(정규수업 주황 막대와 섞이지 않게)
-                val d = 2.dp.toPx()
-                drawRoundRect(c.conflictLine, Offset(-d, -d), Size(size.width + 2 * d, size.height + 2 * d), CornerRadius(4.dp.toPx() + d), style = Stroke(2.dp.toPx()))
-            }
-        }.kindTile(tile.colors, mark, onClick, onDoubleClick = onDoubleClick)
+        modifier.thenIf(p.conflict) { conflictOutline(c.conflictLine) }
+            .kindTile(tile.colors, mark, onClick, onDoubleClick = onDoubleClick)
             .padding(start = tilePaddingStart(MSSpace.md, MSSpace.sm), end = MSSpace.sm, top = if (compact) 0.dp else 3.dp, bottom = if (compact) 0.dp else 3.dp),
     ) {
         val titleStyle = (if (print) MSType.printBlock else MSType.blockTitle).copy(color = fg, fontWeight = if (tile.kind == Kind.Regular) FontWeight.Bold else FontWeight.SemiBold)
         val metaStyle = (if (print) MSType.printMeta else MSType.blockMeta).tnum().copy(color = fg)
+        // 제목: 종이에서는 깃발 대신 [중복]·[무시]·(일시적으로 변경됨)을 앞에 적고, 대여의 유형 표기는 뺀다.
         val title = buildAnnotatedString {
             if (print && p.conflict) append("[중복] ")
             if (print && p.suppressed) append("[무시] ")
@@ -325,15 +378,26 @@ private fun Block(p: Placed, mark: TileMark, print: Boolean, onClick: (() -> Uni
             append(o.usageName)
         }
         val meta = "${timeRange(o.startTime, o.endTime)} · ${who(o)}"
+
         @Composable
-        fun Inner() {
+        fun lines() {
+            // 1. 깃발
             if (!print) Flags(p)
+            // 2. 제목
             Text(title, style = titleStyle, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis)
+            // 3. 시간 범위·사람
             Text(meta, style = metaStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (compact) Row(Modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.sm)) { Inner() }
-        else Column(verticalArrangement = Arrangement.spacedBy(1.dp)) { Inner() }
+        if (compact) Row(Modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.sm)) { lines() }
+        else Column(verticalArrangement = Arrangement.spacedBy(1.dp)) { lines() }
     }
+}
+
+/** 처리하지 않은 중복의 외곽선: 거의 검정 2dp 외곽선을 1dp 띄워서(정규수업 주황 막대와 섞이지 않게) 내용 위에 그린다. */
+internal fun Modifier.conflictOutline(color: Color) = drawWithContent {
+    drawContent()
+    val d = 2.dp.toPx()
+    drawRoundRect(color, Offset(-d, -d), Size(size.width + 2 * d, size.height + 2 * d), CornerRadius(4.dp.toPx() + d), style = Stroke(2.dp.toPx()))
 }
 
 /** 블록에 쓰는 사람: 정규수업은 담당자, 대여는 부서(기관) */

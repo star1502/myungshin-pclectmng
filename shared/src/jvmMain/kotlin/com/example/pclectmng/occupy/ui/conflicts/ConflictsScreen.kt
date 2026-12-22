@@ -60,7 +60,9 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
     fun toggle(ids: Pair<RoomOccupancyId, RoomOccupancyId>) { checked = if (ids in checked) checked - ids else checked + ids }
     val selected = appState.conflictPair
 
-    Column(Modifier.fillMaxSize().background(c.surface)) {
+    /** 머리: 제목과 처리할 중복|무시한 중복 탭(건수 포함). 탭을 바꾸면 고른 쌍과 체크가 풀린다. */
+    @Composable
+    fun firstRow() {
         ScreenHeader("중복", horizontalSpacing = MSSpace.xl) {
             MSSegmented(
                 listOf("처리할 중복 ${allOpen.size}", "무시한 중복 ${suppressions.size}"),
@@ -73,68 +75,100 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                 large = true,
             )
         }
+    }
+
+    /** 목록 위: 사용 이름·강의실로 찾는 칸과 보이는 쌍 모두 고르기. 중복이 하나도 없으면 그리지 않는다. */
+    @Composable
+    fun searchBox() {
+        if (allOpen.isNotEmpty() || suppressions.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(start = MSSpace.lg, end = MSSpace.lg, top = MSSpace.lg), verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
+            MSInput(query, { query = it }, Modifier.fillMaxWidth(), placeholder = "사용 이름·강의실로 찾기", leading = Lucide.search)
+            if (shown.isNotEmpty()) {
+                // 보이는 쌍 중 일부만 골랐으면 체크 상자가 중간 상태(null)로 표시된다.
+                val allChosen = chosen.size == shown.size
+                MSCheckbox(if (chosen.isEmpty()) false else if (allChosen) true else null, { checked = if (allChosen) checked - shown.toSet() else checked + shown }, "보이는 ${shown.size}쌍 모두 고르기")
+            }
+        }
+    }
+
+    /**
+     * 쌍 카드 목록. 고른 쌍(고르지 않았으면 맨 위 쌍)의 카드가 강조된다.
+     *  - 처리할 중복: 정렬 안내, 비었을 때의 안내, 가까운 날짜순 카드(강의실, 겹친 횟수, 두 사용, 날짜 세 개까지와 시간)
+     *  - 무시한 중복: 비었을 때의 안내, 카드(강의실, 두 사용, 무시 사유)
+     */
+    @Composable
+    fun pairCards(modifier: Modifier) {
+        Column(modifier.fillMaxWidth().fadingVerticalScroll().padding(MSSpace.lg), verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+            if (tab == 0) {
+                Txt("가까운 날짜순으로 정렬됨/정원 초과 및 프로그램 없음 안내는 등록 시 표출됨", MSType.caption, c.textSecondary)
+                if (allOpen.isEmpty()) MSEmpty("처리할 중복이 없음", "겹치는 일정이 생기면 여기에 표시됩니다.", icon = Lucide.circleCheck)
+                else if (open.isEmpty()) MSEmpty("찾는 중복이 없음", "다른 이름으로 찾아보세요.", icon = Lucide.search)
+                open.forEach { pair ->
+                    val first = pair.dates.first()
+                    PairCard(
+                        on = selected == pair.ids || (selected == null && pair == open.first()), checked = pair.ids in checked, onCheck = { toggle(pair.ids) },
+                        room = roomName[first.classroomId].orEmpty(), count = "${pair.dates.size}회",
+                        a = usageOf(pair.ids.first)?.usageName.orEmpty(), b = usageOf(pair.ids.second)?.usageName.orEmpty(),
+                        sub = "${pair.dates.take(3).joinToString(", ") { it.date.short() }}${if (pair.dates.size > 3) " 외" else ""} · ${timeRange(first.startTime1, first.endTime1)}",
+                    ) { appState.conflictPair = pair.ids }
+                }
+            } else {
+                if (suppressions.isEmpty()) MSEmpty("무시한 중복이 없음", "사유를 쓰고 무시한 중복이 표시됩니다.", icon = Lucide.eyeOff)
+                else if (shownSuppressions.isEmpty()) MSEmpty("찾는 중복이 없음", "다른 이름으로 찾아보세요.", icon = Lucide.search)
+                shownSuppressions.forEach { suppression ->
+                    val ids = suppression.occupancyId1 to suppression.occupancyId2
+                    PairCard(
+                        on = selected == ids || (selected == null && suppression == shownSuppressions.first()), checked = ids in checked, onCheck = { toggle(ids) },
+                        room = rules[suppression.occupancyId1]?.let { roomName[it.classroomId] }.orEmpty(), count = null,
+                        a = usageOf(suppression.occupancyId1)?.usageName.orEmpty(), b = usageOf(suppression.occupancyId2)?.usageName.orEmpty(), sub = "사유: ${suppression.reason}",
+                    ) { appState.conflictPair = ids }
+                }
+            }
+        }
+    }
+
+    /**
+     * 오른쪽 상세: 목록에서 고른 쌍, 고르지 않았으면 맨 위 쌍.
+     *  - 처리할 중복: 겹친 날짜, 시간 막대, 양쪽 일정의 옮기기·삭제, 무시 칸([OpenDetail])
+     *  - 무시한 중복: 겹친 날짜와 두 일정이 남아 있으면 무시 사유가 붙은 [OpenDetail], 아니면 무시 사유만([SuppressedDetail])
+     */
+    @Composable
+    fun detailPane() {
+        if (tab == 0) {
+            val pair = open.firstOrNull { it.ids == selected } ?: open.firstOrNull()
+            val a = pair?.let { rules[it.ids.first] }
+            val b = pair?.let { rules[it.ids.second] }
+            val ua = pair?.let { usageOf(it.ids.first) }
+            val ub = pair?.let { usageOf(it.ids.second) }
+            if (pair != null && a != null && b != null && ua != null && ub != null) OpenDetail(appState, rooms, pair, a, b, ua, ub, related = conflicts)
+        } else {
+            val suppression = shownSuppressions.firstOrNull { (it.occupancyId1 to it.occupancyId2) == selected } ?: shownSuppressions.firstOrNull()
+            if (suppression != null) {
+                val ids = suppression.occupancyId1 to suppression.occupancyId2
+                val dates = appState.screenData(ids) { allDuplicates().filter { it.occupancyId1 == ids.first && it.occupancyId2 == ids.second }.sortedBy { it.date } } ?: return
+                val a = rules[ids.first]
+                val b = rules[ids.second]
+                val ua = usageOf(ids.first)
+                val ub = usageOf(ids.second)
+                if (dates.isNotEmpty() && a != null && b != null && ua != null && ub != null) OpenDetail(appState, rooms, ConflictPair(ids, dates), a, b, ua, ub, suppression)
+                else SuppressedDetail(appState, suppression, ua, ub)
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxSize().background(c.surface)) {
+        firstRow()
         MasterDetailSplit(
             modifier = Modifier.weight(1f), listWidth = 320.dp, listBackground = c.surfaceWindow,
             list = {
                 // 왼쪽: 쌍 목록
-                if (allOpen.isNotEmpty() || suppressions.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(start = MSSpace.lg, end = MSSpace.lg, top = MSSpace.lg), verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
-                    MSInput(query, { query = it }, Modifier.fillMaxWidth(), placeholder = "사용 이름·강의실로 찾기", leading = Lucide.search)
-                    if (shown.isNotEmpty()) {
-                        val all = chosen.size == shown.size
-                        MSCheckbox(if (chosen.isEmpty()) false else if (all) true else null, { checked = if (all) checked - shown.toSet() else checked + shown }, "보이는 ${shown.size}쌍 모두 고르기")
-                    }
-                }
-                Column(Modifier.weight(1f).fillMaxWidth().fadingVerticalScroll().padding(MSSpace.lg), verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-                    if (tab == 0) {
-                        Txt("가까운 날짜순으로 정렬됨/정원 초과 및 프로그램 없음 안내는 등록 시 표출됨", MSType.caption, c.textSecondary)
-                        if (allOpen.isEmpty()) MSEmpty("처리할 중복이 없음", "겹치는 일정이 생기면 여기에 표시됩니다.", icon = Lucide.circleCheck)
-                        else if (open.isEmpty()) MSEmpty("찾는 중복이 없음", "다른 이름으로 찾아보세요.", icon = Lucide.search)
-                        open.forEach { p ->
-                            val first = p.dates.first()
-                            PairCard(
-                                on = selected == p.ids || (selected == null && p == open.first()), checked = p.ids in checked, onCheck = { toggle(p.ids) },
-                                room = roomName[first.classroomId].orEmpty(), count = "${p.dates.size}회",
-                                a = usageOf(p.ids.first)?.usageName.orEmpty(), b = usageOf(p.ids.second)?.usageName.orEmpty(),
-                                sub = "${p.dates.take(3).joinToString(", ") { it.date.short() }}${if (p.dates.size > 3) " 외" else ""} · ${timeRange(first.startTime1, first.endTime1)}",
-                            ) { appState.conflictPair = p.ids }
-                        }
-                    } else {
-                        if (suppressions.isEmpty()) MSEmpty("무시한 중복이 없음", "사유를 쓰고 무시한 중복이 표시됩니다.", icon = Lucide.eyeOff)
-                        else if (shownSuppressions.isEmpty()) MSEmpty("찾는 중복이 없음", "다른 이름으로 찾아보세요.", icon = Lucide.search)
-                        shownSuppressions.forEach { s ->
-                            val ids = s.occupancyId1 to s.occupancyId2
-                            PairCard(
-                                on = selected == ids || (selected == null && s == shownSuppressions.first()), checked = ids in checked, onCheck = { toggle(ids) },
-                                room = rules[s.occupancyId1]?.let { roomName[it.classroomId] }.orEmpty(), count = null,
-                                a = usageOf(s.occupancyId1)?.usageName.orEmpty(), b = usageOf(s.occupancyId2)?.usageName.orEmpty(), sub = "사유: ${s.reason}",
-                            ) { appState.conflictPair = ids }
-                        }
-                    }
-                }
+                searchBox()
+                pairCards(Modifier.weight(1f))
+                // 체크한 쌍이 있으면 한꺼번에 처리하는 칸
                 if (chosen.isNotEmpty()) BulkBar(appState, tab == 0, chosen, if (tab == 0) open.filter { it.ids in chosen }.sumOf { it.dates.size } else null) { checked = emptySet() }
             },
             detail = {
                 // 오른쪽: 상세
-                if (tab == 0) {
-                    val p = open.firstOrNull { it.ids == selected } ?: open.firstOrNull()
-                    val a = p?.let { rules[it.ids.first] }
-                    val b = p?.let { rules[it.ids.second] }
-                    val ua = p?.let { usageOf(it.ids.first) }
-                    val ub = p?.let { usageOf(it.ids.second) }
-                    if (p != null && a != null && b != null && ua != null && ub != null) OpenDetail(appState, rooms, p, a, b, ua, ub, related = conflicts)
-                } else {
-                    val suppression = shownSuppressions.firstOrNull { (it.occupancyId1 to it.occupancyId2) == selected } ?: shownSuppressions.firstOrNull()
-                    if (suppression != null) {
-                        val ids = suppression.occupancyId1 to suppression.occupancyId2
-                        val dates = appState.screenData(ids) { allDuplicates().filter { it.occupancyId1 == ids.first && it.occupancyId2 == ids.second }.sortedBy { it.date } } ?: return@MasterDetailSplit
-                        val a = rules[ids.first]
-                        val b = rules[ids.second]
-                        val ua = usageOf(ids.first)
-                        val ub = usageOf(ids.second)
-                        if (dates.isNotEmpty() && a != null && b != null && ua != null && ub != null) OpenDetail(appState, rooms, ConflictPair(ids, dates), a, b, ua, ub, suppression)
-                        else SuppressedDetail(appState, suppression, ua, ub)
-                    }
-                }
+                detailPane()
             },
         )
     }
@@ -264,6 +298,7 @@ private fun SideCard(appState: AppState, side: Side, first: ConflictDTO, allDays
     val daysText = days.take(3).joinToString(", ") { it.short() } + if (days.size > 3) " 외 ${days.size - 3}일" else ""
     MSPanel(modifier) {
         Column(Modifier.padding(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.ml)) details@{
+            // 1. 신청 정보: 유형, 이름, 일정(규칙과 기간·횟수), 그 밖의 정보
             MSTag(kindOf(u.usageType, u.isPending))
             Txt(u.usageName, MSType.title3)
             DlRow("일정") {
@@ -273,7 +308,9 @@ private fun SideCard(appState: AppState, side: Side, first: ConflictDTO, allDays
                 }
             }
             UsageMetaRows(u, rule)
+            // 2. 옮기거나 지울 날짜: 상대와 겹친 날짜 모두, 또는 고른 날짜와 그 시간
             Txt(if (every) "${quoted(side.other.usageName, "과", "와")} 겹친 ${days.size}회 · $daysText" else "${date.label()} · ${timeRange(side.start, side.end)}", MSType.tableStrong)
+            // 3. 빈 강의실로 옮기기와 이 날짜 삭제 또는 겹친 날짜 모두 휴강. 대여불가 신청에는 이 칸이 없다([MoveBlock.BLOCK_USAGE]).
             val options = appState.screenData(rule.id, if (every) days else date) { if (every) moveOptions(rule.id, days) else moveOptions(rule.id, date) } ?: return@details
             if (options.blocked != MoveBlock.BLOCK_USAGE) key(rule.id, first, every) {
                 val free = options.free
@@ -303,10 +340,11 @@ private fun MovePanel(
     appState: AppState, side: Side, date: LocalDate, every: Boolean, daysText: String,
     free: List<ClassroomDTO>, suitable: List<ClassroomDTO>, needsConfirm: Boolean,
 ) {
-    val c = LocalPalette.current
     val rule = side.rule
     val u = side.usage
     val days = side.days
+    // 신청 인원: 일정에 적힌 인원, 없으면 신청의 인원
+    val need = rule.headcount ?: u.headcount ?: 0
     var destination by remember { mutableStateOf<ClassroomId?>(null) }
     var note by remember { mutableStateOf("") }
     val target = free.find { it.id == destination }
@@ -327,35 +365,49 @@ private fun MovePanel(
             } else appState.error = formatConflicts(errors)
         }) { moveOccurrence(rule.id, date, r.id, note) }
     }
+    // 적용 단추: 정규수업([needsConfirm])이면 확인 창을 거쳐 옮긴다.
+    fun confirmAndMove() {
+        if (needsConfirm && target != null) appState.sheet = Sheet.Confirm(
+            "정규수업을 이동하시겠습니까?",
+            if (every) "${u.usageName} · ${quoted(side.other.usageName, "과", "와")} 겹친 ${days.size}회($daysText) → ${target.name}"
+            else "${u.usageName} · ${date.label()} · ${timeRange(side.start, side.end)} → ${target.name}",
+            ::applyMove,
+        ) else applyMove()
+    }
+    // 강의실 목록의 한 줄: 이름·캠퍼스, 자리 수와 추천·정원 초과·프로그램 부족
+    val roomOptions = free.map {
+        val tag = when {
+            it in suitable -> "추천"
+            it.usableSeats < need -> "정원 초과"
+            else -> "프로그램 부족"
+        }
+        classroomOptionLabel(it, "${it.seatsLabel} · $tag")
+    }
+
     MSInput(note, { note = it }, Modifier.fillMaxWidth(), placeholder = if (every) "겹친 날짜를 모두 옮기는 사유" else "이 날짜만 이동하는 사유")
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-        MSSelect(target?.name ?: "강의실 옮기기", free.map {
-            val tag = when {
-                it in suitable -> "추천"
-                it.usableSeats < (rule.headcount ?: u.headcount ?: 0) -> "정원 초과"
-                else -> "프로그램 부족"
-            }
-            classroomOptionLabel(it, "${it.seatsLabel} · $tag")
-        }, { destination = free[it].id }, Modifier.weight(1f))
-        MSButton(if (every) "${days.size}회 적용" else "적용", {
-            if (needsConfirm && target != null) appState.sheet = Sheet.Confirm(
-                "정규수업을 이동하시겠습니까?",
-                if (every) "${u.usageName} · ${quoted(side.other.usageName, "과", "와")} 겹친 ${days.size}회($daysText) → ${target.name}"
-                else "${u.usageName} · ${date.label()} · ${timeRange(side.start, side.end)} → ${target.name}",
-                ::applyMove,
-            ) else applyMove()
-        }, enabled = target != null && note.isNotBlank(), kind = Btn.Primary, size = BtnSize.Sm)
+        MSSelect(target?.name ?: "강의실 옮기기", roomOptions, { destination = free[it].id }, Modifier.weight(1f))
+        MSButton(if (every) "${days.size}회 적용" else "적용", ::confirmAndMove, enabled = target != null && note.isNotBlank(), kind = Btn.Primary, size = BtnSize.Sm)
     }
-    if (target != null && target !in suitable) {
-        val need = rule.headcount ?: u.headcount ?: 0
-        if (need > target.usableSeats) {
-            val broken = if (target.brokenSeats > 0) "(고장 PC ${target.brokenSeats}대 제외 ${target.usableSeats}명)" else ""
-            Txt("정원 초과 · 신청 ${need}명 / 정원 ${target.capacity}명$broken", MSType.tableStrong, c.warningText)
-        }
-        target.note?.let { Txt("${target.name} 운영 메모: $it", MSType.table, c.warningText) }
-        val missing = u.usingPrograms.filter { required -> target.programs.none { it.id == required.id } }
-        if (missing.isNotEmpty()) Txt("미설치 프로그램 · ${missing.joinToString { it.name }}", MSType.table, c.warningText)
+    if (target != null && target !in suitable) UnsuitableRoomNotes(target, need, u.usingPrograms)
+}
+
+/**
+ * 옮길 강의실([target])이 정원이나 프로그램을 충족하지 않을 때의 안내. 위에서부터:
+ *  1. 정원 초과: 신청 인원([need])이 쓸 수 있는 자리보다 많을 때. 고장 PC가 있으면 그 수와 쓸 수 있는 자리가 붙는다.
+ *  2. 그 강의실의 운영 메모
+ *  3. 미설치 프로그램: 신청에 필요한 프로그램([programs]) 중 그 강의실에 없는 것
+ */
+@Composable
+private fun UnsuitableRoomNotes(target: ClassroomDTO, need: Int, programs: List<ProgramDTO>) {
+    val c = LocalPalette.current
+    if (need > target.usableSeats) {
+        val broken = if (target.brokenSeats > 0) "(고장 PC ${target.brokenSeats}대 제외 ${target.usableSeats}명)" else ""
+        Txt("정원 초과 · 신청 ${need}명 / 정원 ${target.capacity}명$broken", MSType.tableStrong, c.warningText)
     }
+    target.note?.let { Txt("${target.name} 운영 메모: $it", MSType.table, c.warningText) }
+    val missing = programs.filter { required -> target.programs.none { it.id == required.id } }
+    if (missing.isNotEmpty()) Txt("미설치 프로그램 · ${missing.joinToString { it.name }}", MSType.table, c.warningText)
 }
 
 /** 처리할 중복 한 쌍([ids])을 사유와 함께 무시하는 칸. [ids]가 바뀌면 적던 사유가 비워진다. */

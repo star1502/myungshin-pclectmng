@@ -45,7 +45,16 @@ fun App(state: AppState?, onOpen: (Path) -> Unit, openError: String? = null, onC
     }
 }
 
-/** 창 폭에 따른 구조. 1280 이상: 사이드바 펼침·피크가 본문을 밀어냄 / 960~1279: 접힘·피크 겹침 / 720~959: 하루 보기 */
+/**
+ * 창 폭에 따른 구조. 1280 이상: 사이드바 펼침·피크가 본문을 밀어냄 / 960~1279: 접힘·피크 겹침 / 720~959: 하루 보기
+ * 뒤에서부터 겹쳐 그려지는 순서:
+ *  1. 사이드바(접혔으면 내비게이션 레일) | 위 막대와 본문 | 넓은 창이면 본문 옆의 사이드 피크
+ *  2. 넓지 않은 창의 사이드 피크: 본문 위에 겹친다.
+ *  3. 고정되지 않은 사이드바를 펼쳤을 때: 어두운 막 위의 사이드바
+ *  4. 열린 창([SheetDialogs])
+ *  5. 토스트([ToastOverlay])
+ *  6. 오류 창([ErrorDialogs])
+ */
 @Composable
 fun MainWindow(appState: AppState, onOpen: (Path) -> Unit, onCreate: (Path) -> Unit = onOpen) {
     val c = LocalPalette.current
@@ -54,8 +63,10 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit, onCreate: (Path) -> U
         BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
             val wide = maxWidth >= 1280.dp
             val compact = maxWidth < 960.dp
+            // 사이드바가 본문 옆에 고정되어 있는지
             val pinned = wide && !appState.sidebarCollapsed
             SideEffect { appState.compact = compact }
+            // 1. 사이드바 | 위 막대와 본문 | 사이드 피크
             Row(Modifier.fillMaxSize()) {
                 if (pinned) Sidebar(appState, rooms, conflicts, onOpen, onCreate) { appState.toggleSidebar(true) } else NavigationRail(appState, wide)
                 Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -66,51 +77,71 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit, onCreate: (Path) -> U
                     }
                 }
             }
+            // 2. 위 막대 아래 오른쪽에 겹치는 사이드 피크. 하루 보기에서는 본문을 모두 덮는다.
             if (!wide && appState.peekWhat != null) Box(Modifier.fillMaxSize().padding(top = TopbarHeight), contentAlignment = Alignment.TopEnd) {
                 Peek(appState, rooms, if (compact) Modifier.fillMaxSize() else Modifier.width(PeekWidth).fillMaxHeight())
             }
+            // 3. 겹쳐 펼친 사이드바. 어두운 막을 누르면 닫힌다.
             if (!pinned && appState.sidebarOverlay) Box(
                 Modifier.fillMaxSize().background(c.scrim).clickable(remember { MutableInteractionSource() }, null) { appState.sidebarOverlay = false },
             ) { Sidebar(appState, rooms, conflicts, onOpen, onCreate) { appState.sidebarOverlay = false } }
 
             // 여기가 앱 메인 화면 나오는 곳
-            when (val sheet = appState.sheet) {
-                is Sheet.Confirm -> MSConfirmDialog(
-                    sheet.title,
-                    sheet.detail,
-                    onDismiss = { appState.sheet = null },
-                    onConfirm = {
-                        appState.sheet = null
-                        sheet.action()
-                    },
-                )
-                Sheet.NewBooking -> BookingSheet(appState, rooms, defaultType = UsageType.NON_REGULAR_CLASS.takeIf { appState.view == View.List })
-                is Sheet.NewBookingAt -> BookingSheet(appState, rooms, slot = sheet)
-                Sheet.Export -> ExportSheet(appState, rooms)
-                is Sheet.Edit -> EditDialog(appState, sheet.target, rooms)
-                is Sheet.EditInfo -> UsageInfoDialog(appState, sheet.usageId, rooms)
-                is Sheet.Changes -> ChangeHistoryDialog(appState, rooms, sheet)
-                is Sheet.Cancel -> CancelDialog(appState, sheet.target)
-                is Sheet.BulkCancel -> BulkCancelDialog(appState, sheet.usageIds)
-                is Sheet.RestoreUsage -> RestoreUsageDialog(appState, sheet.usageId, rooms)
-                is Sheet.RestoreCanceled -> RestoreCanceledDialog(appState, sheet, rooms)
-                null -> Unit
-            }
+            SheetDialogs(appState, rooms)
             // 토스트 메시지 나올 때(앱 메인 화면 위에 오버레이)
-            appState.toast?.let { message ->
-                LaunchedEffect(message) {
-                    delay(6_000)
-                    appState.toast = null
-                }
-                Box(Modifier.fillMaxSize().padding(bottom = MSSpace.xxxl), contentAlignment = Alignment.BottomCenter) { MSToast(message) }
-            }
+            ToastOverlay(appState)
             // 에러 창
-            listOfNotNull(
-                appState.readError?.let { Triple("데이터 로딩 실패", it) { appState.readError = null } },
-                appState.error?.let { Triple("변경 내용이 저장되지 않음", it) { appState.error = null } },
-            ).forEach { (title, message, clear) -> MSConfirmDialog(title, message, cancelLabel = "닫기", onDismiss = clear) }
+            ErrorDialogs(appState)
         }
     }
+}
+
+/** 4. 열린 창: [AppState.sheet]에 따라 확인 창, 사용 등록, 내보내기, 일정 변경, 취소, 되살리기 등 하나가 뜬다. */
+@Composable
+private fun SheetDialogs(appState: AppState, rooms: List<ClassroomDTO>) {
+    when (val sheet = appState.sheet) {
+        is Sheet.Confirm -> MSConfirmDialog(
+            sheet.title,
+            sheet.detail,
+            onDismiss = { appState.sheet = null },
+            onConfirm = {
+                appState.sheet = null
+                sheet.action()
+            },
+        )
+        Sheet.NewBooking -> BookingSheet(appState, rooms, defaultType = UsageType.NON_REGULAR_CLASS.takeIf { appState.view == View.List })
+        is Sheet.NewBookingAt -> BookingSheet(appState, rooms, slot = sheet)
+        Sheet.Export -> ExportSheet(appState, rooms)
+        is Sheet.Edit -> EditDialog(appState, sheet.target, rooms)
+        is Sheet.EditInfo -> UsageInfoDialog(appState, sheet.usageId, rooms)
+        is Sheet.Changes -> ChangeHistoryDialog(appState, rooms, sheet)
+        is Sheet.Cancel -> CancelDialog(appState, sheet.target)
+        is Sheet.BulkCancel -> BulkCancelDialog(appState, sheet.usageIds)
+        is Sheet.RestoreUsage -> RestoreUsageDialog(appState, sheet.usageId, rooms)
+        is Sheet.RestoreCanceled -> RestoreCanceledDialog(appState, sheet, rooms)
+        null -> Unit
+    }
+}
+
+/** 5. 토스트: 화면 아래 가운데에 뜨고, 6초 뒤 사라진다. 새 문구로 바뀌면 그때부터 다시 6초다. */
+@Composable
+private fun ToastOverlay(appState: AppState) {
+    appState.toast?.let { message ->
+        LaunchedEffect(message) {
+            delay(6_000)
+            appState.toast = null
+        }
+        Box(Modifier.fillMaxSize().padding(bottom = MSSpace.xxxl), contentAlignment = Alignment.BottomCenter) { MSToast(message) }
+    }
+}
+
+/** 6. 오류 창: 데이터 로딩 실패, 변경 내용 저장 실패. 둘 다 있으면 둘 다 뜬다. ‘닫기’를 누르면 그 오류가 지워진다. */
+@Composable
+private fun ErrorDialogs(appState: AppState) {
+    listOfNotNull(
+        appState.readError?.let { Triple("데이터 로딩 실패", it) { appState.readError = null } },
+        appState.error?.let { Triple("변경 내용이 저장되지 않음", it) { appState.error = null } },
+    ).forEach { (title, message, clear) -> MSConfirmDialog(title, message, cancelLabel = "닫기", onDismiss = clear) }
 }
 
 @Composable
@@ -131,6 +162,13 @@ private fun Body(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<
 //  위 막대: 경로 · 그 화면의 동작 · [＋ 사용 등록]
 // ---------------------------------------------------------------------------
 
+/**
+ * 위 막대. 왼쪽부터:
+ *  1. 돌아가기: 다른 화면에서 넘어왔을 때만([AppState.returnTo]), 그 화면 이름이 적힌 단추
+ *  2. 경로: 설정 화면은 ‘설정 / {화면}’, 강의실별 시간표는 ‘{캠퍼스} / {강의실}’
+ *  3. 내보내기: 강의실별 시간표·전체 현황은 PDF·PNG로, 사용 목록·수업 목록은 Excel로
+ *  4. 사용 등록
+ */
 @Composable
 private fun TopBar(appState: AppState, rooms: List<ClassroomDTO>) {
     val c = LocalPalette.current
@@ -140,10 +178,16 @@ private fun TopBar(appState: AppState, rooms: List<ClassroomDTO>) {
         View.Rooms, View.Programs, View.Semesters, View.Holidays, View.About -> listOf("설정", appState.view.title)
         else -> listOf(appState.view.title)
     }
+    // 내보내기 단추는 화면마다 모양이 같고, 누르면 실행되는 일과 도움말만 다르다.
+    @Composable
+    fun exportButton(onClick: () -> Unit, tooltip: String) {
+        MSButton("내보내기", onClick, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.download, tooltip = tooltip)
+    }
     Row(
         Modifier.fillMaxWidth().height(TopbarHeight).background(c.surface).padding(start = MSSpace.xl, end = MSSpace.lg),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
     ) {
+        // 1. 돌아가기: 그 화면에서 보던 날로 돌아간다.
         appState.returnTo?.let { back ->
             MSButton(
                 back.view.title,
@@ -156,16 +200,20 @@ private fun TopBar(appState: AppState, rooms: List<ClassroomDTO>) {
                 size = BtnSize.Sm,
             )
         }
+        // 2. 경로: 마지막 부분만 진하게
         path.forEachIndexed { i, part ->
+            val last = i == path.lastIndex
             if (i > 0) Txt("/", MSType.table, c.textSecondary)
-            Txt(part, if (i == path.lastIndex) MSType.tableStrong else MSType.table, if (i == path.lastIndex) c.text else c.textSecondary, maxLines = 1)
+            Txt(part, if (last) MSType.tableStrong else MSType.table, if (last) c.text else c.textSecondary, maxLines = 1)
         }
         Spacer(Modifier.weight(1f))
+        // 3. 내보내기: 시간표는 내보내기 창이 열리고, 목록은 보이는 목록이 바로 저장된다.
         when (appState.view) {
-            View.Week, View.Overview -> MSButton("내보내기", { appState.sheet = Sheet.Export }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.download, tooltip = "시간표를 PDF·PNG로 저장 (Ctrl+P)")
-            View.List, View.Classes -> MSButton("내보내기", { appState.listExport?.invoke() }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.download, tooltip = "보이는 목록을 Excel로 저장")
+            View.Week, View.Overview -> exportButton({ appState.sheet = Sheet.Export }, "시간표를 PDF·PNG로 저장 (Ctrl+P)")
+            View.List, View.Classes -> exportButton({ appState.listExport?.invoke() }, "보이는 목록을 Excel로 저장")
             else -> Unit
         }
+        // 4. 사용 등록
         MSButton("사용 등록", { appState.sheet = Sheet.NewBooking }, kind = Btn.Primary, size = BtnSize.Sm, icon = Lucide.plus)
     }
 }
@@ -191,15 +239,53 @@ private val NavEntries = listOf(
 )
 
 /**
- * 사이드바. 위에서 아래로: 학기 선택과 사이드바 접기 → 보기·빈 강의실 찾기·강의실 시간표·설정 → 미니 달력 → 열린 파일.
- * 가운데 목록만 스크롤되고, 미니 달력과 파일 칸은 아래에 고정된다. 창 높이가 680보다 낮으면 미니 달력을 숨긴다.
+ * 사이드바. 위에서부터:
+ *  1. 학기 선택과 사이드바 접기
+ *  2. 보기·빈 강의실 찾기 → 강의실별 시간표 → 설정. 이 목록만 스크롤된다.
+ *  3. 아래 고정: 미니 달력 → 열린 파일. 창 높이가 680보다 낮으면 미니 달력을 숨긴다.
  */
 @Composable
 private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>, onOpen: (Path) -> Unit, onCreate: (Path) -> Unit, onCollapse: () -> Unit) {
     val c = LocalPalette.current
+    // 겹친 일정 쌍의 수: 전체(‘중복’ 배지)와 강의실마다(강의실 배지)
     val pairs = conflicts.map { it.occupancyId1 to it.occupancyId2 }.distinct().size
     val roomPairs = conflicts.groupBy { it.classroomId }.mapValues { (_, list) -> list.map { it.occupancyId1 to it.occupancyId2 }.distinct().size }
+    // 접어 둔 캠퍼스
     var folded by remember { mutableStateOf(setOf<Campus>()) }
+
+    /** 1. 학기 선택과 사이드바 접기 단추 */
+    @Composable
+    fun firstRow() {
+        Row(Modifier.fillMaxWidth().padding(bottom = MSSpace.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
+            SemesterButton(appState, Modifier.weight(1f))
+            MSButton(null, onCollapse, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.panelLeftClose, tooltip = "사이드바 접기 (Ctrl+\\)")
+        }
+    }
+
+    /** 2번 목록의 가운데 칸: 강의실별 시간표. 캠퍼스마다 접고 펼치는 제목, 펼쳤으면 그 아래에 강의실들 */
+    @Composable
+    fun roomSection() {
+        NavSection("강의실별 시간표")
+        Campus.entries.forEach { campus ->
+            val inCampus = rooms.filter { it.campus == campus }
+            if (inCampus.isEmpty()) return@forEach
+            // 캠퍼스 제목: 누를 때마다 접히고 펼쳐진다.
+            Row(
+                Modifier.fillMaxWidth().height(26.dp).interactive({ folded = if (campus in folded) folded - campus else folded + campus }).padding(start = MSSpace.xs, end = MSSpace.md),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.xs),
+            ) {
+                Ic(if (campus in folded) Lucide.chevronRight else Lucide.chevronDown, c.textSecondary, size = 14.dp)
+                Txt(campus.label, MSType.tableStrong, c.textSecondary)
+            }
+            // 강의실: 누르면 그 강의실의 시간표가 열린다. 겹친 일정이 있으면 그 쌍의 수 배지가 붙는다.
+            if (campus !in folded) inCampus.forEach { room ->
+                NavItem(room.name, null, appState.view == View.Week && appState.roomId == room.id, { appState.go(View.Week, room.id) }, child = true) {
+                    roomPairs[room.id]?.let { MSBadge("$it", Badge.Warning, count = true) }
+                }
+            }
+        }
+    }
+
     BoxWithConstraints(
         Modifier.width(SidebarWidth).fillMaxHeight().background(c.surfaceWindow)
             .drawBehind { drawLine(c.line, Offset(size.width - 0.5f, 0f), Offset(size.width - 0.5f, size.height), 1f) }
@@ -207,36 +293,15 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
     ) {
         val short = maxHeight < 680.dp
         Column(Modifier.fillMaxSize().padding(MSSpace.md), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Row(Modifier.fillMaxWidth().padding(bottom = MSSpace.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
-                SemesterButton(appState, Modifier.weight(1f))
-                MSButton(null, onCollapse, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.panelLeftClose, tooltip = "사이드바 접기 (Ctrl+\\)")
-            }
+            firstRow()
+            // 2. 보기 → 강의실별 시간표 → 설정
             Column(Modifier.weight(1f).fadingVerticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                NavSection("보기")
-                NavEntries.filter { it.inSidebar && it.section == "보기" }.forEach { entry ->
-                    NavItem(entry.view.title, entry.icon, appState.view == entry.view, { appState.go(entry.view) }) {
-                        if (entry.view == View.List) Kbd("Ctrl F") else if (entry.view == View.Conflicts && pairs > 0) MSBadge("$pairs", Badge.Warning, count = true)
-                    }
+                // 사용 목록에는 단축키, 중복에는 겹친 일정 쌍의 수 배지가 붙는다.
+                NavEntrySection(appState, "보기") { view ->
+                    if (view == View.List) Kbd("Ctrl F") else if (view == View.Conflicts && pairs > 0) MSBadge("$pairs", Badge.Warning, count = true)
                 }
-                NavSection("강의실별 시간표")
-                Campus.entries.forEach { campus ->
-                    val inCampus = rooms.filter { it.campus == campus }
-                    if (inCampus.isEmpty()) return@forEach
-                    Row(
-                        Modifier.fillMaxWidth().height(26.dp).interactive({ folded = if (campus in folded) folded - campus else folded + campus }).padding(start = MSSpace.xs, end = MSSpace.md),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.xs),
-                    ) {
-                        Ic(if (campus in folded) Lucide.chevronRight else Lucide.chevronDown, c.textSecondary, size = 14.dp)
-                        Txt(campus.label, MSType.tableStrong, c.textSecondary)
-                    }
-                    if (campus !in folded) inCampus.forEach { room ->
-                        NavItem(room.name, null, appState.view == View.Week && appState.roomId == room.id, { appState.go(View.Week, room.id) }, child = true) {
-                            roomPairs[room.id]?.let { MSBadge("$it", Badge.Warning, count = true) }
-                        }
-                    }
-                }
-                NavSection("설정")
-                NavEntries.filter { it.inSidebar && it.section == "설정" }.forEach { entry -> NavItem(entry.view.title, entry.icon, appState.view == entry.view, { appState.go(entry.view) }) }
+                roomSection()
+                NavEntrySection(appState, "설정")
             }
             // 아래 고정: 미니 달력 → 열린 파일
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -351,6 +416,15 @@ fun TimetableNav(appState: AppState) {
             hoverRows = appState.view == View.Week && !appState.monthView && !appState.compact,
             onPick = { appState.jumpTo(it) }, onClose = { appState.datePicker = false },
         )
+    }
+}
+
+/** 사이드바의 한 칸: [section] 제목과 그 칸에 드는 화면들([NavEntries]). [trailing]은 항목 오른쪽 끝에 붙는다. */
+@Composable
+private fun NavEntrySection(appState: AppState, section: String, trailing: @Composable (View) -> Unit = {}) {
+    NavSection(section)
+    NavEntries.filter { it.inSidebar && it.section == section }.forEach { entry ->
+        NavItem(entry.view.title, entry.icon, appState.view == entry.view, { appState.go(entry.view) }) { trailing(entry.view) }
     }
 }
 

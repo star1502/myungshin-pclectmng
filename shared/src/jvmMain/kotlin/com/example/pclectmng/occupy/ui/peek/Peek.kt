@@ -53,8 +53,8 @@ private fun PeekContent(appState: AppState, rooms: List<ClassroomDTO>, modifier:
     val kind = kindOf(u.usageType, u.isPending)
     val room = rooms.firstOrNull { it.id == peekTarget.roomId }
 
-    Column(modifier.shadow(16.dp).background(c.surface).leftLine(c.line)) {
-        // 종류+횟수+닫기 버튼
+    @Composable
+    fun TypeAndisCanceledAndCloseButtonRow(){
         Row(Modifier.fillMaxWidth().padding(start = MSSpace.xl, end = MSSpace.lg, top = MSSpace.lg, bottom = MSSpace.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
             MSTag(kind)
             if (u.isCanceled) MSBadge(if (u.usageType == UsageType.REGULAR_CLASS) "폐강" else "취소됨", Badge.Danger)
@@ -62,6 +62,37 @@ private fun PeekContent(appState: AppState, rooms: List<ClassroomDTO>, modifier:
             Spacer(Modifier.weight(1f))
             MSButton(null, { appState.peekWhat = null }, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.x, tooltip = "닫기 (Esc)")
         }
+    }
+
+    @Composable
+    fun DuplicationWarningCardsColumn(){
+        peekTarget.conflicts.forEach { (conflict, other) ->
+            val subject = if (kind == Kind.Regular) "이 수업이" else "이 사용이"
+            val otherKind = kindOf(other.usageType, other.isPending)
+            val mine = conflict.occupancyId1 == shown.occupancyId
+            val (os, oe) = if (mine) conflict.startTime2 to conflict.endTime2 else conflict.startTime1 to conflict.endTime1
+            ConflictCard("$subject ${quoted(other.usageName, "과", "와")} 겹침") {
+                Txt("${otherKind.tag} · ${timeRange(os, oe)}", MSType.table.tnum())
+                Txt(listOfNotNull(other.department, other.userName).joinToString(" · "), MSType.table, c.textSecondary)
+                var reason by remember(conflict) { mutableStateOf("") }
+                SuppressReasonInput(reason, { reason = it }, showPresets = false)
+                Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+                    MSButton("무시 확인", {
+                        if (!stale) appState.write("중복 무시 사유 저장 완료") { suppressDuplicate(conflict.occupancyId1, conflict.occupancyId2, reason) }
+                    }, size = BtnSize.Sm, enabled = reason.isNotBlank())
+                    MSButton("중복 상세", {
+                        if (!stale) {
+                            appState.conflictPair = conflict.occupancyId1 to conflict.occupancyId2
+                            appState.go(View.Conflicts)
+                        }
+                    }, kind = Btn.Plain, size = BtnSize.Sm)
+                }
+            }
+        }
+    }
+
+    Column(modifier.shadow(16.dp).background(c.surface).leftLine(c.line)) {
+        TypeAndisCanceledAndCloseButtonRow()
         Column(Modifier.weight(1f).fadingVerticalScroll().padding(start = MSSpace.xl, end = MSSpace.xl, bottom = MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
             // 강의실명+점유 시간+프로그램 이름
             Column(verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
@@ -69,32 +100,13 @@ private fun PeekContent(appState: AppState, rooms: List<ClassroomDTO>, modifier:
                 peekTarget.when_?.let { Txt(it, MSType.bodyStrong.tnum()) }
                 room?.let { Txt(it.name, MSType.table, c.textSecondary) }
             }
+
             // 충돌 건수 카드
-            peekTarget.conflicts.forEach { (conflict, other) ->
-                val subject = if (kind == Kind.Regular) "이 수업이" else "이 사용이"
-                val otherKind = kindOf(other.usageType, other.isPending)
-                val mine = conflict.occupancyId1 == shown.occupancyId
-                val (os, oe) = if (mine) conflict.startTime2 to conflict.endTime2 else conflict.startTime1 to conflict.endTime1
-                ConflictCard("$subject ${quoted(other.usageName, "과", "와")} 겹침") {
-                    Txt("${otherKind.tag} · ${timeRange(os, oe)}", MSType.table.tnum())
-                    Txt(listOfNotNull(other.department, other.userName).joinToString(" · "), MSType.table, c.textSecondary)
-                    var reason by remember(conflict) { mutableStateOf("") }
-                    SuppressReasonInput(reason, { reason = it }, showPresets = false)
-                    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-                        MSButton("무시 확인", {
-                            if (!stale) appState.write("중복 무시 사유 저장 완료") { suppressDuplicate(conflict.occupancyId1, conflict.occupancyId2, reason) }
-                        }, size = BtnSize.Sm, enabled = reason.isNotBlank())
-                        MSButton("중복 상세", {
-                            if (!stale) {
-                                appState.conflictPair = conflict.occupancyId1 to conflict.occupancyId2
-                                appState.go(View.Conflicts)
-                            }
-                        }, kind = Btn.Plain, size = BtnSize.Sm)
-                    }
-                }
-            }
+            DuplicationWarningCardsColumn()
+
             val changeCount = u.roomOccupancies.sumOf { r -> r.deltas.count { it.type == ExceptionType.MODIFY } }
             if (changeCount > 0) MSButton("일시 변경 내역 전체 보기 (${changeCount}건)", { if (!stale) appState.sheet = Sheet.Changes(listOf(u.id)) }, Modifier.fillMaxWidth())
+
             peekTarget.rules.forEach { rule ->
                 rule.deltas.filter { it.type == ExceptionType.MODIFY }.forEach { delta ->
                     val updatedRoom = rooms.firstOrNull { it.id == (delta.newClassroomId ?: rule.classroomId) }
@@ -169,37 +181,75 @@ private fun PeekContent(appState: AppState, rooms: List<ClassroomDTO>, modifier:
             }
         }
         MSDivider()
-        Column(Modifier.fillMaxWidth().padding(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-            if (u.isPending && !u.isCanceled) MSButton("예약 확정", {
-                if (!stale) appState.sheet = Sheet.Confirm("예약 확정", "‘${u.usageName}’ 예약을 확정하시겠습니까?") { appState.write("예약 확정 완료") { confirmUsages(listOf(u.id)) } }
-            }, Modifier.fillMaxWidth(), kind = Btn.Primary)
-            val tile = shown.occupancyId != null && shown.date != null
-            if (tile && !u.isCanceled) {
-                val repeated = peekTarget.rules.find { it.id == shown.occupancyId }?.isRepeated == true
-                val remove = if (u.usageType == UsageType.BLOCK) "일정 삭제" else if (repeated) "휴강·삭제" else "취소·삭제"
-                Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-                    MSButton("일정 변경", { if (!stale) appState.sheet = Sheet.Edit(shown) }, Modifier.weight(1f))
-                    MSButton(remove, { if (!stale) appState.sheet = Sheet.Cancel(shown) }, Modifier.weight(1f))
-                }
+        // 아래에 고정된 단추들: 예약 확정 → 이 일정만 → 신청 전체
+        PeekActions(appState, u, peekTarget.rules, shown, stale)
+    }
+}
+
+/**
+ * 상세 아래에 고정된 단추들. 위에서부터 세 줄이다.
+ *  1. 예약 확정: 확정 전 예약일 때만
+ *  2. 이 일정만: 시간표 블록을 눌러 열었을 때(일정과 날짜가 있을 때) 그 하루의 일정 변경, 휴강·취소·삭제
+ *  3. 신청 전체: 정보·일정 전체 수정(취소된 신청이면 취소 해제)과 전체 취소·삭제
+ * 취소된 신청에는 1·2번 줄이 없다. [shown]은 상세에 보이고 있는 대상이고, [rules]는 그 신청의 일정들이다.
+ */
+@Composable
+private fun PeekActions(appState: AppState, u: RoomUsageDTO, rules: List<RoomOccupancyDTO>, shown: PeekTarget, stale: Boolean) {
+    // 다른 일정을 골라 새 상세를 읽는 동안([stale])에는 단추를 눌러도 창을 열지 않는다. 이전 일정에 잘못 적용되지 않게 한다.
+    fun open(sheet: Sheet) {
+        if (!stale) appState.sheet = sheet
+    }
+    val regular = u.usageType == UsageType.REGULAR_CLASS
+    val block = u.usageType == UsageType.BLOCK
+
+    Column(Modifier.fillMaxWidth().padding(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+        // 1. 예약 확정: 확정 전 예약이고 취소되지 않았을 때. 한 번 더 물은 뒤 확정한다.
+        if (u.isPending && !u.isCanceled) MSButton("예약 확정", {
+            open(Sheet.Confirm("예약 확정", "‘${u.usageName}’ 예약을 확정하시겠습니까?") { appState.write("예약 확정 완료") { confirmUsages(listOf(u.id)) } })
+        }, Modifier.fillMaxWidth(), kind = Btn.Primary)
+
+        // 2. 이 일정만: 시간표 블록에서 연 상세(일정과 날짜가 정해짐)이고 취소되지 않았을 때
+        val oneDay = shown.occupancyId != null && shown.date != null
+        if (oneDay && !u.isCanceled) {
+            // 지우기 단추 이름: 대여불가는 일정 삭제, 반복 일정의 하루는 휴강, 한 번뿐인 일정은 취소
+            val repeated = rules.find { it.id == shown.occupancyId }?.isRepeated == true
+            val cancelOne = when {
+                block -> "일정 삭제"
+                repeated -> "휴강·삭제"
+                else -> "취소·삭제"
             }
             Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-                if (!u.isCanceled) {
-                    val edit = when (u.usageType) {
-                        UsageType.REGULAR_CLASS -> "수업 전체 수정"
-                        UsageType.BLOCK -> "대여불가 전체 수정"
-                        else -> "대여 전체 수정"
-                    }
-                    MSButton(edit, { if (!stale) appState.sheet = Sheet.EditInfo(u.id) }, Modifier.weight(1f))
-                } else if (u.usageType != UsageType.BLOCK) {
-                    MSButton(if (u.usageType == UsageType.REGULAR_CLASS) "폐강 해제" else "사용 취소 해제", { if (!stale) appState.sheet = Sheet.RestoreUsage(u.id) }, Modifier.weight(1f))
-                }
-                val label = when {
-                    u.onlyDeletable -> "전체 영구 삭제"
-                    u.usageType == UsageType.REGULAR_CLASS -> "전체 폐강·삭제"
-                    else -> "전체 취소·삭제"
-                }
-                MSButton(label, { if (!stale) appState.sheet = Sheet.Cancel(PeekTarget(u.id)) }, Modifier.weight(1f), kind = Btn.DangerWeak)
+                MSButton("일정 변경", { open(Sheet.Edit(shown)) }, Modifier.weight(1f))
+                MSButton(cancelOne, { open(Sheet.Cancel(shown)) }, Modifier.weight(1f))
             }
+        }
+
+        // 3. 신청 전체: 왼쪽은 전체 수정(취소된 신청이면 취소 해제), 오른쪽은 전체 취소·삭제
+        Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+            if (!u.isCanceled) {
+                val editAll = when {
+                    regular -> "수업 전체 수정"
+                    block -> "대여불가 전체 수정"
+                    else -> "대여 전체 수정"
+                }
+                MSButton(
+                    editAll,
+                    { open(Sheet.EditInfo(u.id)) },
+                    Modifier.weight(1f))
+            } else if (!block) {
+                // 취소된 수업·대여는 되살릴 수 있다. 대여불가에는 이 단추를 두지 않는다.
+                MSButton(
+                    if (regular) "폐강 해제" else "사용 취소 해제",
+                    { open(Sheet.RestoreUsage(u.id)) },
+                    Modifier.weight(1f))
+            }
+            // 대여불가와 취소된 신청은 영구 삭제만 할 수 있다([RoomUsageDTO.onlyDeletable]).
+            val cancelAll = when {
+                u.onlyDeletable -> "전체 영구 삭제"
+                regular -> "전체 폐강·삭제"
+                else -> "전체 취소·삭제"
+            }
+            MSButton(cancelAll, { open(Sheet.Cancel(PeekTarget(u.id))) }, Modifier.weight(1f), kind = Btn.DangerWeak)
         }
     }
 }

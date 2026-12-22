@@ -87,6 +87,11 @@ private fun splitSpans(items: List<EffectiveOccupancyDTO>): Pair<List<Span>, Lis
 private val Lane = 22.dp
 private val NumberRow = 24.dp
 
+/**
+ * 월 보기 격자. 위에서부터:
+ *  1. 요일 머리(일~토)
+ *  2. 주 줄: 그 달에 걸친 주마다 한 줄. 남은 높이를 줄 수대로 똑같이 나눈다.
+ */
 @Composable
 fun MonthGrid(appState: AppState, data: MonthData, modifier: Modifier = Modifier) {
     val c = LocalPalette.current
@@ -95,37 +100,51 @@ fun MonthGrid(appState: AppState, data: MonthData, modifier: Modifier = Modifier
     val notes = remember(data) { semesterNotes(data.semesters) }
     val ambientHolidays = LocalHolidays.current
     val holidays = if (data.holidays.isNotEmpty()) data.holidays else ambientHolidays
+
+    /**
+     * 한 주 줄(일~토). 그리는 순서대로:
+     *  1. 날짜 칸 일곱 개([DayCell]): 위로 지나가는 띠의 줄만큼 비워 두고, 그 아래에 하루짜리 대여를 쌓는다.
+     *  2. 여러 날 띠([SpanBar]): 날짜 칸 위에 겹쳐 그린다. 칸 높이에 들어가는 줄까지만 그리고, 넘친 띠는 날짜 칸의 ‘+n개 더’에 센다.
+     */
+    @Composable
+    fun ColumnScope.weekRow(week: List<LocalDate>) {
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+            val cellWidth = maxWidth / 7
+            // 칸 안에 들어가는 20dp 줄 수(날짜 숫자 줄 아래)
+            val slots = ((maxHeight - 4.dp - NumberRow - 2.dp) / Lane).toInt().coerceAtLeast(0)
+            val segments = remember(spans, week) { segmentsFor(spans, week) }
+            val lanesShown = minOf(slots, (segments.maxOfOrNull { it.lane } ?: -1) + 1)
+            // 1. 날짜 칸
+            Row(Modifier.fillMaxSize()) {
+                week.forEachIndexed { col, d ->
+                    val covering = segments.filter { col in it.startCol until it.startCol + it.len }
+                    // 이 칸 위로 그려지는 띠의 줄 수. 그만큼 비워 둔다.
+                    val spanLines = (covering.filter { it.lane < lanesShown }.maxOfOrNull { it.lane } ?: -1) + 1
+                    DayCell(
+                        appState, d, col, data.first, notes[d], holidays[d], byDate[d].orEmpty(), covering.map { it.span },
+                        spanLines, covering.count { it.lane >= lanesShown }, slots - spanLines, data.conflicts, Modifier.weight(1f).fillMaxHeight(),
+                    )
+                }
+            }
+            // 2. 여러 날 띠
+            segments.filter { it.lane < lanesShown }.forEach { seg ->
+                SpanBar(
+                    appState, seg.span, data.conflicts,
+                    Modifier.offset(x = cellWidth * seg.startCol + 4.dp, y = 4.dp + NumberRow + 2.dp + Lane * seg.lane).width(cellWidth * seg.len - 8.dp).height(20.dp),
+                )
+            }
+        }
+    }
+
     Column(modifier.fillMaxSize().background(c.surface)) {
+        // 1. 요일 머리
         WeekdayHeader(
             Modifier.fillMaxWidth().height(28.dp).drawBehind { drawLine(c.line, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) },
             style = MSType.caption.copy(fontWeight = FontWeight.SemiBold), sundayDanger = true,
             cellModifier = { Modifier.weight(1f).padding(horizontal = MSSpace.md, vertical = MSSpace.sm) }, align = TextAlign.End,
         )
-        data.rows.forEach { week ->
-            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-                val cellW = maxWidth / 7
-                // 칸 안에 들어가는 20dp 줄 수(날짜 숫자 줄 아래)
-                val slots = ((maxHeight - 4.dp - NumberRow - 2.dp) / Lane).toInt().coerceAtLeast(0)
-                val segments = remember(spans, week) { segmentsFor(spans, week) }
-                val lanesShown = minOf(slots, (segments.maxOfOrNull { it.lane } ?: -1) + 1)
-                Row(Modifier.fillMaxSize()) {
-                    week.forEachIndexed { col, d ->
-                        val covering = segments.filter { col in it.startCol until it.startCol + it.len }
-                        val reserve = (covering.filter { it.lane < lanesShown }.maxOfOrNull { it.lane } ?: -1) + 1
-                        DayCell(
-                            appState, d, col, data.first, notes[d], holidays[d], byDate[d].orEmpty(), covering.map { it.span },
-                            reserve, covering.count { it.lane >= lanesShown }, slots - reserve, data.conflicts, Modifier.weight(1f).fillMaxHeight(),
-                        )
-                    }
-                }
-                segments.filter { it.lane < lanesShown }.forEach { seg ->
-                    SpanBar(
-                        appState, seg.span, data.conflicts,
-                        Modifier.offset(x = cellW * seg.startCol + 4.dp, y = 4.dp + NumberRow + 2.dp + Lane * seg.lane).width(cellW * seg.len - 8.dp).height(20.dp),
-                    )
-                }
-            }
-        }
+        // 2. 주 줄
+        data.rows.forEach { week -> weekRow(week) }
     }
 }
 
@@ -156,10 +175,18 @@ private fun semesterNotes(semesters: List<SemesterDTO>): Map<LocalDate, String> 
     }
 }
 
+/**
+ * 월 격자의 날짜 칸 하나. 위에서부터:
+ *  1. 날짜 줄: 왼쪽에 공휴일·학기 경계 글자, 오른쪽에 날짜 숫자([DayNumber])
+ *  2. 빈 줄 [spanLines]개: 이 칸 위로 지나가는 여러 날 띠([SpanBar])의 자리
+ *  3. 하루짜리 대여([MonthEvent]): 남은 [freeLines]줄에 들어가는 만큼
+ *  4. ‘+n개 더’([MoreButton]): 넘친 대여나 그리지 못한 띠([hiddenSpans]개)가 있을 때만
+ * 주말·공휴일 칸은 바탕색을 달리한다.
+ */
 @Composable
 private fun DayCell(
     appState: AppState, d: LocalDate, col: Int, first: LocalDate, note: String?, holiday: String?,
-    events: List<EffectiveOccupancyDTO>, spansHere: List<Span>, reserve: Int, hiddenSpans: Int, room: Int,
+    events: List<EffectiveOccupancyDTO>, spansHere: List<Span>, spanLines: Int, hiddenSpans: Int, freeLines: Int,
     conflicts: Set<Pair<RoomOccupancyId, LocalDate>>, modifier: Modifier,
 ) {
     val c = LocalPalette.current
@@ -167,7 +194,7 @@ private fun DayCell(
     val restDay = d.dayOfWeek == DayOfWeek.SATURDAY || d.dayOfWeek == DayOfWeek.SUNDAY || holiday != null
     val total = events.size + hiddenSpans
     // 다 들어가면 모두, 넘치면 앞의 몇 건 + ‘+n개 더’
-    val shown = if (total <= room) events.size else (room - 1).coerceAtLeast(0).coerceAtMost(events.size)
+    val shown = if (total <= freeLines) events.size else (freeLines - 1).coerceAtLeast(0).coerceAtMost(events.size)
     val more = total - shown
     val label = listOfNotNull(holiday?.let { "공휴일 · $it" }, note).joinToString(" · ").ifEmpty { null }
     Column(
@@ -178,6 +205,7 @@ private fun DayCell(
             }.padding(start = MSSpace.xs, end = MSSpace.xs, top = MSSpace.xs, bottom = MSSpace.xxs),
         verticalArrangement = Arrangement.spacedBy(MSSpace.xxs),
     ) {
+        // 1. 날짜 줄
         Box(Modifier.fillMaxWidth().height(NumberRow)) {
             if (label != null) Txt(label, MSType.micro, if (holiday != null && !out) c.danger else c.textSecondary, Modifier.align(Alignment.TopStart).padding(start = MSSpace.xs, top = MSSpace.xs, end = 48.dp), maxLines = 1)
             DayNumber(d, out, holiday != null, Modifier.align(Alignment.CenterEnd)) {
@@ -186,8 +214,11 @@ private fun DayCell(
                 appState.monthView = false
             }
         }
-        repeat(reserve) { Spacer(Modifier.height(MSSpace.xxl)) }
+        // 2. 띠 자리
+        repeat(spanLines) { Spacer(Modifier.height(MSSpace.xxl)) }
+        // 3. 하루짜리 대여
         events.take(shown).forEach { o -> MonthEvent(appState, o, (o.occupancyId to o.date) in conflicts) }
+        // 4. ‘+n개 더’
         if (more > 0) MoreButton(appState, d, holiday, more, events, spansHere, conflicts)
     }
 }

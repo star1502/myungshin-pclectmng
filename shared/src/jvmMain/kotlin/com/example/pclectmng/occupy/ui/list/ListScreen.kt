@@ -114,6 +114,42 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     var keyboardNav by remember { mutableStateOf(false) }
     // 행·체크 상자를 누를 때 함께 누르고 있던 키. 누르는 순간에 정해지고 클릭에서 쓰인다.
     var clickMode by remember { mutableStateOf(ClickMode.Plain) }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+
+    /** 목록에 포커스가 있을 때의 키(엑셀처럼). 대화상자가 떠 있으면 처리하지 않는다. Tab(포커스 이동)과 Esc(창 단축키)는 여기서 처리하지 않는다. */
+    fun onListKey(e: KeyEvent): Boolean {
+        if (e.type != KeyEventType.KeyDown || appState.sheet != null || e.isAltPressed) return false
+        val ctrl = e.isCtrlPressed || e.isMetaPressed
+        val move = if (ctrl) null else when (e.key) {
+            Key.DirectionUp -> RowMove.Up
+            Key.DirectionDown -> RowMove.Down
+            Key.MoveHome -> RowMove.First
+            Key.MoveEnd -> RowMove.Last
+            Key.PageUp -> RowMove.PageUp(listState.pageRows())
+            Key.PageDown -> RowMove.PageDown(listState.pageRows())
+            else -> null
+        }
+        when {
+            move != null -> {
+                val from = ids.indexOf(appState.peekWhat?.usageId)
+                val to = ids.indexOf(select { move(move, extend = e.isShiftPressed) }.current)
+                if (to >= 0) scope.launch {
+                    // 한 화면씩 옮기면 목록도 같은 만큼 넘겨 현재 행이 화면의 같은 자리에 남게 한다.
+                    if ((move is RowMove.PageUp || move is RowMove.PageDown) && from >= 0) {
+                        listState.scrollToItem((listState.firstVisibleItemIndex + to - from).coerceAtLeast(0), listState.firstVisibleItemScrollOffset)
+                    }
+                    listState.reveal(to, density)
+                }
+            }
+            e.key == Key.Spacebar && !ctrl && !e.isShiftPressed -> select { toggleCurrent() }
+            e.key == Key.A && ctrl && !e.isShiftPressed -> select { checkAll() }
+            else -> return false
+        }
+        keyboardNav = true
+        return true
+    }
 
     /** 머리: 제목·건수와 학기별|월별, 학기 선택 또는 그 달과 날짜 이동 */
     @Composable
@@ -180,106 +216,61 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
         }
     }
 
-    Column(Modifier.fillMaxSize().background(currPalette.surface).onFocusChanged { if (it.hasFocus && !listFocused) listWasLast = false }) {
-        firstRow()
-        secondRow()
-        MSDivider(color = currPalette.line)
-        thirdRow()
-        ///////////////////////////////////////////////////
-        // 머리 행
-        val allVisibleChecked = rows.isNotEmpty() && rows.all { it.usage.id in checked }
-        val someChecked = rows.any { it.usage.id in checked }
-        HeadRow {
-            // checkbox
-            Box(Modifier.width(LSCheckboxWidth)) {
-                MSCheckbox(if (allVisibleChecked) true else if (someChecked) null else false,
-                    { checked = if (allVisibleChecked) checked - visibleIds else checked + visibleIds })
-            }
-            Head("유형", Modifier.width(LSTypeWidth))
-            Head("사용 이름", Modifier.weight(LSUsageNameWidth))
-            Head("사용자 · 부서", Modifier.weight(LSUserWidth))
-            Head("강의실", Modifier.weight(LSRoomWidth))
-            Head("일정", Modifier.weight(LSScheduleWidth))
-            Head("기간", Modifier.width(LSPeriodWidth))
-            Head("주말·공휴일", Modifier.width(LSRestDayWidth), TextAlign.Center)
-            Head("인원", Modifier.width(LSHeadcountWidth), TextAlign.End)
-            Head("상태", Modifier.width(LSStatusWidth))
-        }
-        if (rows.isEmpty()) {
-            MSEmpty(
-                if (all.isEmpty()) "해당 기간에 일정이 없습니다" else "조건에 해당하는 사용이 없음",
-                if (all.isEmpty()) "위 막대의 ‘사용 등록’으로 첫 사용을 넣어 주세요." else "필터를 바꾸거나 ‘필터 지우기’를 눌러 주세요.",
-                Modifier.fillMaxWidth(), icon = if (all.isEmpty()) Lucide.calendarRange else Lucide.search,
-                actionLabel = if (all.isEmpty()) "사용 등록" else "필터 지우기",
-                onAction = if (all.isEmpty()) ({ appState.sheet = Sheet.NewBooking }) else ::clearFilters,
-            )
-            // 검색어가 다른 목록이나 다른 달에만 있으면 그 건수를 알리고, 누르면 그쪽에서 같은 검색어로 찾는다.
-            if (query.isNotBlank()) {
-                val other = if (classes) View.List else View.Classes
-                val inOther = appState.screenData(semesterId, !classes, month) { usageList(UsageListQuery(semesterId, !classes, month)).all }
-                    ?.let { UsageListQuery(semesterId, !classes, month, query).filterRows(it, roomName).size } ?: 0
-                val inSemester = if (month == null) 0 else appState.screenData(semesterId, classes) { usageList(UsageListQuery(semesterId, classes)).all }
-                    ?.let { filters.copy(month = null).filterRows(it, roomName).size } ?: 0
-                if (inOther > 0 || inSemester > 0) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(MSSpace.sm, Alignment.CenterHorizontally)) {
-                    if (inOther > 0) MSButton(
-                        "‘${other.title}’에 ${inOther}건 있음",
-                        {
-                            appState.listSearch = query.trim()
-                            appState.go(other)
-                        },
-                        size = BtnSize.Sm,
-                    )
-                    if (inSemester > 0) MSButton(
-                        "학기별 보기에 ${inSemester}건 있음",
-                        {
-                            appState.monthlyList = false
-                            appState.peekWhat = null
-                        },
-                        size = BtnSize.Sm,
-                    )
-                }
+    /**
+     * 보이는 행이 없을 때의 안내. 위에서부터:
+     *  1. 빈 화면: 목록에 사용이 하나도 없으면 ‘사용 등록’, 필터에 모두 걸러졌으면 ‘필터 지우기’
+     *  2. 검색어가 있을 때만: 다른 목록이나 학기별 보기에 있는 건수의 단추
+     */
+    @Composable
+    fun emptyState() {
+        // 목록에 사용이 하나도 없는지(필터에 걸러진 것이 아니라)
+        val noUsages = all.isEmpty()
+        // 1. 빈 화면
+        MSEmpty(
+            if (noUsages) "해당 기간에 일정이 없습니다" else "조건에 해당하는 사용이 없음",
+            if (noUsages) "위 막대의 ‘사용 등록’으로 첫 사용을 넣어 주세요." else "필터를 바꾸거나 ‘필터 지우기’를 눌러 주세요.",
+            Modifier.fillMaxWidth(), icon = if (noUsages) Lucide.calendarRange else Lucide.search,
+            actionLabel = if (noUsages) "사용 등록" else "필터 지우기",
+            onAction = if (noUsages) ({ appState.sheet = Sheet.NewBooking }) else ::clearFilters,
+        )
+        // 2. 다른 곳의 건수: 검색어가 다른 목록이나 다른 달에만 있으면 그 건수를 알리고, 누르면 그쪽에서 같은 검색어로 찾는다.
+        if (query.isNotBlank()) {
+            val otherList = if (classes) View.List else View.Classes
+            val inOther = appState.screenData(semesterId, !classes, month) { usageList(UsageListQuery(semesterId, !classes, month)).all }
+                ?.let { UsageListQuery(semesterId, !classes, month, query).filterRows(it, roomName).size } ?: 0
+            val inSemester = if (month == null) 0 else appState.screenData(semesterId, classes) { usageList(UsageListQuery(semesterId, classes)).all }
+                ?.let { filters.copy(month = null).filterRows(it, roomName).size } ?: 0
+            if (inOther > 0 || inSemester > 0) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(MSSpace.sm, Alignment.CenterHorizontally)) {
+                if (inOther > 0) MSButton(
+                    "‘${otherList.title}’에 ${inOther}건 있음",
+                    {
+                        appState.listSearch = query.trim()
+                        appState.go(otherList)
+                    },
+                    size = BtnSize.Sm,
+                )
+                if (inSemester > 0) MSButton(
+                    "학기별 보기에 ${inSemester}건 있음",
+                    {
+                        appState.monthlyList = false
+                        appState.peekWhat = null
+                    },
+                    size = BtnSize.Sm,
+                )
             }
         }
-        val listState = rememberLazyListState()
-        val scope = rememberCoroutineScope()
-        val density = LocalDensity.current
+    }
 
-        /** 목록에 포커스가 있을 때의 키(엑셀처럼). 대화상자가 떠 있으면 처리하지 않는다. Tab(포커스 이동)과 Esc(창 단축키)는 여기서 처리하지 않는다. */
-        fun onListKey(e: KeyEvent): Boolean {
-            if (e.type != KeyEventType.KeyDown || appState.sheet != null || e.isAltPressed) return false
-            val ctrl = e.isCtrlPressed || e.isMetaPressed
-            val move = if (ctrl) null else when (e.key) {
-                Key.DirectionUp -> RowMove.Up
-                Key.DirectionDown -> RowMove.Down
-                Key.MoveHome -> RowMove.First
-                Key.MoveEnd -> RowMove.Last
-                Key.PageUp -> RowMove.PageUp(listState.pageRows())
-                Key.PageDown -> RowMove.PageDown(listState.pageRows())
-                else -> null
-            }
-            when {
-                move != null -> {
-                    val from = ids.indexOf(appState.peekWhat?.usageId)
-                    val to = ids.indexOf(select { move(move, extend = e.isShiftPressed) }.current)
-                    if (to >= 0) scope.launch {
-                        // 한 화면씩 옮기면 목록도 같은 만큼 넘겨 현재 행이 화면의 같은 자리에 남게 한다.
-                        if ((move is RowMove.PageUp || move is RowMove.PageDown) && from >= 0) {
-                            listState.scrollToItem((listState.firstVisibleItemIndex + to - from).coerceAtLeast(0), listState.firstVisibleItemScrollOffset)
-                        }
-                        listState.reveal(to, density)
-                    }
-                }
-                e.key == Key.Spacebar && !ctrl && !e.isShiftPressed -> select { toggleCurrent() }
-                e.key == Key.A && ctrl && !e.isShiftPressed -> select { checkAll() }
-                else -> return false
-            }
-            keyboardNav = true
-            return true
-        }
+    /**
+     * 행 목록: 행마다 [ListScreenRowItem]. 키보드는 [onListKey]에서 처리한다.
+     * 키보드로 행을 옮기는 중이면 현재 행에, 현재 행이 보이지 않으면 목록 전체에 포커스 테두리를 그린다.
+     */
+    @Composable
+    fun rowList(modifier: Modifier) {
         val shownCurrent = current?.takeIf { it in visibleIds }
         // 행은 Tab으로 들르지 않는다. 목록 전체가 한 칸으로 포커스를 받고 ↑·↓로 행을 옮긴다.
         LazyColumn(
-            Modifier.weight(1f).keyboardNavTracking { keyboardNav = it }.pointerInput(Unit) {
+            modifier.keyboardNavTracking { keyboardNav = it }.pointerInput(Unit) {
                 // 행·체크 상자의 클릭보다 먼저 실행된다. 함께 누른 키를 clickMode에 넣고 포커스를 목록으로 옮긴다.
                 awaitPointerEventScope {
                     while (true) {
@@ -318,6 +309,42 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
                 )
             }
         }
+    }
+
+    /** 아래 줄: 보이는 행의 건수·횟수와 유형별 건수 */
+    @Composable
+    fun footerRow() {
+        val countByKind = rows.groupingBy { it.kind }.eachCount()
+        Txt("${rows.size}건 · ${rows.sumOf { it.count }}회   " + Kind.entries.filter { (countByKind[it] ?: 0) > 0 }.joinToString("   ") { "${it.tag} ${countByKind[it]}" }, MSType.caption.tnum(), currPalette.textSecondary, Modifier.padding(horizontal = MSSpace.xxxl, vertical = MSSpace.md))
+    }
+
+    Column(Modifier.fillMaxSize().background(currPalette.surface).onFocusChanged { if (it.hasFocus && !listFocused) listWasLast = false }) {
+        firstRow()
+        secondRow()
+        MSDivider(color = currPalette.line)
+        thirdRow()
+        ///////////////////////////////////////////////////
+        // 머리 행
+        val allVisibleChecked = rows.isNotEmpty() && rows.all { it.usage.id in checked }
+        val someChecked = rows.any { it.usage.id in checked }
+        HeadRow {
+            // checkbox
+            Box(Modifier.width(LSCheckboxWidth)) {
+                MSCheckbox(if (allVisibleChecked) true else if (someChecked) null else false,
+                    { checked = if (allVisibleChecked) checked - visibleIds else checked + visibleIds })
+            }
+            Head("유형", Modifier.width(LSTypeWidth))
+            Head("사용 이름", Modifier.weight(LSUsageNameWidth))
+            Head("사용자 · 부서", Modifier.weight(LSUserWidth))
+            Head("강의실", Modifier.weight(LSRoomWidth))
+            Head("일정", Modifier.weight(LSScheduleWidth))
+            Head("기간", Modifier.width(LSPeriodWidth))
+            Head("주말·공휴일", Modifier.width(LSRestDayWidth), TextAlign.Center)
+            Head("인원", Modifier.width(LSHeadcountWidth), TextAlign.End)
+            Head("상태", Modifier.width(LSStatusWidth))
+        }
+        if (rows.isEmpty()) emptyState()
+        rowList(Modifier.weight(1f))
         // 상세 패널이나 대화상자가 닫히면 그 안에 있던 포커스는 사라진다. 목록에 포커스가 마지막으로 있었으면 목록으로 되돌린다.
         val peekOpen = appState.peekWhat != null
         val sheetOpen = appState.sheet != null
@@ -331,8 +358,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
             keyboardNav = keep
         }
         MSDivider(color = currPalette.line)
-        val counts = rows.groupingBy { it.kind }.eachCount()
-        Txt("${rows.size}건 · ${rows.sumOf { it.count }}회   " + Kind.entries.filter { (counts[it] ?: 0) > 0 }.joinToString("   ") { "${it.tag} ${counts[it]}" }, MSType.caption.tnum(), currPalette.textSecondary, Modifier.padding(horizontal = MSSpace.xxxl, vertical = MSSpace.md))
+        footerRow()
     }
     if (confirming) MSConfirmDialog(
         title = "예약 ${confirmable.size}건을 확정하시겠습니까?", confirmLabel = "확정 확인", cancelLabel = "닫기", onDismiss = { confirming = false },

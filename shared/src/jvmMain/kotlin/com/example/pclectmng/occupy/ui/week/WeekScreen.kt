@@ -4,10 +4,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.DTO.*
@@ -125,6 +122,12 @@ private class WeekData(
 //  하루 보기(창 폭 720~959): 요일 탭 + 시간순 목록
 // ---------------------------------------------------------------------------
 
+/**
+ * 하루 보기 본문. 위에서부터:
+ *  1. 요일 탭: 이번 주의 날짜들([DayTabs])
+ *  2. 고른 날의 날짜·건수, 공휴일 배지, 오른쪽에 주간 시간표 안내
+ *  3. 그날의 사용: 시작 시간순으로 한 줄에 하나씩([DayItem]). 없으면 빈 화면
+ */
 @Composable
 private fun DayList(appState: AppState, days: List<LocalDate>, data: WeekData, hidden: Set<Kind>) {
     val c = LocalPalette.current
@@ -132,55 +135,76 @@ private fun DayList(appState: AppState, days: List<LocalDate>, data: WeekData, h
     val day = appState.day
     val items = layoutDay(data.occurrences.filter { it.date == day }, data.suppressed, hidden).sortedBy { it.o.startTime }
     Column(Modifier.fillMaxSize().fadingVerticalScroll().padding(horizontal = MSSpace.xl, vertical = MSSpace.lg), verticalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
-        Row(
-            Modifier.fillMaxWidth().background(c.surfaceWindow, MSShape.md).border(MSStroke.thin, c.line, MSShape.md).padding(MSSpace.xxs),
-            horizontalArrangement = Arrangement.spacedBy(MSSpace.xxs),
-        ) {
-            days.forEach { d ->
-                val on = d == day
-                val isRed = d in holidays || d.dayOfWeek == DayOfWeek.SUNDAY
-                Column(
-                    Modifier.weight(1f).interactive({ appState.day = d }, MSShape.sm, if (on) c.surface else Color.Transparent)
-                        .border(MSStroke.thin, if (on) c.lineStrong else Color.Transparent, MSShape.sm).padding(vertical = MSSpace.xs),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Txt("${d.day}", MSType.bodyStrong.tnum(), if (isRed) c.danger else if (on) c.text else c.textSecondary)
-                    Txt(dayName(d.dayOfWeek), MSType.caption, if (isRed) c.danger else c.textSecondary)
-                }
-            }
-        }
+        // 1. 요일 탭
+        DayTabs(appState, days, holidays)
+        // 2. 고른 날
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
             Txt("${day.label()} · ${items.size}건", MSType.title3)
             holidays[day]?.let { MSBadge("공휴일 · $it", Badge.Danger) }
             Spacer(Modifier.weight(1f))
             Txt("창을 넓히면 화면이 주간 시간표로 바뀌어요", MSType.caption, c.textSecondary)
         }
+        // 3. 그날의 사용
         if (items.isEmpty()) MSEmpty("이 날에는 사용이 없어요", "다른 날짜를 고르거나 ‘사용 등록’으로 새 사용을 넣어 주세요.", Modifier.fillMaxWidth(), Lucide.calendarDays, "사용 등록") { appState.sheet = Sheet.NewBooking }
-        items.forEach { p ->
-            val o = p.o
-            val tile = resolveTileStyle(o, appState.peekWhat)
-            Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
-                Txt(timeRange(o.startTime, o.endTime), MSType.bodyStrong.tnum(), modifier = Modifier.width(110.dp).padding(top = MSSpace.md))
-                Column(
-                    Modifier.weight(1f).thenIf(p.conflict) {
-                        drawWithContent {
-                            drawContent()
-                            drawRoundRect(c.conflictLine, Offset(-2.dp.toPx(), -2.dp.toPx()), Size(size.width + 4.dp.toPx(), size.height + 4.dp.toPx()), CornerRadius(6.dp.toPx()), style = Stroke(2.dp.toPx()))
-                        }
-                    }.kindTile(tile.colors, tile.mark, { appState.peekWhat = PeekTarget(o.usageId, o.occupancyId, o.date) })
-                        .padding(start = tilePaddingStart(13.dp, MSSpace.ml), end = MSSpace.ml, top = MSSpace.md, bottom = MSSpace.md),
-                    verticalArrangement = Arrangement.spacedBy(MSSpace.xs),
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
-                        MSTag(tile.kind)
-                        if (p.conflict) MSBadge("중복", Badge.Warning, Lucide.triangleAlert)
-                        if (p.suppressed) MSBadge("무시한 중복", Badge.Muted)
-                        if (o.isModified) MSBadge("(일시적으로 변경됨)", Badge.Neutral)
-                    }
-                    Txt(o.usageName, MSType.bodyStrong.copy(fontWeight = FontWeight.Bold), tile.textColor)
-                    Txt(listOfNotNull(who(o), o.headcount?.let { "${it}명" }).joinToString(" · "), MSType.caption, tile.textColor)
-                }
+        items.forEach { p -> DayItem(appState, p) }
+    }
+}
+
+/** 하루 보기의 요일 탭: 날짜 숫자와 요일. 고른 날은 바탕을 칠하고 테두리를 두르며, 일요일·공휴일은 빨간 글자다. 누르면 그날로 옮긴다. */
+@Composable
+private fun DayTabs(appState: AppState, days: List<LocalDate>, holidays: Map<LocalDate, String>) {
+    val c = LocalPalette.current
+    val day = appState.day
+    Row(
+        Modifier.fillMaxWidth().background(c.surfaceWindow, MSShape.md).border(MSStroke.thin, c.line, MSShape.md).padding(MSSpace.xxs),
+        horizontalArrangement = Arrangement.spacedBy(MSSpace.xxs),
+    ) {
+        days.forEach { d ->
+            val selected = d == day
+            val isRed = d in holidays || d.dayOfWeek == DayOfWeek.SUNDAY
+            Column(
+                Modifier.weight(1f).interactive({ appState.day = d }, MSShape.sm, if (selected) c.surface else Color.Transparent)
+                    .border(MSStroke.thin, if (selected) c.lineStrong else Color.Transparent, MSShape.sm).padding(vertical = MSSpace.xs),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Txt("${d.day}", MSType.bodyStrong.tnum(), if (isRed) c.danger else if (selected) c.text else c.textSecondary)
+                Txt(dayName(d.dayOfWeek), MSType.caption, if (isRed) c.danger else c.textSecondary)
             }
+        }
+    }
+}
+
+/**
+ * 하루 보기의 사용 한 줄: 왼쪽에 시간 범위, 오른쪽에 타일. 타일은 위에서부터
+ *  1. 유형 표기와 중복·무시한 중복·일시 변경 배지
+ *  2. 사용 이름
+ *  3. 사람(담당자나 부서)과 인원
+ * 처리하지 않은 중복이면 타일 둘레에 외곽선을 두른다. 누르면 그 일정의 상세가 열린다.
+ */
+@Composable
+private fun DayItem(appState: AppState, p: Placed) {
+    val c = LocalPalette.current
+    val o = p.o
+    val tile = resolveTileStyle(o, appState.peekWhat)
+    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
+        Txt(timeRange(o.startTime, o.endTime), MSType.bodyStrong.tnum(), modifier = Modifier.width(110.dp).padding(top = MSSpace.md))
+        Column(
+            Modifier.weight(1f).thenIf(p.conflict) { conflictOutline(c.conflictLine) }
+                .kindTile(tile.colors, tile.mark, { appState.peekWhat = PeekTarget(o.usageId, o.occupancyId, o.date) })
+                .padding(start = tilePaddingStart(13.dp, MSSpace.ml), end = MSSpace.ml, top = MSSpace.md, bottom = MSSpace.md),
+            verticalArrangement = Arrangement.spacedBy(MSSpace.xs),
+        ) {
+            // 1. 유형과 배지
+            Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
+                MSTag(tile.kind)
+                if (p.conflict) MSBadge("중복", Badge.Warning, Lucide.triangleAlert)
+                if (p.suppressed) MSBadge("무시한 중복", Badge.Muted)
+                if (o.isModified) MSBadge("(일시적으로 변경됨)", Badge.Neutral)
+            }
+            // 2. 사용 이름
+            Txt(o.usageName, MSType.bodyStrong.copy(fontWeight = FontWeight.Bold), tile.textColor)
+            // 3. 사람·인원
+            Txt(listOfNotNull(who(o), o.headcount?.let { "${it}명" }).joinToString(" · "), MSType.caption, tile.textColor)
         }
     }
 }
