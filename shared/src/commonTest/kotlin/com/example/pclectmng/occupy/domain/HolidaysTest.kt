@@ -56,15 +56,18 @@ class HolidaysTest {
     private fun RoomUsageDTO.usesRestDay(vararg days: String) = usesRestDay(days.map { d(it) }, holidays)
 
     @Test
-    fun regularClassesCountOnlyWeekendsAsRestDays() {
-        // 평일 공휴일(9/24 목)에 걸친 정규수업은 주말·공휴일 사용이 아니다.
-        assertFalse(dated(UsageType.REGULAR_CLASS, "2026-09-23", "2026-09-24").usesRestDay("2026-09-23", "2026-09-24"))
-        assertTrue(dated(UsageType.REGULAR_CLASS, "2026-09-23", "2026-10-17").usesRestDay("2026-09-23", "2026-10-17")) // 토
+    fun regularClassesAndBlocksAreNeverMarked() {
+        // 정규수업과 대여불가는 평일 공휴일(9/24 목)이나 토요일(10/17)에 있어도 표시하지 않는다.
+        listOf(UsageType.REGULAR_CLASS, UsageType.BLOCK).forEach { type ->
+            assertFalse(dated(type, "2026-09-23", "2026-09-24").usesRestDay("2026-09-23", "2026-09-24"), "$type")
+            assertFalse(dated(type, "2026-09-23", "2026-10-17").usesRestDay("2026-09-23", "2026-10-17"), "$type")
+        }
     }
 
     @Test
-    fun otherUsagesCountWeekdayHolidaysToo() {
-        UsageType.entries.filter { it != UsageType.REGULAR_CLASS }.forEach { type ->
+    fun rentalsCountWeekendsAndWeekdayHolidays() {
+        listOf(UsageType.NON_REGULAR_CLASS, UsageType.EXAM_RENTAL, UsageType.EXTERNAL_RENTAL).forEach { type ->
+            assertTrue(dated(type, "2026-10-17").usesRestDay("2026-10-17"), "$type") // 토
             val usage = dated(type, "2026-09-23", "2026-09-24")
             assertTrue(usage.usesRestDay("2026-09-23", "2026-09-24"), "$type")
             assertFalse(usage.usesRestDay(listOf(d("2026-09-23"), d("2026-09-24")), emptySet()), "$type")

@@ -31,7 +31,7 @@ enum class UsageRowStatus { CANCELED, CONFLICT, UNCONFIRMED }
  * 사용·수업 목록의 한 행.
  * [rules]는 그 기간(월별이면 그 달)에 사용이 있는 일정, [count]는 그 기간의 실제 사용 횟수,
  * [changes]는 그 기간의 실제 사용에 걸린 날짜별 변경, [conflictCount]는 무시하지 않은 서로 다른 중복 쌍의 수다.
- * [usesRestDay]는 일자 지정 신청의 그 기간 실제 사용에 주말·공휴일이 들어 있는지다(정규수업은 토·일만 보고, 매주 반복 신청은 false).
+ * [usesRestDay]는 일자 지정 신청의 그 기간 실제 사용에 주말·공휴일이 들어 있는지다(정규수업, 대여불가, 매주 반복 신청은 늘 false).
  */
 data class UsageRowDTO(
     val usage: RoomUsageDTO,
