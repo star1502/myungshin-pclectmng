@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.text.style.TextAlign
 import com.example.pclectmng.occupy.DTO.*
 import com.example.pclectmng.occupy.format.*
@@ -14,8 +15,8 @@ import com.example.pclectmng.occupy.ui.common.*
 /**
  * 설정 → 강의실. 위에서부터:
  *  1. 머리: 제목과 강의실 수, 강의실 찾기, 강의실 추가
- *  2. 왼쪽은 강의실 표, 오른쪽은 고른 강의실의 상세([RoomDetail])
- * ‘강의실 추가’를 누르면 선택이 풀리고, 오른쪽에 새 강의실 칸이 열린다.
+ *  2. 왼쪽은 강의실 표, 오른쪽은 고른 강의실의 상세([RoomForm])
+ * ‘강의실 추가’를 누르면 새 강의실 창([RoomForm])이 열린다.
  */
 @Composable
 fun RoomsScreen(appState: AppState) {
@@ -26,15 +27,18 @@ fun RoomsScreen(appState: AppState) {
     val upcoming = appState.screenData(today()) { upcomingOccupancies() } ?: return
     var selected by remember { mutableStateOf(rooms.firstOrNull()?.id) }
     var query by remember { mutableStateOf("") }
+    // 새 강의실 창이 열려 있는지
+    var adding by remember { mutableStateOf(false) }
+    val current = rooms.firstOrNull { it.id == selected }
     val shown = rooms.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
         ScreenHeader("강의실", inlineSubtitle = "${rooms.size}곳", controls = {
             MSInput(query, { query = it }, Modifier.width(SearchFieldWidth), placeholder = "강의실 찾기", leading = Lucide.search)
-            MSButton("강의실 추가", { selected = null }, icon = Lucide.plus)
+            MSButton("강의실 추가", { adding = true }, icon = Lucide.plus)
         })
         MasterDetailSplit(
-            Modifier.weight(1f), detailWidth = RSDetailWidth,
+            Modifier.weight(1f), detailWidth = RSDetailWidth, showDetail = current != null,
             // 강의실 표: 캠퍼스 | 강의실 | 정원 | 프로그램 | 미완료 사용
             list = {
                 HeadRow {
@@ -59,34 +63,39 @@ fun RoomsScreen(appState: AppState) {
                         }
                     }
                     if (rooms.isEmpty()) MSEmpty(
-                        "강의실이 없어요", "오른쪽에서 첫 강의실을 추가해 주세요.",
-                        Modifier.fillMaxWidth(), icon = Lucide.building, actionLabel = "강의실 추가", onAction = { selected = null },
+                        "강의실이 없어요", "‘강의실 추가’로 첫 강의실을 만들어 주세요.",
+                        Modifier.fillMaxWidth(), icon = Lucide.building, actionLabel = "강의실 추가", onAction = { adding = true },
                     )
                 }
             },
             detail = {
-                val room = rooms.firstOrNull { it.id == selected }
-                key(selected, appState.revision) {
-                    RoomDetail(appState, room, programs, installs.filter { it.classroomId == room?.id }, upcoming.filter { it.classroomId == room?.id }) { selected = it }
+                val room = current ?: return@MasterDetailSplit
+                key(room.id, appState.revision) {
+                    RoomForm(appState, room, programs, installs.filter { it.classroomId == room.id }, upcoming.filter { it.classroomId == room.id }) { selected = it }
                 }
             },
         )
     }
+    if (adding) RoomForm(appState, null, programs, emptyList(), emptyList(), onClose = { adding = false }) {
+        selected = it
+        adding = false
+    }
 }
 
 /**
- * 강의실 상세. [room]이 null이면 새 강의실을 추가하는 칸이다. 위에서부터:
+ * 강의실을 적는 칸. [room]이 있으면 그 강의실의 상세이고, null이면 2~4번만 담은 새 강의실 창이다. 위에서부터:
  *  1. 머리: 강의실 이름, 캠퍼스와 완료되지 않은 사용 건수
  *  2. 이름·캠퍼스·정원
  *  3. 운영 메모·고장 PC, 그 아래 좌석 안내와 정원 초과 경고
  *  4. 설치된 프로그램: 추가 줄과 설치 목록
  *  5. 아래 고정: 강의실 지우기, 되돌리기, 저장 확인
  * [original]은 저장된 설치 목록이다. 설치 목록을 고친 것도 저장 확인을 누를 때 강의실과 함께 저장된다.
+ * 새 강의실 창을 그만두면 [onClose]가 실행되고, 저장이 끝나면 [onSelect]에 저장된 강의실이 전달된다.
  */
 @Composable
-private fun RoomDetail(
+private fun RoomForm(
     appState: AppState, room: ClassroomDTO?, programs: List<ProgramDTO>,
-    original: List<ClassroomProgramDTO>, upcoming: List<EffectiveOccupancyDTO>, onSelect: (ClassroomId?) -> Unit,
+    original: List<ClassroomProgramDTO>, upcoming: List<EffectiveOccupancyDTO>, onClose: () -> Unit = {}, onSelect: (ClassroomId?) -> Unit,
 ) {
     val c = LocalPalette.current
     var name by remember { mutableStateOf(room?.name ?: "") }
@@ -115,11 +124,26 @@ private fun RoomDetail(
     val overCount = if (usable != null) upcoming.filter { o -> o.headcount?.let { it > usable } == true }.map { it.usageId }.distinct().size else 0
     fun programOf(install: ClassroomProgramDTO) = programs.firstOrNull { it.id == install.programId }
 
-    /** 1. 머리: 강의실 이름(새로 추가할 때는 ‘새 강의실’), 그 아래 캠퍼스와 완료되지 않은 사용 건수 */
+    /** 강의실과 설치 목록을 함께 저장하고, 저장된 강의실을 목록에서 고른 상태로 둔다. */
+    fun save() {
+        if (!valid) return
+        appState.write(
+            if (room == null) "${quoted(name.trim(), "이", "가")} 강의실 목록에 추가됨" else "강의실 저장 완료",
+            then = {
+                if (appState.roomId == null) appState.roomId = it.id
+                onSelect(it.id)
+            },
+        ) {
+            val trimmedNote = note.trim().ifEmpty { null }
+            saveClassroom(room?.copy(name = name.trim(), campus = campus, capacity = cap, note = trimmedNote, brokenSeats = brokenCount) ?: ClassroomDTO(campus = campus, name = name.trim(), capacity = cap, programs = emptyList(), note = trimmedNote, brokenSeats = brokenCount), installs)
+        }
+    }
+
+    /** 1. 머리: 강의실 이름, 그 아래 캠퍼스와 완료되지 않은 사용 건수 */
     @Composable
     fun firstRow() {
         Column {
-            Txt(room?.name ?: "새 강의실", MSType.title2)
+            Txt(room?.name.orEmpty(), MSType.title2)
             if (room != null) Txt("${room.campus.label} · 완료되지 않은 사용 내역 ${usageCount}건", MSType.table, c.textSecondary)
         }
     }
@@ -128,9 +152,9 @@ private fun RoomDetail(
     @Composable
     fun secondRow() {
         Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
-            MSField("이름", Modifier.weight(1f)) { MSInput(name, { name = it }, Modifier.fillMaxWidth(), invalid = name.isBlank(), placeholder = "예: 명신관 301 PC실") }
+            MSField("이름", Modifier.weight(1f)) { MSInput(name, { name = it }, Modifier.fillMaxWidth(), invalid = room != null && name.isBlank(), placeholder = "예: 명신관 301 PC실") }
             MSField("캠퍼스") { MSSegmented(listOf("1캠퍼스", "2캠퍼스"), Campus.entries.indexOf(campus), { campus = Campus.entries[it] }) }
-            MSField("정원", Modifier.width(RSCapacityFieldWidth)) { MSInput(capacity, { capacity = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), suffix = "석", invalid = cap == null) }
+            MSField("정원", Modifier.width(RSCapacityFieldWidth)) { MSInput(capacity, { capacity = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), suffix = "석", invalid = room != null && cap == null) }
         }
     }
 
@@ -221,20 +245,8 @@ private fun RoomDetail(
                 broken = room?.brokenSeats?.takeIf { it > 0 }?.toString() ?: ""
                 note = room?.note.orEmpty()
             },
-            // 저장 확인: 강의실과 설치 목록을 함께 저장하고, 저장된 강의실을 목록에서 고른 상태로 둔다.
-            onSave = {
-                appState.write(
-                    "강의실 저장 완료",
-                    then = {
-                        if (appState.roomId == null) appState.roomId = it.id
-                        onSelect(it.id)
-                    },
-                ) {
-                    val trimmedNote = note.trim().ifEmpty { null }
-                    saveClassroom(room?.copy(name = name.trim(), campus = campus, capacity = cap!!, note = trimmedNote, brokenSeats = brokenCount) ?: ClassroomDTO(campus = campus, name = name.trim(), capacity = cap!!, programs = emptyList(), note = trimmedNote, brokenSeats = brokenCount), installs)
-                }
-            },
-            saveLabel = "저장 확인", canSave = valid && (room == null || dirty > 0),
+            onSave = { save() },
+            saveLabel = "저장 확인", canSave = valid && dirty > 0,
         ) { if (room != null) MSButton("강의실 지우기…", { confirmDelete = true }, kind = Btn.DangerWeak, size = BtnSize.Sm) }
     }
 
@@ -258,6 +270,41 @@ private fun RoomDetail(
         )
     }
 
+    /** 새 강의실 창. Ctrl+Enter(맥에서는 ⌘+Enter)는 어느 칸에 있든 추가 확인과 같다. */
+    @Composable
+    fun addDialog() {
+        MSDialog(
+            "새 강의실의 정보를 입력하세요", "Ctrl+Enter 추가 · Esc 닫기", width = RSAddDialogWidth,
+            modifier = Modifier.onPreviewKeyEvent { e ->
+                when {
+                    e.type != KeyEventType.KeyDown -> false
+                    (e.key == Key.Enter || e.key == Key.NumPadEnter) && (e.isCtrlPressed || e.isMetaPressed) -> {
+                        save()
+                        true
+                    }
+                    e.key == Key.Escape -> {
+                        onClose()
+                        true
+                    }
+                    else -> false
+                }
+            },
+            footer = {
+                MSButton("닫기", onClose)
+                MSButton("추가 확인", { save() }, kind = Btn.Primary, enabled = valid)
+            },
+        ) {
+            secondRow()
+            thirdRow()
+            // 설치 프로그램을 적다가 누른 Enter로 강의실이 추가되지 않게 한다.
+            CompositionLocalProvider(LocalInputDialog provides null) { programSection() }
+        }
+    }
+
+    if (room == null) {
+        addDialog()
+        return
+    }
     Column(Modifier.fillMaxSize()) {
         // 1~4번은 스크롤되고, 5번은 아래에 고정된다.
         Column(Modifier.weight(1f).fadingVerticalScroll().padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) {

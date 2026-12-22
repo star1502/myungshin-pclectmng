@@ -19,6 +19,9 @@ internal val RSUpcomingWidth = 88.dp
 
 internal val RSDetailWidth = 600.dp
 
+/** 새 강의실 창. 안쪽 칸이 상세와 같은 폭이 된다. */
+internal val RSAddDialogWidth = 600.dp
+
 /** ‘정원’ 입력칸 */
 internal val RSCapacityFieldWidth = 100.dp
 
