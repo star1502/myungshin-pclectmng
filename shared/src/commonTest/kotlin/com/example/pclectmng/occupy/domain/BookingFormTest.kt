@@ -9,6 +9,7 @@ import com.example.pclectmng.occupy.api.BookingByWeeklyPeriodicalRule
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ProgramDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
+import com.example.pclectmng.occupy.DTO.RoomOccupancyDeltaDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.model.Campus
@@ -78,6 +79,31 @@ class BookingFormTest {
 
     private fun editRule(vararg rooms: ClassroomDTO, original: RoomOccupancyDTO? = this.original) =
         BookingByWeeklyPeriodicalRule(setOf(MONDAY), "09:00", "10:30", rooms.map { it.id }, original?.id, "2026-03-02", "2026-06-19")
+
+    @Test
+    fun retainedTemporaryRoomsUseTheNewHeadcountAndRequiredPrograms() {
+        val move = RoomOccupancyDeltaDTO.modify(original.id, d("2026-03-09"), newClassroomId = room302.id)
+        val old = editing.copy(headcount = 5, roomOccupancies = listOf(original.copy(deltas = listOf(move))))
+        val available = listOf(room301, room302.copy(brokenSeats = 2))
+        fun review(vararg rules: BookingByWeeklyPeriodicalRule): BookingCheck {
+            val form = weekly(*rules, editing = old)
+            return form.copy(request = form.request.copy(requiredPrograms = setOf(python.id))).check(available, programs)
+        }
+        val base = editRule(room301)
+        val check = review(base)
+        assertEquals(emptyList(), check.problems)
+        assertEquals(available, check.usedRooms)
+        assertTrue(check.notes.any { "302" in it && "18석" in it })
+        assertTrue(check.notes.any { "302" in it && "Python" in it })
+        assertFalse(check.movingClass)
+
+        val before = base.copy(untilDate = "2026-03-08")
+        val after = base.copy(originalId = null, splitFromId = original.id, sinceDate = "2026-03-09")
+        assertTrue(review(before, after).notes.any { "18석" in it })
+        assertFalse(review(before, after.copy(people = mapOf(room301.id to "18"))).notes.any { "초과" in it })
+        assertEquals(listOf(room301), review(before).usedRooms)
+        assertEquals(listOf(room301), review(base.copy(days = setOf(TUESDAY))).usedRooms)
+    }
 
     @Test
     fun weeklyRulePutsAllChosenDaysIntoOneOccupancyPerRoom() {

@@ -65,7 +65,7 @@ data class BookingCheck(
     val labels: List<String>,
     val problems: List<String>,
     val notes: List<String>,
-    /** 일정에 쓴 강의실(처음 나온 순서) */
+    /** 기본 강의실과 수정 후에도 남는 일시 이동 강의실 */
     val usedRooms: List<ClassroomDTO>,
     /** 정규수업을 수정하면서 원래 일정의 강의실을 바꾸거나 일정을 빼는지. 저장 전에 한 번 더 묻는다. */
     val movingClass: Boolean,
@@ -83,21 +83,34 @@ data class BookingCheck(
 /** 양식을 확인한다. [rooms]는 모든 강의실, [programs]는 모든 프로그램이다. 중복 확인은 하지 않는다(DB에서 한다). */
 fun BookingForm.check(rooms: List<ClassroomDTO>, programs: List<ProgramDTO>): BookingCheck {
     val schedule = Schedule()
-    if (weekly) schedule.addWeekly(from, to, rules, editing?.roomOccupancies?.associateBy { it.id }) else schedule.addDated(dates)
+    val originals = editing?.roomOccupancies?.associateBy { it.id }
+    if (weekly) schedule.addWeekly(from, to, rules, originals) else schedule.addDated(dates)
     val occupancies = schedule.occupancies.toList()
-    val usedRooms = occupancies.map { it.classroomId }.distinct().mapNotNull { id -> rooms.firstOrNull { it.id == id } }
-    val originals = editing?.roomOccupancies.orEmpty()
     val sources = occupancies.mapIndexed { i, o -> schedule.splitSources[i] ?: o.id }
+    // 저장 요청에는 기본 일정만 넣고, 확인할 때는 저장 후에도 남는 휴강·일시 변경을 함께 본다.
+    val reviewed = occupancies.mapIndexed { i, o ->
+        val old = originals?.get(sources[i]) ?: return@mapIndexed o
+        o.copy(deltas = old.deltas.flatMap { x ->
+            o.keptDeltaPeriods(x.startDate..x.endDate, old.days).map { x.copy(startDate = it.start, endDate = it.endInclusive) }
+        })
+    }
+    val byRoom = reviewed.groupByTo(linkedMapOf()) { it.classroomId }
+    for (o in reviewed) {
+        for (room in o.deltas.mapNotNull { it.newClassroomId }.distinct()) {
+            if (room != o.classroomId) byRoom.getOrPut(room) { mutableListOf() }.add(o)
+        }
+    }
+    val usedRooms = byRoom.keys.mapNotNull { id -> rooms.firstOrNull { it.id == id } }
     val dropped = droppedChanges(occupancies, sources)
     return BookingCheck(
         occupancies = occupancies,
         labels = schedule.labels.toList(),
-        problems = schedule.problems + changedDayProblems(occupancies, sources) + infoProblems(),
-        notes = notes(usedRooms, occupancies, programs, occupancies.minOfOrNull { it.startDate }, occupancies.maxOfOrNull { it.endDate }) + dropped,
+        problems = schedule.problems + changedDayProblems(reviewed) + infoProblems(),
+        notes = notes(usedRooms, byRoom, programs, occupancies.minOfOrNull { it.startDate }, occupancies.maxOfOrNull { it.endDate }) + dropped,
         splitSources = schedule.splitSources,
         droppedChanges = dropped,
         usedRooms = usedRooms,
-        movingClass = editing?.usageType == UsageType.REGULAR_CLASS && originals.any { old ->
+        movingClass = editing?.usageType == UsageType.REGULAR_CLASS && originals.orEmpty().values.any { old ->
             occupancies.none { it.id == old.id && it.classroomId == old.classroomId }
         },
     )
@@ -107,15 +120,8 @@ fun BookingForm.check(rooms: List<ClassroomDTO>, programs: List<ProgramDTO>): Bo
  * 신청을 수정하면서 일정의 시간을 바꿨을 때, 하루만 시작이나 종료 한쪽을 바꿔 둔 날이 새 시간과 어긋나는지 본다.
  * 나눈 일정도 저장할 때와 같은 [keptDeltaPeriods]로 검사한다.
  */
-private fun BookingForm.changedDayProblems(occupancies: List<RoomOccupancyDTO>, sources: List<RoomOccupancyId>): List<String> {
-    val originals = editing?.roomOccupancies.orEmpty().associateBy { it.id }
-    val inverted = occupancies.flatMapIndexed { i, o ->
-        val old = originals[sources[i]] ?: return@flatMapIndexed emptyList()
-        if (o.startTime == old.startTime && o.endTime == old.endTime) return@flatMapIndexed emptyList()
-        old.deltas.flatMap { x ->
-            o.keptDeltaPeriods(x.startDate..x.endDate, old.days).map { x.copy(startDate = it.start, endDate = it.endInclusive) }
-        }.invertedBy(o.startTime, o.endTime)
-    }
+private fun changedDayProblems(occupancies: List<RoomOccupancyDTO>): List<String> {
+    val inverted = occupancies.flatMap { o -> o.deltas.invertedBy(o.startTime, o.endTime) }
     return if (inverted.isEmpty()) emptyList() else listOf(invertedDaysSentence(inverted))
 }
 
@@ -157,10 +163,10 @@ private fun BookingForm.infoProblems(): List<String> = buildList {
  * 여러 학기에 걸친 대여불가처럼 일부러 벗어나는 사용이 있으므로 막지 않고 알리기만 한다(종료일의 연도 오타가 여기서 드러난다).
  */
 private fun BookingForm.notes(
-    usedRooms: List<ClassroomDTO>, occupancies: List<RoomOccupancyDTO>, programs: List<ProgramDTO>, start: LocalDate?, end: LocalDate?,
+    usedRooms: List<ClassroomDTO>, byRoom: Map<ClassroomId, List<RoomOccupancyDTO>>, programs: List<ProgramDTO>, start: LocalDate?, end: LocalDate?,
 ): List<String> = buildList {
     usedRooms.forEach { r ->
-        val mine = occupancies.filter { it.classroomId == r.id }
+        val mine = byRoom.getValue(r.id)
         val assigned = mine.mapNotNull { it.headcount }.maxOrNull()
         // 배정한 인원이 없는 일정이 하나라도 있으면 그 일정에는 사용 인원 전체가 들어온다.
         val whole = if (mine.any { it.headcount == null }) people else 0
