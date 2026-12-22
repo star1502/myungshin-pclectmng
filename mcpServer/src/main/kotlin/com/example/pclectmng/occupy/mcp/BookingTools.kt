@@ -13,6 +13,7 @@ import com.example.pclectmng.occupy.api.BookingRequest
 import com.example.pclectmng.occupy.api.BookingReview
 import com.example.pclectmng.occupy.api.OccupyApi
 import com.example.pclectmng.occupy.api.RoomSearchQuery
+import com.example.pclectmng.occupy.api.reviewAiRequest
 import com.example.pclectmng.occupy.format.dayName
 import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.model.Campus
@@ -73,6 +74,9 @@ internal class McpTool(
     }
 }
 
+/** AI에서 받지 않는 인자 */
+private val PERSON = setOf("user", "contact", "applicant")
+
 /** 사용자가 아직 앱에서 처리하지 않은 등록 요청이 있는지 */
 internal val JsonObject.isWaiting: Boolean get() = (get("waiting")?.jsonPrimitive?.intOrNull ?: 0) > 0
 
@@ -91,6 +95,7 @@ private fun JsonObject.count(key: String): Int = (get(key) as? JsonArray)?.size 
  *  - 등록은 [review]로 확인해 받은 확인 번호로만 요청한다. 확인한 내용과 다른 내용은 등록되지 않는다.
  *  - 입력 오류가 있으면 확인 번호를 주지 않는다. 중복이 있어도 요청할 수 있으며, 등록할지는 앱에서 사용자가 정한다.
  *  - 같은 확인 번호로 다시 불러도 한 번만 등록된다(응답을 받지 못해 다시 보내는 경우).
+ *  - 사용자의 이름과 연락처, 신청서 작성자는 받지 않는다. 앱의 확인하는 창에서 사람이 입력한다([PERSON]).
  *  - 연락처·메모·신청서 작성자는 조회 결과에 싣지 않는다.
  */
 class BookingTools internal constructor(private val api: OccupyApi, private val desk: ApprovalDesk) {
@@ -231,7 +236,7 @@ class BookingTools internal constructor(private val api: OccupyApi, private val 
 
     private fun review(json: JsonObject): JsonObject {
         val request = bookingRequest(json)
-        val review = api.reviewBooking(request)
+        val review = api.reviewAiRequest(request)
         val dates = review.occupancies.flatMap { it.occurrenceDates() }.toSet()
         val names = api.classrooms().associate { it.id to it.name }
         val ok = review.canRequest
@@ -243,7 +248,6 @@ class BookingTools internal constructor(private val api: OccupyApi, private val 
             put("pending", request.pending)
             put("semester", api.semesters().first { it.id == request.semesterId }.name)
             put("name", request.name)
-            put("user", request.user)
             put("headcount", request.headcount.toIntOrNull())
             put("total_uses", review.total)
             putJsonArray("schedules") {
@@ -300,7 +304,7 @@ class BookingTools internal constructor(private val api: OccupyApi, private val 
                         }
                     }
                 }
-                if (waiting > 0) put("message", "아직 등록되지 않았습니다. 사용자에게 ‘강의실 사용관리’ 화면에 뜬 창에서 내용을 확인하고 ‘등록’을 누르라고 알린 뒤, 같은 review_ids로 다시 부르면 결과를 알 수 있습니다.")
+                if (waiting > 0) put("message", "아직 등록되지 않았습니다. 사용자에게 ‘강의실 사용관리’ 화면에 뜬 창에서 내용을 확인하고 사용자의 이름과 연락처를 입력한 뒤 ‘등록’을 누르라고 알리세요. 그 뒤 같은 review_ids로 다시 부르면 결과를 알 수 있습니다.")
             }
         }
     }
@@ -324,7 +328,7 @@ class BookingTools internal constructor(private val api: OccupyApi, private val 
         }
         entry.answer?.let { return Asked.Answered(it) }
         entry.refused?.let { return Asked.Refused(it) }
-        val now = api.reviewBooking(entry.request)
+        val now = api.reviewAiRequest(entry.request)
         // 파일이 잠겨 중복을 확인하지 못한 것은 내용이 바뀐 것이 아니다. 다시 시도할 수 있게 한다.
         if (now.conflictCheckFailed) return Asked.Refused("등록하지 않았습니다. 잠시 후 같은 확인 번호로 다시 시도하세요. ${now.problems.joinToString(" ")}")
         if (now.sameAs(entry.review)) return Asked.Ready
@@ -338,9 +342,10 @@ class BookingTools internal constructor(private val api: OccupyApi, private val 
         occupancies == other.occupancies && problems == other.problems && notes == other.notes && conflicts == other.conflicts && conflictCheckFailed == other.conflictCheckFailed
 
     private fun bookingRequest(json: JsonObject): BookingRequest {
+        if (json.keys.any { it in PERSON }) bad("사용자의 이름(user), 연락처(contact), 신청서 작성자(applicant)는 받지 않습니다. 앱에 뜨는 창에서 사용자가 직접 입력합니다. 이 값을 빼고 다시 부르세요. 메모 등 다른 칸에도 적지 마세요.")
         val a = Arguments(
             json,
-            setOf("type", "pending", "semester", "name", "user", "headcount", "applicant", "department", "contact", "memo", "applied_on", "programs", "weekly", "dates"),
+            setOf("type", "pending", "semester", "name", "headcount", "department", "memo", "applied_on", "programs", "weekly", "dates"),
         )
         val type = a.text("type").let { label -> UsageType.entries.find { it.label == label } ?: bad("없는 유형입니다: $label. 쓸 수 있는 유형: ${UsageType.entries.joinToString { it.label }}") }
         val pending = a.boolean("pending")
@@ -359,9 +364,9 @@ class BookingTools internal constructor(private val api: OccupyApi, private val 
         if (rules.isEmpty() && dates.isEmpty()) bad("일정을 하나 이상 넣으세요.")
         return BookingRequest(
             type = type, pending = pending, semesterId = semester(a.text("semester")).id,
-            name = a.text("name"), headcount = a.int("headcount")?.toString().orEmpty(), user = a.text("user"),
-            applicant = a.textOrNull("applicant").orEmpty(), department = a.textOrNull("department").orEmpty(),
-            contact = a.textOrNull("contact").orEmpty(), memo = a.textOrNull("memo").orEmpty(),
+            name = a.text("name"), headcount = a.int("headcount")?.toString().orEmpty(), user = "",
+            department = a.textOrNull("department").orEmpty(),
+            memo = a.textOrNull("memo").orEmpty(),
             appliedOn = a.dateOrNull("applied_on")?.toString().orEmpty(),
             weekly = rules.isNotEmpty(), rules = rules, dates = dates,
             requiredPrograms = programIds(a.texts("programs")).toSet(),
@@ -498,14 +503,14 @@ class BookingTools internal constructor(private val api: OccupyApi, private val 
             McpTool(
                 "review_booking", "등록 전 확인",
                 "새 사용을 등록하기 전에 만들어질 일정, 입력 오류, 확인 사항, 중복을 확인한다. 저장하지 않는다. 입력 오류가 없으면 review_id가 나온다. 중복이 있어도 나오며, conflicts에 겹치는 일정이 있다. " +
-                    "매주 반복이면 weekly, 날짜를 따로 정하면 dates 중 하나만 넣는다.",
+                    "매주 반복이면 weekly, 날짜를 따로 정하면 dates 중 하나만 넣는다. 사용자의 이름과 연락처, 신청서 작성자는 받지 않는다. 앱에 뜨는 창에서 사용자가 직접 입력한다.",
                 bookingSchema(),
                 summary = { _, r -> "‘${r.text("name")}’ ${r.text("total_uses")}회: ${if (r.text("can_request") != "true") "요청 불가(입력 오류 ${r.count("problems")}건)" else if (r.count("conflicts") > 0) "요청 가능(중복 ${r.count("conflicts")}건)" else "요청 가능"}" },
                 run = BookingTools::review,
             ),
             McpTool(
                 "request_booking", "사용 등록 요청",
-                "review_booking으로 확인한 내용의 등록을 앱에 요청한다. 직접 등록하지는 않는다. 중복이 있는 것도 요청할 수 있다. 여러 건이면 확인 번호를 모두 모아 한 번에 부른다. 앱 화면에 확인 창이 뜨고, 사용자가 ‘등록’을 눌러야 저장된다. " +
+                "review_booking으로 확인한 내용의 등록을 앱에 요청한다. 직접 등록하지는 않는다. 중복이 있는 것도 요청할 수 있다. 여러 건이면 확인 번호를 모두 모아 한 번에 부른다. 앱 화면에 확인 창이 뜨고, 사용자가 이름과 연락처를 입력하고 ‘등록’을 눌러야 저장된다. " +
                     "사용자가 누를 때까지 잠시 기다린다. waiting이 남아 있으면 아직 저장되지 않은 것이며, 같은 review_ids로 다시 부르면 결과를 알 수 있다.",
                 schema("review_ids" to list(text("review_booking에서 받은 번호"), "요청할 확인 번호 모두"), required = listOf("review_ids")),
                 writes = true,

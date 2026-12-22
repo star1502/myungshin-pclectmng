@@ -144,7 +144,7 @@ class AiRequestBox(private val folder: Path = Path.of(System.getProperty("user.h
     }
 }
 
-/** 새 신청에 쓰는 값만 옮긴다. 수정에 쓰는 값과 강의실별 배정 인원은 AI에서 받지 않는다. */
+/** 새 신청에 쓰는 값만 옮긴다. 수정에 쓰는 값, 강의실별 배정 인원, 사용자·연락처·신청서 작성자는 AI에서 받지 않는다. */
 private fun BookingRequest.encode() = Properties().also { p ->
     fun put(key: String, value: Any) = p.setProperty(key, value.toString())
     put("type", type.name)
@@ -152,10 +152,7 @@ private fun BookingRequest.encode() = Properties().also { p ->
     semesterId?.let { put("semester", it.value) }
     put("name", name)
     put("headcount", headcount)
-    put("user", user)
-    put("applicant", applicant)
     put("department", department)
-    put("contact", contact)
     put("memo", memo)
     put("appliedOn", appliedOn)
     put("weekly", weekly)
@@ -184,8 +181,8 @@ private fun Properties.decodeBooking(): BookingRequest {
     fun count(group: String, field: String) = generateSequence(0) { it + 1 }.takeWhile { containsKey("$group.$it.$field") }
     return BookingRequest(
         type = UsageType.valueOf(text("type")), pending = text("pending").toBooleanStrict(), semesterId = getProperty("semester")?.toLong()?.let(::SemesterId),
-        name = text("name"), headcount = text("headcount"), user = text("user"), applicant = text("applicant"), department = text("department"),
-        contact = text("contact"), memo = text("memo"), appliedOn = text("appliedOn"),
+        name = text("name"), headcount = text("headcount"), user = "", department = text("department"),
+        memo = text("memo"), appliedOn = text("appliedOn"),
         weekly = text("weekly").toBooleanStrict(), from = text("from"), to = text("to"),
         rules = count("rule", "days").map { i ->
             BookingByWeeklyPeriodicalRule(

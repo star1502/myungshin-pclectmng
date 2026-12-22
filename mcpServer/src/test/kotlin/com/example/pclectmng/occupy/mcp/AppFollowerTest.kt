@@ -78,7 +78,7 @@ class AppFollowerTest {
     private fun value(text: String, key: String) = Json.parseToJsonElement(text).jsonObject.getValue(key).jsonPrimitive.content
     private fun usages(file: Path) = openLocalApi(file).use { it.api.allUsages().size }
 
-    private val booking = """{"type":"정규 외","pending":false,"semester":"2027-1","name":"특강","user":"김교수",
+    private val booking = """{"type":"정규 외","pending":false,"semester":"2027-1","name":"특강",
         "dates":[{"date":"2027-05-06","start":"09:00","end":"10:00","room":"A101"}]}"""
 
     @Test

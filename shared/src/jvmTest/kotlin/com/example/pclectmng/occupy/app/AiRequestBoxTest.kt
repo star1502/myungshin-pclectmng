@@ -35,8 +35,8 @@ class AiRequestBoxTest {
     }
 
     private val dated = BookingRequest(
-        type = UsageType.EXAM_RENTAL, pending = true, semesterId = SemesterId(3), name = "시험 = 1\n둘째 줄 \\ #", headcount = "", user = "홍길동", applicant = " 앞뒤 빈칸 ",
-        department = "교무팀", contact = "02-000-0000", memo = "메모: a,b;\t탭", appliedOn = "2026-12-01", weekly = false,
+        type = UsageType.EXAM_RENTAL, pending = true, semesterId = SemesterId(3), name = "시험 = 1\n둘째 줄 \\ #", headcount = "", user = "",
+        department = " 교무팀 ", memo = "메모: a,b;\t탭", appliedOn = "2026-12-01", weekly = false,
         dates = mapOf(
             LocalDate(2026, 12, 23) to listOf(BookingByEachDate("09:00", "10:00", ClassroomId(1)), BookingByEachDate("11:00", "12:00", ClassroomId(2))),
             LocalDate(2026, 12, 24) to listOf(BookingByEachDate("09:00", "10:00", ClassroomId(1))),
@@ -44,7 +44,7 @@ class AiRequestBoxTest {
         requiredPrograms = setOf(ProgramId(4), ProgramId(5)),
     )
     private val weekly = BookingRequest(
-        type = UsageType.REGULAR_CLASS, semesterId = SemesterId(3), name = "반복", headcount = "30", user = "김", weekly = true,
+        type = UsageType.REGULAR_CLASS, semesterId = SemesterId(3), name = "반복", headcount = "30", user = "", weekly = true,
         rules = listOf(BookingByWeeklyPeriodicalRule(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), "09:00", "10:15", listOf(ClassroomId(1), ClassroomId(2)), sinceDate = "2027-03-02", untilDate = "2027-06-21")),
     )
 

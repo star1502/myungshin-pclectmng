@@ -46,12 +46,9 @@ internal fun bookingSchema() = schema(
     "pending" to typed("boolean", "확정 전 예약이면 true, 확정된 사용이면 false. 분명하지 않으면 사용자에게 묻는다."),
     "semester" to text("학기 이름. 예: 2026-2"),
     "name" to text("사용 이름(과목명과 분반, 행사명 등)"),
-    "user" to text("사용자(담당 교수 등 실제로 쓰는 사람)"),
     "headcount" to int("사용 인원. 정해지지 않았으면 뺀다."),
-    "applicant" to text("신청서 작성자. 사용자와 다를 때만"),
     "department" to text("사용 부서"),
-    "contact" to text("연락처"),
-    "memo" to text("메모"),
+    "memo" to text("메모. 사용자와 신청서 작성자의 이름, 연락처는 적지 않는다."),
     "applied_on" to text("신청일 YYYY-MM-DD. 없으면 오늘"),
     "programs" to list(text("프로그램 이름"), "필요한 프로그램"),
     "weekly" to list(
@@ -66,5 +63,5 @@ internal fun bookingSchema() = schema(
         obj("date" to text("YYYY-MM-DD"), "start" to text("시작 시각 HH:MM"), "end" to text("종료 시각 HH:MM"), "room" to text("강의실 이름")),
         "날짜 지정 일정",
     ),
-    required = listOf("type", "pending", "semester", "name", "user"),
+    required = listOf("type", "pending", "semester", "name"),
 )

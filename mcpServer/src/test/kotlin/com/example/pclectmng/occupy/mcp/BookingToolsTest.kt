@@ -49,8 +49,8 @@ class BookingToolsTest {
             if (presses) press(request.id)
         }
         fun press(id: String) {
-            val request = asked.last { it.id == id }
-            answers[id] = api.reviewBooking(request.booking).let { review -> when (val saved = api.saveBooking(request.booking, ConflictApproval(review.conflicts, "", leaveUnresolved = true))) {
+            val booking = asked.last { it.id == id }.booking.copy(user = "김교수", contact = "010-0000-1234", applicant = "박조교")
+            answers[id] = api.reviewBooking(booking).let { review -> when (val saved = api.saveBooking(booking, ConflictApproval(review.conflicts, "", leaveUnresolved = true))) {
                 is SaveResult.Saved -> AiAnswer.Registered(saved.value, review.total, review.conflicts.size)
                 is SaveResult.Conflicted -> AiAnswer.Blocked("중복")
             } }
@@ -96,7 +96,7 @@ class BookingToolsTest {
     }
 
     private fun booking(name: String = "통계학", room: String = "A101", extra: String = "") = """
-        {"type":"정규수업","pending":false,"semester":"2027-1","name":"$name","user":"김교수","headcount":30,$extra
+        {"type":"정규수업","pending":false,"semester":"2027-1","name":"$name","headcount":30,$extra
          "weekly":[{"from":"2027-04-27","to":"2027-05-11","days":["수"],"start":"09:00","end":"10:15","rooms":["$room"]}]}
     """
 
@@ -181,8 +181,25 @@ class BookingToolsTest {
     }
 
     @Test
+    fun namesAndContactsAreNotAccepted() {
+        listOf("user" to "김교수", "contact" to "010-0000-1234", "applicant" to "박조교").forEach { (key, value) ->
+            val refused = assertFailsWith<BadArgument> { call("review_booking", booking(extra = "\"$key\":\"$value\",")) }
+            assertContains(refused.message, "직접 입력")
+            assertFalse(value in refused.message)
+        }
+        val schema = BookingTools.all.single { it.name == "review_booking" }.schema.toString()
+        assertFalse("contact" in schema || "applicant" in schema || "\"user\"" in schema)
+
+        val review = call("review_booking", booking())
+        assertTrue(review.flag("can_request"))
+        assertEquals(0, review.getValue("problems").jsonArray.size, "사용자는 앱에서 입력하므로 입력 오류가 아니다")
+        call("request_booking", """{"review_ids":["${review.id()}"]}""")
+        assertEquals(listOf("", "", ""), desk.asked.single().booking.let { listOf(it.user, it.contact, it.applicant) })
+    }
+
+    @Test
     fun personalDetailsStayOutOfTheResults() {
-        val extra = "\"contact\":\"010-0000-1234\",\"memo\":\"비공개메모\",\"applicant\":\"박조교\","
+        val extra = "\"memo\":\"비공개메모\","
         call("request_booking", """{"review_ids":["${call("review_booking", booking(extra = extra)).id()}"]}""")
         assertEquals("010-0000-1234", api.allUsages().single().userContact)
         val results = call("search_usages", """{"semester":"2027-1","text":"통계"}""").toString() + call("list_schedule", """{"from":"2027-05-01","to":"2027-05-31"}""")
