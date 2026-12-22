@@ -32,4 +32,5 @@ plugins {
 }
 
 include(":desktopApp")
+include(":mcpServer")
 include(":shared")
