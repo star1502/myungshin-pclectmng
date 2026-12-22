@@ -11,6 +11,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import io.modelcontextprotocol.kotlin.sdk.types.ToolAnnotations
+import java.nio.file.Path
 import kotlin.system.exitProcess
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -88,12 +89,31 @@ internal fun attempt(tool: McpTool, tools: BookingTools, arguments: JsonObject):
     Result.failure(e)
 }
 
-/** AI에 보낼 결과를 만들고, 데스크톱 앱에 표시할 동작 기록을 남긴다. 결과에는 어느 파일([file])의 것인지 함께 싣는다. */
-internal fun answer(tool: McpTool, arguments: JsonObject, result: Result<JsonObject>, file: String, record: (McpActivityDTO) -> Unit): CallToolResult {
+/**
+ * AI에 보낼 결과를 만들고, 데스크톱 앱에 표시할 동작 기록을 남긴다. 결과에는 어느 파일([file])의 것인지 파일 이름만 싣는다.
+ * 앱의 동작 기록에는 경로가 든 문장이 그대로 남는다.
+ */
+internal fun answer(tool: McpTool, arguments: JsonObject, result: Result<JsonObject>, file: Path, record: (McpActivityDTO) -> Unit): CallToolResult {
     runCatching { tool.activity(arguments, result)?.let(record) }.onFailure { System.err.println("동작 기록을 남기지 못함: $it") }
-    val text = result.fold({ JsonObject(mapOf("file" to JsonPrimitive(file)) + it).toString() }, { it.message.orEmpty() })
+    val text = result.fold({ JsonObject(mapOf("file" to JsonPrimitive(file.fileName.toString())) + it).toString() }, { withoutPath(it.message.orEmpty(), file) })
     return CallToolResult(content = listOf(TextContent(text)), isError = result.isFailure.takeIf { it })
 }
+
+/**
+ * AI에 보내는 문장에서 [file]의 경로를 뺀다. 경로에는 계정 이름과 폴더 구조가 들어 있어 AI의 회사로 전송되면 안 된다.
+ * 오류 문장 끝의 경로 안내를 지우고, 그 밖의 자리에 적힌 경로는 파일 이름으로 바꾼다. 루트 폴더는 문장의 다른 글자와 겹치므로 바꾸지 않는다.
+ */
+internal fun withoutPath(message: String, file: Path): String {
+    val name = file.fileName?.toString().orEmpty()
+    val absolute = file.toAbsolutePath()
+    val spellings = listOfNotNull(absolute.normalize(), absolute, file, absolute.normalize().parent?.takeIf { it.nameCount > 0 }, absolute.parent?.takeIf { it.nameCount > 0 }).map { it.toString() }.filter { it.isNotEmpty() && it != name }.distinct()
+    val folders = spellings.filterNot { it.endsWith(name) }
+    return spellings.sortedByDescending { it.length }
+        .fold(message.replace(PATH_NOTE, "")) { text, path -> text.replace(path, if (path in folders) "" else name) }
+        .trim()
+}
+
+private val PATH_NOTE = Regex("""\s*데이터베이스 파일 경로:[^\n]*""")
 
 private val INSTRUCTIONS = """
     PC 강의실 사용관리 데이터베이스를 조회하고 새 사용의 등록을 앱에 요청한다. 직접 등록하지는 않는다.

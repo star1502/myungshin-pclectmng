@@ -61,14 +61,15 @@ internal class AppFollower(private val openFile: () -> Path?, private val reques
     @Synchronized
     fun call(tool: McpTool, arguments: JsonObject, last: Boolean): CallToolResult? {
         releaseIfChanged()
+        val file = opened?.path ?: openFile() ?: return refused(APP_IS_OFF)
         val now = try {
-            opened ?: openFile()?.let { Opened(it, openLocalApi(it), requests) }?.also { opened = it }
+            opened ?: Opened(file, openLocalApi(file), requests).also { opened = it }
         } catch (e: ApiException) {
-            return refused(e.message)
-        } ?: return refused(APP_IS_OFF)
+            return refused(withoutPath(e.message, file))
+        }
         val result = attempt(tool, now.tools, arguments)
         if (!last && result.getOrNull()?.isWaiting == true) return null
-        return answer(tool, arguments, result, now.path.fileName.toString(), now.local.activityLog::append)
+        return answer(tool, arguments, result, now.path, now.local.activityLog::append)
     }
 
     @Synchronized

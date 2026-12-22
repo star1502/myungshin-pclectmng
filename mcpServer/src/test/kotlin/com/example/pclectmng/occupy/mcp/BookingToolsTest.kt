@@ -236,7 +236,7 @@ class BookingToolsTest {
         fun ask(name: String, json: String): CallToolResult {
             val tool = BookingTools.all.single { it.name == name }
             val arguments = Json.parseToJsonElement(json).jsonObject
-            return answer(tool, arguments, attempt(tool, tools, arguments), "a.db", log::add)
+            return answer(tool, arguments, attempt(tool, tools, arguments), java.nio.file.Path.of("a.db"), log::add)
         }
         ask("search_usages", """{"semester":"2027-1"}""")
         assertEquals(true, ask("search_usages", """{"semester":"없음"}""").isError)
@@ -289,7 +289,7 @@ class BookingToolsTest {
             val log = mutableListOf<McpActivityDTO>()
             val tool = BookingTools.all.single { it.name == name }
             val arguments = Json.parseToJsonElement(json).jsonObject
-            answer(tool, arguments, attempt(tool, tools, arguments), "a.db", log::add)
+            answer(tool, arguments, attempt(tool, tools, arguments), java.nio.file.Path.of("a.db"), log::add)
             return log.single().summary
         }
         assertEquals("시작일은 종료일보다 늦을 수 없습니다.", shown("list_schedule", """{"from":"2027-05-06","to":"2027-05-01"}"""))

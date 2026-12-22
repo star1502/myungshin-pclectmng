@@ -93,6 +93,22 @@ class AppFollowerTest {
     }
 
     @Test
+    fun theFolderOfTheFileIsNotToldToTheAi() {
+        // 열지 못한 파일: 까닭은 전하고 경로는 뺀다.
+        shared.publish(dir.resolve("gone.db"))
+        val (missing, failed) = call("get_reference_data")
+        assertTrue(failed)
+        assertTrue(missing.startsWith("ERR_NO_FILE"), missing)
+        assertTrue(dir.toString() !in missing && "경로" !in missing, missing)
+
+        // 문장의 끝이 아닌 자리에 적힌 경로는 파일 이름으로 바뀐다.
+        val file = dir.resolve("a.db")
+        assertEquals("ERR_DBISBUSY: 다른 프로그램에서 쓰는 중입니다.", withoutPath("ERR_DBISBUSY: 다른 프로그램에서 쓰는 중입니다.\n데이터베이스 파일 경로: $file", file))
+        assertEquals("a.db 파일을 열지 못함", withoutPath("$file 파일을 열지 못함", file))
+        assertEquals("폴더에 쓸 수 없음:", withoutPath("폴더에 쓸 수 없음: $dir", file))
+    }
+
+    @Test
     fun aReviewFromOneFileNeverReachesAnother() {
         val a = database("a.db")
         val b = database("b.db")
