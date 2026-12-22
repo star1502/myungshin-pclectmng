@@ -21,6 +21,7 @@ tasks.withType<JavaCompile>().configureEach {
 
 dependencies {
     implementation(project(":shared"))
+    implementation(project(":mcpServer"))
 
     implementation(libs.compose.ui)
     implementation(libs.kotlinx.coroutinesSwing)

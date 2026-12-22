@@ -1,6 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// 로컬 MCP 서버: Claude 데스크톱 앱이나 Claude Code에서 표준 입출력으로 실행한다. 쓰는 방법은 docs/mcp-server.md에 있다.
+// 로컬 MCP 서버: AI 앱에서 표준 입출력으로 실행한다. 보통은 desktopApp에 담겨 함께 배포된다. 쓰는 방법은 docs/mcp-server.md에 있다.
 plugins {
     alias(libs.plugins.kotlinJvm)
     application

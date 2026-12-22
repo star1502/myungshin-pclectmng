@@ -17,6 +17,8 @@ import com.example.pclectmng.occupy.ui.App
 import com.example.pclectmng.occupy.app.OpenDatabase
 import com.example.pclectmng.occupy.app.SingleInstanceLock
 import com.example.pclectmng.occupy.app.openLocalApp
+import com.example.pclectmng.occupy.mcp.MCP_ARGUMENT
+import com.example.pclectmng.occupy.mcp.runMcpServer
 import com.example.pclectmng.occupy.ui.AppState
 import org.jetbrains.skia.Image
 import java.awt.Dimension
@@ -28,6 +30,7 @@ import javax.swing.UIManager
 import kotlin.system.exitProcess
 
 /**
+ * 실행 인자가 [MCP_ARGUMENT]이면 창을 띄우지 않고 AI 앱과 이야기하는 MCP 서버로 실행된다.
  * 실행 인자로 .sqlite 파일 경로를 주면 그 파일을 바로 연다. 없으면 시작 화면.
  * 실행 인자의 파일이 없으면 새로 만들지 않고 시작 화면에서 알린다(새 파일은 ‘새 데이터베이스 만들기’로만 만든다).
  * 같은 사용자 계정에서 이미 실행 중이면 알림만 띄우고 끝낸다([singleInstanceOrExit]).
@@ -36,6 +39,11 @@ import kotlin.system.exitProcess
  * (예외 뒤에 남은 스레드 때문에 창 없이 프로세스만 남아 파일이 열린 채로 있지 않도록.)
  */
 fun main(args: Array<String>) {
+    // AI 앱에서 연결 프로그램으로 실행한 경우: 창 없이 MCP 서버로만 동작한다. 앱과 함께 실행되므로 중복 실행 확인보다 먼저 가른다.
+    if (args.singleOrNull() == MCP_ARGUMENT) {
+        System.setProperty("java.awt.headless", "true")
+        return runMcpServer()
+    }
     val instance = singleInstanceOrExit()
     try {
         // 실행하는 동안 잠금을 유지한다. use가 끝에서 닫으므로 그때까지 참조가 남아 있다.

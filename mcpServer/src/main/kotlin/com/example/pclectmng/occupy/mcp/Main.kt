@@ -27,18 +27,25 @@ import kotlinx.serialization.json.JsonPrimitive
 private const val FOLLOW_EVERY_MS = 1_000L
 
 /**
- * 표준 입출력 MCP 서버. Claude에서 실행하고 끝낸다. 데스크톱 앱이 켜져 있는 동안에만 앱에서 열어 둔 파일로 동작한다([AppFollower]).
- * 앱이 꺼져 있어도 끝나지 않고 기다린다. 끝나면 앱을 다시 켜도 Claude를 다시 시작할 때까지 연결되지 않기 때문이다.
- * 표준 출력에는 MCP 메시지만 나가야 하므로, 라이브러리의 출력은 모두 표준 오류로 돌린다.
+ * 표준 입출력 MCP 서버. AI 앱에서 실행하고 끝낸다. 보통은 데스크톱 앱의 실행 파일을 `--mcp`로 실행해 쓴다([MCP_ARGUMENT]). 데스크톱 앱이 켜져 있는 동안에만 앱에서 열어 둔 파일로 동작한다([AppFollower]).
+ * 앱이 꺼져 있어도 끝나지 않고 기다린다. 끝나면 앱을 다시 켜도 AI 앱을 다시 시작할 때까지 연결되지 않기 때문이다.
  */
 fun main(args: Array<String>) {
-    val protocolOut = System.out
-    System.setOut(System.err)
     if (args.isNotEmpty()) {
         // 적어 준 파일을 조용히 무시하고 다른 파일에 등록하지 않는다.
         System.err.println("파일 경로는 받지 않습니다. 데스크톱 앱에서 열어 둔 파일을 씁니다.")
         exitProcess(2)
     }
+    runMcpServer()
+}
+
+/**
+ * MCP 서버로 동작한다. AI 앱에서 연결을 끊을 때까지 돌아오지 않는다.
+ * 표준 출력에는 MCP 메시지만 나가야 하므로, 라이브러리의 출력은 모두 표준 오류로 돌린다.
+ */
+fun runMcpServer() {
+    val protocolOut = System.out
+    System.setOut(System.err)
     AppFollower(OpenDatabase()::current).use { app ->
         runBlocking {
             val closed = CompletableDeferred<Unit>()
