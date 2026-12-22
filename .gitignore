@@ -20,6 +20,7 @@ node_modules/
 
 # SQLite 데이터 파일(스키마는 shared/src/jvmMain/resources/db/schema.sql)
 data/*.db
+data/*.mcp.log
 *.db-journal
 *.db-wal
 *.db-shm
