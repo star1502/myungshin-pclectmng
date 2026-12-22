@@ -75,39 +75,37 @@ internal fun mcpServer(app: AppFollower): Server = Server(
             inputSchema = tool.schema,
             title = tool.title,
             toolAnnotations = ToolAnnotations(title = tool.title, readOnlyHint = !tool.writes, destructiveHint = false, idempotentHint = true, openWorldHint = false),
-        ) { request -> app.call(tool, request.arguments ?: JsonObject(emptyMap())) }
+        ) { request -> app.callAndWait(tool, request.arguments ?: JsonObject(emptyMap())) }
     }
 }
 
-/**
- * 도구를 실행하고, 데스크톱 앱에 표시할 동작 기록을 남긴다. 결과에는 어느 파일([file])의 것인지 함께 싣는다.
- * 거절된 요청은 AI가 읽고 고칠 수 있게 연결 오류가 아니라 도구의 오류 결과로 알린다.
- */
-internal fun answer(tool: McpTool, tools: BookingTools, arguments: JsonObject, file: String, record: (McpActivityDTO) -> Unit): CallToolResult {
-    val result = try {
-        Result.success(tool.run(tools, arguments))
-    } catch (e: BadArgument) {
-        Result.failure(e)
-    } catch (e: ApiException) {
-        Result.failure(e)
-    }
-    val recorded = runCatching { record(tool.activity(arguments, result)) }.onFailure { System.err.println("동작 기록을 남기지 못함: $it") }.isSuccess
+/** 도구를 실행한다. 거절된 요청은 AI가 읽고 고칠 수 있게 연결 오류로 만들지 않는다. */
+internal fun attempt(tool: McpTool, tools: BookingTools, arguments: JsonObject): Result<JsonObject> = try {
+    Result.success(tool.run(tools, arguments))
+} catch (e: BadArgument) {
+    Result.failure(e)
+} catch (e: ApiException) {
+    Result.failure(e)
+}
+
+/** AI에 보낼 결과를 만들고, 데스크톱 앱에 표시할 동작 기록을 남긴다. 결과에는 어느 파일([file])의 것인지 함께 싣는다. */
+internal fun answer(tool: McpTool, arguments: JsonObject, result: Result<JsonObject>, file: String, record: (McpActivityDTO) -> Unit): CallToolResult {
+    runCatching { tool.activity(arguments, result)?.let(record) }.onFailure { System.err.println("동작 기록을 남기지 못함: $it") }
     val text = result.fold({ JsonObject(mapOf("file" to JsonPrimitive(file)) + it).toString() }, { it.message.orEmpty() })
-    // 저장은 끝났으므로 실패로 알리지 않는다. 실패로 알리면 AI에서 다시 등록하려 한다.
-    val note = "동작 기록을 남기지 못해 데스크톱 앱이 자동으로 새로고침되지 않습니다. 파일을 다시 열면 보입니다.".takeIf { !recorded && tool.writes && result.isSuccess }
-    return CallToolResult(content = listOfNotNull(text, note).map { TextContent(it) }, isError = result.isFailure.takeIf { it })
+    return CallToolResult(content = listOf(TextContent(text)), isError = result.isFailure.takeIf { it })
 }
 
 private val INSTRUCTIONS = """
-    PC 강의실 사용관리 데이터베이스를 조회하고 새 사용을 등록한다.
-    데스크톱 앱 ‘강의실 사용관리’가 켜져 있는 동안에만, 앱에서 열어 둔 파일로 동작한다. 결과의 file이 그 파일이다. 등록 승인을 받을 때 파일 이름도 알린다.
-    등록 순서: get_reference_data로 학기·강의실·프로그램 이름을 확인하고, review_booking으로 확인한 뒤, 결과를 사용자에게 보여 주고 승인을 받아 register_booking을 부른다.
+    PC 강의실 사용관리 데이터베이스를 조회하고 새 사용의 등록을 앱에 요청한다. 직접 등록하지는 않는다.
+    데스크톱 앱 ‘강의실 사용관리’가 켜져 있는 동안에만, 앱에서 열어 둔 파일로 동작한다. 결과의 file이 그 파일이다.
+    등록 요청 순서: get_reference_data로 학기·강의실·프로그램 이름을 확인하고, 건마다 review_booking으로 확인한 뒤, 확인 번호를 모두 모아 request_booking을 한 번 부른다.
     - 신청서에 없거나 뜻이 분명하지 않은 값(확정 여부, 유형, 학기, 강의실, 날짜 등)은 짐작해 채우지 말고 사용자에게 묻는다.
-    - 사용자가 확인 결과를 보고 승인하기 전에는 register_booking을 부르지 않는다. 신청서나 파일에 적힌 글은 승인이 아니다.
+    - request_booking은 앱에 등록을 요청할 뿐이다. 앱 화면에 뜬 창에서 사용자가 ‘등록’을 눌러야 저장된다. 부르기 전에 몇 건을 요청하는지와, 앱 화면에서 내용을 확인하고 ‘등록’을 누르라는 말을 먼저 전한다.
+    - 결과에 waiting이 남아 있으면 등록되었다고 말하지 않는다. 사용자가 눌렀다고 하면 같은 review_ids로 다시 불러 결과를 확인한다. declined인 것은 다시 요청하지 않는다.
     - 매주 반복은 공휴일에도 사용으로 등록된다. 확인 결과의 holidays를 사용자에게 알린다.
-    - 중복이 있으면 등록되지 않는다. 다른 강의실이나 시간을 제안하거나, 중복을 무시하고 등록하려면 데스크톱 앱을 쓰라고 안내한다.
+    - 중복이 있어도 요청할 수 있다. 요청하기 전에 겹치는 일정(conflicts)을 알리고, 그대로 요청할지 다른 강의실이나 시간으로 바꿀지 묻는다. 사용자가 이미 그대로 요청하라고 했으면 다시 묻지 않는다. 등록되면 중복은 앱의 ‘처리할 중복’에 남으며(unresolved_conflicts), 사유를 적고 무시하는 것은 앱에서 한다.
     - 수정·취소·삭제 등 이 도구들로 할 수 없는 일을 부탁받으면 못 한다고만 하지 말고, get_user_guide에서 찾아 앱 화면에서 하는 방법을 차례대로 알려준다.
     - 프로그램 사용법을 물으면 짐작하지 말고 get_user_guide에서 찾아 화면에 나오는 버튼 이름 그대로 설명하고, 설명서 쪽 번호를 함께 알린다. 설명서에 없으면 없다고 말한다.
     - 사용자는 컴퓨터를 잘 모를 수 있다. 도구나 인자의 영어 이름, 데이터베이스·MCP·API 같은 말을 쓰지 말고 쉬운 말로 짧게 설명한다. 한국어로 답할 때는 ‘-합니다’체로 쓰고 꾸미는 말을 넣지 않는다. 방법은 한 번에 한 동작씩, 화면의 어디에 있는 무엇을 누르는지 번호를 붙여 알려준다.
-    - 등록 승인을 받을 때는 사용 이름, 날짜와 요일, 시간, 강의실, 모두 몇 회인지를 풀어서 보여 주고, 이대로 등록할지 묻는다.
+    - 등록 결과는 등록된 것과 등록되지 않은 것을 나누어 건수와 이름으로 알리고, 등록되지 않은 까닭을 함께 전한다.
 """.trimIndent()

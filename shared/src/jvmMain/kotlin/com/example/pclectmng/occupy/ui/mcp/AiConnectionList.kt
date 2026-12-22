@@ -65,12 +65,12 @@ private val FIRST_STEPS = listOf(
     "사용하는 AI 앱의 연결 버튼을 누르세요. 컴퓨터에 설치한 앱만 연결할 수 있으며, 웹사이트와 휴대폰 앱은 연결할 수 없습니다.",
     "연결한 AI 앱을 완전히 종료한 뒤 다시 실행하세요. $QUIT",
     "이 프로그램에서 파일을 연 상태로 AI 앱의 대화창에 요청할 내용을 입력하세요. 예: 다음 주 화요일 10시부터 12시까지 40명이 사용할 빈 강의실을 찾아 줘",
-    "AI 앱에 표시된 날짜·시간·강의실을 확인하고, 맞으면 등록하라고 입력하세요. 등록이 끝나면 이 프로그램에 결과 창이 표시됩니다.",
+    "AI 앱에서 등록을 요청하면 이 프로그램에 확인하는 창이 뜹니다. 날짜·시간·강의실을 확인하고 ‘등록’을 누르면 시간표에 저장됩니다.",
 )
 
 private fun AiConnectionDTO.help(): String = when (state) {
     AiConnectionState.NOT_INSTALLED -> "이 컴퓨터에서 ${app.label} 앱을 찾지 못했습니다. 앱을 설치하고 한 번 실행한 뒤 이 화면을 다시 여세요."
-    AiConnectionState.DISCONNECTED -> "연결하면 ${app.label}에서 빈 강의실을 찾고 사용을 등록할 수 있습니다."
+    AiConnectionState.DISCONNECTED -> "연결하면 ${app.label}에서 빈 강의실을 찾고 사용 등록을 요청할 수 있습니다."
     AiConnectionState.CONNECTED -> "${app.label}를 완전히 종료한 뒤 다시 실행하면 사용할 수 있습니다."
     AiConnectionState.OUTDATED -> "프로그램 폴더의 위치가 바뀌었거나 연결이 꺼져 있습니다. 다시 연결한 뒤 ${app.label}를 종료하고 다시 실행하세요."
 }

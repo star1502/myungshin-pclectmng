@@ -1,5 +1,17 @@
 package com.example.pclectmng.occupy.mcp
 
+import com.example.pclectmng.occupy.api.AiAnswer
+import com.example.pclectmng.occupy.app.AiRequestBox
+import com.example.pclectmng.occupy.app.McpActivityLog
+import com.example.pclectmng.occupy.model.RoomUsageId
+import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.app.OpenDatabase
@@ -27,12 +39,14 @@ class AppFollowerTest {
     private lateinit var dir: Path
     private lateinit var shared: OpenDatabase
     private lateinit var app: AppFollower
+    private lateinit var requests: AiRequestBox
 
     @BeforeTest
     fun setUp() {
         dir = Files.createTempDirectory("pclectmng-follow")
         shared = OpenDatabase(dir.resolve("state/open-database"))
-        app = AppFollower(shared::current)
+        requests = AiRequestBox(dir.resolve("requests"))
+        app = AppFollower(shared::current, requests)
     }
 
     @AfterTest
@@ -57,7 +71,7 @@ class AppFollowerTest {
 
     /** 결과 문장과 오류인지 */
     private fun call(name: String, json: String = "{}"): Pair<String, Boolean> {
-        val result = app.call(BookingTools.all.single { it.name == name }, Json.parseToJsonElement(json).jsonObject)
+        val result = app.call(BookingTools.all.single { it.name == name }, Json.parseToJsonElement(json).jsonObject, last = true)!!
         return (result.content.first() as TextContent).text to (result.isError == true)
     }
 
@@ -85,14 +99,52 @@ class AppFollowerTest {
         shared.publish(a)
         val id = value(call("review_booking", booking).first, "review_id")
         shared.publish(b)
-        val (message, failed) = call("register_booking", """{"review_id":"$id"}""")
+        val (message, failed) = call("request_booking", """{"review_ids":["$id"]}""")
         assertTrue(failed)
         assertContains(message, "review_booking")
         assertEquals(0 to 0, usages(a) to usages(b))
 
         val again = value(call("review_booking", booking).first, "review_id")
-        assertEquals("b.db", value(call("register_booking", """{"review_id":"$again"}""").first, "file"))
-        assertEquals(0 to 1, usages(a) to usages(b))
+        val inA = requests.openFor(a, McpActivityLog(a))
+        val inB = requests.openFor(b, McpActivityLog(b))
+        assertEquals("b.db", value(call("request_booking", """{"review_ids":["$again"]}""").first, "file"))
+        assertEquals(0 to 0, usages(a) to usages(b), "앱에서 ‘등록’을 누르기 전에는 저장되지 않는다")
+        assertEquals(emptyList(), inA.waiting())
+        assertEquals(listOf("특강"), inB.waiting().map { it.booking.name })
+    }
+
+    @Test
+    fun theCallWaitsUntilTheUserAnswersInTheApp() = runBlocking<Unit> {
+        val file = database("a.db")
+        shared.publish(file)
+        val inApp = requests.openFor(file, McpActivityLog(file))
+        val register = BookingTools.all.single { it.name == "request_booking" }
+        fun ids() = Json.parseToJsonElement("""{"review_ids":["${value(call("review_booking", booking).first, "review_id")}"]}""").jsonObject
+        fun CallToolResult.text() = (content.first() as TextContent).text
+
+        val arguments = ids()
+        val asking = async(Dispatchers.IO) { app.callAndWait(register, arguments, 20.seconds) }
+        withTimeout(10.seconds) { while (inApp.waiting().isEmpty()) delay(20.milliseconds) }
+        // 기다리는 동안에도 다른 요청은 처리된다.
+        assertTrue(!call("get_reference_data").second)
+        assertTrue(asking.isActive)
+        inApp.answer(inApp.waiting().single(), AiAnswer.Registered(RoomUsageId(7), 1))
+        assertEquals("1", value(asking.await().text(), "registered"))
+        assertEquals("1", value(app.callAndWait(register, arguments, 0.seconds).text(), "registered"), "다시 물어도 같은 결과가 나온다")
+
+        // 시간이 지나면 등록되지 않은 채로 알리고, 요청은 앱에 남는다.
+        val second = ids()
+        assertEquals("1", value(app.callAndWait(register, second, 0.seconds).text(), "waiting"))
+        assertEquals(1, inApp.waiting().size)
+        // 앱에서 파일을 다시 열어 요청이 사라지면 다시 요청한다.
+        val reopened = requests.openFor(file, McpActivityLog(file))
+        assertEquals(0, reopened.waiting().size)
+        app.callAndWait(register, second, 0.seconds)
+        assertEquals(1, reopened.waiting().size)
+        // 기다리는 사이에 앱을 끄면 바로 알린다.
+        val closing = async(Dispatchers.IO) { app.callAndWait(register, second, 20.seconds) }
+        shared.clear()
+        assertEquals(APP_IS_OFF, withTimeout(10.seconds) { closing.await() }.text())
     }
 
     @Test

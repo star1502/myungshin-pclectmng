@@ -5,19 +5,19 @@ import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.McpActivityDTO
 import com.example.pclectmng.occupy.DTO.McpOutcome
 import com.example.pclectmng.occupy.DTO.SemesterDTO
+import com.example.pclectmng.occupy.api.AiAnswer
+import com.example.pclectmng.occupy.api.AiRequest
 import com.example.pclectmng.occupy.api.BookingByEachDate
 import com.example.pclectmng.occupy.api.BookingByWeeklyPeriodicalRule
 import com.example.pclectmng.occupy.api.BookingRequest
 import com.example.pclectmng.occupy.api.BookingReview
 import com.example.pclectmng.occupy.api.OccupyApi
 import com.example.pclectmng.occupy.api.RoomSearchQuery
-import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.format.dayName
 import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.model.Campus
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.model.ProgramId
-import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.model.kindOf
 import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
@@ -35,15 +35,22 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
-/** MCP로 내보내는 도구 하나. [writes]는 데이터베이스를 바꾸는지, [summary]는 앱의 작업 내역에 보일 결과 한 줄이다. */
+/** 등록 요청을 사용자가 확인하는 곳(데스크톱 앱) */
+internal interface ApprovalDesk {
+    fun submit(request: AiRequest)
+    fun isWaiting(id: String): Boolean
+    fun answerOf(id: String): AiAnswer?
+    fun forget(id: String)
+}
+
+/** MCP로 내보내는 도구 하나. [writes]는 데이터베이스를 바꾸는 도구인지, [summary]는 앱의 작업 내역에 보일 결과 한 줄이다. */
 internal class McpTool(
     val name: String,
     val title: String,
@@ -53,39 +60,43 @@ internal class McpTool(
     val summary: (arguments: JsonObject, result: JsonObject) -> String,
     val run: (tools: BookingTools, arguments: JsonObject) -> JsonObject,
 ) {
-    fun activity(arguments: JsonObject, result: Result<JsonObject>): McpActivityDTO {
+    /** 앱의 내역에 남길 기록. 등록 요청의 결과는 앱에서 직접 남기므로, 여기서는 앱에 요청하지 못한 것만 남긴다. */
+    fun activity(arguments: JsonObject, result: Result<JsonObject>): McpActivityDTO? {
         val value = result.getOrNull()
-        // 이미 등록한 확인 번호로 다시 부른 것은 새 등록이 아니다.
-        val registered = writes && value != null && value["already_registered"]?.jsonPrimitive?.booleanOrNull == false
+        if (writes && value != null) return null
         return McpActivityDTO(
             at = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()),
             tool = title,
-            outcome = if (value == null) McpOutcome.REJECTED else if (registered) McpOutcome.REGISTERED else McpOutcome.READ,
+            outcome = if (value == null) McpOutcome.REJECTED else McpOutcome.READ,
             summary = if (value == null) plain(result.exceptionOrNull()) else summary(arguments, value),
-            usageId = value?.get("usage_id")?.jsonPrimitive?.longOrNull?.let(::RoomUsageId),
         )
     }
 }
 
+/** 사용자가 아직 앱에서 처리하지 않은 등록 요청이 있는지 */
+internal val JsonObject.isWaiting: Boolean get() = (get("waiting")?.jsonPrimitive?.intOrNull ?: 0) > 0
+
 /** 실패한 까닭을 앱의 내역에 보일 말로 바꾼다. 도구 이름과 괄호 안의 인자 이름은 AI에만 필요하다. */
 private fun plain(failure: Throwable?): String =
     if ((failure as? BadArgument)?.wrongFormat == true) "AI에서 보낸 요청의 형식이 잘못됨"
-    else failure?.message.orEmpty().replace(Regex("""\([a-z_]+\)"""), "").replace("review_booking", "‘등록 전 확인’").replace("register_booking", "‘사용 등록’").replace("review_id", "확인 번호")
+    else failure?.message.orEmpty().replace(Regex("""\([a-z_]+\)"""), "").replace("review_booking", "‘등록 전 확인’").replace("request_booking", "‘사용 등록 요청’")
 
 private fun JsonObject.text(key: String): String = (get(key) as? JsonPrimitive)?.contentOrNull.orEmpty()
 private fun JsonObject.count(key: String): Int = (get(key) as? JsonArray)?.size ?: 0
 
 /**
- * AI에 여는 기능. 조회와 새 사용 등록뿐이고, 수정·취소·삭제와 중복 무시는 없다. 없는 기능은 설명서에서 앱 화면의 방법을 찾아 안내한다.
+ * AI에 여는 기능. 조회와 새 사용의 등록 요청뿐이고, 수정·취소·삭제와 중복 무시는 없다. 없는 기능은 설명서에서 앱 화면의 방법을 찾아 안내한다.
  *
- *  - 등록은 [review]로 확인해 받은 확인 번호로만 한다. 확인한 내용과 다른 내용은 등록되지 않는다.
- *  - 입력 오류나 중복이 있으면 확인 번호를 주지 않는다.
+ *  - 여기서는 저장하지 않는다. 등록은 앱에 요청하고([ApprovalDesk]), 사용자가 앱에서 ‘등록’을 눌러야 앱에서 저장한다.
+ *  - 등록은 [review]로 확인해 받은 확인 번호로만 요청한다. 확인한 내용과 다른 내용은 등록되지 않는다.
+ *  - 입력 오류가 있으면 확인 번호를 주지 않는다. 중복이 있어도 요청할 수 있으며, 등록할지는 앱에서 사용자가 정한다.
  *  - 같은 확인 번호로 다시 불러도 한 번만 등록된다(응답을 받지 못해 다시 보내는 경우).
  *  - 연락처·메모·신청서 작성자는 조회 결과에 싣지 않는다.
  */
-class BookingTools(private val api: OccupyApi) {
+class BookingTools internal constructor(private val api: OccupyApi, private val desk: ApprovalDesk) {
 
-    private class Reviewed(val request: BookingRequest, val review: BookingReview, var savedId: Long? = null)
+    /** 확인한 신청. [submitted]는 앱에 요청했는지, [answer]는 앱에서 처리한 결과, [refused]는 앱에 요청하지 못한 까닭이다. */
+    private class Reviewed(val request: BookingRequest, val review: BookingReview, var submitted: Boolean = false, var answer: AiAnswer? = null, var refused: String? = null)
 
     private val reviewed = mutableMapOf<String, Reviewed>()
 
@@ -215,7 +226,7 @@ class BookingTools(private val api: OccupyApi) {
     }
 
     // ---------------------------------------------------------------------
-    //  확인과 등록
+    //  확인과 등록 요청
     // ---------------------------------------------------------------------
 
     private fun review(json: JsonObject): JsonObject {
@@ -223,10 +234,10 @@ class BookingTools(private val api: OccupyApi) {
         val review = api.reviewBooking(request)
         val dates = review.occupancies.flatMap { it.occurrenceDates() }.toSet()
         val names = api.classrooms().associate { it.id to it.name }
-        val ok = review.canRegister
+        val ok = review.canRequest
         val id = if (ok) UUID.randomUUID().toString().also { synchronized(reviewed) { reviewed[it] = Reviewed(request, review) } } else null
         return buildJsonObject {
-            put("can_register", ok)
+            put("can_request", ok)
             put("review_id", id)
             put("type", request.type.label)
             put("pending", request.pending)
@@ -251,41 +262,76 @@ class BookingTools(private val api: OccupyApi) {
         }
     }
 
-    private fun register(json: JsonObject): JsonObject {
-        val id = Arguments(json, setOf("review_id")).text("review_id")
+    /**
+     * 등록을 앱에 요청하고 지금까지의 결과를 알린다. 저장은 사용자가 앱에서 ‘등록’을 누를 때 앱에서 한다.
+     * 같은 확인 번호로 다시 불러도 요청은 하나이고, 앞선 요청의 결과가 나온다.
+     */
+    private fun request(json: JsonObject): JsonObject {
+        val ids = Arguments(json, setOf("review_ids")).texts("review_ids").distinct()
+        if (ids.isEmpty()) badFormat("확인 번호(review_ids)를 하나 이상 넣으세요.")
         return synchronized(reviewed) {
-            val entry = reviewed[id] ?: bad("확인 번호가 없습니다. review_booking으로 다시 확인하세요.")
-            entry.savedId?.let { return@synchronized registered(it, entry, already = true) }
-            val now = api.reviewBooking(entry.request)
-            // 파일이 잠겨 중복을 확인하지 못한 것은 내용이 바뀐 것이 아니다. 확인 번호를 남겨 다시 시도할 수 있게 한다.
-            if (now.conflictCheckFailed) bad("등록하지 않았습니다. 잠시 후 같은 review_id로 다시 시도하세요. ${now.problems.joinToString(" ")}")
-            if (!now.sameAs(entry.review)) {
-                reviewed.remove(id)
-                bad("확인한 뒤 데이터베이스의 내용이 바뀌어 등록하지 않았습니다. review_booking으로 다시 확인하고 사용자에게 보여 주세요.")
+            // 여러 건이 앱의 한 창에 모이도록 모두 확인한 뒤에 한꺼번에 요청한다.
+            val states = ids.associateWith(::stateOf)
+            states.filterValues { it is Asked.Ready }.keys.forEach { id ->
+                desk.submit(AiRequest(id, reviewed.getValue(id).request))
+                reviewed.getValue(id).submitted = true
             }
-            when (val result = api.saveBooking(entry.request)) {
-                is SaveResult.Saved -> {
-                    entry.savedId = result.value.value
-                    registered(result.value.value, entry, already = false)
+            val refused = states.values.filterIsInstance<Asked.Refused>()
+            if (refused.size == ids.size) bad(refused.map { it.reason }.distinct().joinToString(" "))
+            val answers = states.values.filterIsInstance<Asked.Answered>().map { it.answer }
+            val waiting = ids.size - refused.size - answers.size
+            buildJsonObject {
+                put("registered", answers.count { it is AiAnswer.Registered })
+                put("waiting", waiting)
+                put("not_registered", refused.size + answers.count { it !is AiAnswer.Registered })
+                putJsonArray("results") {
+                    states.forEach { (id, state) ->
+                        addJsonObject {
+                            put("review_id", id)
+                            reviewed[id]?.let { put("name", it.request.name) }
+                            val answer = (state as? Asked.Answered)?.answer
+                            when {
+                                answer is AiAnswer.Registered -> { put("status", "registered"); put("usage_id", answer.usageId.value); put("total_uses", answer.total); if (answer.conflicts > 0) put("unresolved_conflicts", answer.conflicts) }
+                                answer is AiAnswer.Declined -> { put("status", "declined"); put("reason", "사용자가 앱에서 ‘등록 안 함’을 눌렀습니다. 다시 요청하지 말고 까닭을 물으세요.") }
+                                answer is AiAnswer.Blocked -> { put("status", "not_registered"); put("reason", "${answer.reason} review_booking으로 다시 확인하세요.") }
+                                state is Asked.Refused -> { put("status", "not_registered"); put("reason", state.reason) }
+                                else -> put("status", "waiting")
+                            }
+                        }
+                    }
                 }
-                is SaveResult.Conflicted -> {
-                    reviewed.remove(id)
-                    bad("다른 일정과 겹쳐 등록하지 않았습니다. review_booking으로 다시 확인하세요.")
-                }
+                if (waiting > 0) put("message", "아직 등록되지 않았습니다. 사용자에게 ‘강의실 사용관리’ 화면에 뜬 창에서 내용을 확인하고 ‘등록’을 누르라고 알린 뒤, 같은 review_ids로 다시 부르면 결과를 알 수 있습니다.")
             }
         }
     }
 
-    private fun registered(usageId: Long, entry: Reviewed, already: Boolean) = buildJsonObject {
-        put("registered", true)
-        put("already_registered", already)
-        put("usage_id", usageId)
-        put("name", entry.request.name)
-        put("total_uses", entry.review.total)
-        put("message", "데스크톱 앱이 열려 있으면 곧 화면에 표시됩니다.")
+    private sealed interface Asked {
+        data object Ready : Asked
+        data object Waiting : Asked
+        data class Answered(val answer: AiAnswer) : Asked
+        data class Refused(val reason: String) : Asked
     }
 
-    private val BookingReview.canRegister get() = problems.isEmpty() && conflicts.isEmpty() && !conflictCheckFailed && occupancies.isNotEmpty()
+    private fun stateOf(id: String): Asked {
+        val entry = reviewed[id] ?: return Asked.Refused("확인 번호가 없습니다. review_booking으로 다시 확인하세요.")
+        if (entry.submitted && entry.answer == null) {
+            // 결과를 먼저 적고 요청을 지우므로, 요청이 남아 있는지를 먼저 본다.
+            val waiting = desk.isWaiting(id)
+            entry.answer = desk.answerOf(id)?.also { desk.forget(id) }
+            if (entry.answer == null && waiting) return Asked.Waiting
+            // 앱에서 파일을 다시 열어 요청이 사라졌으면 처음부터 다시 요청한다.
+            if (entry.answer == null) entry.submitted = false
+        }
+        entry.answer?.let { return Asked.Answered(it) }
+        entry.refused?.let { return Asked.Refused(it) }
+        val now = api.reviewBooking(entry.request)
+        // 파일이 잠겨 중복을 확인하지 못한 것은 내용이 바뀐 것이 아니다. 다시 시도할 수 있게 한다.
+        if (now.conflictCheckFailed) return Asked.Refused("등록하지 않았습니다. 잠시 후 같은 확인 번호로 다시 시도하세요. ${now.problems.joinToString(" ")}")
+        if (now.sameAs(entry.review)) return Asked.Ready
+        return Asked.Refused("확인한 뒤 데이터베이스의 내용이 바뀌어 등록하지 않았습니다. review_booking으로 다시 확인하세요.").also { entry.refused = it.reason }
+    }
+
+    private val BookingReview.canRequest get() = problems.isEmpty() && !conflictCheckFailed && occupancies.isNotEmpty()
 
     /** 사용자에게 보여 준 내용이 그대로인지. 새 신청의 번호는 모두 0이라 그대로 견줄 수 있다. */
     private fun BookingReview.sameAs(other: BookingReview) =
@@ -451,19 +497,20 @@ class BookingTools(private val api: OccupyApi) {
             ),
             McpTool(
                 "review_booking", "등록 전 확인",
-                "새 사용을 등록하기 전에 만들어질 일정, 입력 오류, 확인 사항, 중복을 확인한다. 저장하지 않는다. 등록할 수 있으면 review_id가 나온다. " +
+                "새 사용을 등록하기 전에 만들어질 일정, 입력 오류, 확인 사항, 중복을 확인한다. 저장하지 않는다. 입력 오류가 없으면 review_id가 나온다. 중복이 있어도 나오며, conflicts에 겹치는 일정이 있다. " +
                     "매주 반복이면 weekly, 날짜를 따로 정하면 dates 중 하나만 넣는다.",
                 bookingSchema(),
-                summary = { _, r -> "‘${r.text("name")}’ ${r.text("total_uses")}회: ${if (r.text("can_register") == "true") "등록 가능" else "등록 불가(중복 ${r.count("conflicts")}건, 입력 오류 ${r.count("problems")}건)"}" },
+                summary = { _, r -> "‘${r.text("name")}’ ${r.text("total_uses")}회: ${if (r.text("can_request") != "true") "요청 불가(입력 오류 ${r.count("problems")}건)" else if (r.count("conflicts") > 0) "요청 가능(중복 ${r.count("conflicts")}건)" else "요청 가능"}" },
                 run = BookingTools::review,
             ),
             McpTool(
-                "register_booking", "사용 등록",
-                "review_booking으로 확인한 내용을 그대로 등록한다. 확인 결과를 사용자에게 보여 주고 승인을 받은 뒤에만 부른다.",
-                schema("review_id" to text("review_booking에서 받은 번호"), required = listOf("review_id")),
+                "request_booking", "사용 등록 요청",
+                "review_booking으로 확인한 내용의 등록을 앱에 요청한다. 직접 등록하지는 않는다. 중복이 있는 것도 요청할 수 있다. 여러 건이면 확인 번호를 모두 모아 한 번에 부른다. 앱 화면에 확인 창이 뜨고, 사용자가 ‘등록’을 눌러야 저장된다. " +
+                    "사용자가 누를 때까지 잠시 기다린다. waiting이 남아 있으면 아직 저장되지 않은 것이며, 같은 review_ids로 다시 부르면 결과를 알 수 있다.",
+                schema("review_ids" to list(text("review_booking에서 받은 번호"), "요청할 확인 번호 모두"), required = listOf("review_ids")),
                 writes = true,
-                summary = { _, r -> if (r.text("already_registered") == "true") "이미 등록된 확인 번호: ‘${r.text("name")}’" else "‘${r.text("name")}’ 사용 ${r.text("total_uses")}회가 등록됨" },
-                run = BookingTools::register,
+                summary = { _, _ -> "" },
+                run = BookingTools::request,
             ),
         )
     }
