@@ -15,6 +15,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.example.pclectmng.occupy.ui.App
 import com.example.pclectmng.occupy.app.AiRequestBox
+import com.example.pclectmng.occupy.app.AiSwitch
 import com.example.pclectmng.occupy.app.OpenDatabase
 import com.example.pclectmng.occupy.app.SingleInstanceLock
 import com.example.pclectmng.occupy.app.openLocalApp
@@ -121,7 +122,7 @@ private fun runApp(args: Array<String>) = application {
     val windowState = rememberWindowState(size = DpSize(1600.dp, 900.dp))
 
     fun open(path: Path, create: Boolean = false) {
-        runCatching { openLocalApp(path, create, aiConnections, AiRequestBox()) }
+        runCatching { openLocalApp(path, create, aiConnections, AiRequestBox(), AiSwitch()) }
             .onSuccess {
                 app?.close()
                 app = it

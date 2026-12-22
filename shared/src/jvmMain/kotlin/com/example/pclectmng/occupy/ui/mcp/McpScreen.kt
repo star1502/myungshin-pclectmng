@@ -25,6 +25,7 @@ fun McpScreen(appState: AppState) {
     Column(Modifier.fillMaxSize().background(LocalPalette.current.surface)) {
         ScreenHeader(View.Mcp.title, subtitle = AI_REGISTRATION_HELP)
         appState.aiConnections?.let { AiConnectionList(appState, it) }
+        appState.aiSwitchState?.let { AiSwitchPanel(appState, it) }
         Txt(
             "조회: 내용만 확인함 · 등록: 시간표에 추가됨 · 등록 안 함, 처리 실패: 시간표가 변경되지 않음",
             MSType.caption, LocalPalette.current.textSecondary, Modifier.padding(horizontal = MSSpace.xxxl, vertical = MSSpace.md),

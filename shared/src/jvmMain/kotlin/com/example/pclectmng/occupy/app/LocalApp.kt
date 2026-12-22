@@ -1,6 +1,7 @@
 package com.example.pclectmng.occupy.app
 
 import java.util.concurrent.Executors
+import com.example.pclectmng.occupy.api.AiBreaker
 import com.example.pclectmng.occupy.api.AiConnections
 import com.example.pclectmng.occupy.api.ApiException
 import com.example.pclectmng.occupy.db.StorageFailure
@@ -21,8 +22,9 @@ import java.nio.file.Path
  * [create]로 열어도 이미 내용이 있는 파일은 지우지 않고 그대로 연다.
  * [aiConnections]를 주면 ‘AI 사용 등록’ 화면에 AI 앱과 연결하는 단추가 나온다.
  * [aiRequests]를 주면 AI에서 보낸 등록 요청을 확인하는 창이 뜬다. 창에서 ‘등록’을 눌러야 저장된다.
+ * [aiSwitch]를 주면 ‘AI 사용 등록’ 화면에 AI 요청 차단 스위치가 나온다.
  */
-fun openLocalApp(path: Path, create: Boolean = false, aiConnections: AiConnections? = null, aiRequests: AiRequestBox? = null): AppState {
+fun openLocalApp(path: Path, create: Boolean = false, aiConnections: AiConnections? = null, aiRequests: AiRequestBox? = null, aiSwitch: AiBreaker? = null): AppState {
     if (!create) requireDatabaseFile(path)
     // 파일의 상태 때문에 열지 못하면 사용자에게 보여 줄 문장을 붙여 던진다.
     val service = try {
@@ -35,7 +37,7 @@ fun openLocalApp(path: Path, create: Boolean = false, aiConnections: AiConnectio
         val worker = Executors.newSingleThreadExecutor { Thread(it, "pclectmng-worker").apply { isDaemon = true } }
         AppState(
             LocalOccupyApi(service), path, worker, readMcpActivities = McpActivityLog(path)::readIfChanged, aiConnections = aiConnections,
-            aiRequests = aiRequests?.openFor(path, McpActivityLog(path)), onClose = { worker.shutdown(); service.close() },
+            aiRequests = aiRequests?.openFor(path, McpActivityLog(path)), aiSwitch = aiSwitch, onClose = { worker.shutdown(); service.close() },
         ).also { Recent.add(path) }
     } catch (e: Exception) {
         // 화면을 만들며 처음 읽다가 실패하면 연 파일을 닫는다.
