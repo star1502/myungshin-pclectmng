@@ -301,6 +301,14 @@ class AppState(
         else if (view != View.Week && view != View.Overview) go(View.Week)
     }
 
+    /** 중복 화면에서 [conflict]의 쌍을 연다. 다른 학기의 중복이면 그 학기로 바뀐다. */
+    fun openConflict(conflict: ConflictDTO) {
+        val period = semestersNow().orEmpty().firstOrNull { it.id == semesterId }?.wholePeriod
+        if (period == null || conflict.date !in period) day = conflict.date
+        conflictPair = conflict.occupancyId1 to conflict.occupancyId2
+        go(View.Conflicts)
+    }
+
     fun go(to: View, room: ClassroomId? = roomId) {
         returnTo = if ((view == View.Overview || view == View.FindVacant) && to == View.Week) ReturnPoint(view, day) else null
         if (returnTo != null) {

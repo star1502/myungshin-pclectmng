@@ -72,6 +72,9 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit, onCreate: (Path) -> U
     }
     val (rooms, found, holidays) = appState.screenData { Triple(classrooms(), conflicts() to semesters(), holidays().associate { it.date to it.name }) } ?: return
     val (conflicts, semesters) = found
+    // 사이드바의 건수 배지와 중복 화면에는 선택된 학기(개강일~방학 종료일)의 중복만 넣는다.
+    val semester = semesters.firstOrNull { it.id == appState.semesterId }
+    val semesterConflicts = conflicts.filter { semester != null && it.date in semester.wholePeriod }
     CompositionLocalProvider(LocalHolidays provides holidays, LocalDayLimit provides appState.dayLimit(semesters)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
             val wide = maxWidth >= 1280.dp
@@ -81,11 +84,11 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit, onCreate: (Path) -> U
             SideEffect { appState.compact = compact }
             // 1. 사이드바 | 위 막대와 본문 | 사이드 피크
             Row(Modifier.fillMaxSize()) {
-                if (pinned) Sidebar(appState, rooms, conflicts, onOpen, onCreate) { appState.toggleSidebar(true) } else NavigationRail(appState, wide)
+                if (pinned) Sidebar(appState, rooms, semesterConflicts, onOpen, onCreate) { appState.toggleSidebar(true) } else NavigationRail(appState, wide)
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     TopBar(appState, rooms)
                     Row(Modifier.weight(1f)) {
-                        Box(Modifier.weight(1f).fillMaxHeight()) { Body(appState, rooms, conflicts, compact) }
+                        Box(Modifier.weight(1f).fillMaxHeight()) { Body(appState, rooms, conflicts, semesterConflicts, compact) }
                         if (wide && appState.peekWhat != null) Peek(appState, rooms, Modifier.width(PeekWidth).fillMaxHeight())
                     }
                 }
@@ -97,7 +100,7 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit, onCreate: (Path) -> U
             // 3. 겹쳐 펼친 사이드바. 어두운 막을 누르면 닫힌다.
             if (!pinned && appState.sidebarOverlay) Box(
                 Modifier.fillMaxSize().background(c.scrim).clickable(remember { MutableInteractionSource() }, null) { appState.sidebarOverlay = false },
-            ) { Sidebar(appState, rooms, conflicts, onOpen, onCreate) { appState.sidebarOverlay = false } }
+            ) { Sidebar(appState, rooms, semesterConflicts, onOpen, onCreate) { appState.sidebarOverlay = false } }
 
             // 여기가 앱 메인 화면 나오는 곳
             SheetDialogs(appState, rooms)
@@ -160,12 +163,12 @@ private fun ErrorDialogs(appState: AppState) {
 }
 
 @Composable
-private fun Body(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>, compact: Boolean) = when (appState.view) {
+private fun Body(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>, semesterConflicts: List<ConflictDTO>, compact: Boolean) = when (appState.view) {
     View.Week -> WeekScreen(appState, rooms, compact)
     View.Overview -> OverviewScreen(appState, rooms)
     View.FindVacant -> FindScreen(appState, rooms)
     View.List, View.Classes -> ListScreen(appState, rooms, conflicts)
-    View.Conflicts -> ConflictsScreen(appState, rooms, conflicts)
+    View.Conflicts -> ConflictsScreen(appState, rooms, semesterConflicts)
     View.Mcp -> McpScreen(appState)
     View.Rooms -> RoomsScreen(appState)
     View.Programs -> ProgramsScreen(appState, rooms)
@@ -264,7 +267,7 @@ private val NavEntries = listOf(
 @Composable
 private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>, onOpen: (Path) -> Unit, onCreate: (Path) -> Unit, onCollapse: () -> Unit) {
     val c = LocalPalette.current
-    // 겹친 일정 쌍의 수: 전체(‘중복’ 배지)와 강의실마다(강의실 배지)
+    // 선택된 학기에 겹친 일정 쌍의 수: 전체(‘중복’ 배지)와 강의실마다(강의실 배지)
     val pairs = conflicts.map { it.occupancyId1 to it.occupancyId2 }.distinct().size
     val roomPairs = conflicts.groupBy { it.classroomId }.mapValues { (_, list) -> list.map { it.occupancyId1 to it.occupancyId2 }.distinct().size }
     // 접어 둔 캠퍼스
@@ -294,7 +297,7 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                 Ic(if (campus in folded) Lucide.chevronRight else Lucide.chevronDown, c.textSecondary, size = 14.dp)
                 Txt(campus.label, MSType.tableStrong, c.textSecondary)
             }
-            // 강의실: 누르면 그 강의실의 시간표가 열린다. 겹친 일정이 있으면 그 쌍의 수 배지가 붙는다.
+            // 강의실: 누르면 그 강의실의 시간표가 열린다. 선택된 학기에 겹친 일정이 있으면 그 쌍의 수 배지가 붙는다.
             if (campus !in folded) inCampus.forEach { room ->
                 NavItem(room.name, null, appState.view == View.Week && appState.roomId == room.id, { appState.go(View.Week, room.id) }, child = true) {
                     roomPairs[room.id]?.let { MSBadge("$it", Badge.Warning, count = true) }
@@ -313,7 +316,7 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
             firstRow()
             // 2. 보기 → 강의실별 시간표 → 설정 → AI 사용 등록
             Column(Modifier.weight(1f).fadingVerticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                // 사용 목록에는 단축키, 중복에는 겹친 일정 쌍의 수 배지가 붙는다.
+                // 사용 목록에는 단축키, 중복에는 선택된 학기에 겹친 일정 쌍의 수 배지가 붙는다.
                 NavEntrySection(appState, "보기") { view ->
                     if (view == View.List) Kbd("Ctrl F") else if (view == View.Conflicts && pairs > 0) MSBadge("$pairs", Badge.Warning, count = true)
                 }

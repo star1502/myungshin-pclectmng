@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.DTO.*
+import com.example.pclectmng.occupy.api.OccupyApi
 import com.example.pclectmng.occupy.format.*
 import com.example.pclectmng.occupy.model.*
 import com.example.pclectmng.occupy.ui.*
@@ -25,21 +26,36 @@ private class ConflictPair(val ids: Pair<RoomOccupancyId, RoomOccupancyId>, val 
  */
 private class Side(val rule: RoomOccupancyDTO, val usage: RoomUsageDTO, val start: LocalTime, val end: LocalTime, val other: RoomUsageDTO, val days: List<LocalDate>)
 
-/** 중복: 처리할 것·무시한 것 */
+/** 선택된 학기의 전체 기간. 학기가 없으면 null */
+private fun OccupyApi.periodOf(id: SemesterId?) = semesters().firstOrNull { it.id == id }?.wholePeriod
+
+/**
+ * 중복: 처리할 것·무시한 것. [conflicts]는 선택된 학기의 처리할 중복이다.
+ * 무시한 것도 그 학기에 겹친 날짜가 있는 쌍만 나온다. 더는 겹치지 않는 쌍은 어느 한쪽 신청의 학기로 정한다.
+ */
 @Composable
 fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>) {
     val c = LocalPalette.current
-    val (suppressions, rules, usages) = appState.screenData(conflicts) {
+    val semesterId = appState.semesterId
+    val (suppressions, rules, usages) = appState.screenData(conflicts, semesterId) {
         val suppressions = suppressDuplicateOccupancies()
         val rules = allOccupancies().associateBy { it.id }
         val ids = (conflicts.flatMap { listOf(it.usageId1, it.usageId2) } + suppressions.flatMap { listOf(it.occupancyId1, it.occupancyId2) }.mapNotNull { rules[it]?.usageId }).distinct()
-        Triple(suppressions, rules, if (ids.isEmpty()) emptyMap() else selectedUsages(ids).associateBy { it.id })
+        val usages = if (ids.isEmpty()) emptyMap() else selectedUsages(ids).associateBy { it.id }
+        val period = periodOf(semesterId)
+        val overlaps = if (suppressions.isEmpty()) emptyMap() else allDuplicates().groupBy({ it.occupancyId1 to it.occupancyId2 }) { it.date }
+        val inSemester = suppressions.filter { s ->
+            val dates = overlaps[s.occupancyId1 to s.occupancyId2]
+            if (dates != null) period != null && dates.any { it in period }
+            else listOf(s.occupancyId1, s.occupancyId2).any { id -> usages[rules[id]?.usageId]?.semesterId == semesterId }
+        }
+        Triple(inSemester, rules, usages)
     } ?: return
     fun usageOf(occupancyId: RoomOccupancyId) = rules[occupancyId]?.let { usages[it.usageId] }
     var tab by remember { mutableStateOf(0) }
-    // 목록을 이름으로 좁히고, 체크한 쌍을 한꺼번에 처리한다. 탭을 바꾸면 둘 다 비운다.
+    // 목록을 이름으로 좁히고, 체크한 쌍을 한꺼번에 처리한다. 탭이나 학기를 바꾸면 체크가 풀린다.
     var query by remember { mutableStateOf("") }
-    var checked by remember { mutableStateOf(setOf<Pair<RoomOccupancyId, RoomOccupancyId>>()) }
+    var checked by remember(semesterId) { mutableStateOf(setOf<Pair<RoomOccupancyId, RoomOccupancyId>>()) }
     val roomName = rooms.associate { it.id to it.name }
     fun matches(ids: Pair<RoomOccupancyId, RoomOccupancyId>, conflictRooms: List<ClassroomId> = emptyList()): Boolean {
         val q = query.trim()
@@ -144,7 +160,10 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
             val suppression = shownSuppressions.firstOrNull { (it.occupancyId1 to it.occupancyId2) == selected } ?: shownSuppressions.firstOrNull()
             if (suppression != null) {
                 val ids = suppression.occupancyId1 to suppression.occupancyId2
-                val dates = appState.screenData(ids) { allDuplicates().filter { it.occupancyId1 == ids.first && it.occupancyId2 == ids.second }.sortedBy { it.date } } ?: return
+                val dates = appState.screenData(ids, semesterId) {
+                    val period = periodOf(semesterId)
+                    allDuplicates().filter { it.occupancyId1 == ids.first && it.occupancyId2 == ids.second && period != null && it.date in period }.sortedBy { it.date }
+                } ?: return
                 val a = rules[ids.first]
                 val b = rules[ids.second]
                 val ua = usageOf(ids.first)

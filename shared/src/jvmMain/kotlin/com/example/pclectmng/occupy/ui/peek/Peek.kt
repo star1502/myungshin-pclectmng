@@ -82,8 +82,7 @@ private fun PeekContent(appState: AppState, rooms: List<ClassroomDTO>, modifier:
                     }, size = BtnSize.Sm, enabled = reason.isNotBlank())
                     MSButton("중복 상세", {
                         if (!stale) {
-                            appState.conflictPair = conflict.occupancyId1 to conflict.occupancyId2
-                            appState.go(View.Conflicts)
+                            appState.openConflict(conflict)
                         }
                     }, kind = Btn.Plain, size = BtnSize.Sm)
                 }

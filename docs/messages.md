@@ -347,7 +347,7 @@ Danger 배너로 줄줄이 나오고, 하나라도 있으면 등록 버튼이 �
 | 취소됨                  |          | Danger           | 취소된 사용                           | `ui/list/ListScreen.kt:208`, `ui/peek/Peek.kt:82` |
 | 중복 {n}                |          | Warning          | 처리하지 않은 중복 수                 | `ui/list/ListScreen.kt:209`                       |
 | 확정 안 됨              |          | Neutral          | 예약인 채로 기간이 끝남               | `ui/list/ListScreen.kt:210`                       |
-| {n} (둥근 숫자)         |          | Warning          | 사이드바 `중복` 옆, 처리할 중복 쌍 수 | `ui/App.kt:252`                                   |
+| {n} (둥근 숫자)         |          | Warning          | 사이드바 `중복`·강의실 옆, 선택된 학기의 처리할 중복 쌍 수. 중복 화면의 두 탭도 그 학기의 것만 센다 | `ui/App.kt:252`                                   |
 | 중복                    |          | Warning + 삼각형 | 하루 보기 블록                        | `ui/week/WeekScreen.kt:199`                       |
 | 무시한 중복             |          | Muted            | 하루 보기 블록                        | `ui/week/WeekScreen.kt:200`                       |
 | 변경                    |          | Neutral          | 날짜별로 바뀐 일정                    | `ui/week/WeekScreen.kt:201`                       |
