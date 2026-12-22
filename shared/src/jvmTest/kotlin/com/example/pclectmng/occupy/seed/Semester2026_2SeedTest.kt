@@ -53,7 +53,7 @@ import kotlin.test.assertTrue
  * 2026-2학기 예시 데이터([Semester2026_2])를 넣고 앱이 문제없이 동작하는지 본다.
  *
  * 환경 변수
- *  - SEED_DB_OUT: 이 경로에 예시 데이터를 넣은 DB 파일을 만든다(이미 있으면 덮어쓰지 않고 실패).
+ *  - SEED_DB_OUT: 이 경로에 예시 데이터와 업무일지의 예약·변경([Semester2026_2WorkLog])을 넣은 DB 파일을 만든다(이미 있으면 덮어쓰지 않고 실패).
  *  - UI_SNAPSHOT_DIR: 화면마다 PNG를 이 폴더에 남긴다.
  * 넣은 결과(남긴 중복·무시한 중복·뺀 자료)는 build/seed-2026-2-report.txt, 사용 목록 Excel은 build/seed-2026-2-usages.xlsx에 쓴다.
  */
@@ -380,7 +380,7 @@ class Semester2026_2SeedTest {
         val target = System.getenv("SEED_DB_OUT")?.let { Path.of(it).toAbsolutePath() } ?: return
         check(!Files.exists(target)) { "$target 이(가) 이미 있어 덮어쓰지 않았어요. 지운 뒤 다시 실행해 주세요." }
         target.parent?.let(Files::createDirectories)
-        OccupyService.open(target).use { Semester2026_2.load(it) }
+        OccupyService.open(target).use { Semester2026_2WorkLog.load(it, Semester2026_2.load(it)) }
     }
 
     /** 사람이 읽는 투입 결과. */
