@@ -36,6 +36,11 @@ internal fun AiRegisteredDialog(appState: AppState, sheet: Sheet.AiRegistered, r
                 u.roomOccupancies.forEach { o -> Txt("${rooms.firstOrNull { it.id == o.classroomId }?.name.orEmpty()} · ${o.ruleLabel()}", MSType.table) }
             }
         }
+        if (usages.isNotEmpty()) Txt(
+            if (only != null) "잘못 등록된 경우 ‘시간표에서 보기’를 누르고 오른쪽 상세에서 수정하거나 취소하세요."
+            else "잘못 등록된 사용이 있으면 ‘등록 내역 보기’에서 해당 줄을 누르고 오른쪽 상세에서 수정하거나 취소하세요.",
+            MSType.caption, c.textSecondary,
+        )
         if (usages.isEmpty()) Txt("등록된 사용이 다른 곳에서 삭제되었습니다.", MSType.body)
     }
 }

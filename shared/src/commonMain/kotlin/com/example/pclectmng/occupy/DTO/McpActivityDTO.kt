@@ -7,7 +7,7 @@ import kotlinx.datetime.LocalDateTime
 enum class McpOutcome(val label: String) {
     READ("조회"),
     REGISTERED("등록"),
-    REJECTED("거절"),
+    REJECTED("처리 실패"),
 }
 
 /** MCP로 수행된 동작 하나. [tool]은 도구의 한국어 이름, [usageId]는 등록된 신청이다. */

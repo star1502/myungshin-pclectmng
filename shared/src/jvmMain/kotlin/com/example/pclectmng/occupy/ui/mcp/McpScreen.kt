@@ -16,7 +16,7 @@ private const val SHOWN = 300
 
 private val TimeWidth = 72.dp
 private val ToolWidth = 140.dp
-private val OutcomeWidth = 64.dp
+private val OutcomeWidth = 80.dp
 
 /** AI 사용 등록: AI가 MCP로 조회·등록한 동작을 날짜별로 최근 것부터 보여 준다. 등록한 줄을 누르면 그 신청의 상세가 열린다. */
 @Composable
@@ -25,6 +25,10 @@ fun McpScreen(appState: AppState) {
     Column(Modifier.fillMaxSize().background(LocalPalette.current.surface)) {
         ScreenHeader(View.Mcp.title, subtitle = AI_REGISTRATION_HELP)
         appState.aiConnections?.let { AiConnectionList(appState, it) }
+        Txt(
+            "조회: 내용만 확인함 · 등록: 시간표에 추가됨 · 처리 실패: 시간표가 변경되지 않음",
+            MSType.caption, LocalPalette.current.textSecondary, Modifier.padding(horizontal = MSSpace.xxxl, vertical = MSSpace.md),
+        )
         HeadRow {
             Head("시각", Modifier.width(TimeWidth))
             Head("동작", Modifier.width(ToolWidth))
@@ -50,7 +54,7 @@ fun McpScreen(appState: AppState) {
                     }
                 }
             }
-            if (all.isEmpty()) MSEmpty("AI로 등록한 사용이 없음", "AI로 사용을 등록하거나 조회하면 여기에 표시돼요.", Modifier.fillMaxWidth(), icon = Lucide.terminal)
+            if (all.isEmpty()) MSEmpty("AI 사용 내역이 없음", "AI로 조회하거나 등록한 내역이 표시됩니다.", Modifier.fillMaxWidth(), icon = Lucide.terminal)
         }
     }
 }
