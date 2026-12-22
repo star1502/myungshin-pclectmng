@@ -20,8 +20,9 @@ import java.nio.file.Path
  * 틀린 경로나 복사하다 만 파일이 조용히 빈 데이터베이스가 되어, 자료가 사라진 것처럼 보이는 일을 막는다.
  * [create]로 열어도 이미 내용이 있는 파일은 지우지 않고 그대로 연다.
  * [aiConnections]를 주면 ‘AI 사용 등록’ 화면에 AI 앱과 연결하는 단추가 나온다.
+ * [aiRequests]를 주면 AI에서 보낸 등록 요청을 확인하는 창이 뜬다. 창에서 ‘등록’을 눌러야 저장된다.
  */
-fun openLocalApp(path: Path, create: Boolean = false, aiConnections: AiConnections? = null): AppState {
+fun openLocalApp(path: Path, create: Boolean = false, aiConnections: AiConnections? = null, aiRequests: AiRequestBox? = null): AppState {
     if (!create) requireDatabaseFile(path)
     // 파일의 상태 때문에 열지 못하면 사용자에게 보여 줄 문장을 붙여 던진다.
     val service = try {
@@ -32,7 +33,10 @@ fun openLocalApp(path: Path, create: Boolean = false, aiConnections: AiConnectio
     return try {
         // 내보내기처럼 오래 걸리는 작업은 화면 스레드 밖의 스레드 하나에서 차례로 실행한다.
         val worker = Executors.newSingleThreadExecutor { Thread(it, "pclectmng-worker").apply { isDaemon = true } }
-        AppState(LocalOccupyApi(service), path, worker, readMcpActivities = McpActivityLog(path)::readIfChanged, aiConnections = aiConnections, onClose = { worker.shutdown(); service.close() }).also { Recent.add(path) }
+        AppState(
+            LocalOccupyApi(service), path, worker, readMcpActivities = McpActivityLog(path)::readIfChanged, aiConnections = aiConnections,
+            aiRequests = aiRequests?.openFor(path, McpActivityLog(path)), onClose = { worker.shutdown(); service.close() },
+        ).also { Recent.add(path) }
     } catch (e: Exception) {
         // 화면을 만들며 처음 읽다가 실패하면 연 파일을 닫는다.
         service.close()

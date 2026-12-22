@@ -22,7 +22,10 @@ import com.example.pclectmng.occupy.api.SaveResult
 import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.McpActivityDTO
+import com.example.pclectmng.occupy.api.AiAnswer
 import com.example.pclectmng.occupy.api.AiConnections
+import com.example.pclectmng.occupy.api.AiRequest
+import com.example.pclectmng.occupy.api.AiRequests
 import com.example.pclectmng.occupy.DTO.McpOutcome
 import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.model.ProgramId
@@ -31,6 +34,7 @@ import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.SemesterId
 import com.example.pclectmng.occupy.ui.common.NavUnit
 import com.example.pclectmng.occupy.ui.find.FindState
+import com.example.pclectmng.occupy.ui.mcp.AiApproval
 import com.example.pclectmng.occupy.ui.common.TileMark
 import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
 import com.example.pclectmng.occupy.ui.common.nowTime
@@ -104,8 +108,11 @@ sealed interface Sheet {
         val until: LocalDate? = null,
     ) : Sheet
     data object Export : Sheet
-    /** AI로 새로 등록된 사용의 결과 */
-    data class AiRegistered(val ids: List<RoomUsageId>) : Sheet
+    /** AI의 등록 요청을 확인하는 창 */
+    data class AiRequests(val approval: AiApproval) : Sheet
+
+    /** AI에서 요청한 사용을 등록한 결과. [declined]는 사용자가 등록하지 않은 건수, [blocked]는 입력 오류 등으로 등록할 수 없던 건수이다. */
+    data class AiRegistered(val ids: List<RoomUsageId>, val declined: Int = 0, val blocked: Int = 0) : Sheet
     data class Edit(val target: PeekTarget) : Sheet
     data class EditInfo(val usageId: RoomUsageId) : Sheet
     data class Changes(val ids: List<RoomUsageId>, val month: LocalDate? = null) : Sheet
@@ -124,6 +131,7 @@ sealed interface Sheet {
  * [worker]가 없으면 부른 자리에서 바로 실행하고 결과도 그 자리에서 전달된다(테스트).
  *
  * [readMcpActivities]로 MCP 동작 기록 전체를 읽는다. 앞서 읽은 뒤로 바뀐 것이 없으면 null이다.
+ * [aiRequests]로 AI에서 보낸 등록 요청을 받고, 사용자가 처리한 결과를 알린다.
  */
 class AppState(
     val api: OccupyApi,
@@ -132,6 +140,7 @@ class AppState(
     private val post: (() -> Unit) -> Unit = { SwingUtilities.invokeLater(it) },
     private val readMcpActivities: () -> List<McpActivityDTO>? = { null },
     val aiConnections: AiConnections? = null,
+    private val aiRequests: AiRequests? = null,
     private val onClose: () -> Unit = {},
 ) {
     var revision by mutableIntStateOf(0)
@@ -418,25 +427,81 @@ class AppState(
     /** 새로 등록됐지만 아직 결과 창으로 알리지 않은 신청 */
     private var aiPending = emptyList<RoomUsageId>()
 
-    /** MCP 동작 기록을 읽는다. 파일을 읽으므로 화면 스레드 밖에서 부른다. 읽지 못하면 다음 차례에 다시 읽는다. */
-    internal fun pollMcp(): List<McpActivityDTO>? = runCatching(readMcpActivities).getOrNull()
+    /** 이 창에서 저장한 신청. 기록에서 다시 읽어도 한 번만 알린다. */
+    private var aiSaved = emptySet<RoomUsageId>()
+
+    /** 아직 처리하지 않은 등록 요청과, 이미 처리한 요청의 번호 */
+    private var aiWaiting = emptyList<AiRequest>()
+    private var aiAnswered = emptySet<String>()
+
+    internal class McpNews(val activities: List<McpActivityDTO>?, val requests: List<AiRequest>?)
+
+    /** 등록 요청과 MCP 동작 기록을 읽는다. 파일을 읽으므로 화면 스레드 밖에서 부른다. 읽지 못하면 다음 차례에 다시 읽는다. */
+    internal fun pollMcp() = McpNews(runCatching(readMcpActivities).getOrNull(), runCatching { aiRequests?.waiting() }.getOrNull())
 
     /**
-     * [pollMcp]의 결과를 반영한다. 새 등록이 있으면 결과 창([Sheet.AiRegistered])을 띄우고 뒤의 화면을 다시 읽는다.
+     * [pollMcp]의 결과를 반영한다. 등록 요청이 있으면 확인하는 창([Sheet.AiRequests])을, 새로 등록된 것이 있으면 결과 창([Sheet.AiRegistered])을 띄운다.
      * 다른 창이 열려 있거나 저장하는 중이면 끝난 뒤로 미룬다. 입력하던 내용이나 수정 창에서 견줄 원래 값이 바뀌지 않게 한다.
      */
-    internal fun receiveMcp(activities: List<McpActivityDTO>?) {
-        if (activities != null) {
+    internal fun receiveMcp(news: McpNews) {
+        val before = aiWaiting
+        if (news.requests != null) aiWaiting = news.requests.filter { it.id !in aiAnswered }
+        if (news.activities != null) {
             // 기록 파일을 지워 새로 시작했으면 지금 있는 것이 모두 새 기록이다.
-            val known = mcpActivities.size.takeIf { activities.take(it) == mcpActivities } ?: 0
-            aiPending += activities.drop(known).filter { it.outcome == McpOutcome.REGISTERED }.mapNotNull { it.usageId }
-            mcpActivities = activities
+            val known = mcpActivities.size.takeIf { news.activities.take(it) == mcpActivities } ?: 0
+            aiPending += news.activities.drop(known).filter { it.outcome == McpOutcome.REGISTERED }.mapNotNull { it.usageId }.filter { it !in aiSaved }
+            mcpActivities = news.activities
         }
         val open = sheet
-        if (aiPending.isEmpty() || open != null && open !is Sheet.AiRegistered || saving || busy != null) return
-        sheet = Sheet.AiRegistered((open as? Sheet.AiRegistered)?.ids.orEmpty() + aiPending)
+        if (saving || busy != null) return
+        if (open is Sheet.AiRequests) return open.approval.offer(aiWaiting)
+        if (open == null && aiWaiting.isNotEmpty()) {
+            // 여러 건이 들어오는 중이면 다 들어온 뒤에 한 창으로 띄운다.
+            if (aiWaiting == before) sheet = Sheet.AiRequests(AiApproval(this, aiWaiting))
+            return
+        }
+        showAiRegistered()
+    }
+
+    private fun showAiRegistered(declined: Int = 0, blocked: Int = 0) {
+        val open = sheet
+        if (aiPending.isEmpty() || open != null && open !is Sheet.AiRegistered) return
+        val before = open ?: Sheet.AiRegistered(emptyList(), declined, blocked)
+        sheet = before.copy(ids = before.ids + aiPending)
         aiPending = emptyList()
         revision++
+    }
+
+    /** 요청 하나를 저장하고 AI에 알린다. 저장된 뒤에 알리지 못한 것은 저장 실패가 아니다. 결과는 [then]에 전달되며, 저장하지 않았으면 null이다. */
+    internal fun saveAiRequest(request: AiRequest, save: OccupyApi.() -> AiAnswer.Registered?, then: (Result<RoomUsageId?>) -> Unit) = submit(
+        { save()?.also { tellAi(request, it) } },
+    ) { result ->
+        if (result.getOrNull() != null) aiAnswered += request.id
+        then(result.map { it?.usageId })
+    }
+
+    /** 요청들을 저장하고 난 뒤 화면을 다시 읽는다. [close]면 창을 닫고 결과 창을 띄운다. */
+    internal fun aiRequestsSaved(ids: List<RoomUsageId>, close: Boolean) {
+        aiSaved += ids
+        aiPending += ids
+        // 저장하지 못한 것도 그사이 달라진 내용으로 다시 확인한다.
+        if (ids.isEmpty()) revision++ else saved()
+        if (close) closeAiRequests()
+    }
+
+    internal fun answerAiRequest(request: AiRequest, answer: AiAnswer) {
+        aiAnswered += request.id
+        worker?.execute { tellAi(request, answer) } ?: tellAi(request, answer)
+    }
+
+    /** 확인하는 창을 닫는다. 등록한 것이 있으면 등록하지 않은 건수와 함께 결과 창을 띄운다. */
+    internal fun closeAiRequests(declined: Int = 0, blocked: Int = 0) {
+        sheet = null
+        showAiRegistered(declined, blocked)
+    }
+
+    private fun tellAi(request: AiRequest, answer: AiAnswer) {
+        runCatching { aiRequests?.answer(request, answer) }.onFailure { System.err.println("등록 요청의 결과를 AI에 알리지 못함: $it") }
     }
 
     fun toggleSidebar(wide: Boolean) {
@@ -453,6 +518,8 @@ class AppState(
             // 긴 작업이 끝나기 전에는 Esc로 그 창을 닫지 않는다.
             e.key == Key.Escape && busy != null -> Unit
             e.key == Key.Escape && datePicker -> datePicker = false
+            // 여러 건을 Esc 한 번에 물리치지 않게, 한 건일 때만 ‘등록 안 함’으로 본다.
+            e.key == Key.Escape && sheet is Sheet.AiRequests -> (sheet as Sheet.AiRequests).approval.let { if (!it.several) it.decline() }
             e.key == Key.Escape && sheet != null -> sheet = null
             e.key == Key.Escape && peekWhat != null -> peekWhat = null
             sheet != null -> return false
@@ -474,7 +541,7 @@ class AppState(
 }
 
 /** [OccupyApi]에서 받은 문장. 그 밖에서 난 예외(화면 쪽 실수)만 여기서 알린다. */
-private fun sentenceOf(e: Throwable): String = when (e) {
+internal fun sentenceOf(e: Throwable): String = when (e) {
     is ApiException -> e.message
     is Exception -> "변경 내용 저장 안 됨. (${e.message})"
     else -> throw e

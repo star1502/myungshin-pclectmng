@@ -22,6 +22,7 @@ import com.example.pclectmng.occupy.ui.export.ExportSheet
 import com.example.pclectmng.occupy.ui.find.FindScreen
 import com.example.pclectmng.occupy.ui.list.ListScreen
 import com.example.pclectmng.occupy.ui.mcp.AiRegisteredDialog
+import com.example.pclectmng.occupy.ui.mcp.AiRequestDialog
 import com.example.pclectmng.occupy.ui.mcp.McpScreen
 import com.example.pclectmng.occupy.ui.overview.OverviewScreen
 import com.example.pclectmng.occupy.ui.peek.*
@@ -62,7 +63,7 @@ fun App(state: AppState?, onOpen: (Path) -> Unit, openError: String? = null, onC
 @Composable
 fun MainWindow(appState: AppState, onOpen: (Path) -> Unit, onCreate: (Path) -> Unit = onOpen) {
     val c = LocalPalette.current
-    // MCP 서버는 다른 프로세스라서 1초마다 기록을 보고 새 등록을 반영한다. 조회에 실패한 화면에서도 계속 확인한다.
+    // MCP 서버는 다른 프로세스라서 1초마다 등록 요청과 기록을 확인한다. 조회에 실패한 화면에서도 계속 확인한다.
     LaunchedEffect(appState) {
         while (true) {
             delay(1_000)
@@ -123,6 +124,7 @@ private fun SheetDialogs(appState: AppState, rooms: List<ClassroomDTO>) {
         Sheet.NewBooking -> BookingSheet(appState, rooms, defaultType = UsageType.NON_REGULAR_CLASS.takeIf { appState.view == View.List })
         is Sheet.NewBookingAt -> BookingSheet(appState, rooms, slot = sheet)
         Sheet.Export -> ExportSheet(appState, rooms)
+        is Sheet.AiRequests -> AiRequestDialog(appState, sheet.approval, rooms)
         is Sheet.AiRegistered -> AiRegisteredDialog(appState, sheet, rooms)
         is Sheet.Edit -> EditDialog(appState, sheet.target, rooms)
         is Sheet.EditInfo -> UsageInfoDialog(appState, sheet.usageId, rooms)

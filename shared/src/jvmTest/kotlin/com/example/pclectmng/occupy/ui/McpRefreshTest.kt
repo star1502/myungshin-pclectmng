@@ -66,7 +66,7 @@ class McpRefreshTest {
     private val log get() = file.resolveSibling("${file.fileName}.mcp.log")
 
     private fun activity(outcome: McpOutcome, summary: String, id: RoomUsageId? = null) =
-        McpActivityDTO(LocalDateTime(2026, 12, 18, 9, 30), if (id == null) "신청 검색" else "사용 등록", outcome, summary, id)
+        McpActivityDTO(LocalDateTime(2026, 12, 18, 9, 30), if (id == null) "신청 검색" else "사용 등록 요청", outcome, summary, id)
 
     /** 부를 때마다 다른 강의실에 등록해 서로 겹치지 않게 한다. */
     private fun register(name: String): RoomUsageId {
