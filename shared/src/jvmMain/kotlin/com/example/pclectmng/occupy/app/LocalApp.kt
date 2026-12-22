@@ -1,7 +1,6 @@
 package com.example.pclectmng.occupy.app
 
 import java.util.concurrent.Executors
-import com.example.pclectmng.occupy.api.ApiError
 import com.example.pclectmng.occupy.api.ApiException
 import com.example.pclectmng.occupy.db.StorageFailure
 import com.example.pclectmng.occupy.service.LocalOccupyApi
@@ -10,7 +9,6 @@ import com.example.pclectmng.occupy.service.toApiException
 import com.example.pclectmng.occupy.service.whileOpening
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.Recent
-import java.nio.file.Files
 import java.nio.file.Path
 
 /**
@@ -22,10 +20,7 @@ import java.nio.file.Path
  * [create]로 열어도 이미 내용이 있는 파일은 지우지 않고 그대로 연다.
  */
 fun openLocalApp(path: Path, create: Boolean = false): AppState {
-    if (!create) {
-        if (!Files.exists(path)) throw ApiException(ApiError.FAILED, "ERR_NO_FILE: 데이터베이스 파일이 없습니다. 파일이 옮겨졌거나 이름이 바뀌었는지 확인하세요. 데이터베이스 파일 경로: ${path.toAbsolutePath()}")
-        if (Files.isRegularFile(path) && Files.size(path) == 0L) throw ApiException(ApiError.FAILED, "ERR_EMPTY_FILE: 내용이 없는 빈 파일이어서 열지 않았습니다. 데이터베이스 파일이 맞는지 확인하세요. 데이터베이스 파일 경로: ${path.toAbsolutePath()}")
-    }
+    if (!create) requireDatabaseFile(path)
     // 파일의 상태 때문에 열지 못하면 사용자에게 보여 줄 문장을 붙여 던진다.
     val service = try {
         OccupyService.openInteractive(path)
