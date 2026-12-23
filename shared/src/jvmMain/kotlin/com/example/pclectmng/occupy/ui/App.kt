@@ -118,7 +118,7 @@ private fun SheetDialogs(appState: AppState, rooms: List<ClassroomDTO>) {
                 sheet.action()
             },
         )
-        Sheet.NewBooking -> BookingSheet(appState, rooms, defaultType = UsageType.NON_REGULAR_CLASS.takeIf { appState.view == View.List })
+        Sheet.NewBooking -> BookingSheet(appState, rooms)
         is Sheet.NewBookingAt -> BookingSheet(appState, rooms, slot = sheet)
         Sheet.Export -> ExportSheet(appState, rooms)
         is Sheet.AiRequests -> AiRequestDialog(appState, sheet.approval, rooms)

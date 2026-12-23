@@ -107,7 +107,7 @@ class BookingKeyboardTest {
             scene.press(Key.Tab, 0)
             assertEquals("입력:논리적사고와소프트웨어", scene.focused(), "새로 등록하면 사용 이름에서 시작한다")
             assertEquals(
-                listOf("2026-2", "입력:40", "입력:담당 교수", "입력:2026. 3. 18.", "추가 정보", "고급", "요일", "입력:09:00", "입력:10:15", "강의실", "일정 추가"),
+                listOf("2026-2", "입력:40", "입력:담당 교수", "입력:2026. 3. 18.", "추가 정보", "고급", "요일", "입력:", "입력:", "강의실", "일정 추가"),
                 scene.tabs(11),
             )
             // 요일 칸에서 숫자로 요일을 고른다.
@@ -141,7 +141,7 @@ class BookingKeyboardTest {
             scene.press(Key.Enter)
             assertEquals(2, form.rules.size)
             assertEquals("요일", scene.focused())
-            assertEquals(listOf("입력:09:00", "입력:10:15", "강의실", "기간 따로 지정", "일정 추가"), scene.tabs(5))
+            assertEquals(listOf("입력:", "입력:", "강의실", "기간 따로 지정", "일정 추가"), scene.tabs(5))
             scene.snapshot("k02-second-line")
         } finally {
             scene.close()

@@ -126,22 +126,23 @@ class BookingFormStateTest {
     }
 
     @Test
-    fun selectingSameDateMultipleTimesAppendsScheduleLines() {
+    fun selectingAPickedDateAgainOnlyShowsHowToRemoveIt() {
         val otherDay = LocalDate(2026, 11, 10)
         val noDefaultRoom = BookingFormState(emptyList(), day, null, null)
         noDefaultRoom.mode = 1
         noDefaultRoom.selectDate(otherDay)
         assertEquals(1, noDefaultRoom.request().dates.getValue(otherDay).size)
-        noDefaultRoom.updateLine(otherDay, 0, noDefaultRoom.request().dates.getValue(otherDay).single().copy(room = ClassroomId(3)))
+        assertEquals(null, noDefaultRoom.dateHint)
+        // 고른 날짜를 다시 누르면 줄이 늘지 않고, 빼는 방법을 안내할 날짜만 남는다.
         noDefaultRoom.selectDate(otherDay)
-        noDefaultRoom.selectDate(otherDay)
-        val lines = noDefaultRoom.request().dates.getValue(otherDay)
-        assertEquals(3, lines.size)
-        assertEquals(listOf(ClassroomId(3), ClassroomId(3), ClassroomId(3)), lines.map { it.room })
-        noDefaultRoom.removeLine(otherDay, 2)
-        assertEquals(2, noDefaultRoom.request().dates.getValue(otherDay).size)
-        noDefaultRoom.removeLine(otherDay, 1)
         assertEquals(1, noDefaultRoom.request().dates.getValue(otherDay).size)
+        assertEquals(otherDay, noDefaultRoom.dateHint)
+        // 같은 날 시간을 더할 때는 ‘교시 추가’를 쓴다. 줄을 빼면 안내가 사라진다.
+        noDefaultRoom.updateLine(otherDay, 0, noDefaultRoom.request().dates.getValue(otherDay).single().copy(room = ClassroomId(3)))
+        noDefaultRoom.addLine(otherDay)
+        assertEquals(listOf(ClassroomId(3), ClassroomId(3)), noDefaultRoom.request().dates.getValue(otherDay).map { it.room })
+        noDefaultRoom.removeLine(otherDay, 1)
+        assertEquals(null, noDefaultRoom.dateHint)
         noDefaultRoom.removeLine(otherDay, 0)
         assertEquals(false, otherDay in noDefaultRoom.picked)
     }

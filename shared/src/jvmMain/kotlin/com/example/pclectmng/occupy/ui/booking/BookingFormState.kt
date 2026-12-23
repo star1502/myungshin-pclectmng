@@ -49,7 +49,7 @@ internal class BookingFormState(
      * 요일이 있으면(요일로 찾기) 그 요일·기간의 매주 반복으로 시작한다.
      */
     slot: Sheet.NewBookingAt? = null,
-    /** 새 등록을 열 때 화면 맥락에 맞춘 기본 유형(예: 사용 목록 → 정규 외). 지정하지 않으면 정규수업이다. */
+    /** 미리 고른 유형. 화면에서 여는 새 등록은 유형을 고르지 않은 채 열리고(null), 시험에서만 넘긴다. */
     defaultType: UsageType? = null,
 ) {
     // 생성자의 day와 이름이 같으면 초기화 식에서 가려지므로 다른 이름을 쓴다.
@@ -57,7 +57,17 @@ internal class BookingFormState(
     private val initialRoom = slot?.roomId ?: roomId
     private val current = semesters.find { it.id == editing?.semesterId } ?: semesterOf(semesters, shown) ?: semesters.firstOrNull()
     var termId by mutableStateOf(current?.id)
-    var type by mutableStateOf(editing?.usageType ?: if (slot != null) UsageType.NON_REGULAR_CLASS else defaultType ?: UsageType.REGULAR_CLASS)
+    /** 유형을 골랐는지. 새 등록은 유형을 고르지 않은 채 열리고, 고르기 전에는 등록할 수 없다. */
+    var typeChosen by mutableStateOf(editing != null || defaultType != null)
+        private set
+    // 고르기 전에도 저장 전 확인에 쓸 요청을 만들어야 하므로 안쪽 값은 늘 있다. 화면에는 고르기 전까지 아무 유형도 선택되어 보이지 않는다.
+    private var chosenType by mutableStateOf(editing?.usageType ?: defaultType ?: UsageType.NON_REGULAR_CLASS)
+    var type: UsageType
+        get() = chosenType
+        set(value) {
+            chosenType = value
+            typeChosen = true
+        }
     var pending by mutableStateOf(editing?.isPending ?: false)
     var name by mutableStateOf(editing?.usageName.orEmpty())
     var headcount by mutableStateOf(editing?.headcount?.toString() ?: slot?.headcount?.takeIf { it > 0 }?.toString().orEmpty())
@@ -100,7 +110,8 @@ internal class BookingFormState(
     }.ifEmpty {
         listOf(
             weeklySlot?.let { BookingByWeeklyPeriodicalRule(it.weekdays, it.start.hm(), it.end.hm(), listOfNotNull(initialRoom)) }
-                ?: BookingByWeeklyPeriodicalRule(rooms = listOfNotNull(initialRoom)),
+                // 새 일정 줄의 시간은 비워 둔다. 입력란에는 자리 표시 ‘00:00’만 보인다.
+                ?: BookingByWeeklyPeriodicalRule(startDate = "", endDate = "", rooms = listOfNotNull(initialRoom)),
         )
     })
     private var common by mutableStateOf(
@@ -237,7 +248,7 @@ internal class BookingFormState(
 
     fun addRule(): Int {
         scheduleTouched = true
-        rules = rules + BookingByWeeklyPeriodicalRule(rooms = rules.last().rooms, people = rules.last().people)
+        rules = rules + BookingByWeeklyPeriodicalRule(startDate = "", endDate = "", rooms = rules.last().rooms, people = rules.last().people)
         focusRule = rules.lastIndex
         return rules.lastIndex
     }
@@ -304,9 +315,17 @@ internal class BookingFormState(
         perDate = if (day in picked) perDate - day else perDate + (day to listOf(defaults))
     }
 
-    /** 달력에서 날짜를 누른다. 처음 누르면 그 날짜를 추가하고, 이미 고른 날짜를 다시 누르면 그 날의 일정을 한 줄 더 추가한다. */
+    /** 이미 고른 날짜를 달력에서 다시 눌렀을 때 그 날짜. 날짜를 빼는 방법을 안내하고, 다른 날짜를 누르거나 날짜를 빼면 사라진다. */
+    var dateHint by mutableStateOf<LocalDate?>(null)
+        private set
+
+    /** 달력에서 날짜를 누른다. 처음 누르면 그 날짜를 추가하고, 이미 고른 날짜를 다시 누르면 빼는 방법을 안내한다(같은 날에 시간을 더하려면 ‘교시 추가’). */
     fun selectDate(day: LocalDate) {
-        if (day in picked) addLine(day) else pick(day)
+        if (day in picked) dateHint = day
+        else {
+            dateHint = null
+            pick(day)
+        }
     }
 
     /** 날짜 지정의 날짜 입력란에 적은 글자 */
@@ -352,6 +371,7 @@ internal class BookingFormState(
 
     fun removeLine(day: LocalDate, index: Int) {
         scheduleTouched = true
+        dateHint = null
         val items = perDate.getValue(day)
         perDate = if (items.size == 1) perDate - day else perDate + (day to items.filterIndexed { i, _ -> i != index })
     }

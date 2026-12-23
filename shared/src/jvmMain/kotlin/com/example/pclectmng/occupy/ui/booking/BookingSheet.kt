@@ -40,7 +40,8 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
     val end = review.end
     val total = review.total
     var reason by remember(occupancies, termId, type) { mutableStateOf("") }
-    val problems = if (pendingDateInvalid) review.problems + "날짜를 읽지 못했어요. 9/3, 2026-09-03처럼 적어 주세요." else review.problems
+    val problems = listOfNotNull("유형을 고르세요.".takeUnless { typeChosen }) + review.problems +
+        listOfNotNull("날짜를 읽지 못했습니다. 9/3, 2026-09-03처럼 적으세요.".takeIf { pendingDateInvalid })
     var detected by remember(review.conflicts, occupancies) { mutableStateOf<List<ConflictDTO>?>(null) }
     val conflicts = detected ?: review.conflicts
     val (grouped, conflictOthers) = appState.dialogData("중복 확인", conflicts, editing?.id) {
@@ -109,7 +110,10 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
     fun headerRow() {
         FlowRow(Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.lg), horizontalArrangement = Arrangement.spacedBy(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.sm), itemVerticalAlignment = Alignment.CenterVertically) {
             Txt(if (editing == null) "사용 등록" else "사용 신청 수정", MSType.title2)
-            MSSegmented(types.map { it.label }, types.indexOf(type).coerceAtLeast(0), { form.selectType(types[it]) }, large = true)
+            // 새 등록은 아무 유형도 고르지 않은 채 열린다. 고르지 않고 등록을 누르면 빨간 테두리가 둘린다.
+            Box(Modifier.thenIf(attempted && !typeChosen) { border(MSStroke.thin, c.danger, MSShape.md) }) {
+                MSSegmented(types.map { it.label }, if (typeChosen) types.indexOf(type) else -1, { form.selectType(types[it]) }, large = true)
+            }
             if (type != UsageType.BLOCK) MSCheckbox(pending, { pending = !pending }, "확정 전 예약으로 두기")
             Spacer(Modifier.weight(1f))
             Txt("Tab 다음 칸 · Esc 닫기 · Ctrl+Enter 저장", MSType.caption, c.textSecondary)
@@ -163,10 +167,10 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
             if (maxWidth < 860.dp) Column(Modifier.fillMaxWidth().fadingVerticalScroll()) {
                 Column(Modifier.fillMaxWidth().padding(MSSpace.xxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) { BookingFields(form, rooms, programs, review) }
                 MSDivider(color = c.line)
-                BookingPreview(review, problems, conflictOthers, Modifier.fillMaxWidth())
+                BookingPreview(review, problems, conflictOthers, attempted, Modifier.fillMaxWidth())
             } else Row {
                 Column(Modifier.weight(1f).fadingVerticalScroll().padding(MSSpace.xxxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xxl)) { BookingFields(form, rooms, programs, review) }
-                BookingPreview(review, problems, conflictOthers, Modifier.width(380.dp).fillMaxHeight().leftLine(c.line).fadingVerticalScroll())
+                BookingPreview(review, problems, conflictOthers, attempted, Modifier.width(380.dp).fillMaxHeight().leftLine(c.line).fadingVerticalScroll())
             }
         }
     }
@@ -216,13 +220,13 @@ private fun DropChangesDialog(changes: List<String>, canSave: Boolean, onBack: (
 /**
  * 오른쪽(창이 좁으면 아래) 저장 전 확인 칸. 위에서부터 다섯 부분이다.
  *  1. 요약: 횟수·일정 수, 기간·강의실 수
- *  2. 입력 오류: 있을 때만
+ *  2. 입력할 칸: 있을 때만. 등록을 누르기 전에는 회색 목록, 누른 뒤에는 빨간 입력 오류
  *  3. 중복: 상대 사용마다 펼칠 수 있는 칸. 없으면 ‘중복 없음’, 일정이 없거나 확인에 실패했으면 안내 문구
  *  4. 정규수업 변경 경고: 정규수업의 강의실·일정이 바뀔 때만
  *  5. 확인 사항: 있을 때만
  */
 @Composable
-private fun BookingPreview(review: BookingReview, shownProblems: List<String>, conflictOthers: Map<RoomUsageDTO?, List<ConflictDTO>>, modifier: Modifier) = with(review) {
+private fun BookingPreview(review: BookingReview, shownProblems: List<String>, conflictOthers: Map<RoomUsageDTO?, List<ConflictDTO>>, showErrors: Boolean, modifier: Modifier) = with(review) {
     val c = LocalPalette.current
     Column(Modifier.background(c.surfaceWindow).then(modifier).padding(MSSpace.xxl), verticalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
         // 1. 요약
@@ -231,10 +235,15 @@ private fun BookingPreview(review: BookingReview, shownProblems: List<String>, c
             Txt("${total}회 · 일정 ${occupancies.size}개", MSType.title2.tnum())
             if (start != null && end != null) Txt("${period(start, end)} · 강의실 ${usedRooms.size}곳", MSType.table.tnum(), c.textSecondary)
         }
-        // 2. 입력 오류
+        // 2. 입력할 칸: 등록을 누르기 전에는 회색 할 일 목록, 누른 뒤에는 빨간 입력 오류
         if (shownProblems.isNotEmpty()) {
-            Txt("입력 오류 · ${shownProblems.distinct().size}", MSType.caption, c.textSecondary)
-            shownProblems.distinct().forEach { MSBannerText(Tone.Danger, it) }
+            if (showErrors) {
+                Txt("입력 오류 · ${shownProblems.distinct().size}", MSType.caption, c.textSecondary)
+                shownProblems.distinct().forEach { MSBannerText(Tone.Danger, it) }
+            } else {
+                Txt("입력할 칸 · ${shownProblems.distinct().size}", MSType.caption, c.textSecondary)
+                shownProblems.distinct().forEach { HelpText(it, c.textSecondary, Lucide.circle) }
+            }
         }
         // 3. 중복
         if (conflictOthers.isNotEmpty()) {

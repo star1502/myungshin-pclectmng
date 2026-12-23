@@ -79,7 +79,13 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
     private val state = env.state
     val semesters = env.db.semesters()
     val programs = env.db.programs()
-    private val form = BookingFormState(semesters, state.day, state.roomId, editing)
+    private val form = BookingFormState(semesters, state.day, state.roomId, editing).also { f ->
+        // 새 등록은 유형을 고르지 않은 채, 시간을 비운 채 열린다. 시나리오는 사람이 정규수업을 고르고 09:00–10:15를 적은 상태에서 시작한다.
+        if (editing == null) {
+            f.type = UsageType.REGULAR_CLASS
+            f.updateRule(0, f.rules.single().copy(startDate = "09:00", endDate = "10:15"))
+        }
+    }
     var termId by form::termId
     var type by form::type
     var pending by form::pending
@@ -115,7 +121,8 @@ class FormDriver(val env: Env, val editing: RoomUsageDTO? = null) {
     fun applySeasonal() = semester!!.let { applyPeriod(it.seasonalStartDate, it.seasonalEndDate) }
 
     /** 일정 추가 */
-    fun addRule(): Int = form.addRule()
+    /** 일정 추가. 새 줄의 시간은 비어 있으므로, 예전 기본값(09:00–10:15)을 사람이 적은 상태로 둔다. */
+    fun addRule(): Int = form.addRule().also { i -> form.updateRule(i, rules[i].copy(startDate = "09:00", endDate = "10:15")) }
     fun removeRule(i: Int) = form.removeRule(i)
     fun setRule(i: Int, f: (BookingByWeeklyPeriodicalRule) -> BookingByWeeklyPeriodicalRule) = form.updateRule(i, f(rules[i]))
 

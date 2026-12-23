@@ -53,7 +53,7 @@ private fun ProgramFields(form: BookingFormState, programs: List<ProgramDTO>, re
     Column(verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
         Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalAlignment = Alignment.CenterVertically) {
             SectionTitle("필요한 프로그램")
-            Txt("(선택 · 고르면 맞는 강의실에 ‘추천’이 붙어요)", MSType.caption, LocalPalette.current.textSecondary)
+            Txt("(선택 · 고르면 정원·프로그램이 맞고 그 시간에 비어 있는 강의실에 ‘추천’ 표시)", MSType.caption, LocalPalette.current.textSecondary)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalArrangement = Arrangement.spacedBy(MSSpace.sm), itemVerticalAlignment = Alignment.CenterVertically) {
             required.forEach { pid -> MSChip(programs.firstOrNull { it.id == pid }?.name ?: "삭제된 프로그램", true, {}, onRemove = { required = required - pid }, focusable = false) }
@@ -67,7 +67,7 @@ private fun ProgramFields(form: BookingFormState, programs: List<ProgramDTO>, re
                 }
             }
         }
-        if (required.isNotEmpty() && recommended.isEmpty()) Txt("인원과 프로그램을 모두 채우는 강의실이 없어요.", MSType.caption, LocalPalette.current.warningText)
+        if (required.isNotEmpty() && recommended.isEmpty()) Txt("정원·프로그램이 맞으면서 그 시간에 비어 있는 강의실 없음", MSType.caption, LocalPalette.current.warningText)
     }
 }
 
@@ -246,6 +246,7 @@ private fun DateFields(form: BookingFormState, rooms: List<ClassroomDTO>, recomm
             MonthGrid(month, picked, form::selectDate, holidays)
             MonthGrid(month.plus(1, DateTimeUnit.MONTH), picked, form::selectDate, holidays)
         }
+        dateHint?.let { HelpText("이미 고른 날짜(${it.label()})입니다. 이 날짜를 삭제하려면 아래에서 X 버튼을 누르세요.", c.warningText, Lucide.info) }
     }
 
     /** 기본 시간·강의실. 날짜별로 다르게 적지 않는 동안에는 고른 날짜 모두에 적용된다. 다르게 적은 뒤에는 ‘선택한 n일에 일괄 적용’ 단추가 나온다. */
@@ -348,7 +349,7 @@ private fun RuleRow(
             // 창이 좁으면 시간 입력란이 요일 아래로 내려간다.
             FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(MSSpace.xl), verticalArrangement = Arrangement.spacedBy(MSSpace.md), itemVerticalAlignment = Alignment.CenterVertically) {
                 MSWeekdays(r.days, invalid = attempted && r.days.isEmpty(), modifier = Modifier.focusRequester(daysFocus)) { d -> onChange(r.copy(days = if (d in r.days) r.days - d else r.days + d)) }
-                TimeRangeInputs(r.startDate, { onChange(r.copy(startDate = it)) }, r.endDate, { onChange(r.copy(endDate = it)) })
+                TimeRangeInputs(r.startDate, { onChange(r.copy(startDate = it)) }, r.endDate, { onChange(r.copy(endDate = it)) }, markUnparseable = attempted)
             }
             IconOnlyButton(Lucide.copy, "이 일정 복제", onDuplicate)
             if (onRemove != null) IconOnlyButton(Lucide.x, "이 일정 빼기", onRemove)

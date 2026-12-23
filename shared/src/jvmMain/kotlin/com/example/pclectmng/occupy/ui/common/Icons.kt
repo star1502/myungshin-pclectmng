@@ -58,6 +58,7 @@ object Lucide {
     val copy = icon("copy", rect(8, 8, 14, 14, 2), "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2")
     val history = icon("history", "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5", "M12 7v5l4 2")
     val check = icon("check", "M20 6 9 17l-5-5")
+    val circle = icon("circle", circle(12, 12, 9))
     val lock = icon("lock", rect(3, 11, 18, 11, 2), "M7 11V7a5 5 0 0 1 10 0v4")
     val download = icon("download", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M7 10l5 5 5-5", "M12 15V3")
     val search = icon("search", circle(11, 11, 8), "m21 21-4.3-4.3")

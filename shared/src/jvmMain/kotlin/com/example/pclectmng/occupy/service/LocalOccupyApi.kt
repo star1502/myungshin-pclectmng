@@ -315,6 +315,13 @@ class LocalOccupyApi(
                 if (form.editing == null) previewUsageConflicts(draft) else previewReplacement(draft, check.splitSources)
             }
         }
+        // 추천: 정원·프로그램이 맞고, 이 신청의 모든 날짜·시간에 비어 있는 강의실. 일정을 아직 적지 않았으면 정원·프로그램만 본다.
+        val fit = fitRooms(rooms, form.people, form.requiredPrograms).filter { it.isSuitable }.map { it.room }
+        val slots = check.occupancies.flatMap { o -> o.occurrenceDates().map { Triple(it, o.startTime, o.endTime) }.toList() }
+        val taken = if (fit.isEmpty() || slots.isEmpty() || start == null || end == null) emptySet()
+        else effectiveOccupanciesBetween(start, end)
+            .filter { b -> b.usageId != form.editing?.id && slots.any { (d, s, e) -> b.date == d && b.startTime < e && s < b.endTime } }
+            .map { it.classroomId }.toSet()
         BookingReview(
             occupancies = check.occupancies, labels = check.labels,
             problems = check.problems + listOfNotNull(
@@ -323,7 +330,7 @@ class LocalOccupyApi(
                     ?.let { "중복 확인 실패 · ${previewSentence(it)}" },
             ),
             notes = check.notes, usedRooms = check.usedRooms,
-            suitableRooms = fitRooms(rooms, form.people, form.requiredPrograms).filter { it.isSuitable }.map { it.room },
+            suitableRooms = fit.filter { it.id !in taken },
             movingClass = check.movingClass, people = form.people, start = start, end = end, total = check.total,
             conflicts = preview.getOrDefault(emptyList()), conflictCheckFailed = preview.isFailure,
             droppedChanges = check.droppedChanges,
