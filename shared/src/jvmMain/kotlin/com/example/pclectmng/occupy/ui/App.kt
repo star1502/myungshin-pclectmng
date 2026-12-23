@@ -71,7 +71,7 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit, onCreate: (Path) -> U
     LaunchedEffect(appState) {
         while (true) {
             delay(1_000)
-            appState.receiveMcp(withContext(Dispatchers.IO) { appState.pollMcp() })
+            appState.receiveMcp(withContext(Dispatchers.IO) { appState.inbox.pollMcp() })
         }
     }
     val (rooms, found, holidays) = appState.screenData { Triple(classrooms(), conflicts() to semesters(), holidays().associate { it.date to it.name }) } ?: return

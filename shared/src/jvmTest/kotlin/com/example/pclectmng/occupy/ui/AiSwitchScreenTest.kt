@@ -75,7 +75,7 @@ class AiSwitchScreenTest {
         )
     }
 
-    private fun poll() = state.receiveMcp(state.pollMcp())
+    private fun poll() = state.receiveMcp(state.inbox.pollMcp())
 
     @Test
     fun aTripInTheServerClosesTheRequestWindow() {
@@ -87,8 +87,8 @@ class AiSwitchScreenTest {
         // MCP 서버에서 정책에 해당하는 요청을 받아 스위치를 껐다.
         switch.turnOff(AiLimits.PERIOD)
         poll()
-        assertEquals(false, state.aiSwitchState?.on)
-        assertEquals(AiLimits.PERIOD, state.aiSwitchState?.reason)
+        assertEquals(false, state.inbox.aiSwitchState?.on)
+        assertEquals(AiLimits.PERIOD, state.inbox.aiSwitchState?.reason)
         assertNull(state.sheet)
         assertEquals(1, asked.discarded)
         assertTrue(AiLimits.PERIOD in state.error.orEmpty())
@@ -101,13 +101,13 @@ class AiSwitchScreenTest {
         poll()
         poll()
         assertNull(state.sheet)
-        assertEquals(AiSwitchState(on = false, reason = AiLimits.FILE), state.aiSwitchState?.copy(at = null))
+        assertEquals(AiSwitchState(on = false, reason = AiLimits.FILE), state.inbox.aiSwitchState?.copy(at = null))
         assertEquals(AiLimits.FILE, switch.state().reason)
     }
 
     @Test
     fun onlyTheScreenTurnsItOn() {
-        state.switchAi(on = false)
+        state.inbox.switchAi(on = false)
         assertEquals(false, switch.state().on)
 
         // 화면 밖에서 스위치의 파일을 지워도 켜지지 않고, 들어온 요청은 버려진다.
@@ -115,12 +115,12 @@ class AiSwitchScreenTest {
         asked.waiting = listOf(request("a-1"))
         poll()
         poll()
-        assertEquals(false, state.aiSwitchState?.on)
+        assertEquals(false, state.inbox.aiSwitchState?.on)
         assertEquals(false, switch.state().on)
         assertNull(state.sheet)
         assertTrue(asked.waiting.isEmpty())
 
-        state.switchAi(on = true)
+        state.inbox.switchAi(on = true)
         assertEquals(true, switch.state().on)
         asked.waiting = listOf(request("a-2"))
         poll()

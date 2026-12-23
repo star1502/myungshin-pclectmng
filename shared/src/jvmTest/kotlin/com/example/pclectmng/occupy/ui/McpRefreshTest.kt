@@ -113,17 +113,17 @@ class McpRefreshTest {
     fun anOpenDialogIsNotDisturbedUntilItCloses() {
         state.sheet = Sheet.NewBooking
         val ids = mutableListOf(register("하나"), register("둘"))
-        state.receiveMcp(state.pollMcp())
+        state.receiveMcp(state.inbox.pollMcp())
         assertEquals(Sheet.NewBooking to 0, state.sheet to state.revision)
         state.sheet = null
-        state.receiveMcp(state.pollMcp())
+        state.receiveMcp(state.inbox.pollMcp())
         assertEquals(Sheet.AiRegistered(ids) to 1, state.sheet to state.revision)
-        state.receiveMcp(state.pollMcp())
+        state.receiveMcp(state.inbox.pollMcp())
         assertEquals(1, state.revision, "한 번만 다시 읽는다")
 
         // 결과 창이 떠 있는 사이의 등록은 그 창에 이어 붙이고 뒤의 화면도 다시 읽는다.
         ids += register("셋")
-        state.receiveMcp(state.pollMcp())
+        state.receiveMcp(state.inbox.pollMcp())
         assertEquals(Sheet.AiRegistered(ids) to 2, state.sheet to state.revision)
         val scene = ImageComposeScene(1600, 1100, Density(1f)) { App(state, {}) }
         try {
@@ -140,8 +140,8 @@ class McpRefreshTest {
         register("먼저 등록")
         val reopened = AppState(LocalOccupyApi(service), file, readMcpActivities = McpActivityLog(file)::readIfChanged)
         mcp.activityLog.append(activity(McpOutcome.READ, "줄\n바꿈\t탭"))
-        reopened.receiveMcp(reopened.pollMcp())
-        assertEquals(listOf("‘먼저 등록’ 사용 1회가 등록됨", "줄 바꿈 탭"), reopened.mcpActivities.map { it.summary })
+        reopened.receiveMcp(reopened.inbox.pollMcp())
+        assertEquals(listOf("‘먼저 등록’ 사용 1회가 등록됨", "줄 바꿈 탭"), reopened.inbox.mcpActivities.map { it.summary })
         assertNull(reopened.sheet)
         assertEquals(0, reopened.revision)
 
@@ -149,8 +149,8 @@ class McpRefreshTest {
         Files.delete(log)
         val id = register("다시 시작")
         Files.writeString(log, Files.readString(log) + "2026-12-18T09:31\tREAD")
-        reopened.receiveMcp(reopened.pollMcp())
-        assertEquals(1, reopened.mcpActivities.size)
+        reopened.receiveMcp(reopened.inbox.pollMcp())
+        assertEquals(1, reopened.inbox.mcpActivities.size)
         assertEquals(1, reopened.revision)
         assertEquals(Sheet.AiRegistered(listOf(id)), reopened.sheet)
     }

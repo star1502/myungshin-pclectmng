@@ -21,11 +21,11 @@ private val OutcomeWidth = 80.dp
 /** AI 사용 등록: AI가 MCP로 조회·등록한 동작을 날짜별로 최근 것부터 보여 준다. 등록한 줄을 누르면 그 신청의 상세가 열린다. */
 @Composable
 fun McpScreen(appState: AppState) {
-    val all = appState.mcpActivities
+    val all = appState.inbox.mcpActivities
     Column(Modifier.fillMaxSize().background(LocalPalette.current.surface)) {
         ScreenHeader(View.Mcp.title, subtitle = AI_REGISTRATION_HELP, trailing = { ScreenActions(appState) })
         appState.aiConnections?.let { AiConnectionList(appState, it) }
-        appState.aiSwitchState?.let { AiSwitchPanel(appState, it) }
+        appState.inbox.aiSwitchState?.let { AiSwitchPanel(appState, it) }
         Txt(
             "조회: 내용만 확인함 · 등록: 시간표에 추가됨 · 등록 안 함, 처리 실패: 시간표가 변경되지 않음",
             MSType.caption, LocalPalette.current.textSecondary, Modifier.padding(horizontal = MSSpace.xxxl, vertical = MSSpace.md),

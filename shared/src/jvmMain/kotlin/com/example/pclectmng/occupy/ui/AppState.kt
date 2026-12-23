@@ -1,15 +1,10 @@
 package com.example.pclectmng.occupy.ui
 
-
-import com.example.pclectmng.occupy.DTO.allowedPeriod
-import com.example.pclectmng.occupy.DTO.AiSwitchState
-import com.example.pclectmng.occupy.api.AiBreaker
-import com.example.pclectmng.occupy.ui.common.mondayOfWeek
-
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -19,43 +14,45 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
-import com.example.pclectmng.occupy.api.ApiException
-import com.example.pclectmng.occupy.api.OccupyApi
-import com.example.pclectmng.occupy.api.SaveResult
-import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.DTO.ConflictDTO
+import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
 import com.example.pclectmng.occupy.DTO.McpActivityDTO
+import com.example.pclectmng.occupy.DTO.SemesterDTO
+import com.example.pclectmng.occupy.DTO.allowedPeriod
+import com.example.pclectmng.occupy.DTO.semesterOf
+import com.example.pclectmng.occupy.DTO.wholePeriod
 import com.example.pclectmng.occupy.api.AiAnswer
+import com.example.pclectmng.occupy.api.AiBreaker
 import com.example.pclectmng.occupy.api.AiConnections
 import com.example.pclectmng.occupy.api.AiRequest
 import com.example.pclectmng.occupy.api.AiRequests
-import com.example.pclectmng.occupy.DTO.McpOutcome
-import com.example.pclectmng.occupy.DTO.SemesterDTO
+import com.example.pclectmng.occupy.api.ApiException
+import com.example.pclectmng.occupy.api.OccupyApi
+import com.example.pclectmng.occupy.api.SaveResult
+import com.example.pclectmng.occupy.api.UndoSupport
+import com.example.pclectmng.occupy.format.today
+import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.model.ProgramId
 import com.example.pclectmng.occupy.model.RoomOccupancyId
 import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.SemesterId
 import com.example.pclectmng.occupy.ui.common.NavUnit
+import com.example.pclectmng.occupy.ui.common.TileMark
+import com.example.pclectmng.occupy.ui.common.mondayOfWeek
+import com.example.pclectmng.occupy.ui.common.nowTime
 import com.example.pclectmng.occupy.ui.find.FindState
 import com.example.pclectmng.occupy.ui.mcp.AiApproval
-import com.example.pclectmng.occupy.ui.common.TileMark
-import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
-import com.example.pclectmng.occupy.ui.common.nowTime
-import com.example.pclectmng.occupy.DTO.semesterOf
-import com.example.pclectmng.occupy.DTO.wholePeriod
-import com.example.pclectmng.occupy.format.today
+import com.example.pclectmng.occupy.ui.mcp.AiInbox
+import com.example.pclectmng.occupy.ui.tour.TourState
+import java.nio.file.Path
+import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicBoolean
+import javax.swing.SwingUtilities
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.plus
-import java.nio.file.Path
-import com.example.pclectmng.occupy.ui.tour.TourState
-import com.example.pclectmng.occupy.api.UndoSupport
-import androidx.compose.runtime.snapshots.Snapshot
-import java.util.concurrent.Executor
-import java.util.concurrent.atomic.AtomicBoolean
-import javax.swing.SwingUtilities
 
 enum class TimetableMode(val label: String) { WEEK("주"), MONTH("월"), SEMESTER("학기") }
 
@@ -147,10 +144,10 @@ class AppState(
     val file: Path,
     private val worker: Executor? = null,
     private val post: (() -> Unit) -> Unit = { SwingUtilities.invokeLater(it) },
-    private val readMcpActivities: () -> List<McpActivityDTO>? = { null },
+    readMcpActivities: () -> List<McpActivityDTO>? = { null },
     val aiConnections: AiConnections? = null,
-    private val aiRequests: AiRequests? = null,
-    private val aiSwitch: AiBreaker? = null,
+    aiRequests: AiRequests? = null,
+    aiSwitch: AiBreaker? = null,
     private val onClose: () -> Unit = {},
     /**
      * 이미 본 화면 안내의 id. null이면 화면을 처음 열 때의 안내를 띄우지 않는다(테스트).
@@ -586,99 +583,21 @@ class AppState(
 
     // ---- MCP ----
 
-    /** MCP로 수행된 동작(오래된 것부터) */
-    var mcpActivities by mutableStateOf(runCatching(readMcpActivities).getOrNull().orEmpty())
-        private set
-
-    /** 새로 등록됐지만 아직 결과 창으로 알리지 않은 신청 */
-    private var aiPending = emptyList<RoomUsageId>()
-
-    /** 이 창에서 저장한 신청. 기록에서 다시 읽어도 한 번만 알린다. */
-    private var aiSaved = emptySet<RoomUsageId>()
-
-    /** 아직 처리하지 않은 등록 요청과, 이미 처리한 요청의 번호 */
-    private var aiWaiting = emptyList<AiRequest>()
-    private var aiAnswered = emptySet<String>()
-
-    /**
-     * AI 요청 차단 스위치의 상태. 스위치가 없는 화면(테스트 등)에서는 null이다.
-     * 켜는 것은 [switchAi]로만 한다. 스위치의 파일이 화면 밖에서 지워져도 켜진 것으로 보지 않는다.
-     */
-    var aiSwitchState by mutableStateOf(aiSwitch?.let { runCatching(it::state).getOrDefault(AiSwitchState(on = false)) })
-        private set
-
-    internal class McpNews(val activities: List<McpActivityDTO>?, val requests: List<AiRequest>?, val switch: AiSwitchState? = null, val abnormal: String? = null)
-
-    /** 등록 요청과 MCP 동작 기록을 읽는다. 파일을 읽으므로 화면 스레드 밖에서 부른다. 읽지 못하면 다음 차례에 다시 읽는다. */
-    internal fun pollMcp() = McpNews(
-        runCatching(readMcpActivities).getOrNull(), runCatching { aiRequests?.waiting() }.getOrNull(),
-        runCatching { aiSwitch?.state() }.getOrNull(), runCatching { aiRequests?.abnormal() }.getOrNull(),
+    internal val inbox = AiInbox(
+        readMcpActivities, aiRequests, aiSwitch, worker,
+        onDiscard = { (sheet as? Sheet.AiRequests)?.let { if (!it.approval.running) sheet = null } },
+        onError = { error = it },
     )
 
-    /** 스위치를 사용자가 직접 켜거나 끈다. 끄면 기다리던 등록 요청을 버린다. */
-    fun switchAi(on: Boolean) {
-        val switch = aiSwitch ?: return
-        try {
-            if (on) switch.turnOn() else switch.turnOff(null)
-            aiSwitchState = switch.state()
-        } catch (e: java.io.IOException) {
-            error = "AI 요청 차단 스위치의 상태를 저장하지 못했습니다. 다시 시도하세요. (${e.message})"
-            return
-        }
-        if (!on) dropAiRequests()
-    }
-
-    /** 자동 차단 정책에 해당해 스위치가 꺼졌다. [state]는 꺼진 뒤의 상태이다. */
-    private fun aiTripped(state: AiSwitchState) {
-        aiSwitchState = state
-        dropAiRequests()
-        error = "비정상적인 AI 요청이 들어와 AI 요청 차단 스위치가 자동으로 꺼졌습니다. 까닭: ${state.reason ?: "확인할 수 없음"}. ‘AI 사용 등록’ 화면에서 내역을 확인한 뒤 스위치를 켜세요."
-    }
-
-    /** 기다리던 등록 요청을 버리고 확인하는 창을 닫는다. 저장하는 중인 한 건은 끝까지 저장된다. */
-    private fun dropAiRequests() {
-        aiWaiting = emptyList()
-        (sheet as? Sheet.AiRequests)?.let { if (!it.approval.running) sheet = null }
-        worker?.execute { runCatching { aiRequests?.discardAll() } } ?: runCatching { aiRequests?.discardAll() }
-    }
-
-    /** 스위치의 파일과 들어온 요청을 보고 스위치의 상태를 맞춘다. 꺼져 있으면 true */
-    private fun aiIsOff(news: McpNews): Boolean {
-        val switch = aiSwitch ?: return false
-        val mine = aiSwitchState ?: return false
-        val file = news.switch
-        if (mine.on && file != null && !file.on) aiTripped(file)
-        else if (mine.on && news.abnormal != null) {
-            runCatching { switch.turnOff(news.abnormal) }
-            aiTripped(runCatching(switch::state).getOrNull()?.takeIf { !it.on } ?: AiSwitchState(on = false, reason = news.abnormal))
-        } else if (!mine.on) {
-            // 화면에서 켜지 않았는데 파일이 지워졌으면 다시 적는다. 들어온 요청은 받지 않고 버린다.
-            if (file?.on == true) runCatching { switch.turnOff(mine.reason) }
-            if (news.requests?.isNotEmpty() == true) dropAiRequests()
-        }
-        return aiSwitchState?.on == false
-    }
-
-    /**
-     * [pollMcp]의 결과를 반영한다. 등록 요청이 있으면 확인하는 창([Sheet.AiRequests])을, 새로 등록된 것이 있으면 결과 창([Sheet.AiRegistered])을 띄운다.
-     * 다른 창이 열려 있거나 저장하는 중이면 끝난 뒤로 미룬다. 입력하던 내용이나 수정 창에서 견줄 원래 값이 바뀌지 않게 한다.
-     */
-    internal fun receiveMcp(news: McpNews) {
-        val off = aiIsOff(news)
-        val before = aiWaiting
-        if (news.requests != null && !off) aiWaiting = news.requests.filter { it.id !in aiAnswered }
-        if (news.activities != null) {
-            // 기록 파일을 지워 새로 시작했으면 지금 있는 것이 모두 새 기록이다.
-            val known = mcpActivities.size.takeIf { news.activities.take(it) == mcpActivities } ?: 0
-            aiPending += news.activities.drop(known).filter { it.outcome == McpOutcome.REGISTERED }.mapNotNull { it.usageId }.filter { it !in aiSaved }
-            mcpActivities = news.activities
-        }
+    /** 다른 창이 열려 있거나 저장하는 중이면 요청과 결과 표시는 다음 조회까지 미룬다. */
+    internal fun receiveMcp(news: AiInbox.McpNews) {
+        val stable = inbox.receive(news)
         val open = sheet
         if (saving || busy != null) return
-        if (open is Sheet.AiRequests) return open.approval.offer(aiWaiting)
-        if (open == null && aiWaiting.isNotEmpty()) {
+        if (open is Sheet.AiRequests) return open.approval.offer(inbox.waiting)
+        if (open == null && inbox.waiting.isNotEmpty()) {
             // 여러 건이 들어오는 중이면 다 들어온 뒤에 한 창으로 띄운다.
-            if (aiWaiting == before) sheet = Sheet.AiRequests(AiApproval(this, aiWaiting))
+            if (stable) sheet = Sheet.AiRequests(AiApproval(this, inbox.waiting))
             return
         }
         showAiRegistered()
@@ -686,46 +605,37 @@ class AppState(
 
     private fun showAiRegistered(declined: Int = 0, blocked: Int = 0) {
         val open = sheet
-        if (aiPending.isEmpty() || open != null && open !is Sheet.AiRegistered) return
+        if (open != null && open !is Sheet.AiRegistered) return
+        val pending = inbox.takePending()
+        if (pending.isEmpty()) return
         val before = open ?: Sheet.AiRegistered(emptyList(), declined, blocked)
-        sheet = before.copy(ids = before.ids + aiPending)
-        aiPending = emptyList()
+        sheet = before.copy(ids = before.ids + pending)
         revision++
     }
 
     /** 요청 하나를 저장하고 AI에 알린다. 저장된 뒤에 알리지 못한 것은 저장 실패가 아니다. 결과는 [then]에 전달되며, 저장하지 않았으면 null이다. */
     internal fun saveAiRequest(request: AiRequest, save: OccupyApi.() -> AiAnswer.Registered?, then: (Result<RoomUsageId?>) -> Unit) = submit(
-        { save()?.also { tellAi(request, it) } },
+        { save()?.also { inbox.tellAi(request, it) } },
     ) { result, step ->
         val saved = result.getOrNull()
         // AI 요청을 등록한 것도 되돌릴 수 있다.
         history?.remember(step, saved?.let { "AI 사용 등록" })
-        if (saved != null) aiAnswered += request.id
+        if (saved != null) inbox.markAnswered(request)
         then(result.map { it?.usageId })
     }
 
     /** 요청들을 저장하고 난 뒤 화면을 다시 읽는다. [close]면 창을 닫고 결과 창을 띄운다. */
     internal fun aiRequestsSaved(ids: List<RoomUsageId>, close: Boolean) {
-        aiSaved += ids
-        aiPending += ids
+        inbox.registered(ids)
         // 저장하지 못한 것도 그사이 달라진 내용으로 다시 확인한다.
         if (ids.isEmpty()) revision++ else saved()
         if (close) closeAiRequests()
-    }
-
-    internal fun answerAiRequest(request: AiRequest, answer: AiAnswer) {
-        aiAnswered += request.id
-        worker?.execute { tellAi(request, answer) } ?: tellAi(request, answer)
     }
 
     /** 확인하는 창을 닫는다. 등록한 것이 있으면 등록하지 않은 건수와 함께 결과 창을 띄운다. */
     internal fun closeAiRequests(declined: Int = 0, blocked: Int = 0) {
         sheet = null
         showAiRegistered(declined, blocked)
-    }
-
-    private fun tellAi(request: AiRequest, answer: AiAnswer) {
-        runCatching { aiRequests?.answer(request, answer) }.onFailure { System.err.println("등록 요청의 결과를 AI에 알리지 못함: $it") }
     }
 
     fun toggleSidebar(wide: Boolean) {

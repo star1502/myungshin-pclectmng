@@ -18,7 +18,7 @@ internal fun AiSwitchPanel(appState: AppState, state: AiSwitchState) {
     Column(Modifier.fillMaxWidth().padding(horizontal = MSSpace.xxxl, vertical = MSSpace.lg), verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
             Txt(AI_SWITCH_TITLE, MSType.tableStrong)
-            MSSegmented(listOf("켜짐", "꺼짐"), if (state.on) 0 else 1, { appState.switchAi(on = it == 0) })
+            MSSegmented(listOf("켜짐", "꺼짐"), if (state.on) 0 else 1, { appState.inbox.switchAi(on = it == 0) })
             when {
                 state.on -> Txt("AI의 조회와 등록 요청을 받는 중", MSType.table, c.textSecondary)
                 state.reason != null -> MSBadge("자동으로 꺼짐", Badge.Warning)

@@ -94,7 +94,7 @@ class AiRequestDialogTest {
 
     private fun ask(vararg bookings: BookingRequest) = bookings.forEach { asked.list += AiRequest("r${asked.list.size}", it.copy(user = "", contact = "")) }
     private fun fill(rows: List<AiRow>) = rows.onEach { approval.enter(it, AiPerson("시험", "0100000000")) }
-    private fun poll(times: Int = 2) = repeat(times) { state.receiveMcp(state.pollMcp()) }
+    private fun poll(times: Int = 2) = repeat(times) { state.receiveMcp(state.inbox.pollMcp()) }
     private val approval get() = assertIs<Sheet.AiRequests>(state.sheet).approval
     private fun rows() = api.readAiRows(approval.requests)
     private fun names() = api.allUsages().map { it.usageName }.toSet()

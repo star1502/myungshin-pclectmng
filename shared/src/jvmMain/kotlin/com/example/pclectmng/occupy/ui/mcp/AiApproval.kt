@@ -152,7 +152,7 @@ class AiApproval internal constructor(private val app: AppState, first: List<AiR
     internal fun decline(rows: List<AiRow> = emptyList()) {
         if (running) return
         val blocked = rows.filter { it.state == AiRowState.Blocked && !it.unchecked }.associateBy { it.request.id }
-        requests.forEach { r -> app.answerAiRequest(r, blocked[r.id]?.let { AiAnswer.Blocked(it.blockers.joinToString(" ")) } ?: AiAnswer.Declined) }
+        requests.forEach { r -> app.inbox.answerAiRequest(r, blocked[r.id]?.let { AiAnswer.Blocked(it.blockers.joinToString(" ")) } ?: AiAnswer.Declined) }
         app.closeAiRequests(declined = requests.count { it.id !in blocked }, blocked = blocked.size)
     }
 }
