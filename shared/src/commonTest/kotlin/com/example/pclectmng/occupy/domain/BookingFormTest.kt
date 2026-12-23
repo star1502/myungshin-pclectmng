@@ -173,7 +173,7 @@ class BookingFormTest {
     fun missingWeekdayIsAnErrorWhenRegisteringButOnlyWhenAllAreMissingWhenEditing() {
         // 3/2(월)~3/3(화): 수요일이 없다.
         val monWed = BookingByWeeklyPeriodicalRule(setOf(MONDAY, WEDNESDAY), rooms = listOf(room301.id))
-        val missing = "${period(d("2026-03-02"), d("2026-03-03"))}에 수요일 없음. 기간을 늘리거나 요일 변경 필요."
+        val missing = "${period(d("2026-03-02"), d("2026-03-03"))}에 수요일이 없습니다. 기간을 늘리거나 요일을 변경하세요."
         val created = weekly(monWed, from = "2026-03-02", to = "2026-03-03").check(rooms, programs)
         assertEquals(listOf(missing), created.problems)
         assertEquals(emptyList(), created.occupancies)
@@ -184,7 +184,7 @@ class BookingFormTest {
 
         val wedThu = BookingByWeeklyPeriodicalRule(setOf(THURSDAY, WEDNESDAY), rooms = listOf(room301.id), sinceDate = "2026-03-02", untilDate = "2026-03-03")
         assertEquals(
-            listOf("${period(d("2026-03-02"), d("2026-03-03"))}에 수·목요일 없음. 기간을 늘리거나 요일 변경 필요."),
+            listOf("${period(d("2026-03-02"), d("2026-03-03"))}에 수·목요일이 없습니다. 기간을 늘리거나 요일을 변경하세요."),
             weekly(wedThu, editing = editing).check(rooms, programs).problems,
         )
     }

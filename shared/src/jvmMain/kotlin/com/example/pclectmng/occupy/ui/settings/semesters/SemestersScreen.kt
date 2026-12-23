@@ -48,7 +48,7 @@ fun SemestersScreen(appState: AppState) {
                     }
                 }
                 if (semesters.isEmpty()) MSEmpty(
-                    "학기가 없어요", "‘학기 추가’로 첫 학기를 만들어 주세요.", icon = Lucide.calendarRange,
+                    "학기가 없습니다", "‘학기 추가’로 첫 학기를 만드세요.", icon = Lucide.calendarRange,
                     actionLabel = "학기 추가", onAction = { addSemester() },
                 )
             },

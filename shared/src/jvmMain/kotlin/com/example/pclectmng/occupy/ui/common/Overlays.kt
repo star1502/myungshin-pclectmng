@@ -419,12 +419,6 @@ fun MSConfirmDialog(
     content = content,
 )
 
-@Composable
-fun MSRetryDialog(title: String, error: String, onClose: () -> Unit, onRetry: (() -> Unit)? = null) =
-    MSConfirmDialog(title, confirmLabel = "다시 확인", cancelLabel = "닫기", confirmKind = Btn.Secondary, onDismiss = onClose, onConfirm = onRetry) {
-        HelpText(error, LocalPalette.current.danger, Lucide.circleAlert)
-    }
-
 /**
  * 이 창이나 양식에 입력한 내용이 있는지([dirty])를 앱에 알린다. 닫거나 다른 곳으로 옮길 때 버릴지 묻는 데 쓴다.
  * [form]이면 설정 화면의 양식([AppState.formDirty]), 아니면 열린 창([AppState.sheetDirty])이다. 사라지면 알림을 거둔다.
@@ -434,6 +428,12 @@ fun ReportUnsaved(appState: com.example.pclectmng.occupy.ui.AppState, dirty: Boo
     SideEffect { if (form) appState.formDirty = dirty else appState.sheetDirty = dirty }
     DisposableEffect(appState, form) { onDispose { if (form) appState.formDirty = false else appState.sheetDirty = false } }
 }
+
+@Composable
+fun MSRetryDialog(title: String, error: String, onClose: () -> Unit, onRetry: (() -> Unit)? = null) =
+    MSConfirmDialog(title, confirmLabel = "다시 확인", cancelLabel = "닫기", confirmKind = Btn.Secondary, onDismiss = onClose, onConfirm = onRetry) {
+        HelpText(error, LocalPalette.current.danger, Lucide.circleAlert)
+    }
 
 @Composable
 fun MSToast(text: String, action: String? = null, onAction: () -> Unit = {}) {

@@ -136,7 +136,7 @@ class LocalOccupyApiTest {
         ).forEach {
             val failure = it.toApiException()
             assertEquals(ApiError.FAILED, failure.error, "$it")
-            assertTrue(failure.message.startsWith("변경 내용 저장 안 됨."), failure.message)
+            assertTrue(failure.message.startsWith("변경 내용이 저장되지 않았습니다."), failure.message)
         }
     }
 

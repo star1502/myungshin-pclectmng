@@ -207,7 +207,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                 Txt(pageCounter, MSType.table.tnum())
                 MSButton(null, { page = minOf(pages.size - 1, page + 1) }, size = BtnSize.Sm, icon = Lucide.chevronRight, enabled = page < pages.size - 1, tooltip = "다음 장")
             }
-            Txt("블록에 다 들어가지 않는 긴 이름은 2줄에서 잘려요.", MSType.caption, c.textSecondary)
+            Txt("블록에 다 들어가지 않는 긴 이름은 2줄에서 잘립니다.", MSType.caption, c.textSecondary)
         }
     }
 

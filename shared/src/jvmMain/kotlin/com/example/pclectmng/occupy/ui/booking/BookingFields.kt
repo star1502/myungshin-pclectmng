@@ -188,9 +188,9 @@ private fun SplitControls(form: BookingFormState) = with(form) {
     }
     Txt(
         when {
-            day == null -> "날짜를 적으면 그 날짜에 걸친 일정이 전날까지와 그날부터로 나뉘어요. 그날부터의 새 일정만 고치면 돼요."
-            count == 0 -> "${day.short()}에 걸친 일정이 없어요."
-            else -> "${day.short()} 전날까지와 ${day.short()}부터로 나뉘어요. 새 일정의 요일·강의실·시간을 고치세요."
+            day == null -> "날짜를 입력하면 그 날짜에 걸친 일정이 전날까지와 그날부터로 나뉩니다. 그날부터의 새 일정만 변경하세요."
+            count == 0 -> "${day.short()}에 걸친 일정이 없습니다."
+            else -> "${day.short()} 전날까지와 ${day.short()}부터로 나뉩니다. 새 일정의 요일·강의실·시간을 변경하세요."
         },
         MSType.caption, LocalPalette.current.textSecondary,
     )
@@ -232,8 +232,8 @@ private fun DateFields(form: BookingFormState, rooms: List<ClassroomDTO>, recomm
                 placeholder = "날짜 입력(예: 9/3, 9/10)", invalid = unreadable,
             )
             Txt(
-                if (unreadable) "날짜를 읽지 못했어요. 9/3, 2026-09-03처럼 적어 주세요."
-                else "Enter·Tab 또는 저장 시 날짜를 추가해요. 연도를 생략하면 선택한 학기를 기준으로 읽어요.",
+                if (unreadable) "날짜를 읽지 못했습니다. 9/3, 2026-09-03처럼 적으세요."
+                else "Enter·Tab을 누르거나 저장하면 날짜가 추가됩니다. 연도를 생략하면 선택한 학기의 연도로 처리됩니다.",
                 MSType.caption, if (unreadable) c.danger else c.textSecondary, Modifier.padding(start = MSSpace.sm),
             )
         }

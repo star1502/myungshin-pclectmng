@@ -128,7 +128,7 @@ fun validationScenarios(r: MutableList<Sc>) {
             val n = FormDriver.weekly(env, UsageType.NON_REGULAR_CLASS, "실습", 20, "담당자", md("9/1"), md("9/1"), TUE_THU, "09:00", "10:30", listOf(env.room("A").id))
             val on = n.submit()
             step("(신규) 9/1~9/1 화·목 → ${on.kind()}")
-            yes("신규 차단(목요일 없음)", on is FormOutcome.Blocked && on.problems.any { "목요일 없음" in it }, on.kind())
+            yes("신규 차단(목요일 없음)", on is FormOutcome.Blocked && on.problems.any { "목요일이 없습니다" in it }, on.kind())
             val u = common(env)
             val e = env.editForm(u); e.setRule(0) { it.copy(sinceDate = md("9/1").input(), untilDate = md("9/1").input()) }
             val oe = formSave("(기존 일정 수정) 줄 기간 9/1~9/1, 화·목 유지", e)

@@ -57,7 +57,7 @@ private fun StartTitle() {
         }
         Column(verticalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
             Txt("강의실 사용관리", MSType.title1)
-            Txt("강의실 사용 기록은 데이터베이스 파일 하나(.sqlite)에 안전하게 저장돼요.", MSType.body, c.textSecondary)
+            Txt("강의실 사용 기록은 데이터베이스 파일 하나(.sqlite)에 저장됩니다.", MSType.body, c.textSecondary)
         }
     }
 }
@@ -90,7 +90,7 @@ private fun NoRecentFiles(onOpen: (Path) -> Unit, onCreate: (Path) -> Unit) {
         Column(Modifier.fillMaxWidth().padding(MSSpace.xxxl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(MSSpace.lg)) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
                 Txt("시작할 파일을 선택하세요", MSType.title3)
-                Txt("새 파일을 만들거나 기존 .sqlite 파일을 열어 바로 시작할 수 있어요.", MSType.table, c.textSecondary)
+                Txt("새 파일을 만들거나 기존 .sqlite 파일을 열어 시작하세요.", MSType.table, c.textSecondary)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                 FilePickButton("새 데이터베이스 만들기", true, onCreate, Btn.Primary)
@@ -129,7 +129,7 @@ private fun RecentRow(path: Path, primary: Boolean, onOpen: () -> Unit, onForget
             if (modified != null) {
                 Txt("경로: ${path.parent}", MSType.caption, c.textSecondary, maxLines = 1)
                 Txt("마지막 저장: ${modified.format(DateTimeFormatter.ofPattern("M월 d일 HH:mm"))}", MSType.caption, c.textSecondary, maxLines = 1)
-            } else HelpText("이 파일이 원래 위치에 없음. 파일이 옮겨졌거나 이름이 바뀌었을 가능성 있음.", c.warningText, Lucide.triangleAlert)
+            } else HelpText("이 파일이 원래 위치에 없습니다. 파일이 옮겨졌거나 이름이 바뀌었을 수 있습니다.", c.warningText, Lucide.triangleAlert)
         }
         if (exists) MSButton("열기", onOpen, kind = if (primary) Btn.Primary else Btn.Secondary, size = BtnSize.Sm)
         else MSButton("목록에서 빼기", onForget, kind = Btn.Quiet, size = BtnSize.Sm)

@@ -22,7 +22,7 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
     val c = LocalPalette.current
     val room = rooms.firstOrNull { it.id == appState.roomId }
     if (room == null) {
-        MSEmpty("강의실이 없어요", "설정의 ‘강의실’에서 강의실을 먼저 추가해 주세요.", Modifier.fillMaxSize(), Lucide.building, "강의실 추가하러 가기") { appState.go(View.Rooms) }
+        MSEmpty("강의실이 없습니다", "설정의 ‘강의실’에서 강의실을 먼저 추가하세요.", Modifier.fillMaxSize(), Lucide.building, "강의실 추가하러 가기") { appState.go(View.Rooms) }
         return
     }
     val monday = appState.day.mondayOfWeek()
@@ -101,7 +101,7 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
         firstRow()
         when {
             term != null -> TermView(appState, room, term, appState.termPart, hidden, Modifier.weight(1f))
-            appState.termView -> MSEmpty("학기를 먼저 골라 주세요", "사이드바 위의 학기 선택에서 학기를 고르면 그 학기의 사용이 모두 보여요.", Modifier.fillMaxSize())
+            appState.termView -> MSEmpty("학기를 먼저 선택하세요", "사이드바 위의 학기 선택에서 학기를 선택하면 그 학기의 사용이 모두 표시됩니다.", Modifier.fillMaxSize())
             month != null -> MonthGrid(appState, month, Modifier.weight(1f))
             compact -> DayList(appState, days, data, hidden)
             else -> WeekGrid(
@@ -153,10 +153,10 @@ private fun DayList(appState: AppState, days: List<LocalDate>, data: WeekData, h
             Txt("${day.label()} · ${items.size}건", MSType.title3)
             holidays[day]?.let { MSBadge("공휴일 · $it", Badge.Danger) }
             Spacer(Modifier.weight(1f))
-            Txt("창을 넓히면 화면이 주간 시간표로 바뀌어요", MSType.caption, c.textSecondary)
+            Txt("창을 넓히면 주간 시간표가 표시됩니다", MSType.caption, c.textSecondary)
         }
         // 3. 그날의 사용
-        if (items.isEmpty()) MSEmpty("이 날에는 사용이 없어요", "다른 날짜를 고르거나 ‘사용 등록’으로 새 사용을 넣어 주세요.", Modifier.fillMaxWidth(), Lucide.calendarDays, "사용 등록") { appState.sheet = Sheet.NewBooking }
+        if (items.isEmpty()) MSEmpty("이날에는 사용이 없습니다", "다른 날짜를 선택하거나 ‘사용 등록’으로 새 사용을 등록하세요.", Modifier.fillMaxWidth(), Lucide.calendarDays, "사용 등록") { appState.sheet = Sheet.NewBooking }
         items.forEach { p -> DayItem(appState, p) }
     }
 }

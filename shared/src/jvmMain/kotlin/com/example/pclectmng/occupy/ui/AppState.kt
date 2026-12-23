@@ -887,6 +887,6 @@ class AppState(
 /** [OccupyApi]에서 받은 문장. 그 밖에서 난 예외(화면 쪽 실수)만 여기서 알린다. */
 internal fun sentenceOf(e: Throwable): String = when (e) {
     is ApiException -> e.message
-    is Exception -> "변경 내용 저장 안 됨. (${e.message})"
+    is Exception -> "변경 내용이 저장되지 않았습니다. (${e.message})"
     else -> throw e
 }

@@ -271,7 +271,7 @@ private class Schedule {
                     // 고른 요일은 강의실마다 한 세부내역(매주 화·목)으로 넣는다.
                     // 기간에 없는 요일은 새로 등록할 때는 오류, 수정할 때는 모든 요일이 없을 때만 오류다.
                     val missing = r.days.sorted().filter { firstOnOrAfter(f, it) > t }
-                    if (missing.size == r.days.size || !editing && missing.isNotEmpty()) problems += "${period(f, t)}에 ${missing.joinToString("·") { dayName(it) }}요일 없음. 기간을 늘리거나 요일 변경 필요."
+                    if (missing.size == r.days.size || !editing && missing.isNotEmpty()) problems += "${period(f, t)}에 ${missing.joinToString("·") { dayName(it) }}요일이 없습니다. 기간을 늘리거나 요일을 변경하세요."
                     else r.rooms.forEachIndexed { n, room ->
                         // 원래 세부내역 id는 원래 강의실에 이어 준다. 원래 강의실을 뺐으면 첫 강의실에 이어진다.
                         val original = (r.originalId ?: r.splitFromId)?.let { originals?.get(it) }

@@ -40,10 +40,10 @@ internal fun Exception.toApiException(): ApiException = when (this) {
     is ApiException -> this
     is MissingTargetException -> ApiException(ApiError.NOT_FOUND, missingSentence(kind), this, kind)
     is RuleViolation -> ApiException(ApiError.INVALID, message.orEmpty(), this)
-    is ConstraintViolation.ForeignKey -> ApiException(ApiError.IN_USE, "다른 기록이 이 항목을 쓰고 있어 변경 내용 저장 안 됨. 그 기록을 먼저 정리해야 함.", this)
-    is ConstraintViolation.Unique -> ApiException(ApiError.DUPLICATE, "같은 이름이 이미 있어 변경 내용 저장 안 됨. 다른 이름 입력 필요.", this)
+    is ConstraintViolation.ForeignKey -> ApiException(ApiError.IN_USE, "다른 기록에서 이 항목을 참조하고 있어 변경 내용이 저장되지 않았습니다. 그 기록을 먼저 정리하세요.", this)
+    is ConstraintViolation.Unique -> ApiException(ApiError.DUPLICATE, "같은 이름이 이미 있어 변경 내용이 저장되지 않았습니다. 다른 이름을 입력하세요.", this)
     is ConstraintViolation.OccupancyOutsideUsage -> ApiException(ApiError.OUTSIDE_USAGE, "세부 장소사용은 사용 기간 안에 있어야 합니다.", this)
-    is ConstraintViolation.ExceptionOverlap -> ApiException(ApiError.EXCEPTION_OVERLAP, "이 날짜에 이미 날짜별 변경 있음. 기존 변경을 먼저 지워야 함.", this)
+    is ConstraintViolation.ExceptionOverlap -> ApiException(ApiError.EXCEPTION_OVERLAP, "이 날짜에 이미 일시 변경이 있습니다. 기존 일시 변경을 먼저 삭제하세요.", this)
     // 어느 날짜인지는 저장 전 확인(domain의 invertedDaysSentence)에서 알린다. 여기는 그 확인을 지나온 경우의 안전망이다.
     is ConstraintViolation.ExceptionTimeInverted -> ApiException(ApiError.INVALID, "일시 변경된 날짜의 시작, 종료 시간이 잘못되었습니다.", this)
     is StorageFailure.ReadOnly -> ApiException(ApiError.FAILED, "ERR_RDONLY: 데이터베이스에 저장을 시도했지만 파일이 읽기 전용 상태입니다. 데이터베이스 파일 경로: ${path()}", this)
@@ -57,5 +57,5 @@ internal fun Exception.toApiException(): ApiException = when (this) {
     is StorageFailure.NotDatabase -> ApiException(ApiError.FAILED, "ERR_NOT_SQLITE: 형식이 데이터베이스가 아닙니다.", this)
     is StorageFailure.CannotOpen -> ApiException(ApiError.FAILED, "ERR_NO_PERMISSION: 데이터베이스 파일을 열 권한이 없거나 그런 폴더가 없습니다.", this)
     is StorageFailure.VersionMismatch -> ApiException(ApiError.FAILED, "ERR_VERSION_MISMATCHING: 이 데이터베이스 파일 구조의 버전은 ${fileVersion}이지만 실제 구조가 다릅니다.", this)
-    else -> ApiException(ApiError.FAILED, "변경 내용 저장 안 됨. (${message ?: this::class.simpleName})", this)
+    else -> ApiException(ApiError.FAILED, "변경 내용이 저장되지 않았습니다. (${message ?: this::class.simpleName})", this)
 }

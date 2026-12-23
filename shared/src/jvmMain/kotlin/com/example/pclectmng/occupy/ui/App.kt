@@ -388,7 +388,7 @@ private fun SemesterButton(appState: AppState, modifier: Modifier) {
             Ic(Lucide.chevronDown, c.textSecondary, size = 14.dp)
         }
         MSMenu(open, { open = false }, Alignment.TopStart, offsetY = 40.dp) {
-            if (semesters.isEmpty()) Txt("학기가 없어요. 설정의 ‘학기’에서 추가해 주세요.", MSType.table, c.textSecondary, Modifier.padding(MSSpace.md).width(220.dp))
+            if (semesters.isEmpty()) Txt("학기가 없습니다. 설정의 ‘학기’에서 추가하세요.", MSType.table, c.textSecondary, Modifier.padding(MSSpace.md).width(220.dp))
             val todayDate = today()
             semesters.sortedByDescending { it.regularStartDate }.groupBy { semesterParts(it.name)?.first?.let { y -> "${y}학년도" } ?: "학기" }.forEach { (year, list) ->
                 MenuHeading(year)

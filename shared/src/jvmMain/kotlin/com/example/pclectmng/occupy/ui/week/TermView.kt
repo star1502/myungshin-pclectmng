@@ -182,7 +182,7 @@ fun TermBody(
         firstRow()
         MSDivider(color = c.line)
         if (items.isEmpty()) {
-            MSEmpty("이 기간에는 사용이 없어요", "$partLabel ${period(range.start, range.endInclusive)}에 등록된 사용이 없어요.", Modifier.fillMaxWidth())
+            MSEmpty("이 기간에는 사용이 없습니다", "$partLabel ${period(range.start, range.endInclusive)}에 등록된 사용이 없습니다.", Modifier.fillMaxWidth())
             return@Column
         }
         val days = DayOfWeek.entries.filter { d -> d != DayOfWeek.SUNDAY || items.any { it.day == d } }
@@ -207,9 +207,9 @@ fun TermBody(
 private fun TermFooter(fromHour: Int, toHour: Int) {
     val c = LocalPalette.current
     Column(Modifier.padding(horizontal = MSSpace.xxxl, vertical = MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
-        Txt("날짜가 없는 블록은 이 기간 내내 매주 있는 일정이에요.", MSType.caption, c.textSecondary)
-        Txt("같은 시간대에 날짜가 다른 일정은 옆으로 나눠 그려요. 자리가 모자라면 ‘+n건’으로 묶고, 누르면 목록이 나와요. 같은 날짜에 실제로 겹칠 때만 ‘중복’을 붙여요.", MSType.caption, c.textSecondary)
-        Txt("%02d:00–%02d:00 · 이 기간에 쓴 시간대만 보여요.".format(fromHour, toHour), MSType.caption.tnum(), c.textSecondary)
+        Txt("날짜가 없는 블록은 이 기간 내내 매주 있는 일정입니다.", MSType.caption, c.textSecondary)
+        Txt("같은 시간대에 날짜가 다른 일정은 옆으로 나뉘어 표시됩니다. 자리가 모자라면 ‘+n건’으로 묶여 표시되고, 누르면 목록이 열립니다. 같은 날짜에 실제로 겹칠 때만 ‘중복’이 표시됩니다.", MSType.caption, c.textSecondary)
+        Txt("%02d:00–%02d:00 · 이 기간에 사용한 시간대만 표시됩니다.".format(fromHour, toHour), MSType.caption.tnum(), c.textSecondary)
     }
 }
 

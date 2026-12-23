@@ -64,7 +64,7 @@ fun RoomsScreen(appState: AppState) {
                         }
                     }
                     if (rooms.isEmpty()) MSEmpty(
-                        "강의실이 없어요", "‘강의실 추가’로 첫 강의실을 만들어 주세요.",
+                        "강의실이 없습니다", "‘강의실 추가’로 첫 강의실을 등록하세요.",
                         Modifier.fillMaxWidth(), icon = Lucide.building, actionLabel = "강의실 추가", onAction = { adding = true },
                     )
                 }
@@ -206,7 +206,7 @@ private fun RoomForm(
                 }, enabled = addProgram != null && parseDate(addDate) != null && (addType == InstallType.DEFAULT || addBy.isNotBlank()))
             }
             // 3. 고를 프로그램이 아예 없을 때
-            if (programs.isEmpty()) HelpText("등록된 프로그램이 없어요. 설정의 ‘프로그램’에서 먼저 추가해 주세요.", c.textSecondary)
+            if (programs.isEmpty()) HelpText("등록된 프로그램이 없습니다. 설정의 ‘프로그램’에서 먼저 추가하세요.", c.textSecondary)
             // 4. 설치 목록 표(프로그램 이름순)
             MSPanel(Modifier.fillMaxWidth()) {
                 HeadRow {
@@ -229,7 +229,7 @@ private fun RoomForm(
                 }
             }
             // 5. 빼기 안내
-            Txt("목록에서 빼도 그 프로그램을 필요로 하는 사용은 지워지지 않고, ‘프로그램 없음’ 안내만 생겨요.", MSType.caption, c.textSecondary)
+            Txt("목록에서 빼도 그 프로그램을 필요로 하는 사용은 삭제되지 않고, ‘프로그램 없음’ 안내만 표시됩니다.", MSType.caption, c.textSecondary)
         }
     }
 

@@ -104,7 +104,7 @@ private fun MakerPanel(appState: AppState, modifier: Modifier) {
                 }
             }
             // 3. 문의 안내
-            MSBannerText(Tone.Info, "프로그램에 문제가 생기면 ${MakerName}님께 알려 주세요. ‘버전 정보 복사’를 누르면 버전과 실행 환경이 함께 복사돼요.")
+            MSBannerText(Tone.Info, "프로그램에 문제가 생기면 ${MakerName}님께 알려 주세요. ‘버전 정보 복사’를 누르면 버전과 실행 환경이 함께 복사됩니다.")
         }
     }
 }

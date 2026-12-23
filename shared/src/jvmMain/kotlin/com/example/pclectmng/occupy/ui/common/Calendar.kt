@@ -275,7 +275,7 @@ private fun PickerGuide(monthHolidays: List<Map.Entry<LocalDate, String>>, targe
             Txt("공휴일 · " + monthHolidays.joinToString(", ") { "${it.key.day}일 ${it.value}" }, MSType.caption.copy(fontWeight = FontWeight.Medium).tnum(), c.danger, maxLines = 2)
         }
         // 2. 누르면 어디로
-        Txt("날짜를 누르면 $target 이동해요." + if (seasonal) " 계절1·계절2는 계절학기 주차예요." else "", MSType.caption.copy(fontWeight = FontWeight.Normal), c.textSecondary)
+        Txt("날짜를 누르면 $target 이동합니다." + if (seasonal) " 계절1·계절2는 계절학기 주차입니다." else "", MSType.caption.copy(fontWeight = FontWeight.Normal), c.textSecondary)
         // 3. 단축키
         FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.xs), itemVerticalAlignment = Alignment.CenterVertically) {
             KeyGroup("날짜", "←", "→")

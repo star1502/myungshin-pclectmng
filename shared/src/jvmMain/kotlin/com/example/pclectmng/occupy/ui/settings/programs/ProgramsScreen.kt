@@ -101,7 +101,7 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                         }
                     }
                     if (programs.isEmpty()) MSEmpty(
-                        "프로그램이 없어요", "‘프로그램 추가’로 강의실에 설치된 프로그램을 등록해 주세요.",
+                        "프로그램이 없습니다", "‘프로그램 추가’로 강의실에 설치된 프로그램을 등록하세요.",
                         Modifier.fillMaxWidth(), icon = Lucide.monitor, actionLabel = "프로그램 추가", onAction = { newName = "" },
                     )
                 }
@@ -187,6 +187,6 @@ private fun ProgramActions(appState: AppState, program: ProgramDTO, rename: Stri
             }, kind = Btn.DangerWeak, enabled = !inUse)
         }
         // 2. 삭제가 막혔을 때의 안내
-        if (inUse) Txt("이 프로그램을 설치한 강의실이나 필요로 하는 사용이 있어서 지우기가 막혀 있어요.", MSType.caption, c.textSecondary)
+        if (inUse) Txt("이 프로그램을 설치한 강의실이나 필요로 하는 사용이 있어 삭제할 수 없습니다.", MSType.caption, c.textSecondary)
     }
 }
