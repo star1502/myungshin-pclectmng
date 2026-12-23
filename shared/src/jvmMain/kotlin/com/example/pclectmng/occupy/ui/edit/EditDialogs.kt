@@ -300,9 +300,17 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
     fun confirm() {
         attempted = true
         when {
-            restoring -> appState.write("${date!!.short()} 원래 일정으로 되돌림", then = {
-                appState.sheet = null
-                appState.peekWhat = null
+            // 원래 강의실의 같은 시간에 다른 사용이 있으면 되돌리지 않고 까닭을 알린다(상세의 ‘원래대로’와 같다).
+            restoring -> appState.save("${date!!.short()} 원래 일정으로 되돌림", then = { conflicts ->
+                if (conflicts.isEmpty()) {
+                    appState.sheet = null
+                    appState.peekWhat = null
+                } else appState.read({
+                    "원래 강의실에 같은 시간대의 다른 사용이 있어 되돌릴 수 없습니다. 지금 일정은 그대로입니다.\n" + conflicts.joinToString("\n") { cf ->
+                        val other = findUsage(if (cf.occupancyId1 == rule!!.id) cf.usageId2 else cf.usageId1)?.usageName.orEmpty()
+                        "${cf.date.label()} · $other"
+                    }
+                }) { appState.error = it }
             }) { restoreOccurrence(rule!!.id, date, rule) }
             option != null -> runAction()
         }
