@@ -112,7 +112,7 @@ class AiRequestBox(private val folder: Path = Path.of(System.getProperty("user.h
     private fun activity(request: AiRequest, answer: AiAnswer): McpActivityDTO {
         val name = request.booking.name
         val (outcome, summary) = when (answer) {
-            is AiAnswer.Registered -> McpOutcome.REGISTERED to "‘$name’ 사용 ${answer.total}회가 등록됨" + if (answer.conflicts > 0) " (처리할 중복 ${answer.conflicts}건)" else ""
+            is AiAnswer.Registered -> McpOutcome.REGISTERED to "‘$name’ 사용 ${answer.total}회가 등록됨" + if (answer.conflicts > 0) " (사유 없는 중복 ${answer.conflicts}건)" else ""
             is AiAnswer.Blocked -> McpOutcome.REJECTED to "‘$name’: ${answer.reason}"
             AiAnswer.Declined -> McpOutcome.DECLINED to "‘$name’"
         }

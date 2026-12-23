@@ -372,7 +372,7 @@ private fun Block(p: Placed, mark: TileMark, print: Boolean, onClick: (() -> Uni
         // 제목: 종이에서는 깃발 대신 [중복]·[무시]·(일시적으로 변경됨)을 앞에 적고, 대여의 유형 표기는 뺀다.
         val title = buildAnnotatedString {
             if (print && p.conflict) append("[중복] ")
-            if (print && p.suppressed) append("[무시] ")
+            if (print && p.suppressed) append("[사유 있음] ")
             if (print && o.isModified) append("(일시적으로 변경됨) ")
             withStyle(SpanStyle(fontSize = if (print) 10.sp else 11.sp, fontWeight = FontWeight.Bold)) { if (!(print && tile.kind == Kind.NonRegular)) append(tile.kind.prefix) }
             append(o.usageName)
@@ -408,7 +408,7 @@ private fun Flags(p: Placed) {
     if (!p.conflict && !p.suppressed && !p.o.isModified) return
     Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
         if (p.conflict) Flag("중복", warning = true)
-        if (p.suppressed) Flag("무시")
+        if (p.suppressed) Flag("사유 있음")
         if (p.o.isModified) Flag("(일시적으로 변경됨)")
     }
 }

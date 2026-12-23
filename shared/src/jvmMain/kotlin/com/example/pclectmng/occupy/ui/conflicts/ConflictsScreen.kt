@@ -58,8 +58,8 @@ private fun overlapLabel(minutes: Int): String = when {
 }
 
 /**
- * 중복(디자인 ‘중복 — 결정 하나만 묻기’): 처리할 중복·무시한 중복. [conflicts]는 선택된 학기의 처리할 중복이다.
- * 무시한 것도 그 학기에 겹친 날짜가 있는 쌍만 나온다. 더는 겹치지 않는 쌍은 어느 한쪽 신청의 학기로 정한다.
+ * 중복(디자인 ‘중복 — 결정 하나만 묻기’): 사유 없는 중복·사유 있는 중복. [conflicts]는 선택된 학기의 사유 없는 중복이다.
+ * 사유 있는 중복도 그 학기에 겹친 날짜가 있는 쌍만 나온다. 더는 겹치지 않는 쌍은 어느 한쪽 신청의 학기로 정한다.
  * 이 화면의 머리 줄에는 내보내기·사용 등록 버튼을 두지 않는다.
  */
 @Composable
@@ -72,9 +72,10 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
         val ids = (conflicts.flatMap { listOf(it.usageId1, it.usageId2) } + suppressions.flatMap { listOf(it.occupancyId1, it.occupancyId2) }.mapNotNull { rules[it]?.usageId }).distinct()
         val usages = if (ids.isEmpty()) emptyMap() else selectedUsages(ids).associateBy { it.id }
         val period = periodOf(semesterId)
-        val overlaps = if (suppressions.isEmpty()) emptyMap() else allDuplicates().groupBy({ it.occupancyId1 to it.occupancyId2 }) { it.date }
+        // 사유 있는 중복이 실제로 겹친 날짜·강의실·시간. 카드에는 일정의 기본 강의실이 아니라 겹친 곳을 적는다.
+        val overlaps = if (suppressions.isEmpty()) emptyMap() else allDuplicates().groupBy { it.occupancyId1 to it.occupancyId2 }.mapValues { (_, v) -> v.sortedBy { it.date } }
         val inSemester = suppressions.filter { s ->
-            val dates = overlaps[s.occupancyId1 to s.occupancyId2]
+            val dates = overlaps[s.occupancyId1 to s.occupancyId2]?.map { it.date }
             if (dates != null) period != null && dates.any { it in period }
             else listOf(s.occupancyId1, s.occupancyId2).any { id -> usages[rules[id]?.usageId]?.semesterId == semesterId }
         }
@@ -105,7 +106,7 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
     fun toggle(ids: Pair<RoomOccupancyId, RoomOccupancyId>) { checked = if (ids in checked) checked - ids else checked + ids }
     val selected = appState.conflictPair
 
-    /** 머리: 제목과 처리할 중복|무시한 중복 탭(건수 포함). 탭을 바꾸면 고른 쌍과 체크가 풀린다. 내보내기·사용 등록 버튼은 없다. */
+    /** 머리: 제목과 사유 없는 중복|사유 있는 중복 탭(건수 포함). 탭을 바꾸면 고른 쌍과 체크가 풀린다. 내보내기·사용 등록 버튼은 없다. */
     @Composable
     fun firstRow() {
         ScreenHeader("중복", horizontalSpacing = MSSpace.xl, controls = {
@@ -137,14 +138,14 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
 
     /**
      * 쌍 카드 목록(가까운 날짜순). 고른 쌍(고르지 않았으면 맨 위 쌍)의 카드가 강조된다.
-     *  - 처리할 중복: 비었을 때의 안내, 카드(강의실, 겹친 횟수, 두 사용, 날짜 세 개까지와 시간)
-     *  - 무시한 중복: 비었을 때의 안내, 카드(강의실, 두 사용, 무시 사유)
+     *  - 사유 없는 중복: 비었을 때의 안내, 카드(겹친 강의실, 겹친 횟수, 두 사용, 날짜 세 개까지와 겹친 시간)
+     *  - 사유 있는 중복: 비었을 때의 안내, 카드(겹친 강의실, 두 사용, 사유)
      */
     @Composable
     fun pairCards(modifier: Modifier) {
         Column(modifier.fillMaxWidth().fadingVerticalScroll().padding(MSSpace.lg), verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
             if (tab == 0) {
-                if (allOpen.isEmpty()) MSEmpty("처리할 중복이 없음", "겹치는 일정이 생기면 여기에 표시됩니다.", icon = Lucide.circleCheck)
+                if (allOpen.isEmpty()) MSEmpty("사유 없는 중복이 없음", "겹치는 일정이 생기면 여기에 표시됩니다.", icon = Lucide.circleCheck)
                 else if (open.isEmpty()) MSEmpty("찾는 중복이 없음", "다른 이름으로 찾아보세요.", icon = Lucide.search)
                 open.forEach { pair ->
                     val first = pair.dates.first()
@@ -156,7 +157,7 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                     ) { appState.conflictPair = pair.ids }
                 }
             } else {
-                if (suppressions.isEmpty()) MSEmpty("무시한 중복이 없음", "사유를 쓰고 무시한 중복이 표시됩니다.", icon = Lucide.eyeOff)
+                if (suppressions.isEmpty()) MSEmpty("사유 있는 중복이 없음", "사유를 입력한 중복이 표시됩니다.", icon = Lucide.eyeOff)
                 else if (shownSuppressions.isEmpty()) MSEmpty("찾는 중복이 없음", "다른 이름으로 찾아보세요.", icon = Lucide.search)
                 shownSuppressions.forEach { suppression ->
                     val ids = suppression.occupancyId1 to suppression.occupancyId2
@@ -172,8 +173,8 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
 
     /**
      * 오른쪽 상세: 목록에서 고른 쌍, 고르지 않았으면 맨 위 쌍.
-     *  - 처리할 중복: 겹친 날짜와 처리할 범위, 두 사용 비교, 처리 방법([OpenDetail])
-     *  - 무시한 중복: 겹친 날짜와 두 일정이 남아 있으면 처리 방법에 무시 사유가 붙은 [OpenDetail], 아니면 무시 사유만([SuppressedDetail])
+     *  - 사유 없는 중복: 겹친 날짜와 처리할 범위, 두 사용 비교, 처리 방법([OpenDetail])
+     *  - 사유 있는 중복: 겹친 날짜와 두 일정이 남아 있으면 처리 방법에 사유가 붙은 [OpenDetail], 아니면 사유만([SuppressedDetail])
      */
     @Composable
     fun detailPane() {
@@ -221,8 +222,9 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
     }
 }
 
+/** 사유 있는 중복의 사유를 삭제한다. 확인 창을 거친다. */
 private fun confirmUnsuppress(appState: AppState, message: String, toast: String, pairs: List<Pair<RoomOccupancyId, RoomOccupancyId>>, onDone: () -> Unit = {}) {
-    appState.sheet = Sheet.Confirm("중복 무시 해제", message) {
+    appState.sheet = Sheet.Confirm("중복 사유 삭제", message) {
         appState.write(
             toast,
             then = {
@@ -234,8 +236,8 @@ private fun confirmUnsuppress(appState: AppState, message: String, toast: String
 }
 
 /**
- * 목록에서 고른 쌍을 한꺼번에 처리하는 칸. [open]이면 처리할 중복(사유를 적고 모두 무시), 아니면 무시한 중복(모두 무시 풀기)이다.
- * [times]는 고른 처리할 중복의 겹친 횟수 합이다.
+ * 목록에서 고른 쌍을 한꺼번에 처리하는 칸. [open]이면 사유 없는 중복(일괄 사유 입력), 아니면 사유 있는 중복(모두 사유 삭제)이다.
+ * [times]는 고른 사유 없는 중복의 겹친 횟수 합이다. 일괄 사유 입력은 확인 창을 거친다.
  */
 @Composable
 private fun BulkBar(appState: AppState, open: Boolean, chosen: List<Pair<RoomOccupancyId, RoomOccupancyId>>, times: Int?, clear: () -> Unit) {
@@ -704,19 +706,19 @@ private fun Timeline(cf: ConflictDTO, ua: RoomUsageDTO, ub: RoomUsageDTO, overla
 }
 
 /**
- * 무시한 중복의 사유 바꾸기와 무시 풀기. [title]이면 맨 위에 ‘두 사용의 중복이 무시됨’ 제목을 둔다
+ * 사유 있는 중복의 사유 바꾸기와 사유 삭제. [title]이면 맨 위에 ‘두 사용의 중복 사유’ 제목을 둔다
  * (겹친 날짜가 더는 없어 상세에 이것만 보일 때).
  */
 @Composable
 private fun SuppressedDetail(appState: AppState, suppression: SuppressDuplicateOccupancyDTO, ua: RoomUsageDTO?, ub: RoomUsageDTO?, title: Boolean) {
     val c = LocalPalette.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MSSpace.ml)) {
-        if (title) Txt("${quoted(ua?.usageName.orEmpty(), "과", "와")} ‘${ub?.usageName.orEmpty()}’의 중복이 무시됨", MSType.title2)
+        if (title) Txt("${quoted(ua?.usageName.orEmpty(), "과", "와")} ‘${ub?.usageName.orEmpty()}’의 중복 사유", MSType.title2)
         var reason by remember(suppression) { mutableStateOf(suppression.reason) }
         Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
-            MSInput(reason, { reason = it }, Modifier.weight(1f), placeholder = "중복 무시 사유")
+            MSInput(reason, { reason = it }, Modifier.weight(1f), placeholder = "중복 사유")
             MSButton("사유 변경 확인", {
-                appState.write("무시 사유 변경 완료") { suppressDuplicate(suppression.occupancyId1, suppression.occupancyId2, reason) }
+                appState.write("중복 사유 변경 완료") { suppressDuplicate(suppression.occupancyId1, suppression.occupancyId2, reason) }
             }, kind = Btn.Primary, size = BtnSize.Sm, enabled = reason.isNotBlank() && reason.trim() != suppression.reason)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {

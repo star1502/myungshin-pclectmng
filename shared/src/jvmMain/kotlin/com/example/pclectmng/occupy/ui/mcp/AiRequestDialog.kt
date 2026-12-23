@@ -84,9 +84,9 @@ private fun SingleRequest(appState: AppState, approval: AiApproval, row: AiRow, 
         failure != null -> "변경 내용이 저장되지 않음" to "시간표는 변경되지 않았습니다."
         row.unchecked -> "중복을 확인하지 못했습니다" to "아직 등록되지 않았습니다. 잠시 후 다시 확인하세요."
         blocked -> "이 사용은 등록할 수 없습니다" to "AI 앱에서 내용을 고쳐 다시 요청하세요."
-        conflicted -> "중복이 있는 사용을 등록할까요?" to "등록하면 두 일정이 모두 저장되고, 중복은 ‘처리할 중복’에 남습니다."
-        row.warnings.isNotEmpty() -> "이 사용을 등록할까요?" to "확인할 사항이 있습니다. 사용자를 입력하면 그대로 등록할 수 있습니다."
-        else -> "이 사용을 등록할까요?" to "AI에서 등록을 요청했습니다. 사용자를 입력하고 ‘등록’을 누르면 시간표에 저장됩니다."
+        conflicted -> "중복이 있는 사용을 등록하시겠습니까?" to "등록하면 두 일정이 모두 저장되고, 중복은 ‘사유 없는 중복’에 남습니다."
+        row.warnings.isNotEmpty() -> "이 사용을 등록하시겠습니까?" to "확인할 사항이 있습니다. 사용자를 입력하면 그대로 등록할 수 있습니다."
+        else -> "이 사용을 등록하시겠습니까?" to "AI에서 등록을 요청했습니다. 사용자를 입력하고 ‘등록’을 누르면 시간표에 저장됩니다."
     }
     MSDialog(
         title, subtitle, width = 600.dp, warning = stage == 0 && (blocked || conflicted || failure != null), saving = stage > 0,
@@ -99,7 +99,7 @@ private fun SingleRequest(appState: AppState, approval: AiApproval, row: AiRow, 
                     when {
                         approval.running -> MSButton(if (stage > 0) "저장 중" else "등록", {}, kind = Btn.Primary, enabled = false, busy = stage > 0)
                         row.unchecked -> MSButton("다시 확인", retry, kind = Btn.Primary)
-                        else -> MSButton(if (failure != null) "다시 시도" else if (conflicted) "처리할 중복으로 남기고 등록" else "등록", { approval.register(listOf(row)) }, kind = Btn.Primary)
+                        else -> MSButton(if (failure != null) "다시 시도" else if (conflicted) "중복 사유를 입력하지 않고 등록" else "등록", { approval.register(listOf(row)) }, kind = Btn.Primary)
                     }
                 }
             }
@@ -297,7 +297,7 @@ private fun SeveralRequests(appState: AppState, approval: AiApproval, rows: List
                 if (rows.any { it.unchecked }) MSButton("다시 확인", retry)
                 if (rows.all { it.state == AiRowState.Blocked && !it.unchecked }) MSButton("닫기", { approval.decline(rows) }, kind = Btn.Primary)
                 else {
-                    MSButton("모두 등록 안 함", { approval.decline(rows) })
+                    MSButton("모두 등록하지 않기", { approval.decline(rows) })
                     MSButton(if (chosen.isEmpty()) "등록" else "${chosen.size}건 등록", { approval.register(chosen) }, kind = Btn.Primary, enabled = chosen.isNotEmpty())
                 }
             }
@@ -382,7 +382,7 @@ private fun ChoiceList(approval: AiApproval, rows: List<AiRow>, chosen: List<AiR
             }
         }
     }
-    Txt("줄을 누르면 날짜와 신청 내용이 모두 나옵니다." + if (AiRowState.Conflict in counts) " 중복이 있는 사용을 등록하면 ‘처리할 중복’에 남습니다." else "", MSType.caption, c.textSecondary)
+    Txt("줄을 누르면 날짜와 신청 내용이 모두 나옵니다." + if (AiRowState.Conflict in counts) " 중복이 있는 사용을 등록하면 ‘사유 없는 중복’에 남습니다." else "", MSType.caption, c.textSecondary)
 }
 
 /** 표에서 요청마다 둘째 줄에 놓는 입력란 */

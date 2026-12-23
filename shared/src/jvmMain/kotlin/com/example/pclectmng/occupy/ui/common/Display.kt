@@ -310,7 +310,7 @@ val SuppressReasonPresets = listOf("해당일 휴강", "조기 종강", "합반 
 
 @Composable
 fun SuppressReasonInput(
-    reason: String, onReason: (String) -> Unit, placeholder: String = "중복 무시 사유",
+    reason: String, onReason: (String) -> Unit, placeholder: String = "중복 사유",
     modifier: Modifier = Modifier, inputModifier: Modifier = Modifier, showPresets: Boolean = true,
     spacing: Dp = MSSpace.sm, action: (@Composable () -> Unit)? = null,
 ) {

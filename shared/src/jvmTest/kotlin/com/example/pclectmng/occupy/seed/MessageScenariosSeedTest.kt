@@ -237,7 +237,7 @@ class MessageScenariosSeedTest {
         form.user = "담당자"
         form.typeHeadcount("10")
         form.applyPeriod(date("2026-12-01"), date("2026-12-08"))
-        form.updateRule(0, form.rules.single().copy(days = setOf(DayOfWeek.TUESDAY)))
+        form.updateRule(0, form.rules.single().copy(days = setOf(DayOfWeek.TUESDAY), startDate = "09:00", endDate = "10:15"))
         form.addPeriod()
         assertTrue(api.reviewBooking(form.request()).problems.isNotEmpty())
         form.updateRule(1, form.rules.last().copy(sinceDate = "2026-12-15", untilDate = "2026-12-22", startDate = "13:00", endDate = "14:00"))
@@ -297,7 +297,7 @@ class MessageScenariosSeedTest {
     fun h11_aRoomWithOnlyPastRecordsLooksDeletableButIsNot() {
         val annex = room(MessageScenarios.ANNEX_201)
         assertTrue(api.upcomingOccupancies().none { it.classroomId == annex.id })
-        assertEquals(ApiError.IN_USE to "이 강의실을 대여하는 사용이 있거나, 이 강의실에 설치된 프로그램이 있으므로 삭제할 수 없습니다. 이 강의실을 대여하는 사용을 모두 삭제하고, 강의실 관리에서 설치된 프로그램을 모두 삭제하세요.", rejected { api.deleteClassroom(annex.id) })
+        assertEquals(ApiError.IN_USE to "이 강의실에 지난 사용이나 취소된 사용의 기록, 또는 설치된 프로그램이 남아 있어 삭제할 수 없습니다. 기록은 지우지 말고 강의실을 그대로 두세요.", rejected { api.deleteClassroom(annex.id) })
     }
 
     @Test
@@ -463,7 +463,7 @@ class MessageScenariosSeedTest {
         val a = occ(MessageScenarios.H06_A).id
         val b = occ(MessageScenarios.H06_B).id
         secondWindow { it.unsuppressDuplicate(a, b) }
-        assertEquals(ApiError.NOT_FOUND to "무시한 중복이 없습니다. 다른 곳에서 먼저 지웠을 수 있습니다.", rejected { api.unsuppressDuplicate(a, b) })
+        assertEquals(ApiError.NOT_FOUND to "사유 있는 중복이 없습니다. 다른 곳에서 먼저 지웠을 수 있습니다.", rejected { api.unsuppressDuplicate(a, b) })
     }
 
     @Test

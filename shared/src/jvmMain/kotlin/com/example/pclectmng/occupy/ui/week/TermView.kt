@@ -270,7 +270,7 @@ private fun TermBlock(appState: AppState, item: TermItem, height: Dp, print: Boo
             .padding(start = tilePaddingStart(), end = MSSpace.xs, top = MSSpace.xxs),
     ) {
         // 1. 배지
-        if (item.conflict) MSBadge("중복", Badge.Warning) else if (item.suppressed) MSBadge("무시", Badge.Muted)
+        if (item.conflict) MSBadge("중복", Badge.Warning) else if (item.suppressed) MSBadge("사유 있음", Badge.Muted)
         // 2. 날짜
         if (!item.weekly) Txt(termDates(item.dates), MSType.micro.tnum(), fg, maxLines = 1)
         // 3. 사용 이름

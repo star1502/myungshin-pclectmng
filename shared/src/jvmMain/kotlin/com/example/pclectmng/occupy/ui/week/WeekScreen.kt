@@ -207,7 +207,7 @@ private fun DayItem(appState: AppState, p: Placed) {
             Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
                 MSTag(tile.kind)
                 if (p.conflict) MSBadge("중복", Badge.Warning, Lucide.triangleAlert)
-                if (p.suppressed) MSBadge("무시한 중복", Badge.Muted)
+                if (p.suppressed) MSBadge("사유 있는 중복", Badge.Muted)
                 if (o.isModified) MSBadge("(일시적으로 변경됨)", Badge.Neutral)
             }
             // 2. 사용 이름

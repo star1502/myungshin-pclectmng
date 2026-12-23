@@ -177,9 +177,9 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
         }
         if (alreadySuppressed == true) {
             var reason by remember(conflicts) { mutableStateOf("") }
-            Txt("이미 무시한 중복입니다. 다시 무시하면 기존 사유가 바뀝니다.", MSType.table)
-            MSInput(reason, { reason = it }, Modifier.fillMaxWidth(), placeholder = "새 중복 무시 사유")
-            MSButton("다시 무시하고 저장", { saveChanges(ConflictApproval(conflicts, reason)) }, enabled = reason.isNotBlank() && issue == null && review.changed)
+            Txt("이미 사유가 있는 중복입니다. 새 사유로 저장하면 기존 사유가 바뀝니다.", MSType.table)
+            MSInput(reason, { reason = it }, Modifier.fillMaxWidth(), placeholder = "새 중복 사유")
+            MSButton("중복 사유를 입력하고 저장", { saveChanges(ConflictApproval(conflicts, reason)) }, enabled = reason.isNotBlank() && issue == null && review.changed)
         }
     }
 
@@ -393,10 +393,10 @@ private fun RestoreDialog(
     ) {
         Txt(description, MSType.table)
         if (conflicts.isNotEmpty()) {
-            Txt("취소·휴강 사이에 등록된 일정과 겹칩니다. 사유를 입력하면 중복을 무시하고 복원할 수 있습니다.", MSType.tableStrong, LocalPalette.current.danger)
+            Txt("취소·휴강 사이에 등록된 일정과 겹칩니다. 중복 사유를 입력하면 사유 있는 중복으로 두고 복원할 수 있습니다.", MSType.tableStrong, LocalPalette.current.danger)
             fun otherId(item: ConflictDTO) = if (item.usageId1 == ownUsageId) item.usageId2 else item.usageId1
             ConflictLines(appState, conflicts, rooms, ::otherId) {}
-            MSField("중복 무시 사유") { MSInput(reason, { reason = it }, Modifier.fillMaxWidth(), placeholder = "중복 무시 사유 입력") }
+            MSField("중복 사유") { MSInput(reason, { reason = it }, Modifier.fillMaxWidth(), placeholder = "중복 사유 입력") }
         }
     }
 }

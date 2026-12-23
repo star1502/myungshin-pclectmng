@@ -170,7 +170,7 @@ private fun RoomForm(
         if (brokenCount > 0 && usable != null && usable >= 0) HelpText("인원은 고장 PC를 뺀 ${usable}석과 비교합니다.", c.textSecondary)
         // 저장된 강의실의 좌석을 줄여 인원이 넘치는 사용이 생길 때: 정원 초과 경고
         if (room != null && usable != null && usable < room.usableSeats && overCount > 0) {
-            MSBannerText(Tone.Warning, "이렇게 강의실 정원이나 고장 PC 수를 수정하면 사용 인원이 초과되는 대여가 ${overCount}건 발생합니다. 이대로 저장하면 해당 대여에는 ‘정원 초과’ 경고가 표시됩니다.")
+            MSBannerText(Tone.Warning, "이렇게 강의실 정원이나 고장 PC 수를 수정하면 사용 인원이 정원을 넘는 사용이 ${overCount}건 생깁니다. 이대로 저장하면 해당 사용에는 ‘정원 초과’ 경고가 표시됩니다.")
         }
     }
 

@@ -241,7 +241,7 @@ private fun BookingPreview(review: BookingReview, shownProblems: List<String>, c
             // 사용마다 겹치는 횟수. 새 일정끼리는 줄 수, 다른 사용과는 겹치는 날짜 수로 센다.
             val counts = conflictOthers.mapValues { (other, list) -> if (other == null) list.size else list.map { it.date }.distinct().size }
             val times = counts.values.sum()
-            Txt("확인할 중복 · ${conflictOthers.size}건" + if (times > conflictOthers.size) " · 총 ${times}회" else "", MSType.caption, c.textSecondary)
+            Txt("중복 · ${conflictOthers.size}건" + if (times > conflictOthers.size) " · 총 ${times}회" else "", MSType.caption, c.textSecondary)
             conflictOthers.forEach { (other, list) ->
                 val title = if (other == null) "새 일정끼리 ${counts[other]}회 겹침" else "이 사용이 ${quoted(other.usageName, "과", "와")} ${counts[other]}회 겹침"
                 // 매주 겹치는 중복은 날짜가 길게 이어지므로 처음 세 줄만 보이고 나머지는 눌러서 편다.
@@ -249,6 +249,7 @@ private fun BookingPreview(review: BookingReview, shownProblems: List<String>, c
                     other?.let { Txt("${kindOf(it.usageType, it.isPending).tag} · ${listOfNotNull(it.userName, it.department).joinToString(" · ")}", MSType.table, c.textSecondary) }
                 }
             }
+            Txt("중복은 사유 없이 저장하면 ‘사유 없는 중복’에 남습니다.", MSType.caption, c.textSecondary)
         } else if (occupancies.isEmpty() || review.conflictCheckFailed) {
             Txt("일정 입력 후 중복 확인", MSType.table, c.textSecondary)
         } else Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -261,7 +262,6 @@ private fun BookingPreview(review: BookingReview, shownProblems: List<String>, c
         if (notes.isNotEmpty()) {
             Txt("확인 사항 · ${notes.size}", MSType.caption, c.textSecondary)
             notes.forEach { MSBannerText(Tone.Warning, it) }
-            Txt("중복은 사유 없이 저장하면 ‘처리할 중복’에 남습니다.", MSType.caption, c.textSecondary)
         }
     }
 }
@@ -305,7 +305,7 @@ internal fun UnresolvedConflictsDialog(
     val focus = remember { FocusRequester() }
     val checkedCount = pairs.size - unchecked.count { it in pairs.indices }
     MSDialog(
-        title = "처리되지 않은 중복 ${pairs.size}건",
+        title = "중복 ${pairs.size}건",
         subtitle = "이대로 저장하면 아래 ${if (pairs.size == 1) "두 사용이" else "사용들이"} 같은 강의실·같은 시간대에 중복됩니다.",
         width = 620.dp, warning = true,
         modifier = Modifier.onPreviewKeyEvent { e ->
@@ -327,17 +327,17 @@ internal fun UnresolvedConflictsDialog(
     ) {
         val many = pairs.size > 1
         // 1. 안내
-        if (many) Txt("사유를 남길 중복을 체크하세요. 체크를 끈 중복은 처리할 중복에 남습니다.", MSType.table, c.textSecondary)
+        if (many) Txt("사유를 입력할 중복을 체크하세요. 체크를 끈 중복은 ‘사유 없는 중복’으로 남습니다.", MSType.table, c.textSecondary)
         // 2. 묶음마다 한 칸
         pairs.forEachIndexed { i, (title, detail) ->
             ConflictPairCard(title, detail, checked = i !in unchecked, checkable = many, onToggle = { onToggle(i) })
         }
         // 3. 무시 사유: 창이 열리면 바로 적을 수 있게 입력란에 포커스를 둔다.
         Column(verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-            Txt("무시 사유", MSType.tableStrong)
-            SuppressReasonInput(reason, onReason, placeholder = "예: 담당 교수 협의 완료 — 1월 8일 수업 휴강", inputModifier = Modifier.focusRequester(focus), spacing = MSSpace.md)
+            Txt("중복 사유", MSType.tableStrong)
+            SuppressReasonInput(reason, onReason, placeholder = "예: 담당 교수 협의 완료, 합반 수업", inputModifier = Modifier.focusRequester(focus), spacing = MSSpace.md)
             LaunchedEffect(Unit) { focus.requestFocus() }
-            HelpText("사유 없이 등록하면 이 중복은 ‘중복’ 화면의 처리할 중복에 남습니다.", c.textSecondary)
+            HelpText("사유를 입력하면 등록 버튼이 ‘중복 사유를 입력하고 ${if (editing) "저장" else "등록"}’으로 바뀝니다. 사유 없이 ${if (editing) "저장" else "등록"}하면 ‘사유 없는 중복’에 남습니다.", c.textSecondary)
         }
     }
 }

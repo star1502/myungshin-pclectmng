@@ -482,7 +482,7 @@ class LocalOccupyApi(
         if (result !is SaveResult.Conflicted || approval == null) return@call result
         val suppressed = suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet()
         if (result.conflicts.any { (it.occupancyId1 to it.occupancyId2) !in suppressed }) {
-            invalid("기존 중복 무시 내역이 변경되었습니다. 중복을 다시 확인하세요.")
+            invalid("기존 중복 사유가 변경되었습니다. 중복을 다시 확인하세요.")
         }
         // 첫 시도는 중복이 있으면 되돌려진다. 같은 트랜잭션 안에서 확인한 내용에만 사유를 붙인다.
         if (approval.reason.isBlank() || result.conflicts.toSet() != approval.conflicts.toSet()) return@call result
@@ -614,22 +614,22 @@ class LocalOccupyApi(
     // =====================================================================
 
     override fun suppressDuplicate(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId, reason: String) = call {
-        if (reason.isBlank()) invalid("무시 사유를 입력하세요.")
+        if (reason.isBlank()) invalid("중복 사유를 입력하세요.")
         suppressDuplicate(SuppressDuplicateOccupancyDTO.of(occupancyIdA, occupancyIdB, reason.trim()))
     }
 
     override fun unsuppressDuplicate(occupancyIdA: RoomOccupancyId, occupancyIdB: RoomOccupancyId) = call { unsuppressDuplicate(occupancyIdA, occupancyIdB) }
 
     override fun suppressDuplicates(pairs: List<Pair<RoomOccupancyId, RoomOccupancyId>>, reason: String) = call {
-        if (pairs.isEmpty()) invalid("무시할 중복을 고르세요.")
-        if (reason.isBlank()) invalid("무시 사유를 입력하세요.")
+        if (pairs.isEmpty()) invalid("사유를 입력할 중복을 고르세요.")
+        if (reason.isBlank()) invalid("중복 사유를 입력하세요.")
         pairs.map { (a, b) -> minOf(a, b) to maxOf(a, b) }.distinct().forEach { (a, b) ->
             suppressDuplicate(SuppressDuplicateOccupancyDTO.of(a, b, reason.trim()))
         }
     }
 
     override fun unsuppressDuplicates(pairs: List<Pair<RoomOccupancyId, RoomOccupancyId>>) = call {
-        if (pairs.isEmpty()) invalid("무시를 풀 중복을 고르세요.")
+        if (pairs.isEmpty()) invalid("사유를 지울 중복을 고르세요.")
         // 하나라도 없으면 예외가 나서 앞서 푼 쌍도 되돌려진다.
         pairs.map { (a, b) -> minOf(a, b) to maxOf(a, b) }.distinct().forEach { (a, b) -> unsuppressDuplicate(a, b) }
     }

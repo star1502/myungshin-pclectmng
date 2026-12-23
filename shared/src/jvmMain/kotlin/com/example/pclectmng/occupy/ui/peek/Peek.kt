@@ -130,7 +130,7 @@ private fun PeekContent(appState: AppState, rooms: List<ClassroomDTO>, modifier:
                                         // 보고 있던 블록을 되돌렸으면 시간표를 원래 강의실로 바꾼다.
                                         if (conflicts.isEmpty() && shown.occupancyId == rule.id && shown.date != null && shown.date in delta.startDate..delta.endDate) appState.roomId = rule.classroomId
                                         if (conflicts.isNotEmpty()) appState.read({
-                                            "원래 강의실에 같은 시간대의 다른 대여나 수업이 있어 되돌릴 수 없습니다. 현재 변경 내역은 유지됩니다.\n" + conflicts.joinToString("\n") { cf ->
+                                            "원래 강의실에 같은 시간대의 다른 사용이 있어 되돌릴 수 없습니다. 현재 변경 내역은 유지됩니다.\n" + conflicts.joinToString("\n") { cf ->
                                                 val mine = cf.occupancyId1 == rule.id
                                                 val other = findUsage(if (mine) cf.usageId2 else cf.usageId1)?.usageName.orEmpty()
                                                 val (os, oe) = if (mine) cf.startTime2 to cf.endTime2 else cf.startTime1 to cf.endTime1
@@ -229,7 +229,7 @@ private fun PeekActions(appState: AppState, u: RoomUsageDTO, rules: List<RoomOcc
                 val editAll = when {
                     regular -> "수업 전체 수정"
                     block -> "대여불가 전체 수정"
-                    else -> "대여 전체 수정"
+                    else -> "사용 전체 수정"
                 }
                 MSButton(
                     editAll,

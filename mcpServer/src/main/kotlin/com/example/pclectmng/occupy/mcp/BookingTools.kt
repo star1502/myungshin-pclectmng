@@ -298,7 +298,7 @@ class BookingTools internal constructor(private val api: OccupyApi, private val 
                             val answer = (state as? Asked.Answered)?.answer
                             when {
                                 answer is AiAnswer.Registered -> { put("status", "registered"); put("usage_id", answer.usageId.value); put("total_uses", answer.total); if (answer.conflicts > 0) put("unresolved_conflicts", answer.conflicts) }
-                                answer is AiAnswer.Declined -> { put("status", "declined"); put("reason", "사용자가 앱에서 ‘등록 안 함’을 눌렀습니다. 다시 요청하지 말고 까닭을 물으세요.") }
+                                answer is AiAnswer.Declined -> { put("status", "declined"); put("reason", "사용자가 앱에서 ‘등록하지 않기’를 눌렀습니다. 다시 요청하지 말고 까닭을 물으세요.") }
                                 answer is AiAnswer.Blocked -> { put("status", "not_registered"); put("reason", "${answer.reason} review_booking으로 다시 확인하세요.") }
                                 state is Asked.Refused -> { put("status", "not_registered"); put("reason", state.reason) }
                                 else -> put("status", "waiting")

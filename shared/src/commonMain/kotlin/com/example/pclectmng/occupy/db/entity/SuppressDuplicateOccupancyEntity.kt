@@ -17,7 +17,7 @@ data class SuppressDuplicateOccupancyEntity(
 ) {
     init {
         require(occupancyId1 < occupancyId2) { "occupancyId1 < occupancyId2 여야 합니다: $occupancyId1, $occupancyId2" }
-        rule(reason.isNotBlank()) { "무시 사유를 입력해야 합니다." }
+        rule(reason.isNotBlank()) { "중복 사유를 입력해야 합니다." }
     }
 
     companion object {

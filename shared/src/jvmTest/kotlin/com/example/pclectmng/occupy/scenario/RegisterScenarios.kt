@@ -338,12 +338,12 @@ fun registerScenarios(r: MutableList<Sc>) {
         }
     }
 
-    r.scenario("R23", "확정 전 자리 확보", "대여 예약으로 표시되며 확정 전에도 시간표와 중복 검사에 포함된다.") {
+    r.scenario("R23", "확정 전 자리 확보", "확정 전 예약으로 표시되며 확정 전에도 시간표와 중복 검사에 포함된다.") {
         Env.common("R23").use { env ->
             val u = common(env, pending = true)
             val usage = env.usage(u)
             eq("저장된 확정 전 예약", true, usage.isPending)
-            eq("표시 유형 ‘대여 예약’ (kindOf)", "대여 예약", kindOf(usage.usageType, usage.isPending).tag)
+            eq("표시 유형 ‘확정 전 예약’ (kindOf)", "확정 전 예약", kindOf(usage.usageType, usage.isPending).tag)
             eq("시간표(실제 사용 뷰)에 포함", 6, env.count(u))
             val f = FormDriver.dated(env, UsageType.NON_REGULAR_CLASS, "다른 사용", 10, "다른 사람", listOf(Triple(md("9/8"), "09:00" to "10:00", env.room("A").id)))
             yes("중복 검사에 포함(미리보기 중복)", f.conflicts().isNotEmpty(), f.conflicts().joinToString { env.conflictText(it) })

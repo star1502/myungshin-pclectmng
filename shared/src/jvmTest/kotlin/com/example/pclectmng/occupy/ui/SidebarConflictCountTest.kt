@@ -111,8 +111,8 @@ class SidebarConflictCountTest {
                 listOf(fall to (1 to 1), spring to (1 to 0), empty to (0 to 0)).forEach { (semester, counts) ->
                     state.selectSemester(semester)
                     repeat(3) { scene.render() }
-                    assertTrue(scene.shows("처리할 중복 ${counts.first}"), semester.name)
-                    assertTrue(scene.shows("무시한 중복 ${counts.second}"), semester.name)
+                    assertTrue(scene.shows("사유 없는 중복 ${counts.first}"), semester.name)
+                    assertTrue(scene.shows("사유 있는 중복 ${counts.second}"), semester.name)
                 }
             } finally {
                 scene.close()

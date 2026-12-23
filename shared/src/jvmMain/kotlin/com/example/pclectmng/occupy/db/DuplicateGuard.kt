@@ -68,7 +68,7 @@ internal class DuplicateGuard(private val sql: SqliteSession, private val schedu
         allowDuplicates: Boolean = false,
         block: () -> T,
     ): SaveResult<T> {
-        rule(suppressReason == null || suppressReason.isNotBlank()) { "무시 사유가 비어 있습니다." }
+        rule(suppressReason == null || suppressReason.isNotBlank()) { "중복 사유가 비어 있습니다." }
         return try {
             sql.transaction {
                 val before = schedules.duplicates(from, to).toSet()

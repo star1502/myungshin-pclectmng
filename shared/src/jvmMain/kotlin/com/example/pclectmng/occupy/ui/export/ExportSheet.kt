@@ -167,7 +167,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                         }, size = BtnSize.Sm)
                     }
                     if (!valid) Txt("시작일과 종료일을 확인하세요.", MSType.table, c.danger)
-                    else Txt(if (kind == 1) "기간에 걸친 달마다 강의실별로 한 장씩 출력합니다. 월간 시간표에는 정규수업을 뺀 대여 일정만 나옵니다." else "시작일부터 7일씩 나누어 강의실별로 출력합니다.", MSType.caption, c.textSecondary)
+                    else Txt(if (kind == 1) "기간에 걸친 달마다 강의실별로 한 장씩 출력합니다. 월간 시간표에는 정규수업을 뺀 사용만 나옵니다." else "시작일부터 7일씩 나누어 강의실별로 출력합니다.", MSType.caption, c.textSecondary)
                 }
             }
             // 4. 용지 방향
@@ -262,7 +262,7 @@ fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupa
         palette, holidays, portrait, "${room.name} · 사용현황",
         "${if (term.isEmpty()) "" else "$term · "}정원 ${room.capacity}석 · ${room.campus.label}", "${monday.input()} – ${last.input()}",
         staticSheet = false, legendKinds = if (excludePending) LegendKinds - Kind.Reserved else LegendKinds,
-        legendNote = "[중복] 겹친 사용 · [무시] 사유를 남긴 중복", bodyHeight = hourHeight * (hours.last - hours.first) + 64.dp, footnote = footnote,
+        legendNote = "[중복] 사유 없는 중복 · [사유 있음] 사유 있는 중복", bodyHeight = hourHeight * (hours.last - hours.first) + 64.dp, footnote = footnote,
     ) { WeekGrid(days, visible, suppressed, selected = null, onSelect = null, hourHeight = hourHeight, print = true) }
 }
 

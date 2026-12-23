@@ -76,7 +76,7 @@ class AiRequestBoxTest {
         }
         val records = log.readIfChanged()!!
         assertEquals(listOf(McpOutcome.REGISTERED, McpOutcome.DECLINED, McpOutcome.REJECTED), records.map { it.outcome })
-        assertEquals("‘반복’ 사용 3회가 등록됨 (처리할 중복 2건)" to RoomUsageId(9), records[0].summary to records[0].usageId)
+        assertEquals("‘반복’ 사용 3회가 등록됨 (사유 없는 중복 2건)" to RoomUsageId(9), records[0].summary to records[0].usageId)
     }
 
     @Test

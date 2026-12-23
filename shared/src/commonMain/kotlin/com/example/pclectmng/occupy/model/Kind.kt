@@ -6,7 +6,7 @@ enum class Kind(val tag: String, val prefix: String) {
     Exam("시험 대여", "시험 · "),
     NonRegular("정규 외", "정규 외 · "),
     External("외부 대여", "외부 · "),
-    Reserved("대여 예약", "예약 · "),
+    Reserved("확정 전 예약", "예약 · "),
     Block("대여불가", "대여불가 · "),
 }
 
