@@ -43,7 +43,7 @@ class SemesterDayLimitTest {
         check("2026-09-07", forward = false, big = false, to = "2026-09-01")
         check("2027-02-10", forward = true, big = true, to = "2027-02-28")
         // 월 보기: 한 달·한 해
-        monthView = true
+        timetableMode = TimetableMode.MONTH
         check("2027-02-10", forward = true, big = false, to = "2027-02-10")
         // 수업 목록: 이 학기에 저장할 수 있는 범위(직전 방학 또는 개강 2개월 전부터)까지만 넘어간다.
         go(View.Classes)

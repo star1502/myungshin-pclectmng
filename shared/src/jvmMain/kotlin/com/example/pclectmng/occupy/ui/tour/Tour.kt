@@ -23,6 +23,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.ui.AppState
+import com.example.pclectmng.occupy.ui.TimetableMode
 import com.example.pclectmng.occupy.ui.View
 import com.example.pclectmng.occupy.ui.common.*
 import java.util.prefs.Preferences
@@ -44,8 +45,7 @@ internal class Tour(val id: String, val steps: List<TourStep>)
 /** 시간표를 주 보기로 되돌린다. 핵심 안내의 단계들이 이 화면에서 시작한다. */
 private fun AppState.weekView() {
     if (view != View.Week) go(View.Week)
-    monthView = false
-    termView = false
+    timetableMode = TimetableMode.WEEK
     peekWhat = null
 }
 
@@ -65,7 +65,7 @@ private val ViewUnit = TourStep(
     "‘월’은 정규수업을 뺀 모든 사용을 한 달 달력으로, ‘학기’는 한 학기의 반복 일정을 요일 열에 모아 보여 줍니다. 지금 화면이 월 보기입니다.",
 ) {
     weekView()
-    monthView = true
+    timetableMode = TimetableMode.MONTH
 }
 private val SaveAndUndo = TourStep("file", "저장과 되돌리기", "모든 변경은 누르는 즉시 이 파일에 저장됩니다. 잘못 저장했으면 Ctrl+Z나 알림의 ‘되돌리기’로 되돌립니다.") { weekView() }
 private val Rooms = TourStep("rooms", "강의실별 시간표", "강의실을 누르면 그 강의실의 주간 시간표가 열립니다. 주황색 숫자는 그 강의실의 사유 없는 중복 수입니다.") { weekView() }

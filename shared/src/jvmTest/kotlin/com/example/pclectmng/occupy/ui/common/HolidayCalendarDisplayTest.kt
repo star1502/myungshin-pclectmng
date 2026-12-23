@@ -20,17 +20,18 @@ import com.example.pclectmng.occupy.service.OccupyService
 import com.example.pclectmng.occupy.ui.App
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.OnUiThread
+import com.example.pclectmng.occupy.ui.TimetableMode
 import com.example.pclectmng.occupy.ui.View
-import kotlinx.datetime.DayOfWeek
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalTime
-import org.jetbrains.skia.EncodedImageFormat
-import org.junit.Rule
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import org.jetbrains.skia.EncodedImageFormat
+import org.junit.Rule
 
 @OptIn(ExperimentalComposeUiApi::class)
 class HolidayCalendarDisplayTest {
@@ -72,9 +73,9 @@ class HolidayCalendarDisplayTest {
             val state = AppState(api, Path.of("holiday-test.db"))
             state.day = holidayDate
 
-            fun renderApp(view: View, monthView: Boolean = false, width: Int = 1440, height: Int = 900): ByteArray {
+            fun renderApp(view: View, mode: TimetableMode = TimetableMode.WEEK, width: Int = 1440, height: Int = 900): ByteArray {
                 state.go(view, room.id)
-                state.monthView = monthView
+                state.timetableMode = mode
                 val scene = ImageComposeScene(width, height, Density(1f)) { App(state, {}) }
                 try {
                     return scene.render().use { it.encodeToData(EncodedImageFormat.PNG)!!.use { d -> d.bytes } }
@@ -102,7 +103,7 @@ class HolidayCalendarDisplayTest {
             }
 
             val weekBefore = renderApp(View.Week)
-            val monthBefore = renderApp(View.Week, monthView = true)
+            val monthBefore = renderApp(View.Week, mode = TimetableMode.MONTH)
             val compactBefore = renderApp(View.Week, width = 760, height = 720)
             val overviewBefore = renderApp(View.Overview)
             val pickerBefore = renderPicker(emptyMap())
@@ -115,7 +116,7 @@ class HolidayCalendarDisplayTest {
 
             // 주간·월간·하루 보기·전체 현황·달력 팝업 모두 공휴일 표시가 그려진다.
             assertFalse(weekBefore.contentEquals(renderApp(View.Week)))
-            assertFalse(monthBefore.contentEquals(renderApp(View.Week, monthView = true)))
+            assertFalse(monthBefore.contentEquals(renderApp(View.Week, mode = TimetableMode.MONTH)))
             assertFalse(compactBefore.contentEquals(renderApp(View.Week, width = 760, height = 720)))
             assertFalse(overviewBefore.contentEquals(renderApp(View.Overview)))
             assertFalse(pickerBefore.contentEquals(renderPicker(mapOf(holidayDate to "한글날"))))

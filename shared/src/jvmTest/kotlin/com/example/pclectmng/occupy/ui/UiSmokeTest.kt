@@ -244,17 +244,17 @@ class UiSmokeTest {
         assertEquals(emptyList(), state.saveNow("원래대로 복원됨") { restoreOccurrence(wed.id, d("2026-12-14")) })
         assertEquals(emptyList(), state.api.findUsage(dataStructure.id)!!.roomOccupancies.first { it.id == wed.id }.deltas)
         // 월 보기: 정규수업은 빼고 대여만
-        state.monthView = true
+        state.timetableMode = TimetableMode.MONTH
         render("18-month")
-        state.monthView = false
+        state.timetableMode = TimetableMode.WEEK
         // 학기 보기: 한 학기 사용을 요일 열에 모아 보고, 기간 네 가지를 모두 그려 본다.
-        state.termView = true
+        state.timetableMode = TimetableMode.SEMESTER
         com.example.pclectmng.occupy.ui.week.TermPart.entries.forEach { part ->
             state.termPart = part
             render("27-term-${part.name.lowercase()}")
         }
         state.termPart = com.example.pclectmng.occupy.ui.week.TermPart.Regular
-        state.termView = false
+        state.timetableMode = TimetableMode.WEEK
         // 달력 버튼 팝업(Ctrl+G)
         state.datePicker = true
         render("19-date-picker")
@@ -280,12 +280,11 @@ class UiSmokeTest {
         state.sheet = Sheet.Export
         render("07-export")
         // 월 보기·학기 보기에서 열면 내보내기도 월간·학기별로 시작한다.
-        state.monthView = true
+        state.timetableMode = TimetableMode.MONTH
         render("07-export-month")
-        state.termView = true
+        state.timetableMode = TimetableMode.SEMESTER
         render("07-export-term")
-        state.monthView = false
-        state.termView = false
+        state.timetableMode = TimetableMode.WEEK
         state.sheet = null
         // 인쇄용 월간·학기별 시간표 한 장
         val monthSheet = renderPng { com.example.pclectmng.occupy.ui.export.PrintMonthSheet(state, room301, com.example.pclectmng.occupy.ui.week.loadMonth(state.api, room301, d("2026-12-16")), ScreenPalette) }

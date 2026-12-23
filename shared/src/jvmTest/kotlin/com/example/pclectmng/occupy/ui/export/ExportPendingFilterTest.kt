@@ -17,13 +17,10 @@ import com.example.pclectmng.occupy.ui.App
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.OnUiThread
 import com.example.pclectmng.occupy.ui.Sheet
+import com.example.pclectmng.occupy.ui.TimetableMode
 import com.example.pclectmng.occupy.ui.common.PrintPalette
 import com.example.pclectmng.occupy.ui.week.MonthData
 import com.example.pclectmng.occupy.ui.week.TermData
-import kotlinx.datetime.DayOfWeek
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalTime
-import org.junit.Rule
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -31,6 +28,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import org.junit.Rule
 
 @OptIn(ExperimentalComposeUiApi::class)
 class ExportPendingFilterTest {
@@ -158,13 +159,13 @@ class ExportPendingFilterTest {
             val termData = TermData(termItems, emptyList(), emptySet())
 
             // 주간(rawBookings)이 비어 있어도 월간·학기별에 사용이 있으면 빈 표로 표시하지 않는다.
-            assertEquals(listOf(room), emptyExportRooms(0, true, true, listOf(room), listOf(monthPage), emptyMap(), emptyMap(), emptyMap(), false))
-            assertEquals(emptyList(), emptyExportRooms(1, true, true, listOf(room), listOf(monthPage), emptyMap(), mapOf(monthPage to monthData), emptyMap(), false))
-            assertEquals(emptyList(), emptyExportRooms(2, true, true, listOf(room), listOf(termPage), emptyMap(), emptyMap(), mapOf(termPage to termData), false))
+            assertEquals(listOf(room), emptyExportRooms(TimetableMode.WEEK, true, true, listOf(room), listOf(monthPage), emptyMap(), emptyMap(), emptyMap(), false))
+            assertEquals(emptyList(), emptyExportRooms(TimetableMode.MONTH, true, true, listOf(room), listOf(monthPage), emptyMap(), mapOf(monthPage to monthData), emptyMap(), false))
+            assertEquals(emptyList(), emptyExportRooms(TimetableMode.SEMESTER, true, true, listOf(room), listOf(termPage), emptyMap(), emptyMap(), mapOf(termPage to termData), false))
 
             // 확정 전 예약 제외를 켜면 보류 예약만 있는 강의실은 빈 표로 잡힌다.
-            assertEquals(listOf(room), emptyExportRooms(1, true, true, listOf(room), listOf(monthPage), emptyMap(), mapOf(monthPage to monthData), emptyMap(), true))
-            assertEquals(listOf(room), emptyExportRooms(2, true, true, listOf(room), listOf(termPage), emptyMap(), emptyMap(), mapOf(termPage to termData), true))
+            assertEquals(listOf(room), emptyExportRooms(TimetableMode.MONTH, true, true, listOf(room), listOf(monthPage), emptyMap(), mapOf(monthPage to monthData), emptyMap(), true))
+            assertEquals(listOf(room), emptyExportRooms(TimetableMode.SEMESTER, true, true, listOf(room), listOf(termPage), emptyMap(), emptyMap(), mapOf(termPage to termData), true))
         }
     }
 }

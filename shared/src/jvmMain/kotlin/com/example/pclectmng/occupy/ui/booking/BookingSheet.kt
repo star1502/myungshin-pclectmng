@@ -82,7 +82,9 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
                 appState.semesterId = semester.id
                 appState.roomId = occupancies.first().classroomId
                 // 월 보기에는 정규수업이 나오지 않으므로, 등록한 수업이 보이는 주 보기로 바꾼다.
-                if (type == UsageType.REGULAR_CLASS) appState.monthView = false
+                if (type == UsageType.REGULAR_CLASS && appState.timetableMode == TimetableMode.MONTH) {
+                    appState.timetableMode = TimetableMode.WEEK
+                }
             }
         }) { saveBooking(request, approval) }
     }

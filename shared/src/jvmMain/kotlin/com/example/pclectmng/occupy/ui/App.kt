@@ -477,7 +477,7 @@ fun TimetableNav(appState: AppState) {
     ) {
         DatePickerPopup(
             appState.day, appState.viewRange, semesters, appState.navUnit,
-            hoverRows = appState.view == View.Week && !appState.monthView && !appState.compact,
+            hoverRows = appState.view == View.Week && appState.timetableMode == TimetableMode.WEEK && !appState.compact,
             onPick = { appState.jumpTo(it) }, onClose = { appState.datePicker = false }, limit = limit,
         )
     }

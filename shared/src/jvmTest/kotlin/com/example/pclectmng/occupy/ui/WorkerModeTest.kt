@@ -113,8 +113,8 @@ class WorkerModeTest {
         same("주간 시간표와 상세") { day = d("2026-12-16"); go(View.Week, room.id); peekWhat = target }
         same("좁은 창", 1024, 720) {}
         same("하루 보기", 720, 720) { peekWhat = null }
-        same("월 보기") { monthView = true }
-        same("일정 수정") { monthView = false; sheet = Sheet.Edit(target) }
+        same("월 보기") { timetableMode = TimetableMode.MONTH }
+        same("일정 수정") { timetableMode = TimetableMode.WEEK; sheet = Sheet.Edit(target) }
         same("일정 휴강·삭제") { sheet = Sheet.Cancel(target) }
         same("사용 등록") { sheet = Sheet.NewBooking }
         same("내보내기") { sheet = Sheet.Export }

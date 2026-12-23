@@ -211,7 +211,7 @@ private fun DayCell(
             if (label != null) Txt(label, MSType.micro, if (holiday != null && !out) c.danger else c.textSecondary, Modifier.align(Alignment.TopStart).padding(start = MSSpace.xs, top = MSSpace.xs, end = 48.dp), maxLines = 1)
             DayNumber(d, out, holiday != null, Modifier.align(Alignment.CenterEnd)) {
                 // 날짜 숫자를 누르면 그 주의 주간 시간표로
-                if (appState.moveTo(d)) appState.monthView = false
+                if (appState.moveTo(d)) appState.timetableMode = TimetableMode.WEEK
             }
         }
         // 2. 띠 자리

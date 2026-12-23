@@ -33,8 +33,8 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
             semesters(), room.programs.size, movedAway(this, room, rooms, monday, monday.plus(6, DateTimeUnit.DAY)),
         )
     } ?: return
-    val term = data.semesters.firstOrNull { it.id == appState.semesterId }.takeIf { appState.termView }
-    val month = if (appState.monthView && !appState.termView) {
+    val term = data.semesters.firstOrNull { it.id == appState.semesterId }.takeIf { appState.timetableMode == TimetableMode.SEMESTER }
+    val month = if (appState.timetableMode == TimetableMode.MONTH) {
         appState.screenData(room.id, appState.day.year, appState.day.month) { loadMonth(this, room, appState.day) } ?: return
     } else null
     var hidden by remember { mutableStateOf(setOf<Kind>()) }
@@ -52,14 +52,14 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
             leading = { BackButton(appState) },
             controls = {
                 Spacer(Modifier.width(MSSpace.xs))
-                if (appState.termView) MSSegmented(TermPart.entries.map { it.label }, appState.termPart.ordinal, {
+                if (appState.timetableMode == TimetableMode.SEMESTER) MSSegmented(TermPart.entries.map { it.label }, appState.termPart.ordinal, {
                     appState.termPart = TermPart.entries[it]
                     appState.peekWhat = null
                 })
                 else Box(Modifier.tourTarget(appState, "date-nav")) { TimetableNav(appState) }
                 val rangeMeta = when {
                     term != null -> appState.termPart.of(term).let { period(it.start, it.endInclusive) to termSubtitle(term, appState.termPart) }
-                    appState.termView -> null
+                    appState.timetableMode == TimetableMode.SEMESTER -> null
                     month != null -> monthTitle(month.first) to "사용 ${month.countInMonth}회 · 정규수업 제외"
                     !compact -> "${days.first().short()} – ${days.last().day}일" to "${days.first().year}년"
                     else -> null
@@ -73,9 +73,8 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
             },
             trailing = {
                 Box(Modifier.tourTarget(appState, "view-unit")) {
-                    MSSegmented(listOf("주", "월", "학기"), if (appState.termView) 2 else if (appState.monthView) 1 else 0, {
-                        appState.monthView = it == 1
-                        appState.termView = it == 2
+                    MSSegmented(TimetableMode.entries.map { it.label }, appState.timetableMode.ordinal, {
+                        appState.timetableMode = TimetableMode.entries[it]
                         appState.peekWhat = null
                     })
                 }
@@ -101,7 +100,7 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
         firstRow()
         when {
             term != null -> TermView(appState, room, term, appState.termPart, hidden, Modifier.weight(1f))
-            appState.termView -> MSEmpty("학기를 먼저 선택하세요", "사이드바 위의 학기 선택에서 학기를 선택하면 그 학기의 사용이 모두 표시됩니다.", Modifier.fillMaxSize())
+            appState.timetableMode == TimetableMode.SEMESTER -> MSEmpty("학기를 먼저 선택하세요", "사이드바 위의 학기 선택에서 학기를 선택하면 그 학기의 사용이 모두 표시됩니다.", Modifier.fillMaxSize())
             month != null -> MonthGrid(appState, month, Modifier.weight(1f))
             compact -> DayList(appState, days, data, hidden)
             else -> WeekGrid(

@@ -33,15 +33,15 @@ internal fun filterExportBookings(bookings: List<EffectiveOccupancyDTO>, exclude
     if (excludePending) bookings.filterNot { it.isPending } else bookings
 
 internal fun emptyExportRooms(
-    kind: Int, valid: Boolean, hasSemester: Boolean, selected: List<ClassroomDTO>, pages: List<PrintPage>,
+    kind: TimetableMode, valid: Boolean, hasSemester: Boolean, selected: List<ClassroomDTO>, pages: List<PrintPage>,
     bookings: Map<ClassroomId, List<EffectiveOccupancyDTO>>, months: Map<PrintPage, MonthData>, terms: Map<PrintPage, TermData>, excludePending: Boolean,
 ): List<ClassroomDTO> {
     fun emptyFor(room: ClassroomDTO, itemsOf: (PrintPage) -> List<EffectiveOccupancyDTO>?) =
         pages.filter { it.room.id == room.id }.all { p -> itemsOf(p)?.let { filterExportBookings(it, excludePending) }.isNullOrEmpty() }
     return when {
-        kind == 0 && valid -> selected.filter { bookings[it.id].isNullOrEmpty() }
-        kind == 1 && valid -> selected.filter { r -> emptyFor(r) { months[it]?.items } }
-        kind == 2 && hasSemester -> selected.filter { r -> emptyFor(r) { terms[it]?.occurrences } }
+        kind == TimetableMode.WEEK && valid -> selected.filter { bookings[it.id].isNullOrEmpty() }
+        kind == TimetableMode.MONTH && valid -> selected.filter { r -> emptyFor(r) { months[it]?.items } }
+        kind == TimetableMode.SEMESTER && hasSemester -> selected.filter { r -> emptyFor(r) { terms[it]?.occurrences } }
         else -> emptyList()
     }
 }
@@ -56,8 +56,8 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
     var portrait by remember { mutableStateOf(false) }
     var mono by remember { mutableStateOf(true) }
     var excludePending by remember { mutableStateOf(false) }
-    // 내보낼 시간표의 종류: 0 주간, 1 월간, 2 학기별. 보고 있던 보기를 따라 시작한다.
-    var kind by remember { mutableStateOf(if (appState.termView) 2 else if (appState.monthView) 1 else 0) }
+    // 보고 있던 시간표와 같은 종류로 내보내기를 시작한다.
+    var kind by remember { mutableStateOf(appState.timetableMode) }
     var part by remember { mutableStateOf(appState.termPart) }
     val layout = if (portrait) "A4 세로" else "A4 가로"
     val start = parseDate(from)
@@ -67,24 +67,24 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
         Triple(suppressDuplicateOccupancies().map { it.occupancyId1 to it.occupancyId2 }.toSet(), holidays().associate { it.date to it.name }, semesters())
     } ?: return
     val semester = semesters.firstOrNull { it.id == appState.semesterId }
-    val rawBookings = appState.dialogData("시간표 내보내기", kind == 0, start, end) { if (kind == 0 && valid) effectiveOccupanciesBetween(start, end) else emptyList() } ?: return
+    val rawBookings = appState.dialogData("시간표 내보내기", kind == TimetableMode.WEEK, start, end) { if (kind == TimetableMode.WEEK && valid) effectiveOccupanciesBetween(start, end) else emptyList() } ?: return
     val bookings = remember(rawBookings, excludePending) { filterExportBookings(rawBookings, excludePending).groupBy { it.classroomId } }
     val selected = rooms.filter { it.id in chosen }
     val pages = remember(start, end, chosen, rooms, kind, part, semester) {
         when {
             // 학기별: 사이드바에서 고른 학기의 고른 기간을 강의실마다 한 장씩
-            kind == 2 -> semester?.let { s -> selected.map { PrintPage(it, part.of(s)) } }.orEmpty()
+            kind == TimetableMode.SEMESTER -> semester?.let { s -> selected.map { PrintPage(it, part.of(s)) } }.orEmpty()
             !valid -> emptyList()
             // 월간: 기간에 걸친 달마다 강의실별로 한 장씩
-            kind == 1 -> generateSequence(LocalDate(start.year, start.month, 1)) { it.plus(1, DateTimeUnit.MONTH) }.takeWhile { it <= end }
+            kind == TimetableMode.MONTH -> generateSequence(LocalDate(start.year, start.month, 1)) { it.plus(1, DateTimeUnit.MONTH) }.takeWhile { it <= end }
                 .map { it..it.plus(1, DateTimeUnit.MONTH).plus(-1, DateTimeUnit.DAY) }.toList().let { ms -> selected.flatMap { r -> ms.map { PrintPage(r, it) } } }
             else -> printPeriods(start, end).let { ps -> selected.flatMap { r -> ps.map { PrintPage(r, it) } } }
         }
     }
     var page by remember(start, end, chosen, kind, part) { mutableStateOf(0) }
     // 월간·학기별은 장마다 그 기간의 자료를 따로 읽는다.
-    val months = appState.dialogData("시간표 내보내기", pages, kind == 1) { if (kind == 1) pages.associateWith { loadMonth(this, it.room, it.range.start) } else emptyMap() } ?: return
-    val terms = appState.dialogData("시간표 내보내기", pages, kind == 2) { if (kind == 2) pages.associateWith { loadTerm(this, it.room, it.range) } else emptyMap() } ?: return
+    val months = appState.dialogData("시간표 내보내기", pages, kind == TimetableMode.MONTH) { if (kind == TimetableMode.MONTH) pages.associateWith { loadMonth(this, it.room, it.range.start) } else emptyMap() } ?: return
+    val terms = appState.dialogData("시간표 내보내기", pages, kind == TimetableMode.SEMESTER) { if (kind == TimetableMode.SEMESTER) pages.associateWith { loadTerm(this, it.room, it.range) } else emptyMap() } ?: return
     val empty = remember(kind, valid, semester, selected, pages, bookings, months, terms, excludePending) { emptyExportRooms(kind, valid, semester != null, selected, pages, bookings, months, terms, excludePending) }
     val palette = if (mono) PrintPalette else ScreenPalette
 
@@ -93,9 +93,9 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
         val month = months[item]
         val term = terms[item]
         when {
-            kind == 1 && month != null -> PrintMonthSheet(appState, item.room, MonthData(month.first, month.rows, filterExportBookings(month.items, excludePending), month.conflicts, month.semesters, month.holidays), palette, portrait)
-            kind == 2 && term != null -> PrintTermSheet(appState, item.room, TermData(filterExportBookings(term.occurrences, excludePending), term.conflicts, term.suppressed), item.range, "${semester?.name.orEmpty()} · ${part.label}", palette, portrait, holidays)
-            kind == 0 -> PrintSheet(item.room, item.range.start, bookings[item.room.id].orEmpty().filter { it.date in item.range }, suppressed, "", "", palette, last = item.range.endInclusive, portrait = portrait, holidays = holidays, excludePending = excludePending)
+            kind == TimetableMode.MONTH && month != null -> PrintMonthSheet(appState, item.room, MonthData(month.first, month.rows, filterExportBookings(month.items, excludePending), month.conflicts, month.semesters, month.holidays), palette, portrait)
+            kind == TimetableMode.SEMESTER && term != null -> PrintTermSheet(appState, item.room, TermData(filterExportBookings(term.occurrences, excludePending), term.conflicts, term.suppressed), item.range, "${semester?.name.orEmpty()} · ${part.label}", palette, portrait, holidays)
+            kind == TimetableMode.WEEK -> PrintSheet(item.room, item.range.start, bookings[item.room.id].orEmpty().filter { it.date in item.range }, suppressed, "", "", palette, last = item.range.endInclusive, portrait = portrait, holidays = holidays, excludePending = excludePending)
         }
     }
 
@@ -105,7 +105,11 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
         MSSheetFooter {
             // 그림을 그리고 파일을 쓰는 동안에는 창을 닫거나 다시 저장할 수 없다.
             val idle = appState.busy == null
-            val prefix = listOf("시간표", "월간시간표", "학기시간표")[kind]
+            val prefix = when (kind) {
+                TimetableMode.WEEK -> "시간표"
+                TimetableMode.MONTH -> "월간시간표"
+                TimetableMode.SEMESTER -> "학기시간표"
+            }
             @Composable
             fun ExportBtn(label: String, ext: String, busy: String, done: String, fail: String, btnKind: Btn = Btn.Secondary, work: (Path) -> Unit) =
                 MSButton(label, { exportFileWithToast(appState, "${prefix}_${pages.first().range.start}", ext, busy, done, fail, closeSheetOnSuccess = true, work = work) }, kind = btnKind, enabled = pages.isNotEmpty() && idle)
@@ -151,10 +155,10 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                 if (empty.isNotEmpty()) MSBannerText(Tone.Info, "선택한 기간에는 ${empty.joinToString(", ") { it.name }} 강의실 사용이 없으므로 빈 표가 출력됨")
             }
             // 2. 시간표 종류
-            Section("시간표 종류") { MSSegmented(listOf("주간", "월간", "학기별"), kind, { kind = it }) }
+            Section("시간표 종류") { MSSegmented(listOf("주간", "월간", "학기별"), kind.ordinal, { kind = TimetableMode.entries[it] }) }
             // 3. 기간
             Section("기간") {
-                if (kind == 2) {
+                if (kind == TimetableMode.SEMESTER) {
                     MSSegmented(TermPart.entries.map { it.label }, part.ordinal, { part = TermPart.entries[it] })
                     if (semester == null) Txt("사이드바에서 학기를 먼저 골라 주세요.", MSType.table, c.danger)
                     else part.of(semester).let { Txt("${semester.name} · ${period(it.start, it.endInclusive)}의 사용을 요일별로 모아 강의실마다 한 장씩 출력합니다.", MSType.caption, c.textSecondary) }
@@ -167,7 +171,7 @@ fun ExportSheet(appState: AppState, rooms: List<ClassroomDTO>) {
                         }, size = BtnSize.Sm)
                     }
                     if (!valid) Txt("시작일과 종료일을 확인하세요.", MSType.table, c.danger)
-                    else Txt(if (kind == 1) "기간에 걸친 달마다 강의실별로 한 장씩 출력합니다. 월간 시간표에는 정규수업을 뺀 사용만 나옵니다." else "시작일부터 7일씩 나누어 강의실별로 출력합니다.", MSType.caption, c.textSecondary)
+                    else Txt(if (kind == TimetableMode.MONTH) "기간에 걸친 달마다 강의실별로 한 장씩 출력합니다. 월간 시간표에는 정규수업을 뺀 사용만 나옵니다." else "시작일부터 7일씩 나누어 강의실별로 출력합니다.", MSType.caption, c.textSecondary)
                 }
             }
             // 4. 용지 방향

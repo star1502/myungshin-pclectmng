@@ -64,6 +64,8 @@ import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.SwingUtilities
 
+enum class TimetableMode(val label: String) { WEEK("주"), MONTH("월"), SEMESTER("학기") }
+
 enum class View(val title: String) {
     Overview("전체 현황"),
     List("사용 목록"),
@@ -172,14 +174,13 @@ class AppState(
     var view by mutableStateOf(View.Week)
     var roomId by mutableStateOf<ClassroomId?>(null)
 
-    /** 강의실 시간표를 월 단위로 보는지(월 보기는 정규수업을 빼고 대여 일정만) */
-    var monthView by mutableStateOf(false)
+    /** 주·월·학기 중 하나만 선택한다. 좁은 창에서는 주 보기가 하루 단위로 표시된다. */
+    var timetableMode by mutableStateOf(TimetableMode.WEEK)
     /** 월 보기의 하루짜리 대여에 시작 시간뿐 아니라 종료 시간도 적는지 */
     var monthEndTime by mutableStateOf(true)
     /** 주간 시간표에서 다른 곳으로 옮겨 간 일정의 원래 자리(‘이동됨’)를 숨기는지 */
     var hideMoved by mutableStateOf(false)
-    /** 강의실 시간표의 학기 보기(한 학기 사용을 요일 열에 모아 보기)와 거기서 고른 기간. 월 보기보다 먼저 적용된다. */
-    var termView by mutableStateOf(false)
+    /** 학기 보기에서 고른 기간 */
     var termPart by mutableStateOf(com.example.pclectmng.occupy.ui.week.TermPart.Regular)
 
     /** 창 폭 720~959에서 강의실 시간표가 하루 보기인지. 창 크기에 따라 MainWindow가 맞춘다. */
@@ -305,8 +306,7 @@ class AppState(
         tour = null
         tourStep = null
         if (ended === CoreTour || ended === FullTour) {
-            monthView = false
-            termView = false
+            timetableMode = TimetableMode.WEEK
         }
         val ids = if (ended === FullTour) listOf(CoreTour.id, FullTour.id) + ScreenTours.values.map { it.id }.distinct() else listOf(ended.id)
         ids.forEach {
@@ -361,7 +361,7 @@ class AppState(
     /** 날짜 이동 단위: 주 보기는 주(큰 단위 달), 월 보기는 달(큰 단위 해), 하루 보기는 하루(큰 단위 주) */
     val navUnit: NavUnit
         get() = when {
-            view == View.List || view == View.Classes || view == View.Week && monthView -> NavUnit.Month
+            view == View.List || view == View.Classes || view == View.Week && timetableMode == TimetableMode.MONTH -> NavUnit.Month
             view == View.Overview -> NavUnit.Day
             view == View.Week && compact -> NavUnit.Day
             else -> NavUnit.Week
@@ -397,7 +397,7 @@ class AppState(
             (view == View.List || view == View.Classes) && monthlyList -> LocalDate(day.year, day.month, 1).let {
                 it..it.plus(1, DateTimeUnit.MONTH).plus(-1, DateTimeUnit.DAY)
             }
-            view == View.Week && (monthView || termView) -> null
+            view == View.Week && timetableMode != TimetableMode.WEEK -> null
             view == View.Week && !compact -> day.mondayOfWeek().let { it..it.plus(6, DateTimeUnit.DAY) }
             view == View.Week || view == View.Overview -> day..day
             else -> null
@@ -422,8 +422,7 @@ class AppState(
 
     /** 저장한 일정의 주간 시간표와 상세를 함께 연다. 기존 월·학기 보기와 무관하게 해당 날짜를 보여 준다. */
     internal fun showOccurrence(room: ClassroomId, date: LocalDate, usage: RoomUsageId, occupancy: RoomOccupancyId) {
-        monthView = false
-        termView = false
+        timetableMode = TimetableMode.WEEK
         day = date
         go(View.Week, room)
         peekWhat = PeekTarget(usage, occupancy, date)
@@ -432,8 +431,7 @@ class AppState(
     fun go(to: View, room: ClassroomId? = roomId) {
         returnTo = if ((view == View.Overview || view == View.FindVacant) && to == View.Week) ReturnPoint(view, day) else null
         if (returnTo != null) {
-            monthView = false
-            termView = false
+            timetableMode = TimetableMode.WEEK
         }
         if (to == View.FindVacant && !find.started) {
             val semesters = semestersNow().orEmpty()
