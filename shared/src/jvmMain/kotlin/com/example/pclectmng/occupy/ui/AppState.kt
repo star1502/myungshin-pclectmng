@@ -51,9 +51,7 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.plus
 import java.nio.file.Path
 import com.example.pclectmng.occupy.ui.tour.TourState
-import java.nio.file.Files
 import com.example.pclectmng.occupy.api.UndoSupport
-import com.example.pclectmng.occupy.api.ApiError
 import androidx.compose.runtime.snapshots.Snapshot
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
@@ -144,9 +142,6 @@ sealed interface Sheet {
  * [aiRequests]로 AI에서 보낸 등록 요청을 받고, 사용자가 처리한 결과를 알린다.
  * [aiSwitch]는 AI 요청 차단 스위치이다. 꺼져 있는 동안에는 등록 요청을 받지 않는다.
  */
-/** 되돌릴 수 있는 저장 단계 수 */
-private const val UndoLimit = 20
-
 class AppState(
     val api: OccupyApi,
     val file: Path,
@@ -469,115 +464,48 @@ class AppState(
     var saving by mutableStateOf(false)
         private set
 
+    private val history = (api as? UndoSupport)?.let(::UndoHistory)
+    val undoLabel get() = history?.undoLabel
+    val redoLabel get() = history?.redoLabel
+
     private fun <T> submit(call: OccupyApi.() -> T, record: Boolean = true, finish: (Result<T>, UndoStep?) -> Unit) {
         val executor = worker
-        if (executor == null) {
-            val before = if (record) takePoint() else null
+        fun runSave() {
+            val before = if (record) history?.takePoint() else null
             val result = runCatching { api.call() }
-            finish(result, before?.let { stepAfter(it) })
-            return
-        }
-        if (saving) return
-        saving = true
-        executor.execute {
-            val before = if (record) takePoint() else null
-            val result = runCatching { api.call() }
-            val step = before?.let { stepAfter(it) }
-            post {
+            val step = before?.let { history?.stepAfter(it) }
+            if (executor == null) finish(result, step)
+            else post {
                 saving = false
                 finish(result, step)
             }
         }
+        if (executor == null) return runSave()
+        if (saving) return
+        saving = true
+        executor.execute(::runSave)
     }
 
-    // ---- 되돌리기 ----
+    fun undo() = moveStep(redo = false)
+    fun redo() = moveStep(redo = true)
 
-    /** 되돌리기 한 단계: 저장하기 직전 내용을 복사한 파일과, 저장한 뒤의 다른 곳 변경 번호([UndoSupport.dataVersion]) */
-    class UndoStep(val label: String, val file: Path, val version: Long)
-
-    private val undoSupport = api as? UndoSupport
-    private val undoDir: Path? by lazy { undoSupport?.let { runCatching { Files.createTempDirectory("pclectmng-undo") }.getOrNull() } }
-    private var undoCount = 0
-    private val undoStack = ArrayDeque<UndoStep>()
-    private val redoStack = ArrayDeque<UndoStep>()
-
-    /** 되돌릴 수 있는 작업과 다시 할 수 있는 작업의 이름(없으면 null). 화면의 단추 도움말에 쓴다. */
-    var undoLabel by mutableStateOf<String?>(null)
-        private set
-    var redoLabel by mutableStateOf<String?>(null)
-        private set
-
-    /** 저장 직전 내용을 복사한다. 되돌리기를 지원하지 않거나 복사에 실패하면 null(그 저장은 되돌릴 수 없다). */
-    private fun takePoint(): Path? {
-        val dir = undoDir ?: return null
-        val file = dir.resolve("step-${undoCount++}.sqlite")
-        return runCatching { undoSupport!!.point(file) }.map { file }.getOrNull()
-    }
-
-    private fun stepAfter(file: Path) = UndoStep("", file, runCatching { undoSupport!!.dataVersion() }.getOrDefault(-1))
-
-    /** 저장한 작업을 되돌리기 목록에 넣는다. 새로 저장하면 다시 하기 목록은 비운다. 최근 [UndoLimit]단계만 남긴다. 넣었으면 true */
-    private fun remember(step: UndoStep?, label: String?): Boolean {
-        if (step == null) return false
-        if (label == null) {
-            Files.deleteIfExists(step.file)
-            return false
-        }
-        undoStack.addLast(UndoStep(label, step.file, step.version))
-        while (undoStack.size > UndoLimit) Files.deleteIfExists(undoStack.removeFirst().file)
-        redoStack.forEach { Files.deleteIfExists(it.file) }
-        redoStack.clear()
-        refreshUndoLabels()
-        return true
-    }
-
-    private fun refreshUndoLabels() {
-        undoLabel = undoStack.lastOrNull()?.label
-        redoLabel = redoStack.lastOrNull()?.label
-    }
-
-    /** 다른 곳에서 파일을 바꿔 쌓인 단계가 맞지 않게 되면 모두 버린다. */
-    private fun forgetSteps() {
-        (undoStack + redoStack).forEach { Files.deleteIfExists(it.file) }
-        undoStack.clear()
-        redoStack.clear()
-        refreshUndoLabels()
-    }
-
-    /** 마지막 저장을 되돌린다(Ctrl+Z). 그사이 다른 곳에서 파일을 바꿨으면 되돌리지 않고 알린다. */
-    fun undo() = moveStep(undoStack, redoStack, "되돌림")
-
-    /** 되돌린 것을 다시 한다(Ctrl+Shift+Z, Ctrl+Y). */
-    fun redo() = moveStep(redoStack, undoStack, "다시 함")
-
-    private fun moveStep(from: ArrayDeque<UndoStep>, to: ArrayDeque<UndoStep>, verb: String) {
-        val support = undoSupport ?: return
-        val step = from.lastOrNull() ?: run {
-            toast = if (verb == "되돌림") "되돌릴 작업 없음" else "다시 할 작업 없음"
+    private fun moveStep(redo: Boolean) {
+        val steps = history ?: return
+        val step = steps.next(redo) ?: run {
+            toast = if (redo) "다시 할 작업 없음" else "되돌릴 작업 없음"
             return
         }
-        val dir = undoDir ?: return
-        // 지금 내용을 복사해 둔 뒤 그 단계의 내용으로 바꾼다. 복사해 둔 것은 반대쪽 목록에 들어간다.
-        submit({
-            if (support.dataVersion() != step.version) throw ApiException(ApiError.INVALID, "다른 창이나 AI 연결에서 파일이 바뀌어 되돌릴 수 없습니다. 바뀐 내용을 확인하세요.")
-            val now = dir.resolve("step-${undoCount++}.sqlite")
-            support.point(now)
-            support.restore(step.file)
-            UndoStep(step.label, now, support.dataVersion())
-        }, finish = { result, unused ->
-            unused?.let { Files.deleteIfExists(it.file) }
+        submit({ steps.restore(step) }, record = false) { result, _ ->
             result.onSuccess { back ->
-                from.removeLast()
-                Files.deleteIfExists(step.file)
-                to.addLast(back)
-                refreshUndoLabels()
+                steps.complete(redo, back)
                 saved()
+                val verb = if (redo) "다시 함" else "되돌림"
                 toast = "$verb: ${step.label}"
             }.onFailure {
-                forgetSteps()
+                steps.clear()
                 error = sentenceOf(it)
             }
-        }, record = false)
+        }
     }
 
     private fun saved() {
@@ -594,7 +522,7 @@ class AppState(
      */
     fun <T> write(done: String? = null, then: (T) -> Unit = {}, failed: () -> Unit = {}, call: OccupyApi.() -> T) = submit(call) { result, step ->
         result.onSuccess {
-            val undoable = remember(step, done)
+            val undoable = history?.remember(step, done) == true
             saved()
             if (done != null) {
                 toast = done
@@ -602,7 +530,7 @@ class AppState(
             }
             then(it)
         }.onFailure {
-            remember(step, null)
+            history?.remember(step, null)
             error = sentenceOf(it)
             failed()
         }
@@ -616,11 +544,11 @@ class AppState(
         result.onSuccess {
             when (it) {
                 is SaveResult.Conflicted -> {
-                    remember(step, null)
+                    history?.remember(step, null)
                     then(it.conflicts)
                 }
                 is SaveResult.Saved -> {
-                    val undoable = remember(step, done)
+                    val undoable = history?.remember(step, done) == true
                     saved()
                     toast = done
                     toastUndoable = undoable
@@ -628,7 +556,7 @@ class AppState(
                 }
             }
         }.onFailure {
-            remember(step, null)
+            history?.remember(step, null)
             error = sentenceOf(it)
         }
     }
@@ -771,7 +699,7 @@ class AppState(
     ) { result, step ->
         val saved = result.getOrNull()
         // AI 요청을 등록한 것도 되돌릴 수 있다.
-        remember(step, saved?.let { "AI 사용 등록" })
+        history?.remember(step, saved?.let { "AI 사용 등록" })
         if (saved != null) aiAnswered += request.id
         then(result.map { it?.usageId })
     }
@@ -842,8 +770,7 @@ class AppState(
     }
 
     fun close() {
-        forgetSteps()
-        undoDir?.let { dir -> runCatching { Files.deleteIfExists(dir) } }
+        history?.close()
         onClose()
     }
 }
