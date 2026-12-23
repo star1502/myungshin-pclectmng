@@ -56,7 +56,7 @@ fun AboutScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                         Txt("버전 $AppVersion · 파일 형식 v${about.schemaVersion}", MSType.table, c.textSecondary)
                     }
                     // 첫 실행 때 보여 준 화면 안내를 다시 본다.
-                    MSButton("사용 안내 다시 보기", { appState.startTour() }, icon = Lucide.info)
+                    MSButton("사용 안내 다시 보기", { appState.tours.start() }, icon = Lucide.info)
                     Spacer(Modifier.width(MSSpace.sm))
                     MSButton("버전 정보 복사", { copyWithToast(appState, version, "버전 정보가 복사됨") }, icon = Lucide.copy)
                 }

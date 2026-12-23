@@ -45,7 +45,7 @@ fun openLocalApp(path: Path, create: Boolean = false, aiConnections: AiConnectio
         ).also {
             Recent.add(path)
             // 이 컴퓨터에서 처음 여는 것이면 핵심 안내를 띄운다.
-            if (CoreTour.id !in seenTours) it.startTour(CoreTour)
+            if (CoreTour.id !in seenTours) it.tours.start(CoreTour)
         }
     } catch (e: Exception) {
         // 화면을 만들며 처음 읽다가 실패하면 연 파일을 닫는다.

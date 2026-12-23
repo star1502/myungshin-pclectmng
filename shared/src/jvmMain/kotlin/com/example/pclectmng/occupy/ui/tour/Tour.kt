@@ -125,10 +125,10 @@ object TourSeen {
 
 /** 화면 요소의 위치를 안내에 알린다. 안내가 떠 있지 않아도 위치만 기록하므로 화면은 그대로다. */
 fun Modifier.tourTarget(appState: AppState, id: String): Modifier = composed {
-    DisposableEffect(appState, id) { onDispose { appState.tourTargets.remove(id) } }
+    DisposableEffect(appState, id) { onDispose { appState.tours.targets.remove(id) } }
     onGloballyPositioned { coords ->
         val r = coords.boundsInRoot()
-        if (appState.tourTargets[id] != r) appState.tourTargets[id] = r
+        if (appState.tours.targets[id] != r) appState.tours.targets[id] = r
     }
 }
 
@@ -138,12 +138,12 @@ fun Modifier.tourTarget(appState: AppState, id: String): Modifier = composed {
  */
 @Composable
 fun TourOverlay(appState: AppState) {
-    val tour = appState.tour ?: return
-    val index = appState.tourStep ?: return
+    val tour = appState.tours.current ?: return
+    val index = appState.tours.index
     val step = tour.steps.getOrNull(index) ?: return
     val c = LocalPalette.current
-    LaunchedEffect(index) { step.setup(appState) }
-    val hole = step.target?.let { appState.tourTargets[it] }
+    LaunchedEffect(tour, index) { step.setup(appState) }
+    val hole = step.target?.let { appState.tours.targets[it] }
     Box(Modifier.fillMaxSize()) {
         // 1. 어두운 막: 강조할 요소 둘레만 뚫는다. 막을 눌러도 아무 일도 일어나지 않는다.
         Canvas(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null) {}) {
@@ -195,15 +195,15 @@ private fun TourCard(appState: AppState, tour: Tour, index: Int, step: TourStep)
         Txt(step.body, MSType.body, c.textSecondary)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
             Txt(if (single) "" else "${index + 1} / ${tour.steps.size}", MSType.caption.tnum(), c.textSecondary, Modifier.weight(1f))
-            if (!single && !last) MSButton("건너뛰기", { appState.endTour() }, kind = Btn.Plain, size = BtnSize.Sm)
-            if (!single) MSButton("이전", { appState.tourStep = index - 1 }, size = BtnSize.Sm, enabled = index > 0)
+            if (!single && !last) MSButton("건너뛰기", appState.tours::end, kind = Btn.Plain, size = BtnSize.Sm)
+            if (!single) MSButton("이전", appState.tours::previous, size = BtnSize.Sm, enabled = index > 0)
             MSButton(
                 when {
                     !last -> "다음"
                     single -> "확인"
                     else -> "시작하기"
                 },
-                { if (last) appState.endTour() else appState.tourStep = index + 1 }, kind = Btn.Primary, size = BtnSize.Sm,
+                appState.tours::next, kind = Btn.Primary, size = BtnSize.Sm,
             )
         }
     }
