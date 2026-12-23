@@ -12,11 +12,9 @@ import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
 import com.example.pclectmng.occupy.DTO.SemesterDTO
 import com.example.pclectmng.occupy.DTO.effectiveOccupancies
-import com.example.pclectmng.occupy.model.ClassroomId
 import com.example.pclectmng.occupy.model.kindOf
 import com.example.pclectmng.occupy.ui.*
 import com.example.pclectmng.occupy.ui.common.*
-import kotlinx.datetime.LocalDate
 
 /** AI(MCP)로 등록한 사용을 일컫는 화면의 말. 메뉴·화면·결과 창에서 같은 설명을 쓴다. */
 internal const val AI_REGISTRATION_HELP = "AI를 사용하여 자동화되어 등록됨"
@@ -82,18 +80,9 @@ private fun RoomUsageDTO.facts(semester: SemesterDTO?) = UseFacts(
     weekly = roomOccupancies.any { it.startDate != it.endDate }, semester, userName, department, headcount?.toString(),
 )
 
-/** [room]의 [date]가 있는 주간 시간표로 옮긴다. */
-internal fun AppState.showDay(date: LocalDate, room: ClassroomId) {
-    sheet = null
-    monthView = false
-    termView = false
-    day = date
-    go(View.Week, room)
-}
-
 /** 첫 사용일의 주간 시간표로 옮겨 그 일정을 고른다. */
 private fun AppState.showInTimetable(usage: RoomUsageDTO) {
     val first = usage.roomOccupancies.minBy { it.firstOccurrence }
-    showDay(first.firstOccurrence, first.classroomId)
-    peekWhat = PeekTarget(usage.id, first.id, first.firstOccurrence)
+    sheet = null
+    showOccurrence(first.classroomId, first.firstOccurrence, usage.id, first.id)
 }

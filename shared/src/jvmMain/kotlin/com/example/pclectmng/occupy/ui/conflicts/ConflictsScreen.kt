@@ -580,6 +580,20 @@ private fun CompareTable(sides: List<Side>) {
     }
 }
 
+private fun formatConflicts(errors: List<ConflictDTO>) = errors.joinToString("\n") { "${it.date.label()} · ${timeRange(it.startTime1, it.endTime1)} / ${timeRange(it.startTime2, it.endTime2)} 중복" }
+
+/** 한 회를 옮긴 뒤 저장에 성공한 경우에만 이동한 강의실의 주간 시간표를 연다. */
+internal fun AppState.moveConflictOccurrence(
+    usage: RoomUsageDTO, rule: RoomOccupancyDTO, date: LocalDate, room: ClassroomDTO, note: String,
+    then: (List<ConflictDTO>) -> Unit = {},
+) {
+    save("${date.label()} · ${usage.usageName} → ${room.name}", then = { errors ->
+        if (errors.isEmpty()) showOccurrence(room.id, date, usage.id, rule.id)
+        else error = formatConflicts(errors)
+        then(errors)
+    }) { moveOccurrence(rule.id, date, room.id, note) }
+}
+
 /**
  * 처리 방법 ‘…을 다른 강의실로 옮기기’의 칸: 옮길 곳, 사유, 옮기기 버튼. 사유를 적어야 옮길 수 있다.
  * [targets]가 하나면 그 날짜만 옮기고 그 강의실의 시간표로 간다. 여럿이면 모두 한꺼번에 옮긴다.
@@ -600,7 +614,6 @@ private fun MoveBody(appState: AppState, p: ConflictPair, side: Side, targets: L
     val target = free.find { it.id == destination }
     val one = targets.singleOrNull()
     val daysText = targets.take(3).joinToString(", ") { it.short() } + if (targets.size > 3) " 외 ${targets.size - 3}일" else ""
-    fun formatConflicts(errors: List<ConflictDTO>) = errors.joinToString("\n") { "${it.date.label()} · ${timeRange(it.startTime1, it.endTime1)} / ${timeRange(it.startTime2, it.endTime2)} 중복" }
     fun applyMove() {
         val r = target ?: return
         if (one == null) {
@@ -608,14 +621,7 @@ private fun MoveBody(appState: AppState, p: ConflictPair, side: Side, targets: L
                 if (errors.isEmpty()) appState.conflictPair = null
                 else appState.error = "겹치는 날짜가 있어 아무 날짜도 옮기지 않았습니다.\n" + formatConflicts(errors)
             }) { moveOccurrences(rule.id, targets, r.id, note) }
-        } else appState.save("${one.label()} · ${u.usageName} → ${r.name}", then = { errors ->
-            if (errors.isEmpty()) {
-                appState.day = one
-                appState.go(View.Week, r.id)
-                appState.monthView = false
-                appState.peekWhat = PeekTarget(u.id, rule.id, one)
-            } else appState.error = formatConflicts(errors)
-        }) { moveOccurrence(rule.id, one, r.id, note) }
+        } else appState.moveConflictOccurrence(u, rule, one, r, note)
     }
     // 옮기기 버튼: 정규수업이면 확인 창을 거쳐 옮긴다.
     fun confirmAndMove() {

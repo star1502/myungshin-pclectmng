@@ -11,7 +11,7 @@ import com.example.pclectmng.occupy.api.UsageListQuery
 import com.example.pclectmng.occupy.model.Kind
 import com.example.pclectmng.occupy.model.RoomOccupancyId
 import com.example.pclectmng.occupy.model.RoomUsageId
-import com.example.pclectmng.occupy.ui.saveNow
+import com.example.pclectmng.occupy.ui.conflicts.moveConflictOccurrence
 import com.example.pclectmng.occupy.ui.list.CheckedUsages
 import com.example.pclectmng.occupy.ui.list.statusBadge
 import com.example.pclectmng.occupy.ui.list.usageSummary
@@ -68,5 +68,7 @@ fun Env.openConflict(pair: Pair<RoomOccupancyId, RoomOccupancyId>, index: Int = 
 fun Env.applyConflictMove(side: MoveSide, date: LocalDate, target: ClassroomDTO?, note: String): List<ConflictDTO>? {
     if (target == null || note.isBlank() || target !in side.candidates || !side.moveShown) return null
     state.error = null
-    return state.saveNow("${date} · ${side.usage.usageName} → ${target.name}") { moveOccurrence(side.rule.id, date, target.id, note) }
+    var result: List<ConflictDTO>? = null
+    state.moveConflictOccurrence(side.usage, side.rule, date, target, note) { result = it }
+    return result
 }

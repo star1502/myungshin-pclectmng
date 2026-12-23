@@ -420,6 +420,15 @@ class AppState(
         go(View.Conflicts)
     }
 
+    /** 저장한 일정의 주간 시간표와 상세를 함께 연다. 기존 월·학기 보기와 무관하게 해당 날짜를 보여 준다. */
+    internal fun showOccurrence(room: ClassroomId, date: LocalDate, usage: RoomUsageId, occupancy: RoomOccupancyId) {
+        monthView = false
+        termView = false
+        day = date
+        go(View.Week, room)
+        peekWhat = PeekTarget(usage, occupancy, date)
+    }
+
     fun go(to: View, room: ClassroomId? = roomId) {
         returnTo = if ((view == View.Overview || view == View.FindVacant) && to == View.Week) ReturnPoint(view, day) else null
         if (returnTo != null) {

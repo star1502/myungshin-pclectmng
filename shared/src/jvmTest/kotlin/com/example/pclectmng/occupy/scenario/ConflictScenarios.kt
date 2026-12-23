@@ -12,7 +12,6 @@ import com.example.pclectmng.occupy.model.RoomUsageId
 import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.format.hm
 import com.example.pclectmng.occupy.ui.PeekTarget
-import com.example.pclectmng.occupy.ui.View
 import kotlinx.datetime.DayOfWeek.THURSDAY
 
 /** 5. 중복 탐지와 해소 C01~C18 */
@@ -191,15 +190,16 @@ fun conflictScenarios(r: MutableList<Sc>) {
             obs("중복 → 처리할 중복 → 날짜 ${first.date.s()} 선택 → ‘겹치는 실습’ 쪽 후보 ${ySide.candidates.map { it.name + if (it in ySide.suitable) "(추천)" else "" }}")
             eq("추천(정원·프로그램 충족) 방이 먼저", listOf("B", "C", "D"), ySide.candidates.map { it.name }, CODE)
             eq("D 는 추천 아님(정원 10 < 20명)", false, env.room("D") in ySide.suitable, CODE)
+            env.state.termView = true
+            env.state.openConflict(first)
             val res = env.applyConflictMove(ySide, first.date, env.room("B"), "분반 이동")
             step("이 날짜만 이동하는 사유 ‘분반 이동’, 대상 B → 적용: editOccupancy(#${ySide.rule.id.value}, OnlyDate ${first.date.s()}, classroom=B, reason) → ${res?.let { if (it.isEmpty()) "Saved" else "Conflicted" }}")
-            // ConflictsScreen.kt:264-269: 저장되면 목적지 주간 시간표와 상세를 연다.
-            if (res != null && res.isEmpty()) { env.state.day = first.date; env.state.go(View.Week, env.room("B").id); env.state.monthView = false; env.state.peekWhat = PeekTarget(y, ySide.rule.id, first.date) }
-            eq("이동 후 화면: 주간 시간표·B·9/8 상세", "Week/B/9/8(화)/${y.value}", "${env.state.view}/${env.roomName(env.state.roomId)}/${env.state.day.s()}/${env.state.peekWhat?.usageId?.value}", CODE)
+            eq("저장 후 학기 보기에서 주 보기로 전환", false, env.state.termView || env.state.monthView)
+            eq("목적지의 일정 선택", PeekTarget(y, ySide.rule.id, first.date), env.state.peekWhat)
+            eq("이동 후 화면: 주간 시간표·B·9/8", "Week/B/9/8(화)", "${env.state.view}/${env.roomName(env.state.roomId)}/${env.state.day.s()}")
             eq("9/8 ‘겹치는 실습’은 B", listOf("B"), env.eff(y, md("9/8"), md("9/8")).map { env.roomName(it.classroomId) })
             dates("다른 날짜 겹침 남음", mds("9/1", "9/3", "9/10", "9/15", "9/17"), env.db.conflicts().map { it.date }.sorted())
         }
-        note("이동 뒤 화면 상태는 ConflictsScreen.kt:264-269 의 대입을 그대로 실행한 값이다(컴포저블 안의 로컬 함수라 부를 수 없음).")
     }
 
     r.scenario("C11", "이동 사유 누락·적합한 강의실 부족", "사유와 대상이 모두 있어야 적용된다. 비추천 빈 방은 경고 후 선택 가능하다. 빈 방이 없으면 이동 선택이 없다.") {
