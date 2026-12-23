@@ -4,6 +4,7 @@ import com.example.pclectmng.occupy.api.ApiError
 import com.example.pclectmng.occupy.api.ApiException
 import com.example.pclectmng.occupy.db.ConstraintViolation
 import com.example.pclectmng.occupy.db.MissingTargetException
+import com.example.pclectmng.occupy.db.SqliteConnector
 import com.example.pclectmng.occupy.db.StorageFailure
 import com.example.pclectmng.occupy.format.withJosa
 import com.example.pclectmng.occupy.model.RuleViolation
@@ -57,5 +58,6 @@ internal fun Exception.toApiException(): ApiException = when (this) {
     is StorageFailure.NotDatabase -> ApiException(ApiError.FAILED, "ERR_NOT_SQLITE: 형식이 데이터베이스가 아닙니다.", this)
     is StorageFailure.CannotOpen -> ApiException(ApiError.FAILED, "ERR_NO_PERMISSION: 데이터베이스 파일을 열 권한이 없거나 그런 폴더가 없습니다.", this)
     is StorageFailure.VersionMismatch -> ApiException(ApiError.FAILED, "ERR_VERSION_MISMATCHING: 이 데이터베이스 파일 구조의 버전은 ${fileVersion}이지만 실제 구조가 다릅니다.", this)
+    is StorageFailure.TooOld -> ApiException(ApiError.FAILED, "ERR_VERSION_TOO_OLD: 이 데이터베이스 파일 구조의 버전은 ${fileVersion}입니다. 버전 ${SqliteConnector.OLDEST_SCHEMA_VERSION}보다 오래된 파일은 열 수 없습니다.", this)
     else -> ApiException(ApiError.FAILED, "변경 내용이 저장되지 않았습니다. (${message ?: this::class.simpleName})", this)
 }

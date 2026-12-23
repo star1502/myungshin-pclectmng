@@ -529,8 +529,6 @@ Danger 배너로 줄줄이 나오고, 하나라도 있으면 등록 버튼이 �
 | room_occupancy_delta: period must be within room_occupancy period           | 264, 287 | 원문 그대로 **[[문제 3](#issue-3)]**                                    |              |
 | room_occupancy_delta: effective start_time must be before end_time          | 275, 299 | 원문 그대로 **[[문제 3](#issue-3)]**                                    | (2-1에 적기) |
 
-`migrate_3.sql` 에도 위 첫째·셋째 문구가 있다 (59, 69, 80).
-
 SQLite 제약(`CHECK`, `NOT NULL`, `FOREIGN KEY`, `UNIQUE`, `PRIMARY KEY`) 위반도 같은 길로 온다. 한국어 문장으로 바뀌는 것은 `FOREIGN KEY` 와 `UNIQUE` 뿐이다. SQLite 는 `PRIMARY KEY` 충돌도 `UNIQUE constraint failed` 로 알리므로, 그때도 "같은 이름이 이미 있어…" 로 보인다.
 
 ---

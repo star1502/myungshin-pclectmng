@@ -28,4 +28,8 @@ sealed class StorageFailure(cause: SQLException, val file: Path?) : SQLException
 
     /** 파일에 적힌 형식 버전([fileVersion])의 구조가 아니어서 새 버전으로 올리지 못했다. */
     class VersionMismatch(cause: SQLException, file: Path?, val fileVersion: Int) : StorageFailure(cause, file)
+
+    /** 파일에 적힌 형식 버전([fileVersion])이 [SqliteConnector.OLDEST_SCHEMA_VERSION]보다 낮아 새 버전으로 올릴 수 없다. 파일은 바뀌지 않는다. */
+    class TooOld(file: Path?, val fileVersion: Int) :
+        StorageFailure(SQLException("schema $fileVersion is older than ${SqliteConnector.OLDEST_SCHEMA_VERSION}"), file)
 }

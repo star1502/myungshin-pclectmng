@@ -5,7 +5,7 @@
 --  * room_occupancy.headcount: 그 강의실에 배정한 인원. NULL이면 신청의 사용인원을 쓴다.
 --    v_effective_occupancy의 headcount는 이 값을 먼저 쓴다.
 --  * classroom.note: 운영 메모, classroom.broken_seats: 고장 PC 수(기본 0).
---  * 테이블을 새로 만들어 옮기므로 외래 키를 끈 채로 실행해야 한다(migrate_3.sql 참고).
+--  * 테이블을 새로 만들어 옮기므로 외래 키를 끈 채로 실행해야 한다(SqliteSession.migrate 참고).
 --    트리거와 뷰는 지웠다가 다시 만든다. 아래 정의는 스키마 9 시점의 schema.sql과 같다.
 -- =====================================================================
 

@@ -23,9 +23,11 @@ internal class SqliteSession(
                 check(objects == 0) { "이 데이터베이스는 다른 프로그램이 생성했습니다." }
                 transaction { runScript("/db/schema.sql") }
             }
+            // 올리는 스크립트가 없는 오래된 파일은 바꾸지 않고 거부한다.
+            version in 1 until SqliteConnector.OLDEST_SCHEMA_VERSION -> throw StorageFailure.TooOld(file, version)
             // 이전 버전 DB는 /db/migrate_<다음 버전>.sql을 차례로 실행해 올린다. 각 스크립트가 user_version을 올린다.
             // 테이블을 새로 만들어 옮기는 스크립트가 있으므로 외래 키를 끈 채로 실행하고, 커밋 전에 참조가 맞는지 확인한다.
-            version in 1 until SqliteConnector.SCHEMA_VERSION -> withoutForeignKeys {
+            version in SqliteConnector.OLDEST_SCHEMA_VERSION until SqliteConnector.SCHEMA_VERSION -> withoutForeignKeys {
                 transaction {
                     try {
                         for (next in version + 1..SqliteConnector.SCHEMA_VERSION) runScript("/db/migrate_$next.sql")

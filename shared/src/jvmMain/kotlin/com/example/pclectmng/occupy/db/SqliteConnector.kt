@@ -84,6 +84,7 @@ sealed interface SaveResult<out T> {
  * - 연결마다 foreign_keys를 켠다.
  * - DB가 비어 있으면(PRAGMA user_version = 0이고 테이블이 하나도 없음) 클래스패스의 /db/schema.sql로 스키마를 만들고,
  *   이전 버전이면 /db/migrate_<버전>.sql로 올린다. user_version = 0인데 내용이 있는 파일(다른 프로그램의 DB)은 열지 않는다.
+ *   [OLDEST_SCHEMA_VERSION]보다 오래된 파일도 열지 않는다([StorageFailure.TooOld]).
  * - 스레드 안전하지 않다. 한 스레드(또는 Dispatchers.IO의 단일 코루틴)에서만 사용한다.
  *
  * ```
@@ -110,6 +111,9 @@ class SqliteConnector private constructor(private val connection: Connection, fi
 
     companion object {
         const val SCHEMA_VERSION = 10
+
+        /** 새 버전으로 올릴 수 있는 가장 오래된 버전. 올리는 스크립트는 migrate_<이 버전 + 1>.sql부터 있다. */
+        const val OLDEST_SCHEMA_VERSION = 7
 
         /** 다른 프로그램이 파일을 쓰는 동안 잠금이 풀리기를 기다리는 시간(초) */
         const val BUSY_WAIT_SECONDS = 5

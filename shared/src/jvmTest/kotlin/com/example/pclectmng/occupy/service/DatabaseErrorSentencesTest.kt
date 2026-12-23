@@ -286,12 +286,20 @@ class DatabaseErrorSentencesTest {
         assertEquals("ERR_EMPTY_FILE: 내용이 없는 빈 파일이어서 열지 않았습니다. 데이터베이스 파일이 맞는지 확인하세요. 데이터베이스 파일 경로: ${empty.toAbsolutePath()}", opening(empty))
         assertEquals(0L, Files.size(empty))
 
-        // 버전 번호는 3인데 구조가 그 버전의 것이 아니다.
+        // 버전 번호는 8인데 구조가 그 버전의 것이 아니다.
         val odd = dir.resolve("odd.sqlite").also { temporary.add(0, it) }
         DriverManager.getConnection("jdbc:sqlite:$odd").use { c ->
+            c.createStatement().use { it.execute("CREATE TABLE semester (id INTEGER PRIMARY KEY)"); it.execute("PRAGMA user_version = 8") }
+        }
+        assertEquals("ERR_VERSION_MISMATCHING: 이 데이터베이스 파일 구조의 버전은 8이지만 실제 구조가 다릅니다.", opening(odd))
+        assertIs<StorageFailure.VersionMismatch>(assertFailsWith<StorageFailure> { OccupyService.open(odd) })
+
+        // 스키마 7보다 오래된 파일은 올리지 않는다.
+        val old = dir.resolve("old.sqlite").also { temporary.add(0, it) }
+        DriverManager.getConnection("jdbc:sqlite:$old").use { c ->
             c.createStatement().use { it.execute("CREATE TABLE semester (id INTEGER PRIMARY KEY)"); it.execute("PRAGMA user_version = 3") }
         }
-        assertEquals("ERR_VERSION_MISMATCHING: 이 데이터베이스 파일 구조의 버전은 3이지만 실제 구조가 다릅니다.", opening(odd))
-        assertIs<StorageFailure.VersionMismatch>(assertFailsWith<StorageFailure> { OccupyService.open(odd) })
+        assertEquals("ERR_VERSION_TOO_OLD: 이 데이터베이스 파일 구조의 버전은 3입니다. 버전 7보다 오래된 파일은 열 수 없습니다.", opening(old))
+        assertIs<StorageFailure.TooOld>(assertFailsWith<StorageFailure> { OccupyService.open(old) })
     }
 }
