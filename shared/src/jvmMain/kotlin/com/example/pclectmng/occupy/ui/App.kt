@@ -164,7 +164,12 @@ private fun ToastOverlay(appState: AppState) {
             delay(6_000)
             appState.toast = null
         }
-        Box(Modifier.fillMaxSize().padding(bottom = MSSpace.xxxl), contentAlignment = Alignment.BottomCenter) { MSToast(message) }
+        Box(Modifier.fillMaxSize().padding(bottom = MSSpace.xxxl), contentAlignment = Alignment.BottomCenter) {
+            if (appState.toastUndoable) MSToast(message, "되돌리기 (Ctrl+Z)") {
+                appState.toast = null
+                appState.undo()
+            } else MSToast(message)
+        }
     }
 }
 

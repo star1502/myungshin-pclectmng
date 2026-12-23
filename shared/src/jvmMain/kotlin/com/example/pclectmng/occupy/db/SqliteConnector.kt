@@ -149,6 +149,22 @@ class SqliteConnector private constructor(private val connection: Connection, fi
         }
     }
 
+    /** 지금 내용을 [target] 파일에 복사한다(되돌리기용). SQLite의 백업 기능을 쓰므로 쓰는 중인 파일도 안전하게 복사된다. */
+    fun backupTo(target: Path) {
+        connection.createStatement().use { it.executeUpdate("backup to '${target.toAbsolutePath()}'") }
+    }
+
+    /** [source] 파일의 내용으로 지금 내용을 바꾼다(되돌리기용). */
+    fun restoreFrom(source: Path) {
+        connection.createStatement().use { it.executeUpdate("restore from '${source.toAbsolutePath()}'") }
+    }
+
+    /**
+     * 다른 연결(다른 창, AI 연결, 다른 컴퓨터)이 파일을 바꿀 때마다 커지는 번호. 이 연결이 바꾼 것으로는 바뀌지 않는다.
+     * 되돌리기 전에 그사이 다른 곳에서 바꿨는지 보는 데 쓴다.
+     */
+    fun dataVersion(): Long = connection.createStatement().use { st -> st.executeQuery("PRAGMA data_version").use { it.next(); it.getLong(1) } }
+
     /** 연결을 닫는다. 여러 번 불러도 된다. 끝나지 않은 트랜잭션이 있으면 SQLite가 되돌린다. */
     override fun close() {
         shutdownHook?.let {

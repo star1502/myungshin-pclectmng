@@ -50,6 +50,9 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.plus
 import java.nio.file.Path
+import java.nio.file.Files
+import com.example.pclectmng.occupy.api.UndoSupport
+import com.example.pclectmng.occupy.api.ApiError
 import androidx.compose.runtime.snapshots.Snapshot
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
@@ -138,6 +141,9 @@ sealed interface Sheet {
  * [aiRequests]로 AI에서 보낸 등록 요청을 받고, 사용자가 처리한 결과를 알린다.
  * [aiSwitch]는 AI 요청 차단 스위치이다. 꺼져 있는 동안에는 등록 요청을 받지 않는다.
  */
+/** 되돌릴 수 있는 저장 단계 수 */
+private const val UndoLimit = 20
+
 class AppState(
     val api: OccupyApi,
     val file: Path,
@@ -262,7 +268,19 @@ class AppState(
     /** 머리 줄 ‘내보내기’를 누르면 실행할 사용·수업 목록의 Excel 저장(필터로 보이는 행 전체). 목록 화면이 아니면 비어 있다. */
     var listExport: (() -> Unit)? = null
     var conflictPair by mutableStateOf<Pair<RoomOccupancyId, RoomOccupancyId>?>(null)
-    var toast by mutableStateOf<String?>(null)
+    private var toastText by mutableStateOf<String?>(null)
+
+    /** 화면 아래에 잠깐 뜨는 알림. 새로 넣으면 [toastUndoable]이 꺼진다. */
+    var toast: String?
+        get() = toastText
+        set(value) {
+            toastText = value
+            toastUndoable = false
+        }
+
+    /** 지금 알림이 방금 저장한 작업의 완료 알림이라 ‘되돌리기’ 단추를 붙이는지 */
+    var toastUndoable by mutableStateOf(false)
+        private set
     var error by mutableStateOf<String?>(null)
     internal var readError by mutableStateOf<String?>(null)
     var savedAt by mutableStateOf(nowTime())
@@ -424,21 +442,115 @@ class AppState(
     var saving by mutableStateOf(false)
         private set
 
-    private fun <T> submit(call: OccupyApi.() -> T, finish: (Result<T>) -> Unit) {
+    private fun <T> submit(call: OccupyApi.() -> T, record: Boolean = true, finish: (Result<T>, UndoStep?) -> Unit) {
         val executor = worker
         if (executor == null) {
-            finish(runCatching { api.call() })
+            val before = if (record) takePoint() else null
+            val result = runCatching { api.call() }
+            finish(result, before?.let { stepAfter(it) })
             return
         }
         if (saving) return
         saving = true
         executor.execute {
+            val before = if (record) takePoint() else null
             val result = runCatching { api.call() }
+            val step = before?.let { stepAfter(it) }
             post {
                 saving = false
-                finish(result)
+                finish(result, step)
             }
         }
+    }
+
+    // ---- 되돌리기 ----
+
+    /** 되돌리기 한 단계: 저장하기 직전 내용을 복사한 파일과, 저장한 뒤의 다른 곳 변경 번호([UndoSupport.dataVersion]) */
+    class UndoStep(val label: String, val file: Path, val version: Long)
+
+    private val undoSupport = api as? UndoSupport
+    private val undoDir: Path? by lazy { undoSupport?.let { runCatching { Files.createTempDirectory("pclectmng-undo") }.getOrNull() } }
+    private var undoCount = 0
+    private val undoStack = ArrayDeque<UndoStep>()
+    private val redoStack = ArrayDeque<UndoStep>()
+
+    /** 되돌릴 수 있는 작업과 다시 할 수 있는 작업의 이름(없으면 null). 화면의 단추 도움말에 쓴다. */
+    var undoLabel by mutableStateOf<String?>(null)
+        private set
+    var redoLabel by mutableStateOf<String?>(null)
+        private set
+
+    /** 저장 직전 내용을 복사한다. 되돌리기를 지원하지 않거나 복사에 실패하면 null(그 저장은 되돌릴 수 없다). */
+    private fun takePoint(): Path? {
+        val dir = undoDir ?: return null
+        val file = dir.resolve("step-${undoCount++}.sqlite")
+        return runCatching { undoSupport!!.point(file) }.map { file }.getOrNull()
+    }
+
+    private fun stepAfter(file: Path) = UndoStep("", file, runCatching { undoSupport!!.dataVersion() }.getOrDefault(-1))
+
+    /** 저장한 작업을 되돌리기 목록에 넣는다. 새로 저장하면 다시 하기 목록은 비운다. 최근 [UndoLimit]단계만 남긴다. 넣었으면 true */
+    private fun remember(step: UndoStep?, label: String?): Boolean {
+        if (step == null) return false
+        if (label == null) {
+            Files.deleteIfExists(step.file)
+            return false
+        }
+        undoStack.addLast(UndoStep(label, step.file, step.version))
+        while (undoStack.size > UndoLimit) Files.deleteIfExists(undoStack.removeFirst().file)
+        redoStack.forEach { Files.deleteIfExists(it.file) }
+        redoStack.clear()
+        refreshUndoLabels()
+        return true
+    }
+
+    private fun refreshUndoLabels() {
+        undoLabel = undoStack.lastOrNull()?.label
+        redoLabel = redoStack.lastOrNull()?.label
+    }
+
+    /** 다른 곳에서 파일을 바꿔 쌓인 단계가 맞지 않게 되면 모두 버린다. */
+    private fun forgetSteps() {
+        (undoStack + redoStack).forEach { Files.deleteIfExists(it.file) }
+        undoStack.clear()
+        redoStack.clear()
+        refreshUndoLabels()
+    }
+
+    /** 마지막 저장을 되돌린다(Ctrl+Z). 그사이 다른 곳에서 파일을 바꿨으면 되돌리지 않고 알린다. */
+    fun undo() = moveStep(undoStack, redoStack, "되돌림")
+
+    /** 되돌린 것을 다시 한다(Ctrl+Shift+Z, Ctrl+Y). */
+    fun redo() = moveStep(redoStack, undoStack, "다시 함")
+
+    private fun moveStep(from: ArrayDeque<UndoStep>, to: ArrayDeque<UndoStep>, verb: String) {
+        val support = undoSupport ?: return
+        val step = from.lastOrNull() ?: run {
+            toast = if (verb == "되돌림") "되돌릴 작업 없음" else "다시 할 작업 없음"
+            return
+        }
+        val dir = undoDir ?: return
+        // 지금 내용을 복사해 둔 뒤 그 단계의 내용으로 바꾼다. 복사해 둔 것은 반대쪽 목록에 들어간다.
+        submit({
+            if (support.dataVersion() != step.version) throw ApiException(ApiError.INVALID, "다른 창이나 AI 연결에서 파일이 바뀌어 되돌릴 수 없습니다. 바뀐 내용을 확인하세요.")
+            val now = dir.resolve("step-${undoCount++}.sqlite")
+            support.point(now)
+            support.restore(step.file)
+            UndoStep(step.label, now, support.dataVersion())
+        }, finish = { result, unused ->
+            unused?.let { Files.deleteIfExists(it.file) }
+            result.onSuccess { back ->
+                from.removeLast()
+                Files.deleteIfExists(step.file)
+                to.addLast(back)
+                refreshUndoLabels()
+                saved()
+                toast = "$verb: ${step.label}"
+            }.onFailure {
+                forgetSteps()
+                error = sentenceOf(it)
+            }
+        }, record = false)
     }
 
     private fun saved() {
@@ -453,12 +565,17 @@ class AppState(
      * 실패하면 [api]에서 받은 문장을 오류 창에 그대로 보여 주고 [failed]가 불린다. 화면에서는 오류 문장을 만들지 않는다.
      * 결과는 저장이 끝난 뒤에 전달되므로, 저장한 뒤에 할 일은 [then]에 적는다.
      */
-    fun <T> write(done: String? = null, then: (T) -> Unit = {}, failed: () -> Unit = {}, call: OccupyApi.() -> T) = submit(call) { result ->
+    fun <T> write(done: String? = null, then: (T) -> Unit = {}, failed: () -> Unit = {}, call: OccupyApi.() -> T) = submit(call) { result, step ->
         result.onSuccess {
+            val undoable = remember(step, done)
             saved()
-            if (done != null) toast = done
+            if (done != null) {
+                toast = done
+                toastUndoable = undoable
+            }
             then(it)
         }.onFailure {
+            remember(step, null)
             error = sentenceOf(it)
             failed()
         }
@@ -468,17 +585,25 @@ class AppState(
      * 중복 경고가 있을 수 있는 저장. 새 중복이 생기면 아무것도 저장하지 않고 그 중복 목록이 [then]에 전달된다(사유를 받아 다시 부르면 된다).
      * 저장되면 빈 목록이 전달된다. 오류면 [then]은 불리지 않고, 오류 문장은 [write]와 같이 [api]에서 받은 것을 보여 준다.
      */
-    fun save(done: String, then: (List<ConflictDTO>) -> Unit = {}, call: OccupyApi.() -> SaveResult<*>) = submit(call) { result ->
+    fun save(done: String, then: (List<ConflictDTO>) -> Unit = {}, call: OccupyApi.() -> SaveResult<*>) = submit(call) { result, step ->
         result.onSuccess {
             when (it) {
-                is SaveResult.Conflicted -> then(it.conflicts)
+                is SaveResult.Conflicted -> {
+                    remember(step, null)
+                    then(it.conflicts)
+                }
                 is SaveResult.Saved -> {
+                    val undoable = remember(step, done)
                     saved()
                     toast = done
+                    toastUndoable = undoable
                     then(emptyList())
                 }
             }
-        }.onFailure { error = sentenceOf(it) }
+        }.onFailure {
+            remember(step, null)
+            error = sentenceOf(it)
+        }
     }
 
     /**
@@ -616,8 +741,11 @@ class AppState(
     /** 요청 하나를 저장하고 AI에 알린다. 저장된 뒤에 알리지 못한 것은 저장 실패가 아니다. 결과는 [then]에 전달되며, 저장하지 않았으면 null이다. */
     internal fun saveAiRequest(request: AiRequest, save: OccupyApi.() -> AiAnswer.Registered?, then: (Result<RoomUsageId?>) -> Unit) = submit(
         { save()?.also { tellAi(request, it) } },
-    ) { result ->
-        if (result.getOrNull() != null) aiAnswered += request.id
+    ) { result, step ->
+        val saved = result.getOrNull()
+        // AI 요청을 등록한 것도 되돌릴 수 있다.
+        remember(step, saved?.let { "AI 사용 등록" })
+        if (saved != null) aiAnswered += request.id
         then(result.map { it?.usageId })
     }
 
@@ -658,12 +786,18 @@ class AppState(
         when {
             // 긴 작업이 끝나기 전에는 Esc로 그 창을 닫지 않는다.
             e.key == Key.Escape && busy != null -> Unit
+            // 버릴지 묻는 창에서 Esc는 ‘아니요’다.
+            e.key == Key.Escape && discardPrompt != null -> discardPrompt = null
             e.key == Key.Escape && datePicker -> datePicker = false
             // 여러 건을 Esc 한 번에 물리치지 않게, 한 건일 때만 ‘등록 안 함’으로 본다.
-            e.key == Key.Escape && sheet is Sheet.AiRequests -> (sheet as Sheet.AiRequests).approval.let { if (!it.several) it.decline() }
-            e.key == Key.Escape && sheet != null -> sheet = null
+            // 입력한 사용자가 있으면 버릴지 먼저 묻는다.
+            e.key == Key.Escape && sheet is Sheet.AiRequests -> (sheet as Sheet.AiRequests).approval.let { if (!it.several) guardDiscard(sheetDirty) { it.decline() } }
+            e.key == Key.Escape && sheet != null -> closeSheet()
             e.key == Key.Escape && peekWhat != null -> peekWhat = null
-            sheet != null -> return false
+            sheet != null || discardPrompt != null -> return false
+            // 되돌리기·다시 하기: 열린 창이 없을 때만. 입력란의 글자 되돌리기는 입력란이 먼저 처리한다.
+            ctrl && e.key == Key.Z && !e.isShiftPressed -> undo()
+            ctrl && (e.key == Key.Z && e.isShiftPressed || e.key == Key.Y) -> redo()
             ctrl && e.key == Key.N -> sheet = Sheet.NewBooking
             ctrl && e.key == Key.P -> sheet = Sheet.Export
             ctrl && e.key == Key.Backslash -> toggleSidebar(wide)
@@ -679,7 +813,11 @@ class AppState(
         return true
     }
 
-    fun close() = onClose()
+    fun close() {
+        forgetSteps()
+        undoDir?.let { dir -> runCatching { Files.deleteIfExists(dir) } }
+        onClose()
+    }
 }
 
 /** [OccupyApi]에서 받은 문장. 그 밖에서 난 예외(화면 쪽 실수)만 여기서 알린다. */

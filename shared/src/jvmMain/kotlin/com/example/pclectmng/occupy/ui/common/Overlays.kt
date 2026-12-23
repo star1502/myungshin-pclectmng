@@ -436,7 +436,7 @@ fun ReportUnsaved(appState: com.example.pclectmng.occupy.ui.AppState, dirty: Boo
 }
 
 @Composable
-fun MSToast(text: String) {
+fun MSToast(text: String, action: String? = null, onAction: () -> Unit = {}) {
     val c = LocalPalette.current
     Row(
         Modifier.heightIn(min = 44.dp).shadow(12.dp, MSShape.xl).background(c.text, MSShape.xl).padding(start = MSSpace.xl, end = MSSpace.xl),
@@ -444,5 +444,9 @@ fun MSToast(text: String) {
     ) {
         Ic(Lucide.check, c.accentOnDark)
         Txt(text, MSType.body.copy(lineHeight = 20.sp), c.surface)
+        // 방금 저장한 작업을 되돌리는 단추(어두운 바탕 위의 밝은 글자)
+        if (action != null) Box(Modifier.interactive(onAction, MSShape.md).padding(horizontal = MSSpace.md, vertical = MSSpace.xs)) {
+            Txt(action, MSType.bodyStrong.copy(lineHeight = 20.sp), c.accentOnDark)
+        }
     }
 }

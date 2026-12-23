@@ -24,6 +24,7 @@ import com.example.pclectmng.occupy.DTO.SuppressDuplicateOccupancyDTO
 import com.example.pclectmng.occupy.DTO.UsageListDTO
 import com.example.pclectmng.occupy.api.ApiError
 import com.example.pclectmng.occupy.api.ApiException
+import com.example.pclectmng.occupy.api.UndoSupport
 import com.example.pclectmng.occupy.api.BookingRequest
 import com.example.pclectmng.occupy.api.BookingReview
 import com.example.pclectmng.occupy.api.DeleteOccupancyReview
@@ -77,9 +78,15 @@ class LocalOccupyApi(
     private val service: OccupyService,
     private val today: () -> LocalDate = ::today,
     private val now: () -> LocalTime = { java.time.LocalTime.now().toKotlinLocalTime() },
-) : OccupyApi {
+) : OccupyApi, UndoSupport {
 
     private val lock = ReentrantLock()
+
+    override fun point(file: java.nio.file.Path) = lock.withLock { service.backupTo(file) }
+
+    override fun restore(file: java.nio.file.Path) = lock.withLock { service.restoreFrom(file) }
+
+    override fun dataVersion(): Long = lock.withLock { service.dataVersion() }
 
     /**
      * 호출 하나를 트랜잭션 하나로 실행하고, 실패를 갈래와 문장을 갖춘 [ApiException]으로 내보낸다.

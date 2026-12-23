@@ -50,6 +50,11 @@ class OccupyService(private val db: SqliteConnector) : AutoCloseable {
 
     override fun close() = db.close()
 
+    /** 되돌리기용 복사·복원과 다른 곳의 변경 번호([SqliteConnector.dataVersion]) */
+    fun backupTo(target: Path) = db.backupTo(target)
+    fun restoreFrom(source: Path) = db.restoreFrom(source)
+    fun dataVersion(): Long = db.dataVersion()
+
     /** [block]을 하나의 트랜잭션으로 실행한다. 예외가 나면 전부 되돌린다. */
     fun <T> transaction(block: OccupyService.() -> T): T = db.transaction { this@OccupyService.block() }
 
