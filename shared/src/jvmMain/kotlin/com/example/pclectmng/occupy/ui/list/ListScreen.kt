@@ -71,7 +71,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     var confirming by remember(checked) { mutableStateOf(false) }
     val confirmable = cancelable.filter { it.usage.isPending }
 
-    // Excel 저장: 위 막대 ‘내보내기’는 보이는 행 전체, 선택 막대 ‘내보내기’는 선택한 행 중 보이는 것만
+    // Excel 저장: 머리 줄 ‘내보내기’는 보이는 행 전체, 선택 막대 ‘내보내기’는 선택한 행 중 보이는 것만
     fun exportExcel(target: List<UsageRowDTO>) {
         if (target.isEmpty()) {
             appState.toast = "내보낼 사용 없음"
@@ -154,28 +154,32 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     /** 머리: 제목·건수와 학기별|월별, 학기 선택 또는 그 달과 날짜 이동 */
     @Composable
     fun firstRow() {
-        ScreenHeader(appState.view.title, "${all.size}건 중 ${rows.size}건 표시 중", titleModifier = Modifier.width(LSTitleWidth), verticalSpacing = MSSpace.sm, divider = false) {
-            MSSegmented(
-                listOf("학기별", "월별"),
-                if (month == null) 0 else 1,
-                {
-                    appState.monthlyList = it == 1
-                    appState.peekWhat = null
-                },
-            )
-            if (month != null) {
-                Txt("${month.year}년 ${month.month.number}월", MSType.tableStrong)
-                TimetableNav(appState)
-            } else MSSelect(
-                semesters.firstOrNull { it.id == semesterId }?.let { semesterTitle(it.name) } ?: "학기 없음",
-                semesters.map { semesterTitle(it.name) },
-                {
-                    appState.selectSemester(semesters[it])
-                    checked = emptySet()
-                },
-                Modifier.width(LSSemesterSelectWidth),
-            )
-        }
+        ScreenHeader(
+            appState.view.title, "${all.size}건 중 ${rows.size}건 표시 중", titleModifier = Modifier.width(LSTitleWidth), verticalSpacing = MSSpace.sm, divider = false,
+            trailing = { ScreenActions(appState) },
+            controls = {
+                MSSegmented(
+                    listOf("학기별", "월별"),
+                    if (month == null) 0 else 1,
+                    {
+                        appState.monthlyList = it == 1
+                        appState.peekWhat = null
+                    },
+                )
+                if (month != null) {
+                    Txt("${month.year}년 ${month.month.number}월", MSType.tableStrong)
+                    TimetableNav(appState)
+                } else MSSelect(
+                    semesters.firstOrNull { it.id == semesterId }?.let { semesterTitle(it.name) } ?: "학기 없음",
+                    semesters.map { semesterTitle(it.name) },
+                    {
+                        appState.selectSemester(semesters[it])
+                        checked = emptySet()
+                    },
+                    Modifier.width(LSSemesterSelectWidth),
+                )
+            },
+        )
     }
 
     /** 검색과 필터: 찾기 칸, 유형 칩, 일시 변경·중복·취소 칩, 필터 지우기 */
@@ -228,7 +232,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
         // 1. 빈 화면
         MSEmpty(
             if (noUsages) "해당 기간에 일정이 없습니다" else "조건에 해당하는 사용이 없음",
-            if (noUsages) "위 막대의 ‘사용 등록’으로 첫 사용을 넣어 주세요." else "필터를 바꾸거나 ‘필터 지우기’를 눌러 주세요.",
+            if (noUsages) "‘사용 등록’ 버튼으로 첫 사용을 넣으세요." else "필터를 바꾸거나 ‘필터 지우기’를 눌러 주세요.",
             Modifier.fillMaxWidth(), icon = if (noUsages) Lucide.calendarRange else Lucide.search,
             actionLabel = if (noUsages) "사용 등록" else "필터 지우기",
             onAction = if (noUsages) ({ appState.sheet = Sheet.NewBooking }) else ::clearFilters,

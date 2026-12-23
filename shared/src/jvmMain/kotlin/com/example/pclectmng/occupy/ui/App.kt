@@ -53,7 +53,7 @@ fun App(state: AppState?, onOpen: (Path) -> Unit, openError: String? = null, onC
 /**
  * 창 폭에 따른 구조. 1280 이상: 사이드바 펼침·피크가 본문을 밀어냄 / 960~1279: 접힘·피크 겹침 / 720~959: 하루 보기
  * 뒤에서부터 겹쳐 그려지는 순서:
- *  1. 사이드바(접혔으면 내비게이션 레일) | 위 막대와 본문 | 넓은 창이면 본문 옆의 사이드 피크
+ *  1. 사이드바(접혔으면 내비게이션 레일) | 본문 | 넓은 창이면 본문 옆의 사이드 피크
  *  2. 넓지 않은 창의 사이드 피크: 본문 위에 겹친다.
  *  3. 고정되지 않은 사이드바를 펼쳤을 때: 어두운 막 위의 사이드바
  *  4. 열린 창([SheetDialogs])
@@ -82,19 +82,14 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit, onCreate: (Path) -> U
             // 사이드바가 본문 옆에 고정되어 있는지
             val pinned = wide && !appState.sidebarCollapsed
             SideEffect { appState.compact = compact }
-            // 1. 사이드바 | 위 막대와 본문 | 사이드 피크
+            // 1. 사이드바 | 본문 | 사이드 피크. 경로 막대는 없고, 화면마다 맨 위의 머리 줄에 내보내기·사용 등록 버튼이 있다([ScreenActions]).
             Row(Modifier.fillMaxSize()) {
                 if (pinned) Sidebar(appState, rooms, semesterConflicts, onOpen, onCreate) { appState.toggleSidebar(true) } else NavigationRail(appState, wide)
-                Column(Modifier.weight(1f).fillMaxHeight()) {
-                    TopBar(appState, rooms)
-                    Row(Modifier.weight(1f)) {
-                        Box(Modifier.weight(1f).fillMaxHeight()) { Body(appState, rooms, conflicts, semesterConflicts, compact) }
-                        if (wide && appState.peekWhat != null) Peek(appState, rooms, Modifier.width(PeekWidth).fillMaxHeight())
-                    }
-                }
+                Box(Modifier.weight(1f).fillMaxHeight()) { Body(appState, rooms, conflicts, semesterConflicts, compact) }
+                if (wide && appState.peekWhat != null) Peek(appState, rooms, Modifier.width(PeekWidth).fillMaxHeight())
             }
-            // 2. 위 막대 아래 오른쪽에 겹치는 사이드 피크. 하루 보기에서는 본문을 모두 덮는다.
-            if (!wide && appState.peekWhat != null) Box(Modifier.fillMaxSize().padding(top = TopbarHeight), contentAlignment = Alignment.TopEnd) {
+            // 2. 오른쪽에 겹치는 사이드 피크. 하루 보기에서는 본문을 모두 덮는다.
+            if (!wide && appState.peekWhat != null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
                 Peek(appState, rooms, if (compact) Modifier.fillMaxSize() else Modifier.width(PeekWidth).fillMaxHeight())
             }
             // 3. 겹쳐 펼친 사이드바. 어두운 막을 누르면 닫힌다.
@@ -178,63 +173,49 @@ private fun Body(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<
 }
 
 // ---------------------------------------------------------------------------
-//  위 막대: 경로 · 그 화면의 동작 · [＋ 사용 등록]
+//  화면 머리 줄의 공통 버튼: 돌아가기, 내보내기, [＋ 사용 등록]
 // ---------------------------------------------------------------------------
 
 /**
- * 위 막대. 왼쪽부터:
- *  1. 돌아가기: 다른 화면에서 넘어왔을 때만([AppState.returnTo]), 그 화면 이름이 적힌 단추
- *  2. 경로: 설정 화면은 ‘설정 / {화면}’, 강의실별 시간표는 ‘{캠퍼스} / {강의실}’
- *  3. 내보내기: 강의실별 시간표·전체 현황은 PDF·PNG로, 사용 목록·수업 목록은 Excel로
- *  4. 사용 등록
+ * 화면 머리 줄 오른쪽 끝의 공통 버튼(경로 막대에 있던 것). 왼쪽부터:
+ *  1. 내보내기: 강의실별 시간표·전체 현황은 PDF·PNG로, 사용 목록·수업 목록은 Excel로. 다른 화면에는 없다.
+ *  2. 사용 등록
+ * 중복 화면에는 두지 않는다.
  */
 @Composable
-private fun TopBar(appState: AppState, rooms: List<ClassroomDTO>) {
-    val c = LocalPalette.current
-    val room = rooms.firstOrNull { it.id == appState.roomId }
-    val path = when (appState.view) {
-        View.Week -> listOfNotNull(room?.campus?.label, room?.name ?: "강의실별 시간표")
-        View.Rooms, View.Programs, View.Semesters, View.Holidays, View.About -> listOf("설정", appState.view.title)
-        else -> listOf(appState.view.title)
-    }
-    // 내보내기 단추는 화면마다 모양이 같고, 누르면 실행되는 일과 도움말만 다르다.
+fun ScreenActions(appState: AppState) {
+    // 내보내기 버튼은 화면마다 모양이 같고, 누르면 실행되는 일과 도움말만 다르다.
     @Composable
     fun exportButton(onClick: () -> Unit, tooltip: String) {
         MSButton("내보내기", onClick, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.download, tooltip = tooltip)
     }
-    Row(
-        Modifier.fillMaxWidth().height(TopbarHeight).background(c.surface).padding(start = MSSpace.xl, end = MSSpace.lg),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md),
-    ) {
-        // 1. 돌아가기: 그 화면에서 보던 날로 돌아간다. 그사이 학기를 바꿨으면 지금 날을 유지한다.
-        appState.returnTo?.let { back ->
-            MSButton(
-                back.view.title,
-                {
-                    appState.moveTo(back.day)
-                    appState.go(back.view)
-                },
-                kind = Btn.Plain,
-                icon = Lucide.chevronLeft,
-                size = BtnSize.Sm,
-            )
-        }
-        // 2. 경로: 마지막 부분만 진하게
-        path.forEachIndexed { i, part ->
-            val last = i == path.lastIndex
-            if (i > 0) Txt("/", MSType.table, c.textSecondary)
-            Txt(part, if (last) MSType.tableStrong else MSType.table, if (last) c.text else c.textSecondary, maxLines = 1)
-        }
-        Spacer(Modifier.weight(1f))
-        // 3. 내보내기: 시간표는 내보내기 창이 열리고, 목록은 보이는 목록이 바로 저장된다.
-        when (appState.view) {
-            View.Week, View.Overview -> exportButton({ appState.sheet = Sheet.Export }, "시간표를 PDF·PNG로 저장 (Ctrl+P)")
-            View.List, View.Classes -> exportButton({ appState.listExport?.invoke() }, "보이는 목록을 Excel로 저장")
-            else -> Unit
-        }
-        // 4. 사용 등록
-        MSButton("사용 등록", { appState.sheet = Sheet.NewBooking }, kind = Btn.Primary, size = BtnSize.Sm, icon = Lucide.plus)
+    // 1. 내보내기: 시간표는 내보내기 창이 열리고, 목록은 보이는 목록이 바로 저장된다.
+    when (appState.view) {
+        View.Week, View.Overview -> exportButton({ appState.sheet = Sheet.Export }, "시간표를 PDF·PNG로 저장 (Ctrl+P)")
+        View.List, View.Classes -> exportButton({ appState.listExport?.invoke() }, "보이는 목록을 Excel로 저장")
+        else -> Unit
     }
+    // 2. 사용 등록
+    MSButton("사용 등록", { appState.sheet = Sheet.NewBooking }, kind = Btn.Primary, size = BtnSize.Sm, icon = Lucide.plus)
+}
+
+/**
+ * 돌아가기 버튼: 전체 현황이나 빈 강의실 찾기에서 강의실 시간표로 넘어왔을 때만([AppState.returnTo]) 그 화면 이름이 적힌다.
+ * 그 화면에서 보던 날로 돌아간다. 그사이 학기를 바꿨으면 지금 날을 유지한다.
+ */
+@Composable
+fun BackButton(appState: AppState) {
+    val back = appState.returnTo ?: return
+    MSButton(
+        back.view.title,
+        {
+            appState.moveTo(back.day)
+            appState.go(back.view)
+        },
+        kind = Btn.Plain,
+        icon = Lucide.chevronLeft,
+        size = BtnSize.Sm,
+    )
 }
 
 // ---------------------------------------------------------------------------

@@ -48,6 +48,7 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
     fun firstRow() {
         ScreenHeader(
             title = room.name, subtitle = "${room.seatsLabel} · 프로그램 ${data.programCount}개",
+            leading = { BackButton(appState) },
             controls = {
                 Spacer(Modifier.width(MSSpace.xs))
                 if (appState.termView) MSSegmented(TermPart.entries.map { it.label }, appState.termPart.ordinal, {
@@ -82,6 +83,7 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
                     Legend(hidden) { k -> hidden = if (k in hidden) hidden - k else hidden + k }
                     if (term == null && data.moved.isNotEmpty()) MSCheckbox(appState.hideMoved, { appState.hideMoved = !appState.hideMoved }, "이동한 수업 숨기기")
                 }
+                ScreenActions(appState)
             },
         )
     }

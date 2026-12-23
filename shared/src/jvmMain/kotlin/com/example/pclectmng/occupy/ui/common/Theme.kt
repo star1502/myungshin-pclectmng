@@ -239,7 +239,6 @@ fun TextStyle.tnum() = copy(fontFeatureSettings = "tnum")
 
 val SidebarWidth = 216.dp
 val PeekWidth = 380.dp
-val TopbarHeight = 44.dp
 val GridHour = 52.dp
 
 /** 표 머리 줄 높이 */

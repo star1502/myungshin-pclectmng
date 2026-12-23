@@ -7,6 +7,8 @@ import androidx.compose.ui.*
 import androidx.compose.ui.unit.*
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.ui.AppState
+import com.example.pclectmng.occupy.ui.ScreenActions
+import com.example.pclectmng.occupy.ui.View
 import com.example.pclectmng.occupy.ui.common.*
 import java.awt.Desktop
 import java.nio.file.Files
@@ -41,27 +43,31 @@ fun AboutScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     val env = "${System.getProperty("os.name")} · Java ${System.getProperty("java.version")}"
     // 버전 정보 복사로 복사되는 글자. 4번에도 그대로 표시된다.
     val version = "강의실 사용관리 $AppVersion · 파일 형식 v${about.schemaVersion} · $env"
-    Box(Modifier.fillMaxSize().background(c.surfaceWindow).fadingVerticalScroll(), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.width(960.dp).padding(vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
-            // 1. 제목과 버전, 오른쪽에 버전 정보 복사
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Txt("강의실 사용관리", MSType.title1)
-                    Txt("버전 $AppVersion · 파일 형식 v${about.schemaVersion}", MSType.table, c.textSecondary)
+    // 머리 줄: 제목과 사용 등록. 그 아래 본문만 스크롤된다.
+    Column(Modifier.fillMaxSize().background(c.surface)) {
+        ScreenHeader(View.About.title, trailing = { ScreenActions(appState) })
+        Box(Modifier.fillMaxWidth().weight(1f).background(c.surfaceWindow).fadingVerticalScroll(), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.width(960.dp).padding(vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
+                // 1. 제목과 버전, 오른쪽에 버전 정보 복사
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Txt("강의실 사용관리", MSType.title1)
+                        Txt("버전 $AppVersion · 파일 형식 v${about.schemaVersion}", MSType.table, c.textSecondary)
+                    }
+                    MSButton("버전 정보 복사", { copyWithToast(appState, version, "버전 정보가 복사됨") }, icon = Lucide.copy)
                 }
-                MSButton("버전 정보 복사", { copyWithToast(appState, version, "버전 정보가 복사됨") }, icon = Lucide.copy)
-            }
-            // 2. 같은 폭의 두 칸: 만든 사람 | 이 컴퓨터에서
-            Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
-                MakerPanel(appState, Modifier.weight(1f))
-                ComputerPanel(appState, size, about.usageCount, rooms.size, env, Modifier.weight(1f))
-            }
-            // 3. 오픈소스
-            OpenSourcePanel()
-            // 4. 오른쪽 아래의 버전 한 줄
-            Row {
-                Spacer(Modifier.weight(1f))
-                Txt(version, MSType.caption, c.textSecondary)
+                // 2. 같은 폭의 두 칸: 만든 사람 | 이 컴퓨터에서
+                Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.xl)) {
+                    MakerPanel(appState, Modifier.weight(1f))
+                    ComputerPanel(appState, size, about.usageCount, rooms.size, env, Modifier.weight(1f))
+                }
+                // 3. 오픈소스
+                OpenSourcePanel()
+                // 4. 오른쪽 아래의 버전 한 줄
+                Row {
+                    Spacer(Modifier.weight(1f))
+                    Txt(version, MSType.caption, c.textSecondary)
+                }
             }
         }
     }

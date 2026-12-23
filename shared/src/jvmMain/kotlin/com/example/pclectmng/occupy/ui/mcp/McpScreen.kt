@@ -23,7 +23,7 @@ private val OutcomeWidth = 80.dp
 fun McpScreen(appState: AppState) {
     val all = appState.mcpActivities
     Column(Modifier.fillMaxSize().background(LocalPalette.current.surface)) {
-        ScreenHeader(View.Mcp.title, subtitle = AI_REGISTRATION_HELP)
+        ScreenHeader(View.Mcp.title, subtitle = AI_REGISTRATION_HELP, trailing = { ScreenActions(appState) })
         appState.aiConnections?.let { AiConnectionList(appState, it) }
         appState.aiSwitchState?.let { AiSwitchPanel(appState, it) }
         Txt(

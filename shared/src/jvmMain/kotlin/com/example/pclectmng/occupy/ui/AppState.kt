@@ -70,7 +70,7 @@ enum class View(val title: String) {
     ;
 }
 
-/** 시간표에서 위 막대의 되돌아가기 버튼으로 돌아갈 화면과 그때 보던 날 */
+/** 시간표 머리 줄의 돌아가기 버튼으로 돌아갈 화면과 그때 보던 날 */
 data class ReturnPoint(val view: View, val day: LocalDate)
 
 /** 사이드 피크로 여는 대상: 사용 1건. 시간표에서 골랐다면 그 일정과 날짜도 함께. */
@@ -224,7 +224,7 @@ class AppState(
     /** 다른 목록으로 넘어가면서 가져갈 검색어. 목록 화면에서 한 번 읽고 지운다. */
     var listSearch = ""
 
-    /** 위 막대 ‘내보내기’를 누르면 실행할 사용·수업 목록의 Excel 저장(필터로 보이는 행 전체). 목록 화면이 아니면 비어 있다. */
+    /** 머리 줄 ‘내보내기’를 누르면 실행할 사용·수업 목록의 Excel 저장(필터로 보이는 행 전체). 목록 화면이 아니면 비어 있다. */
     var listExport: (() -> Unit)? = null
     var conflictPair by mutableStateOf<Pair<RoomOccupancyId, RoomOccupancyId>?>(null)
     var toast by mutableStateOf<String?>(null)

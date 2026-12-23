@@ -156,17 +156,23 @@ fun ConflictCard(title: String, suppressed: Boolean = false, content: @Composabl
 //  공통 틀: 머리 + 목록 | 상세
 // ---------------------------------------------------------------------------
 
+/**
+ * 화면 머리 줄(cr-toolbar). 창 맨 위에 놓인다(경로 막대 없음). 왼쪽부터 [leading], 제목, [controls], 오른쪽 끝에 [trailing].
+ * 화면마다의 내보내기·사용 등록 버튼은 [trailing]의 맨 끝에 둔다(ui.ScreenActions).
+ */
 @Composable
 fun ScreenHeader(
     title: String, subtitle: String? = null, inlineSubtitle: String? = null, titleModifier: Modifier = Modifier,
     horizontalSpacing: Dp = if (inlineSubtitle != null) MSSpace.md else MSSpace.lg,
     verticalSpacing: Dp = MSSpace.md, divider: Boolean = true,
+    leading: (@Composable () -> Unit)? = null,
     controls: @Composable () -> Unit = {}, trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val c = LocalPalette.current
-    val pad = Modifier.fillMaxWidth().padding(start = MSSpace.xxxl, end = MSSpace.xxxl, top = MSSpace.xs, bottom = MSSpace.lg)
+    val pad = Modifier.fillMaxWidth().padding(start = MSSpace.xxxl, end = MSSpace.xxxl, top = MSSpace.lg, bottom = MSSpace.lg)
     if (inlineSubtitle != null) {
         Row(pad, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(horizontalSpacing)) {
+            leading?.invoke()
             Txt(title, MSType.title1)
             Txt(inlineSubtitle, MSType.table, c.textSecondary, Modifier.weight(1f).padding(start = MSSpace.xs))
             controls()
@@ -174,6 +180,7 @@ fun ScreenHeader(
         }
     } else {
         FlowRow(pad, horizontalArrangement = Arrangement.spacedBy(horizontalSpacing), verticalArrangement = Arrangement.spacedBy(verticalSpacing), itemVerticalAlignment = Alignment.CenterVertically) {
+            leading?.invoke()
             if (subtitle != null) Column(titleModifier) {
                 Txt(title, MSType.title1, maxLines = 1)
                 Txt(subtitle, MSType.caption, c.textSecondary, maxLines = 1)

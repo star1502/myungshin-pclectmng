@@ -52,7 +52,10 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                 MSSegmented(week.map { "${it.day} ${dayName(it.dayOfWeek)}" }, week.indexOf(day), { appState.moveTo(week[it]) })
                 MSSegmented(listOf("전체", "1캠퍼스", "2캠퍼스"), campus, { campus = it })
             },
-            trailing = { Legend() },
+            trailing = {
+                Legend()
+                ScreenActions(appState)
+            },
         )
     }
 
