@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.settings.programs
 
+import com.example.pclectmng.occupy.ui.settings.SettingsHeader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -63,10 +64,10 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     }
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
-        ScreenHeader("프로그램", inlineSubtitle = "${programs.size}개", controls = {
+        SettingsHeader(appState, "${programs.size}개") {
             MSInput(query, { query = it }, Modifier.width(SearchFieldWidth), placeholder = "프로그램 찾기", leading = Lucide.search)
-            MSButton("프로그램 추가", { newName = "" }, icon = Lucide.plus)
-        })
+            MSButton("프로그램 추가", { newName = "" }, size = BtnSize.Sm, icon = Lucide.plus)
+        }
         MasterDetailSplit(
             Modifier.weight(1f), detailWidth = PeekWidth, showDetail = current != null,
             // 프로그램 표: 프로그램 | 강의실 | 구분 | 필요한 사용 | 마지막 설치

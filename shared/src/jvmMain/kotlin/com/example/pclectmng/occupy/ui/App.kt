@@ -26,11 +26,9 @@ import com.example.pclectmng.occupy.ui.mcp.AiRequestDialog
 import com.example.pclectmng.occupy.ui.mcp.McpScreen
 import com.example.pclectmng.occupy.ui.overview.OverviewScreen
 import com.example.pclectmng.occupy.ui.peek.*
+import com.example.pclectmng.occupy.ui.settings.SettingsScreen
+import com.example.pclectmng.occupy.ui.settings.SettingsTabs
 import com.example.pclectmng.occupy.ui.settings.about.AboutScreen
-import com.example.pclectmng.occupy.ui.settings.holidays.HolidaysScreen
-import com.example.pclectmng.occupy.ui.settings.programs.ProgramsScreen
-import com.example.pclectmng.occupy.ui.settings.rooms.RoomsScreen
-import com.example.pclectmng.occupy.ui.settings.semesters.SemestersScreen
 import com.example.pclectmng.occupy.ui.start.StartScreen
 import com.example.pclectmng.occupy.ui.week.WeekScreen
 import kotlinx.coroutines.Dispatchers
@@ -165,10 +163,7 @@ private fun Body(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<
     View.List, View.Classes -> ListScreen(appState, rooms, conflicts)
     View.Conflicts -> ConflictsScreen(appState, rooms, semesterConflicts)
     View.Mcp -> McpScreen(appState)
-    View.Rooms -> RoomsScreen(appState)
-    View.Programs -> ProgramsScreen(appState, rooms)
-    View.Semesters -> SemestersScreen(appState)
-    View.Holidays -> HolidaysScreen(appState)
+    View.Rooms, View.Programs, View.Semesters, View.Holidays -> SettingsScreen(appState, rooms)
     View.About -> AboutScreen(appState, rooms)
 }
 
@@ -222,7 +217,14 @@ fun BackButton(appState: AppState) {
 //  사이드바 = 내비게이션
 // ---------------------------------------------------------------------------
 
-private data class NavEntry(val view: View, val icon: ImageVector?, val section: String? = null, val railIcon: ImageVector? = icon, val inSidebar: Boolean = true)
+/**
+ * 사이드바·내비게이션 레일의 한 항목. 누르면 [view]로 간다. [views] 중 하나를 보고 있으면 이 항목이 켜진다.
+ * 설정은 항목 하나([label] ‘설정’)로 강의실·프로그램·학기·공휴일 탭([SettingsTabs])을 모두 가리킨다.
+ */
+private data class NavEntry(
+    val view: View, val icon: ImageVector?, val section: String? = null, val railIcon: ImageVector? = icon, val inSidebar: Boolean = true,
+    val label: String = view.title, val views: Set<View> = setOf(view),
+)
 
 private val NavEntries = listOf(
     NavEntry(View.Week, Lucide.calendarDays, inSidebar = false),
@@ -231,10 +233,7 @@ private val NavEntries = listOf(
     NavEntry(View.List, Lucide.list, section = "보기"),
     NavEntry(View.Conflicts, Lucide.triangleAlert, section = "보기"),
     NavEntry(View.FindVacant, Lucide.search, section = "보기"),
-    NavEntry(View.Rooms, Lucide.building, section = "설정"),
-    NavEntry(View.Programs, Lucide.monitor, section = "설정"),
-    NavEntry(View.Semesters, Lucide.calendarRange, section = "설정", railIcon = Lucide.history),
-    NavEntry(View.Holidays, Lucide.calendarX, section = "설정"),
+    NavEntry(SettingsTabs.first(), Lucide.settings, section = "설정", label = "설정", views = SettingsTabs.toSet()),
     NavEntry(View.About, Lucide.info, section = "설정", railIcon = null),
     NavEntry(View.Mcp, Lucide.terminal, section = "AI"),
 )
@@ -242,7 +241,7 @@ private val NavEntries = listOf(
 /**
  * 사이드바. 위에서부터:
  *  1. 학기 선택과 사이드바 접기
- *  2. 보기·빈 강의실 찾기 → 강의실별 시간표 → 설정 → AI 사용 등록. 이 목록만 스크롤된다.
+ *  2. 보기·빈 강의실 찾기 → 강의실별 시간표 → 설정·프로그램 정보 → AI 사용 등록. 이 목록만 스크롤된다.
  *  3. 아래 고정: 미니 달력 → 열린 파일. 창 높이가 680보다 낮으면 미니 달력을 숨긴다.
  */
 @Composable
@@ -295,14 +294,15 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
         val short = maxHeight < 680.dp
         Column(Modifier.fillMaxSize().padding(MSSpace.md), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             firstRow()
-            // 2. 보기 → 강의실별 시간표 → 설정 → AI 사용 등록
+            // 2. 보기 → 강의실별 시간표 → 설정·프로그램 정보 → AI 사용 등록
             Column(Modifier.weight(1f).fadingVerticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 // 사용 목록에는 단축키, 중복에는 선택된 학기에 겹친 일정 쌍의 수 배지가 붙는다.
                 NavEntrySection(appState, "보기") { view ->
                     if (view == View.List) Kbd("Ctrl F") else if (view == View.Conflicts && pairs > 0) MSBadge("$pairs", Badge.Warning, count = true)
                 }
                 roomSection()
-                NavEntrySection(appState, "설정")
+                // ‘설정’ 항목이 칸 이름과 같으므로 칸 제목 없이 띄워 둔다.
+                NavEntrySection(appState, "설정", titled = false)
                 NavEntrySection(appState, "AI")
             }
             // 아래 고정: 미니 달력 → 열린 파일
@@ -425,12 +425,16 @@ fun TimetableNav(appState: AppState) {
     }
 }
 
-/** 사이드바의 한 칸: [section] 제목과 그 칸에 드는 화면들([NavEntries]). [trailing]은 항목 오른쪽 끝에 붙는다. */
+/**
+ * 사이드바의 한 칸: [section] 제목과 그 칸에 드는 화면들([NavEntries]). [titled]가 아니면 제목 자리를 비워 둔다.
+ * [trailing]은 항목 오른쪽 끝에 붙는다. 이미 보고 있는 설정 항목을 다시 누르면 보던 탭에 머문다.
+ */
 @Composable
-private fun NavEntrySection(appState: AppState, section: String, trailing: @Composable (View) -> Unit = {}) {
-    NavSection(section)
+private fun NavEntrySection(appState: AppState, section: String, titled: Boolean = true, trailing: @Composable (View) -> Unit = {}) {
+    if (titled) NavSection(section) else Spacer(Modifier.height(MSSpace.lg))
     NavEntries.filter { it.inSidebar && it.section == section }.forEach { entry ->
-        NavItem(entry.view.title, entry.icon, appState.view == entry.view, { appState.go(entry.view) }) { trailing(entry.view) }
+        val current = appState.view in entry.views
+        NavItem(entry.label, entry.icon, current, { if (!current || entry.views.size == 1) appState.go(entry.view) }) { trailing(entry.view) }
     }
 }
 
@@ -461,7 +465,8 @@ private fun NavigationRail(state: AppState, wide: Boolean) {
         MSButton(null, { state.toggleSidebar(wide) }, icon = Lucide.panelLeftOpen, kind = Btn.Quiet, tooltip = "메뉴 펼치기")
         NavEntries.forEach { entry ->
             val icon = entry.railIcon ?: return@forEach
-            MSButton(null, { state.go(entry.view) }, kind = if (state.view == entry.view) Btn.Primary else Btn.Quiet, icon = icon, tooltip = entry.view.title)
+            val current = state.view in entry.views
+            MSButton(null, { if (!current || entry.views.size == 1) state.go(entry.view) }, kind = if (current) Btn.Primary else Btn.Quiet, icon = icon, tooltip = entry.label)
         }
     }
 }

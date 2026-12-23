@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.settings.semesters
 
+import com.example.pclectmng.occupy.ui.settings.SettingsHeader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -33,9 +34,9 @@ fun SemestersScreen(appState: AppState) {
         appState.read({ suggestNextSemester() }) { draft = it }
     }
     Column(Modifier.fillMaxSize().background(c.surface)) {
-        ScreenHeader("학기", inlineSubtitle = "${semesters.size}개 학기", controls = {
-            MSButton("학기 추가", { addSemester() }, icon = Lucide.plus)
-        })
+        SettingsHeader(appState, "${semesters.size}개 학기") {
+            MSButton("학기 추가", { addSemester() }, size = BtnSize.Sm, icon = Lucide.plus)
+        }
         MasterDetailSplit(
             Modifier.weight(1f), listWidth = 280.dp, listBackground = c.surfaceWindow,
             listModifier = Modifier.fadingVerticalScroll().padding(MSSpace.md), listArrangement = Arrangement.spacedBy(MSSpace.xxs),

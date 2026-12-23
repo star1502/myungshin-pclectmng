@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.settings.holidays
 
+import com.example.pclectmng.occupy.ui.settings.SettingsHeader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -20,7 +21,7 @@ fun HolidaysScreen(appState: AppState) {
     var adding by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
-        ScreenHeader("공휴일", inlineSubtitle = "${holidays.size}일", controls = { MSButton("공휴일 추가", { adding = true }, icon = Lucide.plus) })
+        SettingsHeader(appState, "${holidays.size}일") { MSButton("공휴일 추가", { adding = true }, size = BtnSize.Sm, icon = Lucide.plus) }
         HeadRow {
             Head("날짜", Modifier.width(HSDateWidth))
             Head("요일", Modifier.width(HSWeekdayWidth))

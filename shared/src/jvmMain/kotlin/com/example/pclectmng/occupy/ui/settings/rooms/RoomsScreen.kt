@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.settings.rooms
 
+import com.example.pclectmng.occupy.ui.settings.SettingsHeader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -33,10 +34,10 @@ fun RoomsScreen(appState: AppState) {
     val shown = rooms.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
-        ScreenHeader("강의실", inlineSubtitle = "${rooms.size}곳", controls = {
+        SettingsHeader(appState, "${rooms.size}곳") {
             MSInput(query, { query = it }, Modifier.width(SearchFieldWidth), placeholder = "강의실 찾기", leading = Lucide.search)
-            MSButton("강의실 추가", { adding = true }, icon = Lucide.plus)
-        })
+            MSButton("강의실 추가", { adding = true }, size = BtnSize.Sm, icon = Lucide.plus)
+        }
         MasterDetailSplit(
             Modifier.weight(1f), detailWidth = RSDetailWidth, showDetail = current != null,
             // 강의실 표: 캠퍼스 | 강의실 | 정원 | 프로그램 | 미완료 사용
