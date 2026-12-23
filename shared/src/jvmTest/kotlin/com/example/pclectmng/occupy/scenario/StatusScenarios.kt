@@ -63,7 +63,8 @@ fun statusScenarios(r: MutableList<Sc>) {
             val x = common(env, room = "C", pending = true, name = "취소된 예약")
             env.usageAction(x, CancelOption.CANCEL_USAGE).let { (d, ok) -> step("‘취소된 예약’ 사용 취소: ${d.callText()} → $ok") }
             val list = ListView(env, false)
-            val visible = list.rows(onlyCanceled = true)
+            // 취소된 사용은 ‘취소된 사용만 보기’에서만 보이므로 평소 목록에서는 선택되지 않는다.
+            val visible = list.rows()
             val sel = list.selection(setOf(p, c, x), visible)
             obs("세 건 선택: 확정 대상 ${sel.confirmable.map { it.usage.usageName }} → 버튼 ‘확정 (${sel.confirmable.size}건)’")
             eq("확정 대상은 취소되지 않은 예약만", listOf("예약"), sel.confirmable.map { it.usage.usageName }, CODE)

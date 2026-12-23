@@ -130,7 +130,7 @@ fun listScenarios(r: MutableList<Sc>) {
         }
     }
 
-    r.scenario("L08", "선택 뒤 필터 변경", "일괄 확정·처리는 필터 밖 선택 건도 대상이 될 수 있다. Excel 저장은 선택한 행 중 화면에 보이는 건만 내보낸다.") {
+    r.scenario("L08", "선택 뒤 필터 변경", "필터·검색으로 보이지 않게 된 행은 체크가 풀려 일괄 확정·처리 대상에서 빠진다. Excel 저장도 보이는 선택 행만 내보낸다.") {
         Env.common("L08").use { env ->
             val a = common(env, name = "alpha")
             val b = common(env, room = "B", name = "beta", pending = true)
@@ -138,8 +138,8 @@ fun listScenarios(r: MutableList<Sc>) {
             val visible = list.rows(query = "alpha")
             val sel = list.selection(setOf(a, b), visible)
             obs("두 건 체크 후 ‘alpha’ 검색: 보이는 행 ${visible.map { it.usage.usageName }}, 필터 밖 ${sel.outside.size}건, 처리 대상 ${sel.selectedRows.map { it.usage.usageName }}, 확정 대상 ${sel.confirmable.map { it.usage.usageName }}, 내보낼 행 ${sel.visibleChecked.map { it.usage.usageName }}")
-            eq("일괄 처리 대상에 필터 밖 beta 포함", listOf("alpha", "beta"), sel.selectedRows.map { it.usage.usageName }, CODE)
-            eq("일괄 확정 대상도 필터 밖 beta", listOf("beta"), sel.confirmable.map { it.usage.usageName }, CODE)
+            eq("일괄 처리 대상은 보이는 alpha만(필터 밖 beta는 체크 해제)", listOf("alpha"), sel.selectedRows.map { it.usage.usageName }, CODE)
+            eq("일괄 확정 대상 없음(확정 전 예약 beta는 필터 밖)", emptyList<String>(), sel.confirmable.map { it.usage.usageName }, CODE)
             val file = Files.createTempFile(Example.tempDir, "L08-", ".xlsx")
             writeUsageWorkbook(file, sel.visibleChecked.map { it.usage }, env.rooms(), env.db.semesters(), null, env.holidays())
             step("선택 막대 ‘내보내기’: writeUsageWorkbook(선택한 행 중 보이는 것)")
@@ -147,8 +147,8 @@ fun listScenarios(r: MutableList<Sc>) {
             eq("Excel 은 보이는 선택 행만", listOf("alpha"), names)
             val bulk = BulkCancelDriver(env, sel.selectedRows.map { it.usage.id })
             bulk.confirm()
-            step("선택한 신청 처리(2건) → 사용 취소")
-            eq("필터 밖 beta 도 취소됨", "true/true", "${env.usage(a).isCanceled}/${env.usage(b).isCanceled}")
+            step("선택한 신청 처리(1건) → 사용 취소")
+            eq("보이는 alpha만 취소되고 필터 밖 beta는 그대로", "true/false", "${env.usage(a).isCanceled}/${env.usage(b).isCanceled}")
         }
     }
 

@@ -61,7 +61,8 @@ class ListView(val env: Env, val classes: Boolean, val month: LocalDate? = null)
 
     fun selection(checked: Set<RoomUsageId>, visible: List<ListRow>): Selection {
         val visibleIds = visible.map { it.usage.id }.toSet()
-        val selectedRows = all.filter { it.usage.id in checked }
+        // 화면(ListScreen)과 같이 필터 밖으로 나간 행은 체크가 풀려 처리 대상에서 빠진다.
+        val selectedRows = all.filter { it.usage.id in checked && it.usage.id in visibleIds }
         val cancelable = selectedRows.filterNot { it.usage.isCanceled }
         return Selection(selectedRows, checked - visibleIds, cancelable.filter { it.usage.isPending }, visible.filter { it.usage.id in checked })
     }
