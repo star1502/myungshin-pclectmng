@@ -119,10 +119,12 @@ class FindScreenTest {
         state.find.people = "30"
         val shown = texts("41-find-dates-search")
         assertTrue(shown.any { it.startsWith("명신관 301 PC실") && it.endsWith("14일·16일 사용 중") }, "명신관 301은 월·수 10:30에 자료구조가 있어요: $shown")
-        assertTrue(shown.any { it.startsWith("과학관 B101 GIS실") && it.endsWith("정원 24석") }, "과학관 B101(24석)에는 30명이 들어가지 않아요: $shown")
-        assertTrue(shown.any { it.startsWith("명신관 302 PC실") && it.endsWith("조건 맞음") }, "$shown")
-        // 맞는 곳이 4곳 이상이면 앞의 둘만 적고 나머지는 ‘외 {n}곳’으로 줄인다.
-        assertTrue("조건에 부합하는 곳: 명신관 302 PC실, 새힘관 401 PC실 외 5곳" in shown, "$shown")
+        // 정원이 모자란 곳은 접힌 ‘조건 안 맞음’ 묶음에 까닭과 함께 한 줄로 적힌다.
+        assertTrue(shown.any { "과학관 B101 GIS실 정원 24석" in it }, "과학관 B101(24석)에는 30명이 들어가지 않아요: $shown")
+        assertFalse(shown.any { it.startsWith("과학관 B101 GIS실 24석") }, "접힌 묶음의 강의실은 줄로 그리지 않는다: $shown")
+        // 이틀 모두 비어 있는 곳이 맨 위 묶음이다.
+        assertTrue("2일 모두 비어 있음" in shown && "7곳" in shown, "$shown")
+        assertTrue(shown.any { it.startsWith("명신관 302 PC실") }, "$shown")
 
         click("2일 모두 이 시간으로 등록")
         val sheet = state.sheet as Sheet.NewBookingAt
@@ -147,14 +149,14 @@ class FindScreenTest {
     @Test
     fun byWeekdayShowsEveryUseOfTheWeekdayInThePeriod() {
         state.go(View.FindVacant)
-        click("요일로")
+        state.find.byWeekday = true
         assertEquals(setOf(DayOfWeek.WEDNESDAY), state.find.weekdays)
         assertEquals(TermPart.Regular, state.find.part)
         state.find.toggleWeekday(DayOfWeek.MONDAY)
         val shown = texts("42-find-weekdays")
         // 정규학기 9/1~12/16의 월요일 15번(10/5 대체공휴일 포함), 수요일 16번
         assertTrue("월 15일" in shown && "수 16일" in shown, "요일마다 한 줄씩, 공휴일도 세야 해요: $shown")
-        assertTrue("매주 월·수" in shown)
+        assertTrue(shown.any { it.startsWith("날짜 매주 월·수") }, "날짜 칩에 고른 요일이 보여야 해요: $shown")
         // 매주 있는 수업은 날짜 없이, 하루만 있는 사용은 그날 날짜를 붙여 모두 보인다.
         assertTrue("데이터베이스설계 (01분반)" in shown)
         assertTrue(shown.any { it.startsWith("12/16 시험 · TOEIC Speaking 모의시험") }, "$shown")
@@ -166,7 +168,7 @@ class FindScreenTest {
     @Test
     fun byWeekdayCountsOverlapsAndRegistersAWeeklyRule() {
         state.go(View.FindVacant)
-        click("요일로")
+        state.find.byWeekday = true
         state.find.toggleWeekday(DayOfWeek.MONDAY)
         state.find.from = "09:00"
         state.find.to = "10:00"
@@ -188,17 +190,33 @@ class FindScreenTest {
         state.find.from = "15:00"
         state.find.to = "17:00"
         assertFalse(state.find.byWeekday)
-        assertTrue("날짜 추가" in texts())
-        // ‘요일로’를 눌러도 같은 화면이고, 내용만 요일로 찾기로 바뀐다. 조건은 그대로 남는다.
-        click("요일로")
-        assertEquals(View.FindVacant, state.view)
-        assertTrue(state.find.byWeekday)
-        val weekday = texts()
-        assertTrue("기간" in weekday && "날짜 추가" !in weekday, "$weekday")
-        assertEquals("15:00" to "17:00", state.find.from to state.find.to)
-        click("날짜로")
-        assertEquals(View.FindVacant, state.view)
-        assertFalse(state.find.byWeekday)
+        // 펼친 칩은 한 장면 안에서만 남으므로 한 장면에서 누르며 본다.
+        val scene = ImageComposeScene(1600, 1400, Density(1f)) { App(state, {}) }
+        fun shown() = nodes(scene).mapNotNull { n -> n.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text } }
+        fun tap(label: String) {
+            val node = nodes(scene).first { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true }
+            generateSequence(node) { it.parent }.first { it.config.getOrNull(SemanticsActions.OnClick) != null }.config[SemanticsActions.OnClick].action?.invoke()
+            repeat(2) { scene.render() }
+        }
+        try {
+            repeat(3) { scene.render() }
+            assertTrue("날짜 추가" !in shown(), "날짜 칩을 누르기 전에는 펼쳐지지 않는다")
+            // 날짜 칩을 누르면 그 아래에 날짜로|요일로와 고른 날짜가 펼쳐진다.
+            tap("날짜")
+            assertTrue("날짜 추가" in shown(), "${shown()}")
+            // ‘요일로’를 눌러도 같은 화면이고, 내용만 요일로 찾기로 바뀐다. 조건은 그대로 남는다.
+            tap("요일로")
+            assertEquals(View.FindVacant, state.view)
+            assertTrue(state.find.byWeekday)
+            val weekday = shown()
+            assertTrue("기간" in weekday && "날짜 추가" !in weekday, "$weekday")
+            assertEquals("15:00" to "17:00", state.find.from to state.find.to)
+            tap("날짜로")
+            assertEquals(View.FindVacant, state.view)
+            assertFalse(state.find.byWeekday)
+        } finally {
+            scene.close()
+        }
     }
 
     @Test

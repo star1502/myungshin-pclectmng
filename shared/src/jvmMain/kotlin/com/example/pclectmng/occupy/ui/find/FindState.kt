@@ -61,9 +61,6 @@ class FindState {
     /** 0: 전체, 1: 1캠퍼스, 2: 2캠퍼스 */
     var campus by mutableStateOf(0)
 
-    /** 조건에 맞는 강의실만 보는지 */
-    var onlyFree by mutableStateOf(false)
-
     /** 처음 열 때 [day] 하루와 그 요일, [day]가 들어 있는 학기 부분으로 시작한다. 두 번째부터는 그대로 둔다. */
     fun start(day: LocalDate, semester: SemesterDTO?) {
         if (started) return
@@ -114,7 +111,6 @@ class FindState {
         to = ""
         people = ""
         programId = null
-        onlyFree = false
     }
 }
 
