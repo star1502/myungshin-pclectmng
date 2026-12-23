@@ -107,7 +107,7 @@ internal class CancelChoices(usage: RoomUsageDTO, target: PeekTarget) {
     /** 기간 지정을 고를 수 있는지. 접혀 있으면 펼치는 버튼이 대신 보인다. */
     val hasPeriod = tile && repeated
 
-    /** 처음 선택된 선택지 */
+    /** 시나리오 드라이버가 선택지를 고르지 않았을 때 쓰는 흔한 선택. 화면은 아무것도 고르지 않은 채 연다. */
     val initial: CancelOption = when {
         singleSoftCancel -> CancelOption.CANCEL_USAGE
         tile && !repeated -> CancelOption.ALL

@@ -250,7 +250,8 @@ class ScheduleEditTest {
     }
 
     @Test
-    fun movingOneDayOfRepeatingRuleToAnotherDateCancelsOriginalAndCreatesMakeupAtomically() {
+    fun movingOneDayOfRepeatingRuleToAnotherDateIsRefused() {
+        // 반복 일정의 한 날짜를 다른 날짜로 옮기는 기능(보강)은 없앴다. 그날은 휴강하고 새 날짜는 따로 등록한다.
         val api = LocalOccupyApi(service)
         val initial = rules().single()
         val req = ScheduleEditRequest(
@@ -260,55 +261,16 @@ class ScheduleEditTest {
             startTime = t("13:00"),
             endTime = t("14:30"),
             classroomId = room302.id,
-            reason = "보강 이동",
+            reason = "다른 날로 이동",
             seen = initial,
             targetDate = d("2026-04-08"),
         )
-        val review = api.reviewScheduleEdit(req)
-        assertEquals(null, review.issue)
-        assertEquals(true, review.changed)
-        assertEquals(true, review.needsMoveConfirm)
-        assertIs<SaveResult.Saved<Unit>>(api.saveScheduleEdit(req))
-
-        // 원래 날짜(4/6)는 휴강 처리되고, 새 날짜(4/8)에 단발 일정이 추가됨
-        assertEquals(emptyList(), on("2026-04-06"))
-        assertEquals(listOf(Triple("302", t("13:00"), t("14:30"))), on("2026-04-08"))
-        val updated = api.findUsage(usageId)!!.roomOccupancies
-        assertEquals(2, updated.size)
-        val cancelDelta = updated.first { it.id == initial.id }.deltas.single()
-        assertEquals(ExceptionType.CANCEL, cancelDelta.type)
-        assertEquals(d("2026-04-06"), cancelDelta.startDate)
-        assertEquals("보강 이동", cancelDelta.reason)
-
-        // 새 날짜에 이미 다른 사용이 있으면 휴강과 보강 모두 롤백됨
-        otherOn(room302, "13:00", "14:00", unresolved = false) // 4/6에 생성됨 — 4/15 충돌 테스트를 위해 별도 생성
-        val semesterId = service.findUsage(usageId)!!.semesterId
-        service.createUsage(
-            RoomUsageDTO(
-                usageType = UsageType.NON_REGULAR_CLASS, semesterId = semesterId, appliedOn = d("2026-02-10"), headcount = 10,
-                usageName = "선점 행사", userName = "최강사", startDate = d("2026-04-15"), endDate = d("2026-04-15"),
-                roomOccupancies = listOf(
-                    RoomOccupancyDTO(
-                        usageId = RoomUsageId(0), days = setOf(DayOfWeek.WEDNESDAY), startDate = d("2026-04-15"), endDate = d("2026-04-15"),
-                        classroomId = room302.id, startTime = t("13:00"), endTime = t("14:30"), deltas = emptyList(),
-                    ),
-                ),
-                usingPrograms = emptyList(),
-            ),
-        )
-        val current = api.findUsage(usageId)!!.roomOccupancies.first { it.id == initial.id }
-        val conflictReq = ScheduleEditRequest(
-            occupancyId = current.id,
-            date = d("2026-04-13"),
-            range = EditRange.ONLY,
-            startTime = t("13:00"),
-            endTime = t("14:30"),
-            classroomId = room302.id,
-            seen = current,
-            targetDate = d("2026-04-15"),
-        )
-        assertIs<SaveResult.Conflicted>(api.saveScheduleEdit(conflictReq))
-        assertEquals(listOf(Triple("301", t("09:00"), t("10:30"))), on("2026-04-13"))
+        val e = assertFailsWith<ApiException> { api.saveScheduleEdit(req) }
+        assertEquals("반복 일정의 날짜는 옮길 수 없습니다. 그날은 휴강하고, 새 날짜는 사용 등록으로 따로 등록하세요.", e.message)
+        // 아무것도 바뀌지 않는다.
+        assertEquals(listOf(Triple("301", t("09:00"), t("10:30"))), on("2026-04-06"))
+        assertEquals(emptyList(), on("2026-04-08"))
+        assertEquals(listOf(initial), api.findUsage(usageId)!!.roomOccupancies)
     }
 
     @Test

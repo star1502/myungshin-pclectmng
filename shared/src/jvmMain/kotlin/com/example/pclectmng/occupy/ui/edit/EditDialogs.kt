@@ -133,7 +133,7 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
             extra = { option ->
                 when (option) {
                     // 1. 하루만: 변경 사유
-                    EditRange.ONLY -> ({ MSField("변경 사유", Modifier.fillMaxWidth(), optional = true) { MSInput(note, { note = it }, Modifier.fillMaxWidth(), placeholder = "예: PC 점검, 보강 이동") } })
+                    EditRange.ONLY -> ({ MSField("변경 사유", Modifier.fillMaxWidth(), optional = true) { MSInput(note, { note = it }, Modifier.fillMaxWidth(), placeholder = "예: PC 점검, 시험 감독") } })
                     // 2. 지정한 날부터: 적용 시작일과 바뀌는 횟수
                     EditRange.FROM -> ({
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
@@ -191,8 +191,7 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
     }) {
         dateTimeRoomRow()
         roomFitNote()
-        // 하루만 다른 날짜로 옮기면 보강이 된다는 안내, 정규수업이 옮겨진다는 경고
-        if (!single && scope == EditRange.ONLY && movingDate) MSBannerText(Tone.Info, "원래 일정(${date.short()})은 휴강 처리되고 ${targetDate.short()}에 보강 일정이 추가됩니다.")
+        // 정규수업이 옮겨진다는 경고
         if (movingClass) MSBannerText(Tone.Warning, "정규수업의 배정 강의실 또는 날짜가 변경됩니다.")
         // 한 번뿐인 일정에는 범위 선택지가 없다.
         if (!single) scopeOptions()
@@ -222,8 +221,11 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
     // 범위를 바꾼 뒤 확인이 돌아올 때까지는 앞선 범위의 확인이 남아 있다. 지금 고른 범위의 확인일 때만 실행할 수 있게 한다.
     val scopeKey = listOf(option, periodFromText, periodToText, rule)
     val prepared = appState.rememberLoaded(t, option, periodFromText, periodToText, attempt, rule) {
-        scopeKey to appState.api.prepareCancel(t, option, rule, parseDate(periodFromText), parseDate(periodToText))
+        scopeKey to option?.let { appState.api.prepareCancel(t, it, rule, parseDate(periodFromText), parseDate(periodToText)) }
     }?.takeIf { it.first == scopeKey }?.second
+    // 일시 변경된 날짜의 블록에서 열었으면, 지우지 않고 원래 일정으로 되돌리는 선택지를 맨 아래에 둔다.
+    val modified = date != null && rule != null && rule.occursOn(date) &&
+        rule.deltas.any { it.type == ExceptionType.MODIFY && date in it.startDate..it.endDate }
     // 확인 단추: 지금 고른 범위의 확인이 끝났을 때만 실행한다. 실패하면 확인을 다시 받는다.
     fun runAction() {
         if (prepared !is CancelAction.Ready) return
@@ -403,7 +405,7 @@ private fun RestoreDialog(
 
 @Composable
 private fun <T> ScopeOptionGroup(
-    options: List<T>, selected: T, onSelect: (T) -> Unit, label: (T) -> String, description: (T) -> String?,
+    options: List<T>, selected: T?, onSelect: (T) -> Unit, label: (T) -> String, description: (T) -> String?,
     extra: (T) -> (@Composable () -> Unit)? = { null }, showToggle: Boolean = false, toggleLabel: String = "", onToggle: () -> Unit = {},
 ) = Column(verticalArrangement = Arrangement.spacedBy(MSSpace.sm)) {
     // 기간 지정이 펼쳐지거나 접혀도 다른 선택지의 포커스와 상태가 유지되도록 선택지마다 키를 붙인다.

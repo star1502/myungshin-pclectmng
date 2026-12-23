@@ -464,7 +464,9 @@ class LocalOccupyApi(
         if (usage.isCanceled) invalid("취소된 신청의 일정은 수정할 수 없습니다.")
         val single = !occ.isRepeated
         val targetDate = edit.targetDate
-        val movingDate = (edit.range == EditRange.ONLY || single) && targetDate != null && targetDate != edit.date
+        // 반복 일정의 하루를 다른 날짜로 옮기는 보강은 없다. 그날은 휴강하고 새 날짜는 따로 등록한다. 날짜를 옮기는 것은 한 번뿐인 일정만이다.
+        if (!single && targetDate != null && targetDate != edit.date) invalid(REPEATED_DATE_MOVE)
+        val movingDate = single && targetDate != null && targetDate != edit.date
         // 범위와 일시 변경을 지우는지는 저장 전 검사(decideScheduleEdit)와 같은 함수로 정한다.
         fun apply(reason: String?) = if (movingDate) {
             moveOccurrenceToDate(
@@ -687,7 +689,10 @@ private fun ConflictDTO.apartFrom(own: (RoomUsageId) -> Boolean): Any = Triple(
 /** 삭제를 확인한 뒤 다른 곳에서 그 일정이나 신청의 다른 일정을 고쳤다. */
 private const val DELETE_RANGE_CHANGED = "신청의 일정이 변경되었습니다. 삭제 범위를 다시 확인하세요."
 
-private const val ROOM_IN_USE = "이 강의실을 대여하는 사용이 있거나, 이 강의실에 설치된 프로그램이 있으므로 삭제할 수 없습니다. 이 강의실을 대여하는 사용을 모두 삭제하고, 강의실 관리에서 설치된 프로그램을 모두 삭제하세요."
+/** 반복 일정의 하루를 다른 날짜로 옮기려 했다. */
+private const val REPEATED_DATE_MOVE = "반복 일정의 날짜는 옮길 수 없습니다. 그날은 휴강하고, 새 날짜는 사용 등록으로 따로 등록하세요."
+
+private const val ROOM_IN_USE = "이 강의실에 지난 사용이나 취소된 사용의 기록, 또는 설치된 프로그램이 남아 있어 삭제할 수 없습니다. 기록은 지우지 말고 강의실을 그대로 두세요."
 
 /** 양식을 여는 동안 다른 곳에서 학기·강의실·프로그램을 지웠다. */
 internal const val GONE_WHILE_BOOKING = "다른 인스턴스에서 이 학기/강의실/프로그램을 삭제하여 사용 등록할 수 없습니다."

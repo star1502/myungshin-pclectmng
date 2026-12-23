@@ -62,7 +62,9 @@ internal class ScheduleEditForm(val occ: RoomOccupancyDTO, val date: LocalDate) 
     )
 
     /** 날짜 칸이 보이는지. 한 번뿐인 일정이거나 하루만 고칠 때만 날짜를 옮길 수 있다. */
-    fun canMoveDate(scope: EditRange) = single || scope == EditRange.ONLY
+    /** 날짜를 옮길 수 있는지. 한 번뿐인 일정만 옮길 수 있다(반복 일정의 하루를 다른 날짜로 옮기는 보강은 없다). */
+    @Suppress("UNUSED_PARAMETER")
+    fun canMoveDate(scope: EditRange) = single
 
     /** 적용 시작일. 기간 수정이면 기간의 시작일이다. */
     fun from(input: ScheduleEditInput): LocalDate? = parseDate(if (input.scope == EditRange.PERIOD) input.periodFrom else input.effective)
