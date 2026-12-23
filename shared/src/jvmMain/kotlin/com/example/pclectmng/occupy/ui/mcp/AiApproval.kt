@@ -91,6 +91,9 @@ class AiApproval internal constructor(private val app: AppState, first: List<AiR
 
     internal fun person(row: AiRow): AiPerson = people[row.request.id] ?: AiPerson()
 
+    /** 사용자·연락처·신청서 작성자 중 하나라도 입력했는지. 창을 닫을 때 버릴지 묻는 데 쓴다. */
+    internal val typed: Boolean get() = people.values.any { it != AiPerson() }
+
     internal fun enter(row: AiRow, person: AiPerson) {
         people[row.request.id] = person
     }

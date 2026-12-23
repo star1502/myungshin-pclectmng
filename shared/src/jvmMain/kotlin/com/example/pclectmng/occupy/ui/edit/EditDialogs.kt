@@ -37,6 +37,8 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
     var align by remember { mutableStateOf(initial.align) }
     var note by remember { mutableStateOf(initial.note) }
     val input = ScheduleEditInput(start, end, roomId, targetDateText, scope, effective, periodFromText, periodToText, align, note)
+    // 연 뒤에 바꾼 값이 있으면 닫을 때 버릴지 묻는다.
+    ReportUnsaved(appState, input != initial)
     val startTime = parseTime(start)
     val endTime = parseTime(end)
     val targetDate = parseDate(targetDateText)
@@ -185,7 +187,7 @@ fun EditDialog(appState: AppState, t: PeekTarget, rooms: List<ClassroomDTO>) {
 
     MSDialog("일정 변경", "‘${usageName}’ · ${occ.ruleLabel()}", 620.dp, footer = {
         Spacer(Modifier.weight(1f))
-        MSButton("닫기", { appState.sheet = null })
+        MSButton("닫기", { appState.closeSheet() })
         if (check.error != null) MSButton("다시 확인", check.retry)
         MSButton(if (movingClass) "정규수업 이동 확인" else "변경 확인", { saveChanges() }, kind = Btn.Primary, enabled = review.canSave(conflicts))
     }) {
@@ -217,7 +219,9 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
     var showPeriodOption by remember(t) { mutableStateOf(false) }
     var periodFromText by remember(t) { mutableStateOf(date?.input().orEmpty()) }
     var periodToText by remember(t) { mutableStateOf(date?.input().orEmpty()) }
-    val action = choices.action(option)
+    // 기간을 고쳐 적었으면 닫을 때 버릴지 묻는다.
+    ReportUnsaved(appState, periodFromText != date?.input().orEmpty() || periodToText != date?.input().orEmpty())
+    val action = option?.let(choices::action)
     // 범위를 바꾼 뒤 확인이 돌아올 때까지는 앞선 범위의 확인이 남아 있다. 지금 고른 범위의 확인일 때만 실행할 수 있게 한다.
     val scopeKey = listOf(option, periodFromText, periodToText, rule)
     val prepared = appState.rememberLoaded(t, option, periodFromText, periodToText, attempt, rule) {
@@ -378,6 +382,8 @@ private fun RestoreDialog(
 ) {
     var conflicts by remember(*resetOn) { mutableStateOf<List<ConflictDTO>>(emptyList()) }
     var reason by remember(conflicts) { mutableStateOf("") }
+    // 중복 사유를 적었으면 닫을 때 버릴지 묻는다.
+    ReportUnsaved(appState, reason.isNotBlank())
     fun submit(approval: ConflictApproval? = null) {
         appState.save(done, then = { result ->
             conflicts = result
@@ -388,9 +394,9 @@ private fun RestoreDialog(
     }
     MSConfirmDialog(
         title = action, subtitle = subtitle,
-        confirmLabel = if (conflicts.isEmpty()) "$action 확인" else "무시하고 $action", cancelLabel = "닫기",
+        confirmLabel = if (conflicts.isEmpty()) "$action 확인" else "중복 사유를 입력하고 $action", cancelLabel = "닫기",
         confirmEnabled = conflicts.isEmpty() || reason.isNotBlank(), spacerBeforeButtons = true, width = 540.dp,
-        onDismiss = { appState.sheet = null },
+        onDismiss = { appState.closeSheet() },
         onConfirm = { submit(if (conflicts.isEmpty()) null else ConflictApproval(conflicts, reason)) },
     ) {
         Txt(description, MSType.table)

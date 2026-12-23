@@ -55,7 +55,7 @@ fun RoomsScreen(appState: AppState) {
                         val seats = if (r.brokenSeats > 0) "${r.capacity}(-${r.brokenSeats})" else "${r.capacity}"
                         val programCount = installs.count { it.classroomId == r.id }
                         val upcomingCount = upcoming.filter { it.classroomId == r.id }.map { it.usageId }.distinct().size
-                        TableRow(i, r.id == selected, { selected = r.id }) {
+                        TableRow(i, r.id == selected, { appState.leaveForm { selected = r.id } }) {
                             Cell(r.campus.label.take(2), Modifier.width(RSCampusWidth))
                             Cell(r.name, Modifier.weight(1f), strong = true)
                             Cell(seats, Modifier.width(RSCapacityWidth), align = TextAlign.End)
@@ -119,6 +119,8 @@ private fun RoomForm(
     val tooManyBroken = cap != null && brokenCount > cap
     val dirty = (if (room == null) 0 else listOf(name != room.name, campus != room.campus, capacity != room.capacity.toString(), brokenCount != room.brokenSeats, note.trim() != room.note.orEmpty()).count { it }) +
         (installs - original.toSet()).size + (original - installs.toSet()).size
+    // 저장하지 않은 변경이 있으면 다른 강의실·탭·화면으로 옮길 때 버릴지 묻는다.
+    ReportUnsaved(appState, dirty > 0 || (room == null && listOf(name, capacity, broken, note).any { it.isNotBlank() }), form = true)
     val valid = name.isNotBlank() && cap != null && cap >= 0 && brokenCount <= cap
     val usageCount = upcoming.map { it.usageId }.distinct().size
     // 지금 적은 좌석 수로는 인원이 넘치는 사용의 수
@@ -271,9 +273,10 @@ private fun RoomForm(
         )
     }
 
-    /** 새 강의실 창. Ctrl+Enter(맥에서는 ⌘+Enter)는 어느 칸에 있든 추가 확인과 같다. */
+    /** 새 강의실 창. Ctrl+Enter(맥에서는 ⌘+Enter)는 어느 칸에 있든 추가 확인과 같다. 입력한 칸이 있으면 닫을 때 버릴지 묻는다. */
     @Composable
     fun addDialog() {
+        val typed = listOf(name, capacity, broken, note).any { it.isNotBlank() } || installs.isNotEmpty()
         MSDialog(
             "새 강의실의 정보를 입력하세요", "Ctrl+Enter 추가 · Esc 닫기", width = RSAddDialogWidth,
             modifier = Modifier.onPreviewKeyEvent { e ->
@@ -284,14 +287,14 @@ private fun RoomForm(
                         true
                     }
                     e.key == Key.Escape -> {
-                        onClose()
+                        appState.guardDiscard(typed) { onClose() }
                         true
                     }
                     else -> false
                 }
             },
             footer = {
-                MSButton("닫기", onClose)
+                MSButton("닫기", { appState.guardDiscard(typed) { onClose() } })
                 MSButton("추가 확인", { save() }, kind = Btn.Primary, enabled = valid)
             },
         ) {

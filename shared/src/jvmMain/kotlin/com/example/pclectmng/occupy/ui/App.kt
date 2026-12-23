@@ -138,6 +138,22 @@ private fun SheetDialogs(appState: AppState, rooms: List<ClassroomDTO>) {
     }
 }
 
+/**
+ * 입력하던 내용을 버릴지 묻는 창. 창을 닫거나(Esc·닫기) 설정의 고치던 양식에서 다른 곳으로 옮길 때 입력한 내용이 있으면 뜬다.
+ * ‘아니요’가 기본 단추라 Enter·Esc는 창을 그대로 둔다.
+ */
+@Composable
+private fun DiscardPrompt(appState: AppState) {
+    val (question, action) = appState.discardPrompt ?: return
+    MSDialog("입력하던 내용이 삭제됩니다.", question, warning = true, footer = {
+        MSButton("예", {
+            appState.discardPrompt = null
+            action()
+        })
+        MSButton("아니요", { appState.discardPrompt = null }, kind = Btn.Primary)
+    })
+}
+
 /** 5. 토스트: 화면 아래 가운데에 뜨고, 6초 뒤 사라진다. 새 문구로 바뀌면 그때부터 다시 6초다. */
 @Composable
 private fun ToastOverlay(appState: AppState) {
@@ -283,7 +299,7 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
             }
             // 강의실: 누르면 그 강의실의 시간표가 열린다. 선택된 학기에 겹친 일정이 있으면 그 쌍의 수 배지가 붙는다.
             if (campus !in folded) inCampus.forEach { room ->
-                NavItem(room.name, null, appState.view == View.Week && appState.roomId == room.id, { appState.go(View.Week, room.id) }, child = true) {
+                NavItem(room.name, null, appState.view == View.Week && appState.roomId == room.id, { appState.leaveForm { appState.go(View.Week, room.id) } }, child = true) {
                     roomPairs[room.id]?.let { MSBadge("$it", Badge.Warning, count = true) }
                 }
             }
@@ -369,7 +385,7 @@ private fun SemesterButton(appState: AppState, modifier: Modifier) {
                         semesterParts(sem.name)?.second ?: sem.name,
                         {
                             open = false
-                            appState.selectSemester(sem)
+                            appState.leaveForm { appState.selectSemester(sem) }
                         },
                         modifier = Modifier.width(240.dp),
                         leading = { hovered -> Box(Modifier.width(16.dp)) { if (selected) Ic(Lucide.check, if (hovered) c.textOnAccent else c.accent) } },
@@ -461,7 +477,7 @@ private fun NavEntrySection(appState: AppState, section: String, titled: Boolean
     if (titled) NavSection(section) else Spacer(Modifier.height(MSSpace.lg))
     NavEntries.filter { it.inSidebar && it.section == section }.forEach { entry ->
         val current = appState.view in entry.views
-        NavItem(entry.label, entry.icon, current, { if (!current || entry.views.size == 1) appState.go(entry.view) }) { trailing(entry.view) }
+        NavItem(entry.label, entry.icon, current, { if (!current || entry.views.size == 1) appState.leaveForm { appState.go(entry.view) } }) { trailing(entry.view) }
     }
 }
 

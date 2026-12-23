@@ -52,9 +52,11 @@ class AddRoomDialogTest {
         settle()
     }
 
-    private fun ImageComposeScene.open() {
+    private fun ImageComposeScene.open() = click("강의실 추가")
+
+    private fun ImageComposeScene.click(text: String) {
         val button = nodes().first { n ->
-            n.config.getOrNull(SemanticsActions.OnClick) != null && n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "강의실 추가" }
+            n.config.getOrNull(SemanticsActions.OnClick) != null && n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text }
         }
         button.config[SemanticsActions.OnClick].action!!.invoke()
         settle()
@@ -115,7 +117,14 @@ class AddRoomDialogTest {
         val before = state.api.classrooms()
         scene.open()
         scene.type("시험관 101")
+        // 입력한 내용이 있으면 Esc는 먼저 묻는다. ‘아니요’(기본값)면 창이 남는다.
         scene.press(Key.Escape)
+        assertTrue(scene.has("입력하던 내용이 삭제됩니다."))
+        scene.press(Key.Escape)
+        assertTrue(scene.has(title))
+        // 다시 Esc → ‘예’를 누르면 닫힌다.
+        scene.press(Key.Escape)
+        scene.click("예")
         assertFalse(scene.has(title))
         assertEquals(before, state.api.classrooms())
     }

@@ -31,6 +31,9 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
     val c = LocalPalette.current
     val semester = form.semester
     val request = form.request()
+    // 연 뒤에 입력한 내용이 있으면 닫을 때 버릴지 묻는다.
+    val opened = remember(form) { request }
+    ReportUnsaved(appState, request != opened)
     // 기본 정보의 글자만 바뀐 때에는 일정과 중복을 다시 묻지 않도록, 확인에 쓰이는 값만 열쇠로 삼는다.
     val key = request.reviewKey()
     val check = appState.rememberApiRead(key) { key to reviewBooking(request) }
@@ -145,7 +148,7 @@ private fun BookingContent(appState: AppState, rooms: List<ClassroomDTO>, progra
                 MSButton("다시 확인", check.retry)
             }
             Spacer(Modifier.weight(1f))
-            MSButton("닫기", { appState.sheet = null }, size = BtnSize.Lg)
+            MSButton("닫기", { appState.closeSheet() }, size = BtnSize.Lg)
             MSButton(if (editing == null) "${total}회 등록 확인" else "수정 확인", { submit() }, kind = Btn.Primary, size = BtnSize.Lg, enabled = !review.conflictCheckFailed)
         }
     }

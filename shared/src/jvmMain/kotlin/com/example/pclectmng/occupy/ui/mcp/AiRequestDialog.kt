@@ -51,6 +51,8 @@ internal fun AiRequestDialog(appState: AppState, approval: AiApproval, rooms: Li
     val left = approval.requests.map { it.id }.toSet()
     val rows = read.value?.filter { it.request.id in left } ?: return
     if (rows.isEmpty()) return
+    // 사용자 등을 입력했으면 Esc로 닫을 때 버릴지 묻는다.
+    ReportUnsaved(appState, approval.typed)
     if (approval.several) SeveralRequests(appState, approval, rows, rooms, read.retry) else SingleRequest(appState, approval, rows.single(), rooms, read.retry)
 }
 
@@ -95,7 +97,7 @@ private fun SingleRequest(appState: AppState, approval: AiApproval, row: AiRow, 
             when {
                 blocked && !row.unchecked -> MSButton("닫기", { approval.decline(listOf(row)) }, kind = Btn.Primary)
                 else -> {
-                    MSButton("등록 안 함", { approval.decline() }, enabled = !approval.running)
+                    MSButton("등록하지 않기", { appState.guardDiscard(approval.typed) { approval.decline() } }, enabled = !approval.running)
                     when {
                         approval.running -> MSButton(if (stage > 0) "저장 중" else "등록", {}, kind = Btn.Primary, enabled = false, busy = stage > 0)
                         row.unchecked -> MSButton("다시 확인", retry, kind = Btn.Primary)

@@ -386,6 +386,16 @@ fun MSRetryDialog(title: String, error: String, onClose: () -> Unit, onRetry: ((
         HelpText(error, LocalPalette.current.danger, Lucide.circleAlert)
     }
 
+/**
+ * 이 창이나 양식에 입력한 내용이 있는지([dirty])를 앱에 알린다. 닫거나 다른 곳으로 옮길 때 버릴지 묻는 데 쓴다.
+ * [form]이면 설정 화면의 양식([AppState.formDirty]), 아니면 열린 창([AppState.sheetDirty])이다. 사라지면 알림을 거둔다.
+ */
+@Composable
+fun ReportUnsaved(appState: com.example.pclectmng.occupy.ui.AppState, dirty: Boolean, form: Boolean = false) {
+    SideEffect { if (form) appState.formDirty = dirty else appState.sheetDirty = dirty }
+    DisposableEffect(appState, form) { onDispose { if (form) appState.formDirty = false else appState.sheetDirty = false } }
+}
+
 @Composable
 fun MSToast(text: String) {
     val c = LocalPalette.current

@@ -222,6 +222,32 @@ class AppState(
     }
     var peekWhat by mutableStateOf<PeekTarget?>(null)
     var sheet by mutableStateOf<Sheet?>(null)
+
+    /** 열린 창에 입력한 내용이 있는지. 창이 [com.example.pclectmng.occupy.ui.common.ReportUnsaved]로 알린다. */
+    var sheetDirty by mutableStateOf(false)
+
+    /** 설정 화면에서 고치던 양식에 저장하지 않은 변경이 있는지. 양식이 [com.example.pclectmng.occupy.ui.common.ReportUnsaved]로 알린다. */
+    var formDirty by mutableStateOf(false)
+
+    /** ‘입력하던 내용이 삭제됩니다’ 확인 창: 물을 문장과 ‘예’를 누르면 실행할 동작. 기본 단추는 ‘아니요’다. */
+    var discardPrompt by mutableStateOf<Pair<String, () -> Unit>?>(null)
+
+    /** [dirty]면 입력하던 내용을 버릴지 먼저 묻고(문장은 [question]), 아니면 바로 [action]을 실행한다. */
+    fun guardDiscard(dirty: Boolean, question: String = "창을 닫으시겠습니까?", action: () -> Unit) {
+        if (dirty) discardPrompt = question to action else action()
+    }
+
+    /** 열린 창을 닫는다. 입력한 내용이 있으면 버릴지 먼저 묻는다(Esc와 창의 ‘닫기’). */
+    fun closeSheet() = guardDiscard(sheetDirty) {
+        sheetDirty = false
+        sheet = null
+    }
+
+    /** 설정 화면의 다른 줄·탭·화면으로 옮긴다. 저장하지 않은 변경이 있으면 버릴지 먼저 묻는다. */
+    fun leaveForm(action: () -> Unit) = guardDiscard(formDirty, "다른 곳으로 이동하시겠습니까?") {
+        formDirty = false
+        action()
+    }
     var sidebarCollapsed by mutableStateOf(false)
     var sidebarOverlay by mutableStateOf(false)
     /** 전체 현황이나 빈 강의실 찾기에서 강의실 시간표로 넘어왔으면 돌아갈 곳 */

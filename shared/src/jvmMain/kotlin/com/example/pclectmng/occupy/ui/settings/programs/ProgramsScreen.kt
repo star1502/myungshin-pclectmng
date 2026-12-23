@@ -43,8 +43,9 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
     fun addDialog() {
         newName?.let { value ->
             MSConfirmDialog(
-                "새 프로그램의 이름을 써 주세요", "같은 프로그램이 두 이름으로 나뉘지 않도록, 이미 있는 이름과 비슷한지 확인해 주세요.",
-                confirmLabel = "추가 확인", cancelLabel = "닫기", confirmEnabled = value.isNotBlank(), spacerBeforeButtons = true, onDismiss = { newName = null },
+                "새 프로그램의 이름을 적으세요", "같은 프로그램이 두 이름으로 나뉘지 않도록, 이미 있는 이름과 비슷한지 확인하세요.",
+                confirmLabel = "추가 확인", cancelLabel = "닫기", confirmEnabled = value.isNotBlank(), spacerBeforeButtons = true,
+                onDismiss = { appState.guardDiscard(value.isNotBlank()) { newName = null } },
                 onConfirm = {
                     appState.write(
                         "${quoted(value.trim(), "이", "가")} 프로그램 목록에 추가됨",
@@ -91,7 +92,7 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                             else -> "기본 제공 · 사용자 설치 $user"
                         }
                         val neededCount = needing.count { u -> u.usingPrograms.any { it.id == p.id } }
-                        TableRow(i, p.id == selected, { selected = p.id }) {
+                        TableRow(i, p.id == selected, { appState.leaveForm { selected = p.id } }) {
                             Cell(p.name, Modifier.weight(1f), strong = true)
                             Cell("${ins.size}", Modifier.width(PSRoomCountWidth), align = TextAlign.End)
                             Cell(installType, Modifier.width(PSInstallTypeWidth))
@@ -111,6 +112,8 @@ fun ProgramsScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                 key(p.id, appState.revision) {
                     Column(Modifier.fillMaxSize()) {
                         var rename by remember { mutableStateOf(p.name) }
+                        // 고쳐 적은 이름이 있으면 다른 곳으로 옮길 때 버릴지 묻는다.
+                        ReportUnsaved(appState, rename.trim() != p.name && rename.isNotBlank(), form = true)
                         val ins = installs.filter { it.programId == p.id }
                         val needed = needing.filter { u -> !u.isCanceled && u.usingPrograms.any { it.id == p.id } }
                         ProgramUses(p, rooms, ins, needed, Modifier.weight(1f))
