@@ -107,8 +107,8 @@ fun listScenarios(r: MutableList<Sc>) {
         Env.exampleCopy("L06").use { env ->
             val u = env.app(21).id
             val list = ListView(env, false)
-            val row = list.rows(withCanceled = true, query = "사회복지조사론").firstOrNull { it.usage.id == u }
-            obs("‘취소된 사용 포함’ + ‘사회복지조사론’: ${list.rows(withCanceled = true, query = "사회복지조사론").map { "${it.usage.usageName}(${it.usage.id.value}) ${it.count}회 ${list.status(it)}" }}")
+            val row = list.rows(onlyCanceled = true, query = "사회복지조사론").firstOrNull { it.usage.id == u }
+            obs("‘취소된 사용 포함’ + ‘사회복지조사론’: ${list.rows(onlyCanceled = true, query = "사회복지조사론").map { "${it.usage.usageName}(${it.usage.id.value}) ${it.count}회 ${list.status(it)}" }}")
             yes("취소된 #21 행이 보이고 상태 ‘취소됨’(이름은 취소선, ListScreen.kt:261)", row != null && list.status(row) == "취소됨" && row.usage.isCanceled, row?.let { list.status(it) }, CODE)
             eq("포함 조회 횟수에 원 일정 1회 집계", 1, row?.count, CODE)
             eq("진리관 201 10/24 시간표는 비어 있음", "비어 있음", env.atText("진리관 201", md("10/24")))
@@ -152,7 +152,7 @@ fun listScenarios(r: MutableList<Sc>) {
         }
     }
 
-    r.scenario("L09", "이동·변경 사유 증빙", "월별 내보내기는 해당 월의 날짜만 나온다. 일시 변경은 실제 방·시각·사유, 하루 휴강은 행 제외, 전체 취소 포함 시 취소 상태를 확인한다.") {
+    r.scenario("L09", "이동·변경 사유 증빙", "월별 내보내기는 해당 월의 날짜만 나온다. 일시 변경은 실제 방·시각·사유, 하루 휴강은 행 제외, ‘취소된 사용만 보기’로 내보내면 취소 상태를 확인한다.") {
         Env.common("L09").use { env ->
             val u = addWeekly(env, "실습", "A", "9/1", "10/8", TUE_THU, "09:00", "10:30").id()
             editSave("9/8 하루만 B, 사유 ‘PC 점검’", env.edit(u, md("9/8")).set(room = env.room("B").id, note = "PC 점검"))
@@ -161,25 +161,30 @@ fun listScenarios(r: MutableList<Sc>) {
             env.usageAction(z, CancelOption.CANCEL_USAGE).let { (d, ok) -> step("‘취소된 행사’ 사용 취소: ${d.callText()} → $ok") }
             val month = LocalDate(2026, 9, 1)
             val list = ListView(env, false, month)
-            val rows = list.rows(withCanceled = true)
-            val file = Files.createTempFile(Example.tempDir, "L09-", ".xlsx")
-            writeUsageWorkbook(file, rows.map { it.usage }, env.rooms(), env.db.semesters(), month, env.holidays())
-            step("9월 월별 목록 + 취소된 사용 포함 → 내보내기: writeUsageWorkbook(${rows.size}건, month=2026-09)")
-            val sched = XSSFWorkbook(file.toFile()).use { book ->
-                val head = book.getSheetAt(1).getRow(0).map { cellText(it) }
-                obs("날짜별 일정 머리: $head; 신청 목록 A열: ${(4..book.getSheetAt(0).lastRowNum).map { cellText(book.getSheetAt(0).getRow(it).getCell(0)) }}")
-                book.getSheetAt(1).drop(1).map { row -> (0..8).map { cellText(row.getCell(it)) } }
+            // 목록은 취소되지 않은 사용과 ‘취소된 사용만 보기’로 나뉘므로 내보내기도 두 번 한다.
+            fun export(onlyCanceled: Boolean): List<List<String>> {
+                val rows = list.rows(onlyCanceled = onlyCanceled)
+                val file = Files.createTempFile(Example.tempDir, "L09-", ".xlsx")
+                writeUsageWorkbook(file, rows.map { it.usage }, env.rooms(), env.db.semesters(), month, env.holidays())
+                step("9월 월별 목록${if (onlyCanceled) " + 취소된 사용만 보기" else ""} → 내보내기: writeUsageWorkbook(${rows.size}건, month=2026-09)")
+                return XSSFWorkbook(file.toFile()).use { book ->
+                    val head = book.getSheetAt(1).getRow(0).map { cellText(it) }
+                    obs("날짜별 일정 머리: $head; 신청 목록 A열: ${(4..book.getSheetAt(0).lastRowNum).map { cellText(book.getSheetAt(0).getRow(it).getCell(0)) }}")
+                    book.getSheetAt(1).drop(1).map { row -> (0..8).map { cellText(row.getCell(it)) } }
+                }
             }
+            val canceled = export(onlyCanceled = true)
+            val sched = export(onlyCanceled = false) + canceled
             sched.forEach { obs(it.joinToString(" | ")) }
             yes("9월 날짜만", sched.all { it[2].startsWith("2026-09-") }, sched.map { it[2] }.distinct())
             eq("9/8 행: 실제 방 B·시각·‘일시적으로 변경됨’·사유", listOf("B", "09:00", "10:30", "일시적으로 변경됨", "PC 점검"), sched.single { it[2] == "2026-09-08" }.let { listOf(it[6], it[4], it[5], it[7], it[8]) })
             yes("하루 휴강 9/10 행 없음", sched.none { it[2] == "2026-09-10" }, sched.map { it[2] })
-            eq("취소 포함 시 취소 상태", listOf("취소"), sched.filter { it[1] == "취소된 행사" }.map { it[7] })
+            eq("‘취소된 사용만 보기’로 내보내면 취소 상태", listOf("취소"), canceled.filter { it[1] == "취소된 행사" }.map { it[7] })
         }
         note("문서 조작의 ‘신청 ID로 대조’: 두 시트를 잇는 열은 1부터 매긴 ‘번호’(신청서 목록 A열·날짜별 일정 ‘번호’ 열)이며 DB 신청 ID 열은 없다(UsageWorkbook.kt:71-74, 145, 201). 번호로는 대조할 수 있다.")
     }
 
-    r.scenario("L10", "정규수업·대여불가 위치 검증", "확정 정규수업과 대여불가는 강의실 월 보기에서 제외된다. 목록의 ‘월별’과 다르므로 주간표로 확인한다.") {
+    r.scenario("L10", "정규수업·대여불가 위치 검증", "확정 정규수업은 강의실 월 보기에서 제외되고, 대여불가는 포함된다. 목록의 ‘월별’과 다르므로 주간표로 확인한다.") {
         Env.common("L10").use { env ->
             addWeekly(env, "확정 정규", "A", "9/1", "9/17", setOf(TUESDAY), "09:00", "10:30", type = UsageType.REGULAR_CLASS)
             addWeekly(env, "예약 정규", "A", "9/1", "9/17", setOf(WEDNESDAY), "09:00", "10:30", type = UsageType.REGULAR_CLASS, pending = true)
@@ -188,7 +193,7 @@ fun listScenarios(r: MutableList<Sc>) {
             val month = loadMonth(env.state.api, env.room("A"), md("9/1"))
             val inMonth = month.items.map { it.usageName }.distinct().sorted()
             step("강의실 A 월 보기: loadMonth(appState.api, A, 9/1) (MonthView.kt:105-113)")
-            eq("월 보기에는 대여만(확정 정규·대여불가 제외, 예약 정규는 ‘대여 예약’으로 포함)", listOf("예약 정규", "정규 외 대여"), inMonth)
+            eq("월 보기에는 정규수업을 뺀 사용(확정 정규 제외, 대여불가 포함, 예약 정규는 ‘확정 전 예약’으로 포함)", listOf("대여불가", "예약 정규", "정규 외 대여"), inMonth)
             val week = env.db.effectiveOccupancies(env.room("A").id, md("9/7"), md("9/13")).map { it.usageName }.distinct().sorted()
             eq("주간표(9/7~9/13)에는 모두", listOf("대여불가", "예약 정규", "정규 외 대여", "확정 정규"), week)
             val monthlyList = (ListView(env, true, md("9/1")).rows() + ListView(env, false, md("9/1")).rows()).map { it.usage.usageName }.sorted()

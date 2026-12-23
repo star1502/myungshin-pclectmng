@@ -229,7 +229,8 @@ data class UsageListQuery(
     val kinds: Set<Kind> = emptySet(),
     val onlyConflicts: Boolean = false,
     val onlyMoved: Boolean = false,
-    val withCanceled: Boolean = false,
+    /** 취소된 사용(폐강된 수업)만 보기. 끄면 취소되지 않은 사용만 보인다. */
+    val onlyCanceled: Boolean = false,
 )
 
 /** 빈 강의실 찾기: [dates] 모든 날의 [start]~[end]에 비어 있고 조건을 채우는지 강의실마다 알려 준다. */

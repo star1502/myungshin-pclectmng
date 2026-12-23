@@ -7,7 +7,7 @@ import com.example.pclectmng.occupy.model.ClassroomId
 fun UsageListQuery.filterRows(rows: List<UsageRowDTO>, roomName: Map<ClassroomId, String>): List<UsageRowDTO> {
     val q = text.trim()
     return rows.filter { r ->
-        (withCanceled || !r.usage.isCanceled) &&
+        r.usage.isCanceled == onlyCanceled &&
             (!onlyMoved || r.changes.isNotEmpty()) &&
             (kinds.isEmpty() || r.kind in kinds) &&
             (!onlyConflicts || r.conflictCount > 0) &&

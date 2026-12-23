@@ -297,8 +297,8 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
 
 /** 신청 처리 대화상자에서 사용 취소·폐강 선택지의 설명. 정규수업이면 [classes]. */
 private fun cancelOptionText(classes: Boolean) =
-    if (classes) "모든 날짜가 시간표에서 빠지고, 데이터베이스에 ‘폐강’ 기록이 남습니다.\n나중에 다시 개설하면 ‘폐강 해제’로 되살릴 수 있습니다."
-    else "모든 날짜가 시간표에서 빠지고, 데이터베이스에 ‘취소됨’ 기록이 남습니다.\n나중에 다시 대여 요청이 들어오면 ‘사용 취소 해제’로 되살릴 수 있습니다."
+    if (classes) "모든 날짜가 시간표에서 빠지고, 데이터베이스에 ‘폐강’ 기록이 남습니다.\n나중에 다시 개설하면 ‘폐강 해제’로 되살릴 수 있습니다. 폐강된 수업은 수업 목록의 ‘폐강된 수업만 보기’에서 찾습니다."
+    else "모든 날짜가 시간표에서 빠지고, 데이터베이스에 ‘취소됨’ 기록이 남습니다.\n나중에 다시 사용 요청이 들어오면 ‘사용 취소 해제’로 되살릴 수 있습니다. 취소된 사용은 사용 목록의 ‘취소된 사용만 보기’에서 찾습니다."
 
 @Composable
 fun BulkCancelDialog(appState: AppState, usageIds: List<RoomUsageId>) {

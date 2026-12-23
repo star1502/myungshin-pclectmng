@@ -47,7 +47,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     var kinds by remember(classes, semesterId) { mutableStateOf(setOf<Kind>()) }
     var onlyConflicts by remember(classes, semesterId) { mutableStateOf(false) }
     var onlyMoved by remember(classes, semesterId) { mutableStateOf(false) }
-    var withCanceled by remember(classes, semesterId) { mutableStateOf(false) }
+    var onlyCanceled by remember(classes, semesterId) { mutableStateOf(false) }
     var checked by remember(classes, semesterId, month, appState.revision) { mutableStateOf(setOf<RoomUsageId>()) }
     // 범위 선택(Shift)의 기준점. 현재 행은 상세 패널이 열린 행이다.
     var anchor by remember(classes, semesterId) { mutableStateOf<RangeAnchor?>(null) }
@@ -55,18 +55,19 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     // 횟수·상태·중복 수는 목록 범위나 데이터가 바뀔 때만 읽고, 입력 중에는 같은 행을 다시 거른다.
     val all = appState.screenData(semesterId, classes, month) { usageList(UsageListQuery(semesterId, classes, month)).all } ?: return
     val roomName = remember(rooms) { rooms.associate { it.id to it.name } }
-    val filters = UsageListQuery(semesterId, classes, month, query, kinds, onlyConflicts, onlyMoved, withCanceled)
+    val filters = UsageListQuery(semesterId, classes, month, query, kinds, onlyConflicts, onlyMoved, onlyCanceled)
     val rows = remember(all, roomName, filters) { filters.filterRows(all, roomName) }
     val ids = rows.map { it.usage.id }
     val visibleIds = ids.toSet()
     val current = appState.peekWhat?.usageId
     // 필터·검색·기간을 바꿔 기준점이나 현재 행이 보이지 않게 되면 기준점을 버린다.
+    // 필터·검색으로 보이지 않게 된 행은 선택에서 뺀다. 보이지 않는 행이 한꺼번에 처리되지 않게 한다.
     SideEffect {
         val a = anchor
         if (a != null && (a.id !in visibleIds || current != null && current !in visibleIds)) anchor = null
+        if (checked.any { it !in visibleIds }) checked = checked.filterTo(mutableSetOf()) { it in visibleIds }
     }
-    val outside = checked - visibleIds
-    val selectedRows = all.filter { it.usage.id in checked }
+    val selectedRows = all.filter { it.usage.id in checked && it.usage.id in visibleIds }
     val cancelable = selectedRows.filterNot { it.usage.isCanceled }
     var confirming by remember(checked) { mutableStateOf(false) }
     val confirmable = cancelable.filter { it.usage.isPending }
@@ -93,7 +94,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
         kinds = emptySet()
         onlyConflicts = false
         onlyMoved = false
-        withCanceled = false
+        onlyCanceled = false
     }
 
     /** 행을 누르거나 키를 누른 결과를 체크·기준점에 반영하고, 현재 행이 바뀌면 상세 패널도 그 행으로 옮긴다. */
@@ -195,7 +196,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
             MSChip("일시 변경만", onlyMoved, { onlyMoved = !onlyMoved })
             MSButton("일시 변경 내역", { appState.sheet = Sheet.Changes(rows.filter { it.changes.isNotEmpty() }.map { it.usage.id }, month) }, size = BtnSize.Sm, enabled = rows.any { it.changes.isNotEmpty() }, tooltip = "현재 목록의 시간·강의실 변경 내역")
             MSChip("중복 있는 것만", onlyConflicts, { onlyConflicts = !onlyConflicts })
-            MSChip(if (classes) "폐강 포함" else "취소된 사용 포함", withCanceled, { withCanceled = !withCanceled })
+            MSChip(if (classes) "폐강된 수업만 보기" else "취소된 사용만 보기", onlyCanceled, { onlyCanceled = !onlyCanceled })
             Spacer(Modifier.weight(1f))
             MSButton("필터 지우기", ::clearFilters, kind = Btn.Plain, size = BtnSize.Sm)
         }
@@ -210,7 +211,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.lg),
         ) {
             Txt("${checked.size}건 선택", MSType.bodyStrong.copy(fontWeight = FontWeight.Bold).tnum())
-            val notes = listOfNotNull(outside.size.takeIf { it > 0 }?.let { "필터 밖 ${it}건 포함" }, (checked.size - cancelable.size).takeIf { it > 0 }?.let { if (classes) "폐강 ${it}건" else "취소 ${it}건" })
+            val notes = listOfNotNull((checked.size - cancelable.size).takeIf { it > 0 }?.let { if (classes) "폐강 ${it}건" else "취소 ${it}건" })
             if (notes.isNotEmpty()) Txt(notes.joinToString(" · "), MSType.table, currPalette.textSecondary)
             MSButton("선택 해제", { checked = emptySet() }, kind = Btn.Plain, size = BtnSize.Sm)
             Spacer(Modifier.weight(1f))

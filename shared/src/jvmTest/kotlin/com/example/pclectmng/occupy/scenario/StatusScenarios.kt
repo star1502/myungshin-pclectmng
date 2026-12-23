@@ -42,7 +42,7 @@ private val serviceMethods = OccupyService::class.java.methods.map { it.name }.t
 /** 6. 예약 확정·휴강·취소·폐강 S01~S15 */
 fun statusScenarios(r: MutableList<Sc>) {
 
-    r.scenario("S01", "예약 1건 확정", "대여 예약 표시가 원래 유형으로 바뀐다. 날짜·방·횟수는 그대로다.") {
+    r.scenario("S01", "예약 1건 확정", "확정 전 예약 표시가 원래 유형으로 바뀐다. 날짜·방·횟수는 그대로다.") {
         Env.common("S01").use { env ->
             val u = common(env, pending = true)
             val before = env.placement(u)
@@ -51,7 +51,7 @@ fun statusScenarios(r: MutableList<Sc>) {
             env.state.write("예약 확정 완료") { confirmUsages(listOf(u)) }
             step("상세 → 확정 → 확인 (Peek.kt:211-214: confirmUsage)")
             val after = env.usage(u)
-            eq("표시 유형 대여 예약 → 정규 외", "대여 예약 → 정규 외", "$kindBefore → ${kindOf(after.usageType, after.isPending).tag}")
+            eq("표시 유형 확정 전 예약 → 정규 외", "확정 전 예약 → 정규 외", "$kindBefore → ${kindOf(after.usageType, after.isPending).tag}")
             eq("날짜·방·횟수 그대로", before, env.placement(u))
         }
     }
@@ -63,7 +63,7 @@ fun statusScenarios(r: MutableList<Sc>) {
             val x = common(env, room = "C", pending = true, name = "취소된 예약")
             env.usageAction(x, CancelOption.CANCEL_USAGE).let { (d, ok) -> step("‘취소된 예약’ 사용 취소: ${d.callText()} → $ok") }
             val list = ListView(env, false)
-            val visible = list.rows(withCanceled = true)
+            val visible = list.rows(onlyCanceled = true)
             val sel = list.selection(setOf(p, c, x), visible)
             obs("세 건 선택: 확정 대상 ${sel.confirmable.map { it.usage.usageName }} → 버튼 ‘확정 (${sel.confirmable.size}건)’")
             eq("확정 대상은 취소되지 않은 예약만", listOf("예약"), sel.confirmable.map { it.usage.usageName }, CODE)
@@ -71,7 +71,7 @@ fun statusScenarios(r: MutableList<Sc>) {
             step("확정 확인 (ListScreen.kt:289-296: confirmable.forEach { confirmUsage })")
             eq("결과: 예약 확정, 취소된 예약은 그대로", "예약 pending=false / 취소된 예약 pending=true 취소=true",
                 "예약 pending=${env.usage(p).isPending} / 취소된 예약 pending=${env.usage(x).isPending} 취소=${env.usage(x).isCanceled}")
-            val sel2 = ListView(env, false).selection(setOf(c, x), ListView(env, false).rows(withCanceled = true))
+            val sel2 = ListView(env, false).selection(setOf(c, x), ListView(env, false).rows(onlyCanceled = true))
             eq("대상 없으면 확정 버튼 없음(ListScreen.kt:205)", 0, sel2.confirmable.size, CODE)
         }
     }
@@ -210,7 +210,7 @@ fun statusScenarios(r: MutableList<Sc>) {
             eq("시간표에서 빠짐", "0/0", "${env.count(u)}/${env.count(g)}")
             val lu = ListView(env, false); val lc = ListView(env, true)
             eq("기본 목록에서는 안 보임", "0/0", "${lu.rows().size}/${lc.rows().size}", CODE)
-            eq("‘취소된 사용 포함’·‘폐강 포함’이면 보임(상태)", "취소됨/폐강", "${lu.rows(withCanceled = true).single().let { lu.status(it) }}/${lc.rows(withCanceled = true).single().let { lc.status(it) }}", CODE)
+            eq("‘취소된 사용 포함’·‘폐강 포함’이면 보임(상태)", "취소됨/폐강", "${lu.rows(onlyCanceled = true).single().let { lu.status(it) }}/${lc.rows(onlyCanceled = true).single().let { lc.status(it) }}", CODE)
             eq("상세 버튼: 수정·확정 없음, 취소·폐강 해제와 영구 삭제", "[사용 취소 해제, 영구 삭제] / [폐강 해제, 영구 삭제]", "${peekButtons(env, u, false)} / ${peekButtons(env, g, false)}", CODE)
             eq("시간표에서 연 블록도 없음(취소된 신청은 블록이 없다)", 0, env.eff(u).size)
             yes("복원 기능 제공(OccupyService.restoreUsage)", serviceMethods.any { it.startsWith("restoreUsage") }, serviceMethods.filter { "cancel" in it.lowercase() || "restore" in it.lowercase() }.sorted())
@@ -286,7 +286,7 @@ fun statusScenarios(r: MutableList<Sc>) {
         }
     }
 
-    r.scenario("S14", "중복 오입력 신청을 완전히 제거", "일정·일시 변경·중복 무시 연결까지 사라진다. 취소 포함 필터에서도 보이지 않고 앱에서 복구할 수 없다.") {
+    r.scenario("S14", "중복 오입력 신청을 완전히 제거", "일정·일시 변경·중복 사유 연결까지 사라진다. ‘취소된 사용만 보기’에서도 보이지 않고 앱에서 복구할 수 없다.") {
         Env.common("S14").use { env ->
             val u = common(env)
             val z = addWeekly(env, "상대", "A", "9/1", "9/17", TUE_THU, "10:00", "11:00", reason = "합반").id()
@@ -299,7 +299,7 @@ fun statusScenarios(r: MutableList<Sc>) {
             eq("신청 없음", null, env.db.findUsage(u))
             eq("일정·예외 없음", 0, env.db.allOccupancies().count { it.usageId == u || it.id in uRules })
             eq("중복 무시 연결 없음", 0, env.db.suppressDuplicateOccupancies().size)
-            eq("취소 포함 목록에도 없음", listOf(z), ListView(env, false).rows(withCanceled = true).map { it.usage.id }, CODE)
+            eq("사용 목록에도 ‘취소된 사용만 보기’에도 없음", listOf(z), (ListView(env, false).rows() + ListView(env, false).rows(onlyCanceled = true)).map { it.usage.id }, CODE)
             yes("복구 기능 없음(OccupyService 에 되살리는 메서드 없음)", serviceMethods.none { "undelete" in it.lowercase() || "recover" in it.lowercase() }, serviceMethods.filter { "delete" in it.lowercase() }.sorted())
         }
     }

@@ -31,14 +31,14 @@ typealias ListRow = UsageRowDTO
 
 /** 사용 목록(classes=false)·수업 목록(classes=true). month가 있으면 월별. 행·횟수·상태 계산과 필터 적용은 화면과 같이 OccupyApi.usageList에서 한다. */
 class ListView(val env: Env, val classes: Boolean, val month: LocalDate? = null) {
-    private fun list(query: String = "", kinds: Set<Kind> = emptySet(), onlyConflicts: Boolean = false, onlyMoved: Boolean = false, withCanceled: Boolean = false) =
-        env.api.usageList(UsageListQuery(env.semester.id, classes, month, query, kinds, onlyConflicts, onlyMoved, withCanceled))
+    private fun list(query: String = "", kinds: Set<Kind> = emptySet(), onlyConflicts: Boolean = false, onlyMoved: Boolean = false, onlyCanceled: Boolean = false) =
+        env.api.usageList(UsageListQuery(env.semester.id, classes, month, query, kinds, onlyConflicts, onlyMoved, onlyCanceled))
 
     /** 필터를 걸기 전의 모든 행 */
     val all: List<ListRow> = list().all
 
-    fun rows(query: String = "", kinds: Set<Kind> = emptySet(), onlyConflicts: Boolean = false, onlyMoved: Boolean = false, withCanceled: Boolean = false): List<ListRow> =
-        list(query, kinds, onlyConflicts, onlyMoved, withCanceled).shown
+    fun rows(query: String = "", kinds: Set<Kind> = emptySet(), onlyConflicts: Boolean = false, onlyMoved: Boolean = false, onlyCanceled: Boolean = false): List<ListRow> =
+        list(query, kinds, onlyConflicts, onlyMoved, onlyCanceled).shown
 
     /** 상태 칸의 글자(ListScreen.kt의 배지) */
     fun status(r: ListRow): String? = when (r.status) {

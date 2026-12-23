@@ -644,9 +644,10 @@ class AppState(
             ctrl && e.key == Key.F -> go(View.List)
             ctrl && e.key == Key.G && (onList || onTimetable) -> { if (onList) monthlyList = true; datePicker = true }
             ctrl || e.isAltPressed -> return false
-            onTimetable && e.key == Key.DirectionLeft -> step(forward = false, big = e.isShiftPressed)
-            onTimetable && e.key == Key.DirectionRight -> step(forward = true, big = e.isShiftPressed)
-            onTimetable && e.key == Key.T && !e.isShiftPressed -> moveTo(today())
+            // 시간표·전체 현황과 월별 목록에서 ←·→로 넘기고 T로 오늘로 간다(날짜 이동 단추의 도움말과 같다).
+            (onTimetable || onList && monthlyList) && e.key == Key.DirectionLeft -> step(forward = false, big = e.isShiftPressed)
+            (onTimetable || onList && monthlyList) && e.key == Key.DirectionRight -> step(forward = true, big = e.isShiftPressed)
+            (onTimetable || onList && monthlyList) && e.key == Key.T && !e.isShiftPressed -> moveTo(today())
             else -> return false
         }
         return true
