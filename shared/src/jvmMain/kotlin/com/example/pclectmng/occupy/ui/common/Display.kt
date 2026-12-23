@@ -325,6 +325,31 @@ fun SuppressReasonInput(
     }
 }
 
+/**
+ * 중복 사유를 입력하는 창. 상세 패널, 중복 화면의 처리 방법, 여러 쌍 고르기에서 같은 창을 쓴다.
+ * [subtitle]에는 사유를 입력할 중복(두 사용의 이름과 날짜, 또는 고른 쌍 수와 횟수)을 적는다. [count]는 사유를 입력할 쌍 수다.
+ * 사유가 비었을 때 확인을 누르면 빨간 안내가 나온다. 입력한 사유가 있으면 닫을 때 버릴지 묻는다.
+ */
+@Composable
+fun SuppressReasonDialog(appState: com.example.pclectmng.occupy.ui.AppState, subtitle: String, count: Int = 1, onClose: () -> Unit, save: (String) -> Unit) {
+    val c = LocalPalette.current
+    var reason by remember { mutableStateOf("") }
+    var attempted by remember { mutableStateOf(false) }
+    MSConfirmDialog(
+        if (count > 1) "고른 중복 ${count}쌍의 사유를 입력하세요" else "중복 사유를 입력하세요", subtitle,
+        confirmLabel = if (count > 1) "${count}쌍에 사유 입력" else "사유 입력", cancelLabel = "닫기", spacerBeforeButtons = true, width = 560.dp,
+        onDismiss = { appState.guardDiscard(reason.isNotBlank()) { onClose() } },
+        onConfirm = {
+            attempted = true
+            if (reason.isNotBlank()) save(reason.trim())
+        },
+    ) {
+        SuppressReasonInput(reason, { reason = it }, placeholder = "사유 (예: 합반 수업으로 두 수업이 같은 강의실 사용)", spacing = MSSpace.md)
+        if (attempted && reason.isBlank()) HelpText("중복 사유를 입력하세요.", c.danger, Lucide.circleAlert)
+        else HelpText("사유를 입력하면 ‘사유 있는 중복’으로 옮겨지고, 같은 두 일정이 다시 겹쳐도 경고하지 않습니다.", c.textSecondary, Lucide.info)
+    }
+}
+
 @Composable
 fun ExpandableConflictCard(
     title: String, conflicts: List<ConflictDTO>, resetKey: Any?, suppressed: Boolean = false,

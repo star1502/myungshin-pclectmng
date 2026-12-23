@@ -74,12 +74,13 @@ private fun PeekContent(appState: AppState, rooms: List<ClassroomDTO>, modifier:
             ConflictCard("$subject ${quoted(other.usageName, "과", "와")} 겹침") {
                 Txt("${otherKind.tag} · ${timeRange(os, oe)}", MSType.table.tnum())
                 Txt(listOfNotNull(other.department, other.userName).joinToString(" · "), MSType.table, c.textSecondary)
-                var reason by remember(conflict) { mutableStateOf("") }
-                SuppressReasonInput(reason, { reason = it }, showPresets = false)
+                // 사유는 팝업 창에서 입력한다(등록은 모두 팝업 창).
+                var entering by remember(conflict) { mutableStateOf(false) }
+                if (entering) SuppressReasonDialog(appState, "${quoted(u.usageName, "과", "와")} ‘${other.usageName}’", onClose = { entering = false }) { reason ->
+                    if (!stale) appState.write("중복 사유 입력 완료", then = { entering = false }) { suppressDuplicate(conflict.occupancyId1, conflict.occupancyId2, reason) }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-                    MSButton("무시 확인", {
-                        if (!stale) appState.write("중복 무시 사유 저장 완료") { suppressDuplicate(conflict.occupancyId1, conflict.occupancyId2, reason) }
-                    }, size = BtnSize.Sm, enabled = reason.isNotBlank())
+                    MSButton("사유 입력", { if (!stale) entering = true }, size = BtnSize.Sm)
                     MSButton("중복 상세", {
                         if (!stale) {
                             appState.openConflict(conflict)

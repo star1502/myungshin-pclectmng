@@ -265,7 +265,18 @@ private fun confirmUnsuppress(appState: AppState, message: String, toast: String
 @Composable
 private fun BulkBar(appState: AppState, open: Boolean, chosen: List<Pair<RoomOccupancyId, RoomOccupancyId>>, times: Int?, clear: () -> Unit) {
     val c = LocalPalette.current
-    var reason by remember { mutableStateOf("") }
+    // 일괄 사유 입력 창. 창의 확인 버튼이 곧 확인 단계다(고른 쌍 수가 버튼에 적힌다).
+    var entering by remember { mutableStateOf(false) }
+    if (entering) SuppressReasonDialog(appState, "${times?.let { "겹친 ${it}회 · " } ?: ""}같은 사유가 고른 쌍 모두에 들어갑니다.", count = chosen.size, onClose = { entering = false }) { text ->
+        appState.write(
+            "중복 ${chosen.size}쌍에 사유 입력 완료",
+            then = {
+                entering = false
+                clear()
+                appState.conflictPair = null
+            },
+        ) { suppressDuplicates(chosen, text) }
+    }
     Column(
         Modifier.fillMaxWidth().background(c.surface).drawBehind { drawLine(c.line, Offset(0f, 0f), Offset(size.width, 0f), 1f) }.padding(MSSpace.lg),
         verticalArrangement = Arrangement.spacedBy(MSSpace.sm),
@@ -275,17 +286,9 @@ private fun BulkBar(appState: AppState, open: Boolean, chosen: List<Pair<RoomOcc
         Row(verticalAlignment = Alignment.CenterVertically) {
             MSButton("고르기 해제", clear, kind = Btn.Plain, size = BtnSize.Sm)
             Spacer(Modifier.weight(1f))
-            if (open) MSButton("${chosen.size}쌍 무시", {
-                appState.write(
-                    "중복 ${chosen.size}쌍이 무시됨",
-                    then = {
-                        clear()
-                        appState.conflictPair = null
-                    },
-                ) { suppressDuplicates(chosen, reason) }
-            }, kind = Btn.Primary, size = BtnSize.Sm, enabled = reason.isNotBlank())
-            else MSButton("${chosen.size}쌍 무시 풀기", {
-                confirmUnsuppress(appState, "고른 ${chosen.size}쌍의 중복 경고를 다시 표시하시겠습니까?", "중복 ${chosen.size}쌍 무시 해제 완료", chosen, clear)
+            if (open) MSButton("일괄 사유 입력", { entering = true }, kind = Btn.Primary, size = BtnSize.Sm)
+            else MSButton("${chosen.size}쌍 사유 삭제", {
+                confirmUnsuppress(appState, "고른 ${chosen.size}쌍의 사유를 삭제하시겠습니까?\n$BackToOpen", "중복 ${chosen.size}쌍의 사유 삭제 완료", chosen, clear)
             }, kind = Btn.Primary, size = BtnSize.Sm)
         }
     }
@@ -437,7 +440,7 @@ private fun OpenDetail(
                 cancelOption(sides[0], Modifier.weight(1f))
                 cancelOption(sides[1], Modifier.weight(1f))
             }
-            if (suppressed == null) option(Decision.Keep, "사유 입력", "‘사유 있는 중복’으로 옮겨지고, 같은 두 일정이 다시 겹쳐도 경고하지 않음") { SuppressBody(appState, p.ids) }
+            if (suppressed == null) option(Decision.Keep, "사유 입력", "‘사유 있는 중복’으로 옮겨지고, 같은 두 일정이 다시 겹쳐도 경고하지 않음") { SuppressBody(appState, p.ids, "${quoted(ua.usageName, "과", "와")} ‘${ub.usageName}’ · ${rooms.firstOrNull { it.id == a.classroomId }?.name.orEmpty()}") }
             else option(Decision.Keep, "사유 있는 중복으로 두기", "사유: ${suppressed.reason}") { SuppressedDetail(appState, suppressed, ua, ub, title = false) }
         }
     }
@@ -687,14 +690,16 @@ private fun UnsuitableRoomNotes(target: ClassroomDTO, need: Int, programs: List<
     if (missing.isNotEmpty()) Txt("미설치 프로그램 · ${missing.joinToString { it.name }}", MSType.table, c.warningText)
 }
 
-/** 처리 방법 ‘사유를 남기고 둘 다 두기’의 칸: 자주 쓰는 사유, 사유 입력, 무시 확인. [ids]가 바뀌면 적던 사유가 비워진다. */
+/** 처리 방법 ‘사유 입력’의 칸: 사유 입력 창([SuppressReasonDialog])을 여는 버튼. 등록은 모두 팝업 창에서 한다. [what]은 창에 적을 두 사용과 강의실이다. */
 @Composable
-private fun SuppressBody(appState: AppState, ids: Pair<RoomOccupancyId, RoomOccupancyId>) {
-    var reason by remember(ids) { mutableStateOf("") }
-    SuppressReasonInput(reason, { reason = it }, placeholder = "사유 (예: 기말고사 대체로 이날 자료구조 수업 없음)", spacing = MSSpace.md) {
-        MSButton("무시 확인", {
-            appState.write("두 일정의 중복이 무시됨", then = { appState.conflictPair = null }) { suppressDuplicate(ids.first, ids.second, reason) }
-        }, kind = Btn.Primary, size = BtnSize.Sm, enabled = reason.isNotBlank())
+private fun SuppressBody(appState: AppState, ids: Pair<RoomOccupancyId, RoomOccupancyId>, what: String) {
+    var open by remember(ids) { mutableStateOf(false) }
+    MSButton("사유 입력", { open = true }, kind = Btn.Primary, size = BtnSize.Sm)
+    if (open) SuppressReasonDialog(appState, what, onClose = { open = false }) { reason ->
+        appState.write("중복 사유 입력 완료", then = {
+            open = false
+            appState.conflictPair = null
+        }) { suppressDuplicate(ids.first, ids.second, reason) }
     }
 }
 

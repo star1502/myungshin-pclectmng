@@ -215,7 +215,11 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
     val choices = CancelChoices(usage, t)
     val rule = choices.rule
     val date = choices.date
-    var option by remember(t, choices.repeated, choices.permanent) { mutableStateOf(choices.initial) }
+    // 처음에는 아무 선택지도 골라져 있지 않다. 고르지 않고 확인을 누르면 고르라는 빨간 안내가 나온다.
+    var option by remember(t, choices.repeated, choices.permanent) { mutableStateOf<CancelOption?>(null) }
+    // 일시 변경된 날짜에서 맨 아래 선택지 ‘원래 일정으로 되돌리기’를 골랐는지
+    var restoring by remember(t) { mutableStateOf(false) }
+    var attempted by remember(t) { mutableStateOf(false) }
     var showPeriodOption by remember(t) { mutableStateOf(false) }
     var periodFromText by remember(t) { mutableStateOf(date?.input().orEmpty()) }
     var periodToText by remember(t) { mutableStateOf(date?.input().orEmpty()) }
@@ -255,13 +259,19 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
     fun scopeOptions() {
         val periodShown = showPeriodOption || option == CancelOption.PERIOD
         ScopeOptionGroup(
-            options = choices.options(periodShown), selected = option, onSelect = { option = it }, label = choices::label,
+            options = choices.options(periodShown), selected = option.takeUnless { restoring },
+            onSelect = {
+                option = it
+                restoring = false
+            },
+            label = choices::label,
             description = { choice ->
                 when (choice) {
-                    CancelOption.ONLY -> date!!.label()
-                    CancelOption.FROM -> "${date!!.short()}부터 같은 반복 일정의 모든 요일 삭제"
-                    CancelOption.ALL -> "${rule!!.ruleLabel()} · 이 사용신청의 다른 반복 일정은 유지하기"
-                    CancelOption.PERIOD -> "지정한 기간 안의 일정만 제외하고 나머지는 유지합니다."
+                    // 휴강은 ‘휴강 해제’로 되살릴 수 있고, 삭제는 복구할 수 없다.
+                    CancelOption.ONLY -> date!!.label() + if (choices.suspendDay) "" else " · 복구할 수 없음"
+                    CancelOption.FROM -> "${date!!.short()}부터 같은 반복 일정의 모든 요일 삭제 · 복구할 수 없음"
+                    CancelOption.ALL -> "${rule!!.ruleLabel()} · 이 사용의 다른 반복 일정은 유지 · 복구할 수 없음"
+                    CancelOption.PERIOD -> "지정한 기간 안의 일정만 제외하고 나머지는 유지합니다." + if (choices.suspendDay) "" else " 복구할 수 없습니다."
                     CancelOption.CANCEL_USAGE -> cancelOptionText(usage.usageType == UsageType.REGULAR_CLASS)
                     CancelOption.DELETE_USAGE -> "이 신청과 관련된 모든 기록이 영구적으로 삭제되며 복구할 수 없습니다."
                 }
@@ -279,19 +289,44 @@ fun CancelDialog(appState: AppState, t: PeekTarget) {
             onToggle = {
                 showPeriodOption = true
                 option = CancelOption.PERIOD
+                restoring = false
             },
         )
+        // 맨 아래: 일시 변경된 날이면 지우지 않고 원래 강의실·시간으로 되돌리는 선택지
+        if (modified) MSOption(restoring, "원래 일정으로 되돌리기", "${date!!.label()}의 일시 변경을 지우고 원래 강의실·시간으로 되돌립니다. 휴강·삭제하지 않습니다.", { restoring = true })
+    }
+
+    // 확인 단추 하나가 고른 선택지를 실행한다. 아무것도 고르지 않았으면 고르라는 안내만 띄운다.
+    fun confirm() {
+        attempted = true
+        when {
+            restoring -> appState.write("${date!!.short()} 원래 일정으로 되돌림", then = {
+                appState.sheet = null
+                appState.peekWhat = null
+            }) { restoreOccurrence(rule!!.id, date, rule) }
+            option != null -> runAction()
+        }
     }
 
     MSDialog(choices.title, "‘${usage.usageName}’", width = 560.dp, footer = {
         Spacer(Modifier.weight(1f))
-        MSButton("닫기", { appState.sheet = null })
-        if (prepared is CancelAction.Blocked) MSButton("다시 확인", { attempt++ })
-        MSButton("$action 확인", { runAction() }, kind = choices.buttonKind(option), enabled = prepared is CancelAction.Ready)
+        MSButton("닫기", { appState.closeSheet() })
+        if (!restoring && prepared is CancelAction.Blocked) MSButton("다시 확인", { attempt++ })
+        MSButton(
+            when {
+                restoring -> "원래 일정으로 되돌리기"
+                else -> action?.let { "$it 확인" } ?: "확인"
+            },
+            { confirm() },
+            kind = if (restoring) Btn.Primary else option?.let(choices::buttonKind) ?: Btn.Primary,
+            // 고른 범위의 확인을 기다리는 동안만 꺼진다.
+            enabled = restoring || option == null || prepared is CancelAction.Ready,
+        )
     }) {
         scopeOptions()
+        if (attempted && option == null && !restoring) HelpText("처리 방법을 고르세요.", LocalPalette.current.danger, Lucide.circleAlert)
         // 확인 결과: 실행할 수 없는 까닭, 또는 마지막 일정이라 신청까지 지워진다는 경고
-        when (prepared) {
+        if (!restoring) when (prepared) {
             is CancelAction.Blocked -> HelpText(prepared.message, LocalPalette.current.danger, Lucide.circleAlert)
             is CancelAction.Ready -> if (prepared.removesUsage) MSBannerText(Tone.Danger, "마지막 일정이므로 신청 정보와 연결된 기록도 영구 삭제됩니다.")
             null -> Unit

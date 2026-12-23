@@ -257,9 +257,48 @@ fun MSSelect(value: String, options: List<String>, onSelect: (Int) -> Unit, modi
     }
 }
 
-/** 창 가운데 모달. 바깥(scrim)을 눌러도 닫히지 않고, 닫기 버튼이나 Esc로 닫힌다. */
+/**
+ * 창 맨 위에 팝업을 모아 그리는 곳. 화면 안 어디서(목록 칸, 상세 패널, 설정 화면) 연 팝업이든 사이드바까지 창 전체를 덮는다.
+ * App이 [LocalModalHost]로 건네고 맨 바깥 칸에서 [ModalLayers]로 그린다. 없으면(시간표 그림 만들기 등) 팝업은 연 자리에 그려진다.
+ */
+class ModalHost {
+    /** 팝업 하나. 연 자리에서 사라지면(잊히면) 목록에서도 빠진다. */
+    internal class Layer(private val host: ModalHost) : RememberObserver {
+        var content by mutableStateOf<(@Composable () -> Unit)?>(null)
+        override fun onRemembered() = Unit
+        override fun onForgotten() { host.layers.remove(this) }
+        override fun onAbandoned() { host.layers.remove(this) }
+    }
+
+    internal val layers = mutableStateListOf<Layer>()
+}
+
+val LocalModalHost = staticCompositionLocalOf<ModalHost?> { null }
+
+/** [host]에 모인 팝업을 연 순서대로 그린다. 나중에 연 팝업(버릴지 묻는 창, 오류 창)이 위에 온다. */
+@Composable
+fun ModalLayers(host: ModalHost) {
+    host.layers.forEach { layer -> key(layer) { layer.content?.invoke() } }
+}
+
+/** 창 가운데 모달. 바깥(scrim)을 눌러도 닫히지 않고, 닫기 버튼이나 Esc로 닫힌다. 창 전체를 덮도록 [ModalHost]에서 그린다. */
 @Composable
 fun MSModal(width: Dp, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val host = LocalModalHost.current
+    if (host == null) {
+        ModalFrame(width, modifier, content)
+        return
+    }
+    // 연 자리의 CompositionLocal(키보드 이동 표시, 날짜 범위 등)을 그대로 가지고 맨 위에서 그린다.
+    val locals = currentCompositionLocalContext
+    val layer = remember(host) { ModalHost.Layer(host) }
+    // 같은 프레임에 그려지도록 그리는 중에 바로 넣는다(ModalLayers는 화면보다 뒤에 그려진다).
+    layer.content = { CompositionLocalProvider(locals) { ModalFrame(width, modifier, content) } }
+    if (layer !in host.layers) host.layers += layer
+}
+
+@Composable
+private fun ModalFrame(width: Dp, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalPalette.current
     BoxWithConstraints(
         // 바깥 누름을 막기만 하는 칸이라 Tab으로 들르지 않는다.

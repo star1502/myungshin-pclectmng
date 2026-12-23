@@ -40,7 +40,7 @@ import kotlin.test.assertTrue
 
 /**
  * 중복 화면에서 여러 쌍을 한꺼번에 처리하는 칸을 2026-2 예시 데이터로 그려 누르며 본다.
- * 예시 데이터에는 입학시험 블록과 수업·대여, 504 논사소×청년취업 등 실제로 겹치는 일정이 ‘처리할 중복’에 남아 있다.
+ * 예시 데이터에는 입학시험 블록과 수업·대여, 504 논사소×청년취업 등 실제로 겹치는 일정이 ‘사유 없는 중복’에 남아 있다.
  * UI_SNAPSHOT_DIR을 주면 각 단계를 PNG로 남긴다.
  */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -66,6 +66,18 @@ class ConflictBulkScreenTest {
         val found = nodes().filter { it.text().startsWith(text) && it.config.contains(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
         assertTrue(found.isNotEmpty(), "‘$text’ 칸이 없음")
         val at = pick(found).boundsInRoot.center
+        sendPointerEvent(PointerEventType.Move, at)
+        sendPointerEvent(PointerEventType.Press, at)
+        sendPointerEvent(PointerEventType.Release, at)
+        render()
+        render()
+    }
+
+    /** 글자가 [match]에 맞는 누를 수 있는 칸 가운데 왼쪽 위의 것을 누른다. */
+    private fun ImageComposeScene.clickWhere(match: (String) -> Boolean) {
+        val found = nodes().filter { match(it.text()) && it.config.contains(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
+        assertTrue(found.isNotEmpty(), "맞는 칸이 없음")
+        val at = found.minBy { n -> n.boundsInRoot.left + n.boundsInRoot.top }.boundsInRoot.center
         sendPointerEvent(PointerEventType.Move, at)
         sendPointerEvent(PointerEventType.Press, at)
         sendPointerEvent(PointerEventType.Release, at)
@@ -102,23 +114,31 @@ class ConflictBulkScreenTest {
                 scene.snapshot("c01-open")
                 assertTrue(scene.has("보이는 ${pairs.size}쌍 모두 고르기"))
 
-                // 여러 날 겹친 쌍은 처리할 범위가 ‘모든 날짜’로 열린다. 청년취업 쪽을 고르면 논사소와 겹친 6일 모두를 한꺼번에 휴강하거나 옮길 수 있다.
-                assertTrue(scene.has("모든 날짜 · 2회"))
-                scene.click("한쪽을 겹친 날짜 모두 휴강하기")
-                scene.click("청년취업사관학교 대학특성…")
+                // 여러 날 겹친 쌍은 처리할 범위가 ‘겹친 날짜 모두’로 열린다. 처리 방법은 처음에 아무것도 골라져 있지 않다.
+                // 청년취업 쪽 선택지는 논사소와 겹친 6일 모두를 한꺼번에 휴강하거나 옮긴다.
+                assertTrue(scene.has("겹친 날짜 모두"))
+                scene.clickWhere { it.startsWith("‘청년취업") && it.contains("모두 휴강") }
                 scene.snapshot("c02-all-days")
-                assertTrue(scene.has("6회 모두 휴강"))
-                scene.click("한쪽을 다른 강의실로 옮기기")
+                assertTrue(scene.mentions("6회 휴강"))
+                scene.clickWhere { it.startsWith("‘청년취업") && it.contains("다른 강의실로 옮기기") }
                 assertTrue(scene.mentions("‘${youth.usageName}’ 6회"))
-                assertTrue(scene.mentions("6회 모두 옮기기"))
+                assertTrue(scene.mentions("6회 옮기기"))
                 assertTrue(scene.mentions("빈 곳"))
 
-                // 보이는 쌍을 모두 고르면 아래에 한꺼번에 처리하는 칸이 뜬다. 사유를 고르고 모두 무시한다.
+                // 보이는 쌍을 모두 고르면 아래에 한꺼번에 처리하는 칸이 뜬다. ‘일괄 사유 입력’을 누르면 사유 입력 창이 뜬다.
                 scene.click("보이는 ${pairs.size}쌍 모두 고르기")
                 assertTrue(scene.has("고른 중복 ${pairs.size}쌍 · ${conflicts.size}회"))
-                scene.click("합반 수업") { found -> found.minBy { it.boundsInRoot.left } }
                 scene.snapshot("c03-bulk-bar")
-                scene.click("${pairs.size}쌍 무시")
+                scene.click("일괄 사유 입력")
+                assertTrue(scene.has("고른 중복 ${pairs.size}쌍의 사유를 입력하세요"))
+                // 사유 없이 누르면 빨간 안내만 나오고 저장하지 않는다.
+                scene.click("${pairs.size}쌍에 사유 입력")
+                assertTrue(scene.mentions("중복 사유를 입력하세요."))
+                assertEquals(pairs.size, api.conflicts().groupBy { it.occupancyId1 to it.occupancyId2 }.size, "사유를 입력하기 전에는 저장하지 않음")
+                scene.click("합반 수업") { found -> found.minBy { it.boundsInRoot.left } }
+                scene.snapshot("c03-bulk-dialog")
+                scene.click("${pairs.size}쌍에 사유 입력")
+                scene.render()
                 assertEquals(emptyList(), api.conflicts())
                 // 예시 데이터에 처음부터 있던 무시(백주년 504 토요일 수업)는 그대로 두고, 고른 쌍에만 사유가 붙는다.
                 assertEquals(pairs.keys, api.suppressDuplicateOccupancies().filter { it.reason == "합반 수업" }.map { it.occupancyId1 to it.occupancyId2 }.toSet())

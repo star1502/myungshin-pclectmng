@@ -20,14 +20,14 @@ private fun SemesterDTO.dateInputs() = listOf(regularStartDate, regularEndDate, 
 /**
  * 설정 → 학기. 위에서부터:
  *  1. 머리: 제목과 학기 수, 학기 추가
- *  2. 왼쪽은 학기 목록([SemesterItem]), 오른쪽은 고른 학기나 새 학기의 상세([SemesterDetail])
- * ‘학기 추가’를 누르면 다음 학기의 날짜가 채워진 새 학기가 상세에 열린다. 저장하기 전까지는 목록에 없다.
+ *  2. 왼쪽은 학기 목록([SemesterItem]), 오른쪽은 고른 학기의 상세([SemesterDetail])
+ * ‘학기 추가’를 누르면 다음 학기의 날짜가 채워진 추가 창([AddSemesterDialog])이 뜬다. 등록은 모두 팝업 창에서 한다.
  */
 @Composable
 fun SemestersScreen(appState: AppState) {
     val c = LocalPalette.current
     val semesters = appState.screenData { semesters() } ?: return
-    // 추가하고 있는 새 학기. 있으면 목록에서 고른 학기 대신 상세에 열린다.
+    // 추가 창에 채워 둔 새 학기. 있으면 추가 창이 뜬다.
     var draft by remember { mutableStateOf<SemesterDTO?>(null) }
     var selected by remember { mutableStateOf(semesterOf(semesters, today())?.id ?: semesters.firstOrNull()?.id) }
     // 학기 추가: 다음 학기의 날짜를 받아 새 학기로 연다.
@@ -43,9 +43,8 @@ fun SemestersScreen(appState: AppState) {
             listModifier = Modifier.fadingVerticalScroll().padding(MSSpace.md), listArrangement = Arrangement.spacedBy(MSSpace.xxs),
             list = {
                 semesters.forEach { sem ->
-                    SemesterItem(sem, highlighted = draft == null && sem.id == selected) {
-                        draft = null
-                        selected = sem.id
+                    SemesterItem(sem, highlighted = sem.id == selected) {
+                        appState.leaveForm { selected = sem.id }
                     }
                 }
                 if (semesters.isEmpty()) MSEmpty(
@@ -54,16 +53,77 @@ fun SemestersScreen(appState: AppState) {
                 )
             },
             detail = {
-                (draft ?: semesters.firstOrNull { it.id == selected })?.let { sem ->
+                semesters.firstOrNull { it.id == selected }?.let { sem ->
                     key(sem.id, appState.revision) {
-                        SemesterDetail(appState, sem) { saved ->
-                            if (draft == null || saved != null) selected = saved?.id
-                            draft = null
-                        }
+                        SemesterDetail(appState, sem) { saved -> selected = saved?.id }
                     }
                 }
             },
         )
+    }
+    draft?.let { d ->
+        AddSemesterDialog(appState, d) { saved ->
+            if (saved != null) selected = saved.id
+            draft = null
+        }
+    }
+}
+
+/** 학기 이름과 날짜 여섯 칸(순서는 dateInputs()와 같다)으로 만든 학기. 날짜가 비었거나 순서가 맞지 않으면 실패이고, 순서에 대한 까닭이 담긴다. */
+private fun buildSemester(id: SemesterId, name: String, dates: List<LocalDate?>): Result<SemesterDTO> = runCatching {
+    SemesterDTO(id, name.trim(), dates[0]!!, dates[1]!!, dates[4]!!, dates[5]!!, dates[2]!!, dates[3]!!).also {
+        require(it.regularEndDate < it.seasonalStartDate) { "계절학기 시작일은 정규학기 종료일 이후로 지정하세요." }
+        require(it.seasonalEndDate < it.vacationStartDate) { "방학 시작일은 계절학기 종료일 이후로 지정하세요." }
+    }
+}
+
+/** 기간마다 한 줄: 정규학기, 계절학기, 방학. 줄마다 기간 이름과 시작일~종료일 칸 */
+@Composable
+private fun SemesterDateRows(dateTexts: List<String>, setDate: (Int, String) -> Unit) {
+    // 기간 이름과 그 시작일 칸의 번호. 종료일 칸은 바로 다음 번호다.
+    listOf("정규학기" to 0, "계절학기" to 4, "방학" to 2).forEach { (label, i) ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+            Txt(label, MSType.tableStrong, modifier = Modifier.width(72.dp))
+            DateRangeInputs(dateTexts[i], { setDate(i, it) }, dateTexts[i + 1], { setDate(i + 1, it) }, showDayNames = true)
+        }
+    }
+}
+
+/** 날짜가 맞으면 기간 막대, 모든 칸이 날짜인데 순서가 맞지 않으면 그 까닭. 날짜 형식이 아닌 칸이 있으면([unparsed]) 둘 다 없다. */
+@Composable
+private fun SemesterCheck(candidate: Result<SemesterDTO>, unparsed: Boolean) {
+    candidate.getOrNull()?.let { SemesterTimeline(it) }
+    candidate.exceptionOrNull()?.let { if (!unparsed) MSBannerText(Tone.Danger, it.message.orEmpty()) }
+}
+
+/**
+ * 학기 추가 창. 다음 학기의 이름과 날짜가 채워져 열린다([draft]). 위에서부터 학기 이름, 기간 세 줄, 기간 막대(또는 순서가 맞지 않는 까닭).
+ * 추가하면 사이드바의 학기로도 선택된다. 채워 둔 값을 고쳤으면 닫을 때 버릴지 묻는다. 끝나면 [onDone]에 추가한 학기(그만두면 null)가 전달된다.
+ */
+@Composable
+private fun AddSemesterDialog(appState: AppState, draft: SemesterDTO, onDone: (SemesterDTO?) -> Unit) {
+    val original = remember(draft) { draft.dateInputs() }
+    var name by remember(draft) { mutableStateOf(draft.name) }
+    var dateTexts by remember(draft) { mutableStateOf(original) }
+    val dates = dateTexts.map { parseDate(it) }
+    val unparsed = dates.any { it == null }
+    val candidate = buildSemester(draft.id, name, dates)
+    MSConfirmDialog(
+        "새 학기의 이름과 기간을 적으세요", "다음 학기의 날짜를 미리 채웠습니다. 학사일정과 같은지 확인하세요.",
+        confirmLabel = "학기 추가", cancelLabel = "닫기", spacerBeforeButtons = true, width = 720.dp,
+        confirmEnabled = name.isNotBlank() && candidate.isSuccess && !unparsed,
+        onDismiss = { appState.guardDiscard(name != draft.name || dateTexts != original) { onDone(null) } },
+        onConfirm = {
+            val toSave = candidate.getOrThrow()
+            appState.write("‘${toSave.name}’ 학기 추가됨", then = {
+                appState.selectSemester(it)
+                onDone(it)
+            }) { saveSemester(toSave) }
+        },
+    ) {
+        MSInput(name, { name = it }, Modifier.width(260.dp), placeholder = "학기 이름 (예: 2027-1)", invalid = name.isBlank())
+        SemesterDateRows(dateTexts) { i, text -> dateTexts = dateTexts.toMutableList().also { it[i] = text } }
+        SemesterCheck(candidate, unparsed)
     }
 }
 
@@ -95,17 +155,16 @@ private fun SemesterItem(sem: SemesterDTO, highlighted: Boolean, onClick: () -> 
 }
 
 /**
- * 학기 상세. [sem]의 id가 0이면 새로 추가하는 학기다. 위에서부터:
+ * 저장된 학기의 상세. 위에서부터:
  *  1. 학기 이름 칸과 이 학기의 사용 건수
  *  2. 정규학기·계절학기·방학의 시작일~종료일 세 줄
  *  3. 날짜가 맞으면 달 축 위의 기간 막대([SemesterTimeline]), 모든 칸이 날짜인데 순서가 맞지 않으면 그 까닭
  *  4. 아래 고정: 학기 삭제, 되돌리기, 저장 확인
- * 저장하거나 지우거나 추가를 그만두면 [onDone]이 실행된다. 저장했을 때만 저장된 학기가 전달되고, 나머지는 null이다.
+ * 저장하거나 지우면 [onDone]이 실행된다. 저장했을 때만 저장된 학기가 전달되고, 지웠으면 null이다.
  */
 @Composable
 private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDone: (SemesterDTO?) -> Unit) {
     val c = LocalPalette.current
-    val adding = sem.id.value == 0L
     var deleting by remember { mutableStateOf(false) }
     val usageCount = appState.screenData(sem.id) { usagesOf(sem.id, includeCanceled = true).size } ?: return
     var name by remember { mutableStateOf(sem.name) }
@@ -117,13 +176,10 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDone: (Semest
     // 날짜 형식이 아닌 칸의 번호
     val unparsed = dateTexts.indices.filter { dates[it] == null }
     // 적힌 날짜로 만든 학기. 날짜가 비었거나 순서가 맞지 않으면 실패이고, 순서에 대한 까닭은 3번에 표시된다.
-    val candidate = runCatching {
-        SemesterDTO(sem.id, name.trim(), dates[0]!!, dates[1]!!, dates[4]!!, dates[5]!!, dates[2]!!, dates[3]!!).also {
-            require(it.regularEndDate < it.seasonalStartDate) { "계절학기 시작일은 정규학기 종료일 이후로 지정하세요." }
-            require(it.seasonalEndDate < it.vacationStartDate) { "방학 시작일은 계절학기 종료일 이후로 지정하세요." }
-        }
-    }
+    val candidate = buildSemester(sem.id, name, dates)
     val dirty = dateTexts.indices.count { dateTexts[it] != original[it] } + if (name != sem.name) 1 else 0
+    // 저장하지 않은 변경이 있으면 다른 곳으로 옮길 때 버릴지 묻는다.
+    ReportUnsaved(appState, dirty > 0, form = true)
 
     /** 1. 학기 이름 칸, 그 옆에 이 학기의 사용 건수(취소된 것 포함) */
     @Composable
@@ -136,36 +192,21 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDone: (Semest
 
     /** 2. 기간마다 한 줄: 정규학기, 계절학기, 방학. 줄마다 기간 이름과 시작일~종료일 칸 */
     @Composable
-    fun dateRows() {
-        // 기간 이름과 그 시작일 칸의 번호. 종료일 칸은 바로 다음 번호다.
-        listOf("정규학기" to 0, "계절학기" to 4, "방학" to 2).forEach { (label, i) ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
-                Txt(label, MSType.tableStrong, modifier = Modifier.width(72.dp))
-                DateRangeInputs(dateTexts[i], { setDate(i, it) }, dateTexts[i + 1], { setDate(i + 1, it) }, showDayNames = true)
-            }
-        }
-    }
+    fun dateRows() = SemesterDateRows(dateTexts, ::setDate)
 
     /** 3. 날짜가 맞으면 기간 막대, 모든 칸이 날짜인데 순서가 맞지 않으면 그 까닭. 날짜 형식이 아닌 칸이 있으면 둘 다 없다. */
     @Composable
-    fun timeline() {
-        candidate.getOrNull()?.let { SemesterTimeline(it) }
-        candidate.exceptionOrNull()?.let { if (unparsed.isEmpty()) MSBannerText(Tone.Danger, it.message.orEmpty()) }
-    }
+    fun timeline() = SemesterCheck(candidate, unparsed.isNotEmpty())
 
     /** 4. 아래 고정: 왼쪽에 학기 삭제(새 학기가 아닐 때)와 삭제가 막힌 까닭, 오른쪽에 저장하지 않은 변경 수·되돌리기·저장 확인 */
     @Composable
     fun footer() {
         DetailFooter(
-            // 새 학기는 고친 것이 없어도 저장하지 않은 변경이 하나 있는 것으로 센다.
-            dirty = if (adding) dirty + 1 else dirty,
-            // 되돌리기: 새 학기면 추가를 그만두고, 아니면 저장된 이름과 날짜로 되돌린다.
+            dirty = dirty,
+            // 되돌리기: 저장된 이름과 날짜로 되돌린다.
             onRevert = {
-                if (adding) onDone(null)
-                else {
-                    name = sem.name
-                    dateTexts = original
-                }
+                name = sem.name
+                dateTexts = original
             },
             saveLabel = "저장 확인",
             // 저장 확인: 저장된 학기가 사이드바의 학기로도 선택된다.
@@ -179,9 +220,9 @@ private fun SemesterDetail(appState: AppState, sem: SemesterDTO, onDone: (Semest
                     },
                 ) { saveSemester(toSave) }
             },
-            canSave = (adding || dirty > 0) && candidate.isSuccess && unparsed.isEmpty(),
+            canSave = dirty > 0 && candidate.isSuccess && unparsed.isEmpty(),
         ) {
-            if (!adding) MSButton("학기 삭제…", { deleting = true }, kind = Btn.DangerWeak, size = BtnSize.Sm, enabled = usageCount == 0)
+            MSButton("학기 삭제…", { deleting = true }, kind = Btn.DangerWeak, size = BtnSize.Sm, enabled = usageCount == 0)
             if (usageCount > 0) Txt("신청 내역이 있는 학기는 삭제할 수 없습니다.", MSType.caption, c.textSecondary)
         }
     }

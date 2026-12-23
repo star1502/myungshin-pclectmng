@@ -77,7 +77,9 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit, onCreate: (Path) -> U
     // 사이드바의 건수 배지와 중복 화면에는 선택된 학기(개강일~방학 종료일)의 중복만 넣는다.
     val semester = semesters.firstOrNull { it.id == appState.semesterId }
     val semesterConflicts = conflicts.filter { semester != null && it.date in semester.wholePeriod }
-    CompositionLocalProvider(LocalHolidays provides holidays, LocalDayLimit provides appState.dayLimit(semesters)) {
+    // 팝업은 어디서 열든 창 전체를 덮도록 맨 바깥에서 그린다(ModalLayers).
+    val modalHost = remember(appState) { ModalHost() }
+    CompositionLocalProvider(LocalHolidays provides holidays, LocalDayLimit provides appState.dayLimit(semesters), LocalModalHost provides modalHost) {
         BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
             val wide = maxWidth >= 1280.dp
             val compact = maxWidth < 960.dp

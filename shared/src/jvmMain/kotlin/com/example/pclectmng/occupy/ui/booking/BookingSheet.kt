@@ -331,10 +331,13 @@ internal fun UnresolvedConflictsDialog(
                 else -> false
             }
         },
+        // 단추는 둘: 그만두기와 등록. 등록 단추는 사유 칸이 비었는지에 따라 이름과 하는 일이 바뀐다.
+        // 사유 없이 등록하는 단추는 위험한 동작이라 Enter로 눌리지 않는다.
         footer = {
-            MSButton("취소", onBack)
-            MSButton(if (editing) "처리할 중복으로 남기고 저장" else "처리할 중복으로 남기고 등록", onLeave, kind = Btn.Danger)
-            MSButton(if (checkedCount == pairs.size) "중복 사유를 입력하고 저장" else "체크한 ${checkedCount}건에 사유를 입력하고 저장", onRegister, kind = Btn.Primary, enabled = reason.isNotBlank() && checkedCount > 0)
+            val verb = if (editing) "저장" else "등록"
+            MSButton(if (editing) "저장하지 않기" else "등록하지 않기", onBack)
+            if (reason.isBlank()) MSButton("중복 사유를 입력하지 않고 $verb", onLeave, kind = Btn.Danger)
+            else MSButton(if (checkedCount == pairs.size) "중복 사유를 입력하고 $verb" else "체크한 ${checkedCount}건에 중복 사유를 입력하고 $verb", onRegister, kind = Btn.Primary, enabled = checkedCount > 0)
         },
     ) {
         val many = pairs.size > 1
