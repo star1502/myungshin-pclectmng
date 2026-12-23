@@ -48,7 +48,8 @@ fun loadMonth(api: OccupyApi, room: ClassroomDTO, day: LocalDate): MonthData {
     val end = rows.last().last()
     return MonthData(
         first, rows,
-        api.effectiveOccupancies(room.id, start, end).filter { kindOf(it.usageType, it.isPending).isRental },
+        // 정규수업만 빼고 대여와 대여불가를 모두 그린다. 대여불가가 빠지면 막힌 날이 비어 있는 날로 보인다.
+        api.effectiveOccupancies(room.id, start, end).filter { kindOf(it.usageType, it.isPending) != Kind.Regular },
         api.conflicts(room.id, start, end).flatMap { listOf(it.occupancyId1 to it.date, it.occupancyId2 to it.date) }.toSet(),
         api.semesters(), api.holidays().associate { it.date to it.name },
     )
@@ -232,6 +233,13 @@ private fun DayNumber(d: LocalDate, out: Boolean, isHoliday: Boolean, modifier: 
     val enabled = limit == null || d in limit
     val color = dayTextColor(d, inMonth = !out && enabled, isHoliday = isHoliday)
     // 오늘은 숫자에만 빨간 동그라미(Apple 캘린더처럼). ‘일’과 ‘12월’은 동그라미 밖에 둔다.
+    if (!enabled) WithTooltip(OutOfTermTip) { DayNumberRow(d, out, isToday, style, color, modifier, enabled, onClick) }
+    else DayNumberRow(d, out, isToday, style, color, modifier, enabled, onClick)
+}
+
+@Composable
+private fun DayNumberRow(d: LocalDate, out: Boolean, isToday: Boolean, style: androidx.compose.ui.text.TextStyle, color: Color, modifier: Modifier, enabled: Boolean, onClick: () -> Unit) {
+    val c = LocalPalette.current
     Row(modifier.height(24.dp).interactive(onClick, MSShape.xl, enabled = enabled).padding(horizontal = MSSpace.xs), verticalAlignment = Alignment.CenterVertically) {
         if (d.day == 1) Txt("${d.month.number}월 ", style, color, maxLines = 1)
         if (isToday) Box(Modifier.widthIn(min = 24.dp).height(24.dp).background(c.gridNow, CircleShape).padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
@@ -336,8 +344,8 @@ val LocalStaticSheet = compositionLocalOf { false }
 fun MonthLegend() {
     val c = LocalPalette.current
     Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalAlignment = Alignment.CenterVertically) {
-        Legend(kinds = listOf(Kind.Exam, Kind.NonRegular, Kind.Reserved))
-        WithTooltip("월 보기에서는 정규수업을 빼고 대여 일정만 보여요") {
+        Legend(kinds = listOf(Kind.Exam, Kind.NonRegular, Kind.Reserved, Kind.Block))
+        WithTooltip("월 보기에는 정규수업을 뺀 사용만 표시됩니다") {
             Row(Modifier.height(20.dp).background(c.surface, MSShape.sm).border(MSStroke.thin, c.lineStrong, MSShape.sm).padding(horizontal = MSSpace.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
                 Ic(Lucide.eyeOff, c.textSecondary, size = 12.dp)
                 Txt("정규수업 숨김", MSType.caption.copy(fontWeight = FontWeight.SemiBold), c.textSecondary, maxLines = 1)

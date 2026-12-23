@@ -28,13 +28,13 @@ import kotlinx.datetime.*
 @Composable
 fun Legend(hidden: Set<Kind> = emptySet(), kinds: List<Kind> = LegendKinds, print: Boolean = false, onToggle: ((Kind) -> Unit)? = null) {
     Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.sm), verticalAlignment = Alignment.CenterVertically) {
-        kinds.forEach { kind -> MSTag(kind, if (print && kind == Kind.NonRegular) "대여" else legendLabel(kind), off = kind in hidden, legend = true, onClick = onToggle?.let { { it(kind) } }) }
+        kinds.forEach { kind -> MSTag(kind, if (print && kind == Kind.NonRegular) "정규 외 · 외부" else legendLabel(kind), off = kind in hidden, legend = true, onClick = onToggle?.let { { it(kind) } }) }
     }
 }
 
 val LegendKinds = listOf(Kind.Regular, Kind.Exam, Kind.NonRegular, Kind.Reserved, Kind.Block)
 
-fun legendLabel(kind: Kind) = if (kind == Kind.NonRegular || kind == Kind.External) "대여 (정규 외 · 외부)" else kind.tag
+fun legendLabel(kind: Kind) = if (kind == Kind.NonRegular || kind == Kind.External) "정규 외 · 외부 대여" else kind.tag
 
 // ---------------------------------------------------------------------------
 //  주간 격자: 열마다 시작·끝 시간을 y로 바꿔 배치하고, 겹치는 블록은 칸을 나눈다.

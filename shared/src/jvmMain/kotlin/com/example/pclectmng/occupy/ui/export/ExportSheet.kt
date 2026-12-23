@@ -271,7 +271,7 @@ fun PrintSheet(room: ClassroomDTO, monday: LocalDate, list: List<EffectiveOccupa
 fun PrintMonthSheet(appState: AppState, room: ClassroomDTO, data: MonthData, palette: MSPalette, portrait: Boolean = false) =
     PrintPageScaffold(
         palette, data.holidays, portrait, "${room.name} · 월간 사용현황",
-        "정원 ${room.capacity}석 · ${room.campus.label} · 대여 ${data.countInMonth}회 · 정규수업 제외", "${data.first.year}년 ${data.first.month.number}월",
+        "정원 ${room.capacity}석 · ${room.campus.label} · 사용 ${data.countInMonth}회 · 정규수업 제외", "${data.first.year}년 ${data.first.month.number}월",
         legendKinds = listOf(Kind.Exam, Kind.NonRegular, Kind.Reserved),
     ) { MonthGrid(appState, data) }
 

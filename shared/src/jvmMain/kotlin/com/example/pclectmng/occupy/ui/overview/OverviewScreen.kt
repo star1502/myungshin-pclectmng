@@ -100,16 +100,56 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                     RoomTimelineRow(appState, room, day, byRoom[room.id].orEmpty(), hours, nowAt)
                 }
             }
-            Txt("블록을 누르면 상세가, 강의실 이름을 누르면 그 강의실의 주간 시간표가 열려요.", MSType.caption, c.textSecondary, Modifier.padding(horizontal = MSSpace.xxxl, vertical = MSSpace.lg))
+            Txt("블록을 누르면 상세가, 강의실 이름을 누르면 그 강의실의 주간 시간표가 열립니다. 시간이 겹친 사용은 줄을 나누어 그립니다.", MSType.caption, c.textSecondary, Modifier.padding(horizontal = MSSpace.xxxl, vertical = MSSpace.lg))
         }
     }
+}
+
+/** 블록 한 줄의 높이와 줄 사이 간격. 겹친 블록은 줄을 나누어 그리므로 행이 그만큼 높아진다. */
+private val LaneHeight = 32.dp
+private val LaneGap = 4.dp
+
+/**
+ * 같은 강의실에서 시간이 겹치는 사용을 줄(lane)로 나눈다. 시작이 이른 것부터, 이미 끝난 줄이 있으면 그 줄에, 없으면 새 줄에 둔다.
+ * 겹치지 않으면 모두 첫 줄이다.
+ */
+private fun lanesOf(list: List<EffectiveOccupancyDTO>): Map<EffectiveOccupancyDTO, Int> {
+    val ends = mutableListOf<kotlinx.datetime.LocalTime>()
+    return list.sortedWith(compareBy({ it.startTime }, { it.endTime })).associateWith { o ->
+        val free = ends.indexOfFirst { it <= o.startTime }
+        if (free >= 0) {
+            ends[free] = o.endTime
+            free
+        } else {
+            ends += o.endTime
+            ends.lastIndex
+        }
+    }
+}
+
+/** 겹친 시간을 한 번만 센 사용 시간(분) */
+private fun usedMinutes(list: List<EffectiveOccupancyDTO>): Int {
+    var total = 0
+    var start = -1
+    var end = -1
+    list.map { it.startTime.toSecondOfDay() / 60 to it.endTime.toSecondOfDay() / 60 }.sortedBy { it.first }.forEach { (s, e) ->
+        if (s > end) {
+            if (end > start) total += end - start
+            start = s
+            end = e
+        } else if (e > end) end = e
+    }
+    if (end > start) total += end - start
+    return total
 }
 
 @Composable
 private fun RoomTimelineRow(appState: AppState, room: ClassroomDTO, day: LocalDate, list: List<EffectiveOccupancyDTO>, hours: IntRange, nowAt: Float?) {
     val c = LocalPalette.current
+    val lanes = lanesOf(list)
+    val laneCount = (lanes.values.maxOrNull() ?: 0) + 1
     Row(
-        Modifier.fillMaxWidth().height(52.dp).drawBehind { drawLine(c.lineSubtle, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }
+        Modifier.fillMaxWidth().height(52.dp + (LaneHeight + LaneGap) * (laneCount - 1)).drawBehind { drawLine(c.lineSubtle, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }
             .padding(horizontal = MSSpace.xxxl),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -130,8 +170,8 @@ private fun RoomTimelineRow(appState: AppState, room: ClassroomDTO, day: LocalDa
                 val w = axis.widthOf(o.startTime, o.endTime)
                 val tile = resolveTileStyle(o, appState.peekWhat)
                 Box(
-                    // 1분짜리처럼 아주 짧은 사용도 색 띠로는 보이게 최소 폭을 둔다
-                    Modifier.offset(x = minOf(x + 1.dp, axis.width - 6.dp), y = 10.dp).size(maxOf(w - 2.dp, 6.dp), 32.dp)
+                    // 1분짜리처럼 아주 짧은 사용도 색 띠로는 보이게 최소 폭을 둔다. 겹친 사용은 아래 줄에 같은 높이로 그린다.
+                    Modifier.offset(x = minOf(x + 1.dp, axis.width - 6.dp), y = 10.dp + (LaneHeight + LaneGap) * lanes.getValue(o)).size(maxOf(w - 2.dp, 6.dp), LaneHeight)
                         .kindTile(tile.colors, tile.mark, { appState.peekWhat = PeekTarget(o.usageId, o.occupancyId, o.date) }, onDoubleClick = { appState.sheet = Sheet.Edit(PeekTarget(o.usageId, o.occupancyId, o.date)) })
                         .padding(start = tilePaddingStart(MSSpace.md, MSSpace.sm), end = MSSpace.sm),
                     contentAlignment = Alignment.CenterStart,
@@ -139,7 +179,7 @@ private fun RoomTimelineRow(appState: AppState, room: ClassroomDTO, day: LocalDa
             }
             if (nowAt != null) NowLine(nowAt, axis)
         }
-        val minutes = list.sumOf { (it.endTime.toSecondOfDay() - it.startTime.toSecondOfDay()) / 60 }
+        val minutes = usedMinutes(list)
         Txt(
             if (minutes == 0) "없음" else "${minutes / 60}시간" + if (minutes % 60 > 0) " ${minutes % 60}분" else "",
             MSType.table.tnum(), if (minutes == 0) c.textSecondary else c.text, Modifier.width(90.dp).padding(start = MSSpace.lg), align = TextAlign.End,

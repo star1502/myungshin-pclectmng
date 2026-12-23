@@ -134,6 +134,8 @@ data class KindColors(
     val fg: androidx.compose.ui.graphics.Color,
     val line: androidx.compose.ui.graphics.Color,
     val strong: androidx.compose.ui.graphics.Color,
+    /** 확정 전 예약 타일에서 [bg]와 번갈아 칠하는 원래 유형의 바탕. 없으면 줄무늬 없이 [bg]만 칠한다. */
+    val stripe: androidx.compose.ui.graphics.Color? = null,
 )
 
 fun MSPalette.of(kind: Kind): KindColors = when (kind) {

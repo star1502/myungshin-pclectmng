@@ -59,7 +59,7 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
                 val rangeMeta = when {
                     term != null -> appState.termPart.of(term).let { period(it.start, it.endInclusive) to termSubtitle(term, appState.termPart) }
                     appState.termView -> null
-                    month != null -> monthTitle(month.first) to "대여 ${month.countInMonth}회 · 정규수업 제외"
+                    month != null -> monthTitle(month.first) to "사용 ${month.countInMonth}회 · 정규수업 제외"
                     !compact -> "${days.first().short()} – ${days.last().day}일" to "${days.first().year}년"
                     else -> null
                 }

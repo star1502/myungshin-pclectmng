@@ -191,11 +191,11 @@ fun FindScreen(appState: AppState, rooms: List<ClassroomDTO>) {
             }
             Txt(
                 if (byWeekday) {
-                    "날짜가 없는 블록은 기간 내내 매주 있어요. 날짜가 붙은 블록은 그날만 있어요. " +
-                        "‘${if (searching) "겹치는 날" else "사용한 날"}’은 ${if (f != null && t != null && searching) "찾는 시간(${timeRange(f, t)})과 겹치는" else "사용이 있는"} 날짜 수예요. 공휴일도 날짜에 들어가요."
+                    "날짜가 없는 블록은 기간 내내 매주 있는 일정이고, 날짜가 붙은 블록은 그날만 있는 일정입니다. " +
+                        "‘${if (searching) "겹치는 날" else "사용한 날"}’은 ${if (f != null && t != null && searching) "찾는 시간(${timeRange(f, t)})과 겹치는" else "사용이 있는"} 날짜 수입니다. 공휴일도 날짜에 들어갑니다."
                 } else {
-                    "같은 날 시간이 겹치는 블록은 그 날짜 줄 안에서 한 단 아래에 그려요. 고른 날짜에 사용이 하나도 없는 강의실은 한 줄로 접어요."
-                } + " 블록을 누르면 상세가, 강의실 이름을 누르면 그 강의실의 주간 시간표가 열려요.",
+                    "같은 날 시간이 겹치는 블록은 그 날짜 줄 안에서 한 단 아래에 그립니다. 고른 날짜에 사용이 하나도 없는 강의실은 한 줄로 접힙니다."
+                } + " 블록을 누르면 상세가, 강의실 이름을 누르면 그 강의실의 주간 시간표가 열립니다.",
                 MSType.caption, c.textSecondary, Modifier.padding(horizontal = MSSpace.xxxl, vertical = MSSpace.lg),
             )
         }
@@ -324,6 +324,15 @@ private fun FindBar(
                 })
             }
         }
+        // 비어 있어 찾을 수 없는 조건: 시간대와 요일(날짜로 찾을 때는 날짜)을 빨간 글자로 알린다.
+        val missing = listOfNotNull(
+            "시간대".takeIf { f == null || t == null },
+            (if (find.byWeekday) "요일" else "날짜").takeIf { if (find.byWeekday) find.weekdays.isEmpty() else dates.isEmpty() },
+        )
+        when {
+            missing.isNotEmpty() -> HelpText("${missing.dropLast(1).joinToString("") { "$it·" }}${withJosa(missing.last(), "을", "를")} 입력하세요", c.danger, Lucide.circleAlert)
+            f != null && t != null && f >= t -> HelpText("시간대의 끝은 시작보다 늦어야 합니다", c.danger, Lucide.circleAlert)
+        }
         Spacer(Modifier.weight(1f))
         MSButton("지우기", find::clearConditions, kind = Btn.Plain, size = BtnSize.Sm, enabled = timeSet || find.people.isNotBlank() || program != null, tooltip = "시간·인원·프로그램 조건 지우기")
     }
@@ -370,12 +379,12 @@ private fun ConditionChip(
 
 /** 고를 것이 남아 표를 그릴 수 없을 때의 (제목, 설명). 그릴 수 있으면 null */
 private fun emptyMessage(byWeekday: Boolean, find: FindState, semester: SemesterDTO?, range: ClosedRange<LocalDate>?, dates: List<LocalDate>): Pair<String, String>? = when {
-    !byWeekday && dates.isEmpty() -> "찾을 날짜를 골라 주세요" to "‘날짜 추가’로 더할 수 있어요. 날짜마다 한 줄씩 나눠 보여요."
+    !byWeekday && dates.isEmpty() -> "찾을 날짜를 고르세요" to "‘날짜 추가’로 날짜를 더할 수 있습니다. 날짜마다 한 줄씩 나뉘어 표시됩니다."
     !byWeekday -> null
-    find.weekdays.isEmpty() -> "찾을 요일을 골라 주세요" to "여러 요일을 고르면 요일마다 한 줄씩 나눠 보여요."
-    range == null && find.part != null && semester == null -> "학기가 없어요" to "기간에서 ‘직접 입력’을 골라 시작일과 종료일을 적어 주세요."
-    range == null -> "기간을 확인해 주세요" to "시작일과 종료일을 2026. 12. 22.처럼 적고, 종료일은 시작일과 같거나 뒤여야 해요."
-    dates.isEmpty() -> "고른 기간에 그 요일이 없어요" to "기간이나 요일을 바꿔 주세요."
+    find.weekdays.isEmpty() -> "찾을 요일을 고르세요" to "여러 요일을 고르면 요일마다 한 줄씩 나뉘어 표시됩니다."
+    range == null && find.part != null && semester == null -> "학기 없음" to "기간에서 ‘직접 입력’을 골라 시작일과 종료일을 적으세요."
+    range == null -> "기간을 확인하세요" to "시작일과 종료일을 2026. 12. 22.처럼 적으세요. 종료일은 시작일과 같거나 뒤여야 합니다."
+    dates.isEmpty() -> "고른 기간에 그 요일 없음" to "기간이나 요일을 바꾸세요."
     else -> null
 }
 

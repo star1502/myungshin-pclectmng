@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.ui.common
 
+import androidx.compose.ui.graphics.drawscope.clipRect
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.*
 import androidx.compose.foundation.layout.*
@@ -73,6 +75,18 @@ fun Modifier.kindTile(
     return clip(shape).background(bg)
         .thenIf(mark != TileMark.None) { border(if (mark == TileMark.Picked) MSStroke.thick else MSStroke.thin, c.brand, shape) }
         .drawBehind {
+            // 확정 전 예약: 예약 바탕(파랑)과 원래 유형의 바탕을 45도 빗금으로 번갈아 칠한다. 누른 일정은 꽉 채운 색 그대로 둔다.
+            if (k.stripe != null && mark != TileMark.Picked) {
+                val band = 6.dp.toPx()
+                val step = band * 2 * 1.4142135f
+                clipRect {
+                    var from = -size.height
+                    while (from < size.width) {
+                        drawLine(k.stripe, Offset(from, size.height), Offset(from + size.height, 0f), band)
+                        from += step
+                    }
+                }
+            }
             drawRect(if (mark == TileMark.None) k.line else k.strong, size = Size(3.dp.toPx(), size.height))
             if (hovered && onClick != null && mark == TileMark.None) {
                 val w = 1.dp.toPx()
@@ -99,7 +113,9 @@ data class TileVisual(val kind: Kind, val colors: KindColors, val mark: TileMark
 @Composable
 fun resolveTileStyle(usageType: UsageType, isPending: Boolean, mark: TileMark = TileMark.None): TileVisual {
     val kind = kindOf(usageType, isPending)
-    val colors = LocalPalette.current.of(kind)
+    val palette = LocalPalette.current
+    // 확정 전 예약은 원래 유형의 바탕을 빗금으로 섞어, 어떤 유형의 예약인지 보이게 한다.
+    val colors = palette.of(kind).let { if (isPending && kind == Kind.Reserved) it.copy(stripe = palette.of(kindOf(usageType, false)).bg) else it }
     return TileVisual(kind, colors, mark, tileText(colors, mark))
 }
 
