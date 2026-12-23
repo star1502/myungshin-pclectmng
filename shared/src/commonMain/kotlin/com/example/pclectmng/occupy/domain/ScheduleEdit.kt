@@ -1,7 +1,6 @@
 package com.example.pclectmng.occupy.domain
 
 import com.example.pclectmng.occupy.DTO.effectiveOccupancies
-
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDeltaDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
@@ -12,6 +11,7 @@ import com.example.pclectmng.occupy.model.EditScope
 import com.example.pclectmng.occupy.model.ExceptionType
 import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.model.ruleEditOf
+import kotlinx.datetime.LocalDate
 
 /**
  * 시간표 블록의 일정 수정([edit])이 [occ]에 할 수 있는 변경인지 본다. [usage]는 그 일정의 신청이다.
@@ -32,6 +32,7 @@ fun reviewScheduleEdit(usage: RoomUsageDTO, occ: RoomOccupancyDTO, edit: Schedul
     val canMoveDate = edit.range == EditRange.ONLY || single
     val movingDate = canMoveDate && edit.targetDate != null && edit.targetDate != edit.date
     val active = usage.effectiveOccupancies(occ)
+    val scope = edit.scope()
     val kept = changesKeptBy(occ, edit)
     val periodHasModify = from != null && to != null && from <= to &&
         occ.deltas.any { it.type == ExceptionType.MODIFY && it.startDate <= to && from <= it.endDate }
@@ -48,13 +49,7 @@ fun reviewScheduleEdit(usage: RoomUsageDTO, occ: RoomOccupancyDTO, edit: Schedul
     }
     // 지정일 이후·전체 수정에서 유지되는 방 이동은 새 기본 강의실을 따르지 않는다.
     val needsMoveConfirm = usage.usageType == UsageType.REGULAR_CLASS && (movingDate || active.any { day ->
-        val inScope = when (edit.range) {
-            EditRange.ONLY -> day.date == edit.date
-            EditRange.FROM -> from != null && day.date >= from
-            EditRange.PERIOD -> from != null && to != null && day.date in from..to
-            EditRange.ALL -> true
-        }
-        inScope && day.classroomId != edit.classroomId &&
+        scope != null && day.date in scope && day.classroomId != edit.classroomId &&
             kept.none { it.newClassroomId != null && day.date in it.startDate..it.endDate }
     })
     val affectedCount = when (edit.range) {
@@ -67,6 +62,21 @@ fun reviewScheduleEdit(usage: RoomUsageDTO, occ: RoomOccupancyDTO, edit: Schedul
         needsMoveConfirm = needsMoveConfirm,
         affectedCount = affectedCount,
     )
+}
+
+/** 저장할 범위로 강의실 이동 확인과 빈 강의실 검색 대상을 함께 정한다. */
+private operator fun EditScope.contains(date: LocalDate): Boolean = when (this) {
+    EditScope.All -> true
+    is EditScope.OnlyDate -> date == this.date
+    is EditScope.From -> date >= from
+    is EditScope.Period -> date in from..to
+}
+
+internal fun ScheduleEditRequest.roomCheckDates(usage: RoomUsageDTO, occ: RoomOccupancyDTO): List<LocalDate> {
+    val scope = scope() ?: return emptyList()
+    // 날짜도 바꾸는 단발 일정은 옮겨 갈 날의 강의실을 확인한다.
+    if (scope is EditScope.OnlyDate || (scope == EditScope.All && !occ.isRepeated)) return listOf(targetDate ?: date)
+    return usage.effectiveOccupancies(occ).map { it.date }.filter { it in scope }.toList()
 }
 
 /** 요청의 수정 범위. 지정한 날부터·기간 지정인데 날짜가 없으면 null이다. */

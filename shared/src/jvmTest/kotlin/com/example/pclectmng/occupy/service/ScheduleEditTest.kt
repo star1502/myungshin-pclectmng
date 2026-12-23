@@ -312,6 +312,27 @@ class ScheduleEditTest {
     }
 
     @Test
+    fun roomCheckMatchesTheEditPeriodAndSkipsCanceledDates() {
+        val api = LocalOccupyApi(service)
+        otherOn(room302, "09:00", "10:30", unresolved = false)
+        val date = d("2026-04-06")
+        val occ = rules().single()
+        val request = ScheduleEditRequest(
+            occ.id, date, EditRange.PERIOD, t("09:00"), t("10:30"), room302.id,
+            effectiveFrom = date, effectiveTo = d("2026-04-13"), seen = occ,
+        )
+        fun free(edit: ScheduleEditRequest) = api.reviewScheduleEdit(edit).roomFits.single { it.room.id == room302.id }.isFree
+        assertEquals(false, free(request))
+        assertEquals(true, free(request.copy(effectiveFrom = d("2026-04-07"))))
+        service.cancelOccurrence(occ.id, date)
+        val refreshed = request.copy(seen = rules().single())
+        assertEquals(true, free(refreshed))
+        assertEquals(1, api.reviewScheduleEdit(refreshed).affectedCount)
+        assertIs<SaveResult.Saved<Unit>>(api.saveScheduleEdit(refreshed))
+        assertEquals(emptyList(), api.effectiveOccupanciesBetween(date, date).filter { it.usageId == usageId })
+    }
+
+    @Test
     fun reviewScheduleEditRoomFitsExcludesOwnOccupancyAndReportsBusyRoom() {
         val api = LocalOccupyApi(service)
         otherOn(room302, "09:00", "10:30", unresolved = false)

@@ -12,7 +12,6 @@ import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ClassroomProgramDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
 import com.example.pclectmng.occupy.DTO.EffectiveOccupancyDTO
-import com.example.pclectmng.occupy.DTO.effectiveOccupancies
 import com.example.pclectmng.occupy.DTO.HolidayDTO
 import com.example.pclectmng.occupy.DTO.MoveOptionsDTO
 import com.example.pclectmng.occupy.DTO.ProgramDTO
@@ -41,6 +40,7 @@ import com.example.pclectmng.occupy.db.ConstraintViolation
 import com.example.pclectmng.occupy.domain.BookingForm
 import com.example.pclectmng.occupy.domain.check
 import com.example.pclectmng.occupy.domain.dropsModified
+import com.example.pclectmng.occupy.domain.roomCheckDates
 import com.example.pclectmng.occupy.domain.scope
 import com.example.pclectmng.occupy.domain.fitRooms
 import com.example.pclectmng.occupy.domain.nextSemester
@@ -441,18 +441,7 @@ class LocalOccupyApi(
         val st = edit.startTime
         val et = edit.endTime
         if (st == null || et == null || st >= et) return@call review
-        val single = !occ.isRepeated
-        val dates: List<LocalDate> = when (edit.range) {
-            EditRange.ONLY -> listOfNotNull(edit.targetDate ?: edit.date)
-            EditRange.PERIOD -> {
-                val f = edit.effectiveFrom
-                val t = edit.effectiveTo
-                if (f != null && t != null && f <= t) usage.effectiveOccupancies(occ).map { it.date }.filter { it in f..t }.toList() else emptyList()
-            }
-            EditRange.FROM -> edit.effectiveFrom?.let { f -> usage.effectiveOccupancies(occ).map { it.date }.filter { it >= f }.toList() }.orEmpty()
-            EditRange.ALL -> if (single) listOfNotNull(edit.targetDate ?: edit.date) else usage.effectiveOccupancies(occ).map { it.date }.toList()
-        }.distinct().sorted()
-        val others = busyOn(dates).filter { it.occupancyId != occ.id }
+        val others = busyOn(edit.roomCheckDates(usage, occ)).filter { it.occupancyId != occ.id }
         val roomFits = fitRooms(
             classrooms(),
             occ.headcount ?: usage.headcount ?: 0,
