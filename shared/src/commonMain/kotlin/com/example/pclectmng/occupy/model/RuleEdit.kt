@@ -34,7 +34,7 @@ sealed interface RuleEdit {
 
     /** [from]부터 [to]까지의 기간만 날짜별 변경으로 바꾼다. 일정의 값은 그대로이고 기존 휴강은 남는다. */
     data class Period(val from: LocalDate, val to: LocalDate) : RuleEdit {
-        /** 휴강 기간을 제외하고 실제 사용일이 하나 이상 남는 구간에만 일시 변경을 기록한다. */
+        /** 이 기간에서 휴강 기간([canceled])을 뺀 구간 가운데 [rule]의 사용 요일이 하나 이상 있는 구간. 일시 변경은 이 구간에만 기록된다. */
         fun activePeriods(rule: WeeklyRule, canceled: List<ClosedRange<LocalDate>>): List<ClosedRange<LocalDate>> = buildList {
             var cursor = from
             for (pause in canceled.sortedBy { it.start }) {

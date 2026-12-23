@@ -161,13 +161,13 @@ class AppState(
     var view by mutableStateOf(View.Week)
     var roomId by mutableStateOf<ClassroomId?>(null)
 
-    /** 주·월·학기 중 하나만 선택한다. 좁은 창에서는 주 보기가 하루 단위로 표시된다. */
+    /** 강의실 시간표의 보기: 주간, 월간(정규수업을 뺀 사용만), 학기(한 학기 사용을 요일 열에 모아 보기). 좁은 창에서는 주간이 하루 단위로 표시된다. */
     var timetableMode by mutableStateOf(TimetableMode.WEEK)
     /** 월 보기의 하루짜리 대여에 시작 시간뿐 아니라 종료 시간도 적는지 */
     var monthEndTime by mutableStateOf(true)
     /** 주간 시간표에서 다른 곳으로 옮겨 간 일정의 원래 자리(‘이동됨’)를 숨기는지 */
     var hideMoved by mutableStateOf(false)
-    /** 학기 보기에서 고른 기간 */
+    /** 학기 보기에서 선택한 기간 */
     var termPart by mutableStateOf(com.example.pclectmng.occupy.ui.week.TermPart.Regular)
 
     /** 창 폭 720~959에서 강의실 시간표가 하루 보기인지. 창 크기에 따라 MainWindow가 맞춘다. */
@@ -377,7 +377,7 @@ class AppState(
         go(View.Conflicts)
     }
 
-    /** 저장한 일정의 주간 시간표와 상세를 함께 연다. 기존 월·학기 보기와 무관하게 해당 날짜를 보여 준다. */
+    /** 저장한 일정의 주간 시간표와 상세를 함께 연다. 월간·학기 보기였어도 주간으로 바꾸어 그 날짜를 표시한다. */
     internal fun showOccurrence(room: ClassroomId, date: LocalDate, usage: RoomUsageId, occupancy: RoomOccupancyId) {
         timetableMode = TimetableMode.WEEK
         day = date
@@ -483,7 +483,10 @@ class AppState(
         executor.execute(::runSave)
     }
 
+    /** 마지막 저장을 되돌린다(Ctrl+Z). 그사이 다른 곳에서 파일이 바뀌었으면 되돌리지 않고 오류 문장을 표시한다. */
     fun undo() = moveStep(redo = false)
+
+    /** 되돌린 저장을 다시 적용한다(Ctrl+Shift+Z, Ctrl+Y). */
     fun redo() = moveStep(redo = true)
 
     private fun moveStep(redo: Boolean) {
@@ -589,7 +592,10 @@ class AppState(
         onError = { error = it },
     )
 
-    /** 다른 창이 열려 있거나 저장하는 중이면 요청과 결과 표시는 다음 조회까지 미룬다. */
+    /**
+     * [AiInbox.pollMcp]의 결과를 반영한다. 등록 요청이 있으면 확인하는 창([Sheet.AiRequests])을, 새로 등록된 것이 있으면 결과 창([Sheet.AiRegistered])을 띄운다.
+     * 다른 창이 열려 있거나 저장하는 중이면 다음 조회까지 미룬다. 입력하던 내용이나 수정 창에서 견줄 원래 값이 바뀌지 않게 한다.
+     */
     internal fun receiveMcp(news: AiInbox.McpNews) {
         val stable = inbox.receive(news)
         val open = sheet

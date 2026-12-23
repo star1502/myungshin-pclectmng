@@ -9,7 +9,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import com.example.pclectmng.occupy.ui.View
 
-/** 열린 파일의 안내 진행 상태. 버튼과 단축키가 같은 단계 이동 규칙을 쓴다. */
+/** 열린 파일의 안내 진행 상태. 안내 카드의 버튼을 누를 때와 단축키를 누를 때 같은 규칙으로 단계가 바뀐다. */
 internal class TourState(
     private val seen: MutableSet<String>?,
     private val onSeen: (String) -> Unit,
@@ -56,7 +56,10 @@ internal class TourState(
         }
     }
 
-    /** 안내 중에는 다른 단축키도 화면으로 전달하지 않는다. */
+    /**
+     * 안내 중에는 →·Enter를 누르면 다음 단계, ←를 누르면 이전 단계가 표시되고, Esc를 누르면 안내가 끝난다.
+     * 다른 단축키는 화면으로 전달되지 않는다. 안내 중이었으면 true
+     */
     fun handleKey(key: Key): Boolean {
         if (current == null) return false
         when (key) {

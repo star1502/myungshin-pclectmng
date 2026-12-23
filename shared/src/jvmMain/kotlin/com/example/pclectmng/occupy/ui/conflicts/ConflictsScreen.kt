@@ -582,7 +582,7 @@ private fun CompareTable(sides: List<Side>) {
 
 private fun formatConflicts(errors: List<ConflictDTO>) = errors.joinToString("\n") { "${it.date.label()} · ${timeRange(it.startTime1, it.endTime1)} / ${timeRange(it.startTime2, it.endTime2)} 중복" }
 
-/** 한 회를 옮긴 뒤 저장에 성공한 경우에만 이동한 강의실의 주간 시간표를 연다. */
+/** 한 회를 옮긴 뒤 저장에 성공한 경우에만 옮긴 강의실의 주간 시간표를 연다. */
 internal fun AppState.moveConflictOccurrence(
     usage: RoomUsageDTO, rule: RoomOccupancyDTO, date: LocalDate, room: ClassroomDTO, note: String,
     then: (List<ConflictDTO>) -> Unit = {},

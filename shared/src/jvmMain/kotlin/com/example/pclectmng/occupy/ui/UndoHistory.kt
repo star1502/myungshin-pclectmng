@@ -9,12 +9,13 @@ import com.example.pclectmng.occupy.api.UndoSupport
 import java.nio.file.Files
 import java.nio.file.Path
 
+/** 되돌릴 수 있는 저장 단계 수 */
 private const val UndoLimit = 20
 
-/** 저장 직전의 파일과 저장 직후의 외부 변경 번호. */
+/** 되돌리기 한 단계: 저장하기 직전 내용을 복사한 파일과, 저장한 뒤의 다른 곳 변경 번호([UndoSupport.dataVersion]) */
 internal class UndoStep(val label: String, val file: Path, val version: Long)
 
-/** 파일 복사와 복원은 작업 스레드에서, 이력과 표시 이름 변경은 화면 스레드에서 한다. */
+/** 되돌리기·다시 하기 이력. 파일 복사와 복원은 작업 스레드에서 실행되고, 이력과 표시 이름은 화면 스레드에서 바뀐다. */
 internal class UndoHistory(private val support: UndoSupport) : AutoCloseable {
     private val directory = lazy { runCatching { Files.createTempDirectory("pclectmng-undo") }.getOrNull() }
     private val undoDir by directory
