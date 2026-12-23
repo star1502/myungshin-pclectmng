@@ -23,6 +23,17 @@ import kotlinx.datetime.*
 /** 일정 쌍 하나의 중복(여러 날짜에 걸칠 수 있다) */
 private class ConflictPair(val ids: Pair<RoomOccupancyId, RoomOccupancyId>, val dates: List<ConflictDTO>)
 
+/** 화면에 필요한 것: 학기의 사유 있는 중복, 일정, 사용, 사유 있는 중복마다 실제로 겹친 날짜(날짜순) */
+private data class SuppressedData(
+    val suppressions: List<SuppressDuplicateOccupancyDTO>,
+    val rules: Map<RoomOccupancyId, RoomOccupancyDTO>,
+    val usages: Map<RoomUsageId, RoomUsageDTO>,
+    val overlaps: Map<Pair<RoomOccupancyId, RoomOccupancyId>, List<ConflictDTO>>,
+)
+
+/** 겹친 구간(두 시간 중 늦은 시작~이른 끝) */
+private fun ConflictDTO.overlapRange(): String = timeRange(maxOf(startTime1, startTime2), minOf(endTime1, endTime2))
+
 /**
  * 겹친 두 일정 중 한쪽. [index]는 쌍 안에서의 순서(0: 첫째, 1: 둘째)로, 겹친 날짜의 시간을 [ConflictDTO]에서 꺼낼 때 쓴다.
  * [days]는 이 일정이 상대 사용([other])의 어느 일정과든 겹친 날짜 모두다. 상대가 요일마다 줄을 나눈 신청이면 쌍 하나의 날짜보다 많다.
@@ -32,8 +43,18 @@ private class Side(val index: Int, val rule: RoomOccupancyDTO, val usage: RoomUs
     fun timesOf(cf: ConflictDTO): Pair<LocalTime, LocalTime> = if (index == 0) cf.startTime1 to cf.endTime1 else cf.startTime2 to cf.endTime2
 }
 
-/** 중복을 어떻게 처리할지: 한쪽 옮기기, 한쪽 취소·휴강, 사유를 남기고 둘 다 두기 */
-private enum class Decision { Move, Cancel, Keep }
+/** 중복을 어떻게 처리할지: 첫째·둘째 옮기기, 첫째·둘째 휴강, 사유 입력. [side]는 옮기거나 휴강할 쪽(쌍 안의 순서)이다. */
+private enum class Decision(val side: Int?, val move: Boolean) {
+    MoveFirst(0, true), MoveSecond(1, true), CancelFirst(0, false), CancelSecond(1, false), Keep(null, false);
+
+    companion object {
+        fun move(side: Int) = if (side == 0) MoveFirst else MoveSecond
+        fun cancel(side: Int) = if (side == 0) CancelFirst else CancelSecond
+    }
+}
+
+/** 사유 있는 중복의 사유를 고르는 칸과 사유를 지우는 확인 창에 함께 쓰는 문장 */
+private const val BackToOpen = "사유를 삭제하면 아직 겹치는 일정이 ‘사유 없는 중복’으로 돌아갑니다."
 
 /** 처리할 범위 칸에서 날짜 열·상태 열의 너비와 고르기 열의 너비 */
 private val ScopeDateColumn = 120.dp
@@ -66,7 +87,7 @@ private fun overlapLabel(minutes: Int): String = when {
 fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<ConflictDTO>) {
     val c = LocalPalette.current
     val semesterId = appState.semesterId
-    val (suppressions, rules, usages) = appState.screenData(conflicts, semesterId) {
+    val (suppressions, rules, usages, overlaps) = appState.screenData(conflicts, semesterId) {
         val suppressions = suppressDuplicateOccupancies()
         val rules = allOccupancies().associateBy { it.id }
         val ids = (conflicts.flatMap { listOf(it.usageId1, it.usageId2) } + suppressions.flatMap { listOf(it.occupancyId1, it.occupancyId2) }.mapNotNull { rules[it]?.usageId }).distinct()
@@ -79,7 +100,7 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
             if (dates != null) period != null && dates.any { it in period }
             else listOf(s.occupancyId1, s.occupancyId2).any { id -> usages[rules[id]?.usageId]?.semesterId == semesterId }
         }
-        Triple(inSemester, rules, usages)
+        SuppressedData(inSemester, rules, usages, overlaps)
     } ?: return
     fun usageOf(occupancyId: RoomOccupancyId) = rules[occupancyId]?.let { usages[it.usageId] }
     var tab by remember { mutableStateOf(0) }
@@ -153,7 +174,7 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                         on = selected == pair.ids || (selected == null && pair == open.first()), checked = pair.ids in checked, onCheck = { toggle(pair.ids) },
                         room = roomName[first.classroomId].orEmpty(), count = "${pair.dates.size}회",
                         a = usageOf(pair.ids.first)?.usageName.orEmpty(), b = usageOf(pair.ids.second)?.usageName.orEmpty(),
-                        sub = "${pair.dates.take(3).joinToString(", ") { it.date.short() }}${if (pair.dates.size > 3) " 외" else ""} · ${timeRange(first.startTime1, first.endTime1)}",
+                        sub = "${pair.dates.take(3).joinToString(", ") { it.date.short() }}${if (pair.dates.size > 3) " 외" else ""} · ${first.overlapRange()} 겹침",
                     ) { appState.conflictPair = pair.ids }
                 }
             } else {
@@ -161,9 +182,11 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                 else if (shownSuppressions.isEmpty()) MSEmpty("찾는 중복이 없음", "다른 이름으로 찾아보세요.", icon = Lucide.search)
                 shownSuppressions.forEach { suppression ->
                     val ids = suppression.occupancyId1 to suppression.occupancyId2
+                    // 겹친 곳: 일시 변경으로 다른 강의실에서 겹쳤으면 그 강의실이다. 더는 겹치지 않으면 일정의 강의실을 적는다.
+                    val where = overlaps[ids]?.firstOrNull()?.classroomId ?: rules[suppression.occupancyId1]?.classroomId
                     PairCard(
                         on = selected == ids || (selected == null && suppression == shownSuppressions.first()), checked = ids in checked, onCheck = { toggle(ids) },
-                        room = rules[suppression.occupancyId1]?.let { roomName[it.classroomId] }.orEmpty(), count = null,
+                        room = where?.let { roomName[it] }.orEmpty(), count = null,
                         a = usageOf(suppression.occupancyId1)?.usageName.orEmpty(), b = usageOf(suppression.occupancyId2)?.usageName.orEmpty(), sub = "사유: ${suppression.reason}",
                     ) { appState.conflictPair = ids }
                 }
@@ -247,9 +270,8 @@ private fun BulkBar(appState: AppState, open: Boolean, chosen: List<Pair<RoomOcc
         Modifier.fillMaxWidth().background(c.surface).drawBehind { drawLine(c.line, Offset(0f, 0f), Offset(size.width, 0f), 1f) }.padding(MSSpace.lg),
         verticalArrangement = Arrangement.spacedBy(MSSpace.sm),
     ) {
-        Txt(if (times != null) "고른 중복 ${chosen.size}쌍 · ${times}회" else "고른 무시 ${chosen.size}쌍", MSType.tableStrong)
-        if (open) SuppressReasonInput(reason, { reason = it }, placeholder = "고른 중복 모두에 남길 사유")
-        else Txt("무시를 풀면 아직 겹치는 일정이 ‘처리할 중복’에 나타납니다.", MSType.caption, c.textSecondary)
+        Txt(if (times != null) "고른 중복 ${chosen.size}쌍 · ${times}회" else "고른 사유 있는 중복 ${chosen.size}쌍", MSType.tableStrong)
+        if (!open) Txt(BackToOpen, MSType.caption, c.textSecondary)
         Row(verticalAlignment = Alignment.CenterVertically) {
             MSButton("고르기 해제", clear, kind = Btn.Plain, size = BtnSize.Sm)
             Spacer(Modifier.weight(1f))
@@ -321,20 +343,10 @@ private fun OpenDetail(
     val scoped = p.dates.size > 1 || sides.any { it.days.size > 1 }
     var all by remember(p.ids) { mutableStateOf(p.dates.size > 1) }
     var picked by remember(p.ids, p.dates) { mutableStateOf(setOf(first.date)) }
-    // 처음에는 옮기거나 취소할 수 있는 쪽을 고른다. 대여불가는 옮길 수 없고, 둘 다 되면 정규수업이 아닌 쪽이다.
-    var sideIndex by remember(p.ids) {
-        mutableStateOf(
-            when {
-                ub.usageType == UsageType.BLOCK && ua.usageType != UsageType.BLOCK -> 0
-                ua.usageType == UsageType.BLOCK -> 1
-                ub.usageType == UsageType.REGULAR_CLASS && ua.usageType != UsageType.REGULAR_CLASS -> 0
-                else -> 1
-            },
-        )
-    }
-    var decision by remember(p.ids, suppressed) { mutableStateOf(if (suppressed != null) Decision.Keep else Decision.Move) }
-    val side = sides[sideIndex]
-    val targets = when {
+    // 처음에는 아무것도 고르지 않는다. 사유 있는 중복이면 사유 칸이 펼쳐져 있다.
+    var decision by remember(p.ids, suppressed) { mutableStateOf(if (suppressed != null) Decision.Keep else null) }
+    /** [side]에 적용될 날짜: 하루뿐인 쌍은 그 날, ‘겹친 날짜 모두’는 그쪽이 상대와 겹친 날짜 모두, ‘특정 날짜만’은 고른 날짜 */
+    fun targetsOf(side: Side) = when {
         !scoped -> listOf(first.date)
         all -> side.days
         else -> p.dates.map { it.date }.filter { it in picked }
@@ -372,53 +384,70 @@ private fun OpenDetail(
         )
         // 3. 두 사용 비교
         CompareTable(sides)
-        // 4. 처리 방법
+        // 4. 처리 방법: 첫째 옮기기, 둘째 옮기기, [첫째 휴강 | 둘째 휴강], 사유 입력 중 하나만 고른다.
         Column(verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
             Txt("처리 방법", MSType.title3)
-            // 고른 쪽을 고른 날짜에 옮길 수 있는 곳. 날짜를 하나도 고르지 않았으면 읽지 않는다.
-            val options = if (targets.isEmpty()) null
-            else appState.screenData(side.rule.id, targets) { if (targets.size > 1) moveOptions(side.rule.id, targets) else moveOptions(side.rule.id, targets.single()) }
-            val blocked = options?.blocked == MoveBlock.BLOCK_USAGE
-            val many = targets.size > 1
-            val one = targets.singleOrNull()
-            // 고른 날짜를 버튼에 적는 말: 하루뿐인 쌍은 ‘이 날짜’, 범위를 고르는 쌍은 그 날짜, 여럿이면 ‘n회 모두’·‘고른 n회’
-            val scopeWord = when {
-                one != null -> if (scoped) "${one.short()}만" else "이 날짜만"
-                all -> "${targets.size}회 모두"
-                else -> "고른 ${targets.size}회"
-            }
             /** 처리 방법 하나. 고른 것만 그 아래에 [body]가 펼쳐진다. */
             @Composable
-            fun option(d: Decision, title: String, description: String?, body: @Composable () -> Unit) =
-                MSOption(decision == d, title, description, { decision = d }, extra = body.takeIf { decision == d })
-            option(
-                Decision.Move, "한쪽을 다른 강의실로 옮기기",
-                when {
-                    targets.isEmpty() -> "날짜를 고르세요"
-                    options == null -> null
-                    blocked -> "대여불가는 옮길 수 없음"
-                    options.free.isEmpty() -> "빈 곳 없음"
-                    else -> "빈 곳: ${options.free.first().name}" + (if (options.free.size > 1) " 외 ${options.free.size - 1}곳" else "") + " · 정원과 프로그램 충족 ${options.suitable.size}곳"
-                },
-            ) { MoveBody(appState, p, sides, sideIndex, { sideIndex = it }, targets, options?.takeUnless { blocked }, "$scopeWord 옮기기") }
-            option(
-                Decision.Cancel,
-                if (many) "한쪽을 ${if (all) "겹친 날짜 모두" else "고른 날짜만"} 휴강하기" else "한쪽을 ${if (one != null && scoped) one.short() else "이 날짜"}만 취소하기",
-                if (many) "다른 날짜의 일정은 그대로 유지됨" else "정규수업은 휴강으로 남음",
-            ) { CancelBody(appState, sides, sideIndex, { sideIndex = it }, targets, blocked, scopeWord) }
-            if (suppressed == null) option(Decision.Keep, "사유를 남기고 둘 다 두기", "같은 쌍은 다시 경고하지 않음") { SuppressBody(appState, p.ids) }
-            else option(Decision.Keep, "무시한 중복으로 두기", "사유: ${suppressed.reason}") { SuppressedDetail(appState, suppressed, ua, ub, title = false) }
+            fun option(d: Decision, title: String, description: String?, enabled: Boolean = true, body: @Composable () -> Unit) =
+                MSOption(decision == d, title, description, { decision = d }, enabled, extra = body.takeIf { decision == d && enabled })
+
+            /** [side]를 옮기는 선택지. 고르면 그쪽을 옮길 수 있는 곳을 읽는다. 대여불가는 옮길 수 없다. */
+            @Composable
+            fun moveOption(side: Side) {
+                val d = Decision.move(side.index)
+                val targets = targetsOf(side)
+                val block = side.usage.usageType == UsageType.BLOCK
+                val options = if (decision != d || targets.isEmpty() || block) null
+                else appState.screenData(side.rule.id, targets) { if (targets.size > 1) moveOptions(side.rule.id, targets) else moveOptions(side.rule.id, targets.single()) }
+                option(
+                    d, "${quoted(side.usage.usageName.shorten(), "을", "를")} 다른 강의실로 옮기기",
+                    when {
+                        block -> "대여불가는 옮길 수 없음"
+                        targets.isEmpty() -> "날짜를 고르세요"
+                        options == null -> scopeText(targets)
+                        options.free.isEmpty() -> "${scopeText(targets)} · 빈 곳 없음"
+                        else -> "${scopeText(targets)} · 빈 곳: ${options.free.first().name}" + (if (options.free.size > 1) " 외 ${options.free.size - 1}곳" else "") + " · 정원과 프로그램 충족 ${options.suitable.size}곳"
+                    },
+                    enabled = !block,
+                ) { MoveBody(appState, p, side, targets, options, "${scopeText(targets)} 옮기기") }
+            }
+
+            /** [side]를 휴강하는 선택지. 반복 일정은 고른 날짜를 휴강하고, 한 번뿐인 일정은 취소 창을 연다. 대여불가는 이 화면에서 처리하지 않는다. */
+            @Composable
+            fun cancelOption(side: Side, modifier: Modifier) = Box(modifier) {
+                val d = Decision.cancel(side.index)
+                val targets = targetsOf(side)
+                val block = side.usage.usageType == UsageType.BLOCK
+                val verb = if (side.rule.isRepeated) "휴강" else "취소"
+                option(
+                    d, "${quoted(side.usage.usageName.shorten(), "을", "를")} ${if (all && targets.size > 1) "모두 " else ""}$verb",
+                    when {
+                        block -> "대여불가는 이 화면에서 휴강할 수 없음"
+                        targets.isEmpty() -> "날짜를 고르세요"
+                        else -> "${scopeText(targets)} · 다른 날짜는 그대로"
+                    },
+                    enabled = !block,
+                ) { CancelBody(appState, side, targets, verb) }
+            }
+
+            moveOption(sides[0])
+            moveOption(sides[1])
+            Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md)) {
+                cancelOption(sides[0], Modifier.weight(1f))
+                cancelOption(sides[1], Modifier.weight(1f))
+            }
+            if (suppressed == null) option(Decision.Keep, "사유 입력", "‘사유 있는 중복’으로 옮겨지고, 같은 두 일정이 다시 겹쳐도 경고하지 않음") { SuppressBody(appState, p.ids) }
+            else option(Decision.Keep, "사유 있는 중복으로 두기", "사유: ${suppressed.reason}") { SuppressedDetail(appState, suppressed, ua, ub, title = false) }
         }
     }
 }
 
+/** 적용될 날짜를 적는 말: 하루면 그 날짜, 여럿이면 ‘n회’ */
+private fun scopeText(targets: List<LocalDate>): String = targets.singleOrNull()?.short() ?: "${targets.size}회"
+
 /** 버튼에 넣을 만큼 사용 이름을 줄인다. */
 private fun String.shorten(max: Int = 14): String = if (length <= max) this else take(max - 1) + "…"
-
-/** 옮기거나 취소할 쪽 고르기: 두 사용의 이름(길면 줄여서) */
-@Composable
-private fun SidePicker(sides: List<Side>, index: Int, onPick: (Int) -> Unit) =
-    MSSegmented(sides.map { it.usage.usageName.shorten() }, index, onPick)
 
 /** [cf] 날짜의 겹친 구간을 대각선 줄무늬 바탕에 양옆만 굵은 선으로 칠한다(디자인 ‘Conflicts’의 겹침 띠). */
 private fun DrawScope.overlapStripes(palette: MSPalette) {
@@ -460,7 +489,7 @@ private fun DateScope(
             horizontalArrangement = Arrangement.spacedBy(MSSpace.lg), verticalAlignment = Alignment.CenterVertically,
         ) {
             Txt("처리할 범위", MSType.tableStrong)
-            MSSegmented(listOf("모든 날짜 · ${p.dates.size}회", "특정 날짜만"), if (all) 0 else 1, { onAll(it == 0) })
+            MSSegmented(listOf("겹친 날짜 모두", "특정 날짜만"), if (all) 0 else 1, { onAll(it == 0) })
             Txt(summary, MSType.caption.tnum(), c.textSecondary, Modifier.weight(1f), 1)
             if (!all) MSButton(if (picked.size == p.dates.size) "고르기 해제" else "모두 고르기", onPickAll, kind = Btn.Plain, size = BtnSize.Sm)
         }
@@ -548,18 +577,14 @@ private fun CompareTable(sides: List<Side>) {
 }
 
 /**
- * 처리 방법 ‘한쪽을 다른 강의실로 옮기기’의 칸: 옮길 쪽, 옮길 곳, 사유, 옮기기 버튼. 사유를 적어야 옮길 수 있다.
+ * 처리 방법 ‘…을 다른 강의실로 옮기기’의 칸: 옮길 곳, 사유, 옮기기 버튼. 사유를 적어야 옮길 수 있다.
  * [targets]가 하나면 그 날짜만 옮기고 그 강의실의 시간표로 간다. 여럿이면 모두 한꺼번에 옮긴다.
- * [options]는 고른 쪽을 [targets]에 옮길 수 있는 곳이다. 없으면(날짜를 고르지 않았거나 대여불가) 옮길 곳을 고를 수 없다.
+ * [options]는 [side]를 [targets]에 옮길 수 있는 곳이다. 없으면(날짜를 고르지 않았으면) 옮길 곳을 고를 수 없다.
  * 정규수업([MoveOptionsDTO.needsConfirm])이면 옮기기 전에 확인 창이 뜬다.
  */
 @Composable
-private fun MoveBody(
-    appState: AppState, p: ConflictPair, sides: List<Side>, sideIndex: Int, onSide: (Int) -> Unit,
-    targets: List<LocalDate>, options: MoveOptionsDTO?, buttonLabel: String,
-) {
+private fun MoveBody(appState: AppState, p: ConflictPair, side: Side, targets: List<LocalDate>, options: MoveOptionsDTO?, buttonLabel: String) {
     val c = LocalPalette.current
-    val side = sides[sideIndex]
     val rule = side.rule
     val u = side.usage
     // 신청 인원: 일정에 적힌 인원, 없으면 신청의 인원
@@ -608,9 +633,7 @@ private fun MoveBody(
     }
     Column(verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.sm), itemVerticalAlignment = Alignment.CenterVertically) {
-            Txt("옮길 것", MSType.table, c.textSecondary)
-            SidePicker(sides, sideIndex, onSide)
-            Txt("어디로", MSType.table, c.textSecondary, Modifier.padding(start = MSSpace.sm))
+            Txt("어디로", MSType.table, c.textSecondary)
             MSSelect(target?.name ?: "강의실 고르기", roomOptions, { destination = free[it].id }, Modifier.width(240.dp), enabled = free.isNotEmpty())
         }
         if (one == null && targets.isNotEmpty()) Txt("‘${u.usageName}’ ${targets.size}회 · $daysText", MSType.caption.tnum(), c.textSecondary)
@@ -623,27 +646,22 @@ private fun MoveBody(
 }
 
 /**
- * 처리 방법 ‘한쪽을 취소·휴강하기’의 칸: 취소할 쪽과 버튼.
- * [targets]가 하나면 그 날짜의 삭제·휴강 창을 열고, 여럿이면 확인한 뒤 그 날짜들만 휴강한다(다른 날짜는 그대로).
- * 대여불가([blocked])는 여기서 취소할 수 없다.
+ * 처리 방법 ‘…을 휴강’의 칸: 휴강할 날짜와 버튼.
+ * 반복 일정은 확인한 뒤 [targets]만 휴강한다(다른 날짜는 그대로). 한 번뿐인 일정은 그 날짜의 취소 창을 연다([verb]가 ‘취소’).
  */
 @Composable
-private fun CancelBody(appState: AppState, sides: List<Side>, sideIndex: Int, onSide: (Int) -> Unit, targets: List<LocalDate>, blocked: Boolean, scopeWord: String) {
+private fun CancelBody(appState: AppState, side: Side, targets: List<LocalDate>, verb: String) {
     val c = LocalPalette.current
-    val side = sides[sideIndex]
     val rule = side.rule
     val u = side.usage
-    val one = targets.singleOrNull()
     val daysText = targets.take(3).joinToString(", ") { it.short() } + if (targets.size > 3) " 외 ${targets.size - 3}일" else ""
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.sm), itemVerticalAlignment = Alignment.CenterVertically) {
-        Txt("취소할 것", MSType.table, c.textSecondary)
-        SidePicker(sides, sideIndex, onSide)
+    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
+        Txt(daysText, MSType.table.tnum(), c.textSecondary, Modifier.weight(1f), 2)
         when {
-            blocked -> Txt("대여불가는 이 화면에서 취소할 수 없습니다.", MSType.table, c.textSecondary)
-            targets.isEmpty() -> Txt("날짜를 고르세요.", MSType.table, c.textSecondary)
-            one != null -> MSButton("${scopeWord.removeSuffix("만")} 취소…", { appState.sheet = Sheet.Cancel(PeekTarget(u.id, rule.id, one)) }, size = BtnSize.Sm)
-            else -> MSButton("$scopeWord 휴강…", {
-                appState.sheet = Sheet.Confirm("고른 날짜를 모두 휴강하시겠습니까?", "${u.usageName} · ${targets.size}회($daysText)\n다른 날짜의 일정은 그대로 유지됩니다.") {
+            targets.isEmpty() -> Unit
+            !rule.isRepeated -> MSButton("$verb…", { appState.sheet = Sheet.Cancel(PeekTarget(u.id, rule.id, targets.first())) }, size = BtnSize.Sm)
+            else -> MSButton("${scopeText(targets)} $verb…", {
+                appState.sheet = Sheet.Confirm("${quoted(u.usageName, "을", "를")} ${targets.size}회 휴강하시겠습니까?", "$daysText\n다른 날짜의 일정은 그대로 유지됩니다. 나중에 상세의 ‘휴강 해제’로 되살릴 수 있습니다.") {
                     appState.write("${u.usageName} · ${targets.size}회 휴강 완료", then = { appState.conflictPair = null }) { cancelOccurrences(rule.id, targets) }
                 }
             }, size = BtnSize.Sm)
@@ -722,9 +740,9 @@ private fun SuppressedDetail(appState: AppState, suppression: SuppressDuplicateO
             }, kind = Btn.Primary, size = BtnSize.Sm, enabled = reason.isNotBlank() && reason.trim() != suppression.reason)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
-            Txt("무시를 해제하면 아직 겹치는 일정이 ‘처리할 중복’에 나타납니다.", MSType.table, c.textSecondary, Modifier.weight(1f))
-            MSButton("무시 풀기", {
-                confirmUnsuppress(appState, "이 두 일정의 중복 경고를 다시 표시하시겠습니까?", "중복 무시 해제 완료", listOf(suppression.occupancyId1 to suppression.occupancyId2))
+            Txt(BackToOpen, MSType.table, c.textSecondary, Modifier.weight(1f))
+            MSButton("사유 삭제", {
+                confirmUnsuppress(appState, "이 두 일정의 중복 사유를 삭제하시겠습니까?\n$BackToOpen", "중복 사유 삭제 완료", listOf(suppression.occupancyId1 to suppression.occupancyId2))
             }, size = BtnSize.Sm)
         }
     }

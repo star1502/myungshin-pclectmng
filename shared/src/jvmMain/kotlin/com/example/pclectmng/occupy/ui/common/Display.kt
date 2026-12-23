@@ -305,8 +305,8 @@ fun UsageMetaRows(
     }
 }
 
-/** 중복을 무시할 때 고를 수 있는 사유 예시. 여러 쌍을 한꺼번에 무시할 때와 한 쌍을 무시할 때 같은 목록을 쓴다. */
-val SuppressReasonPresets = listOf("해당일 휴강", "조기 종강", "합반 수업", "공동 시험")
+/** 중복 사유를 입력할 때 고를 수 있는 예시. 여러 쌍에 한꺼번에 입력할 때와 한 쌍에 입력할 때 같은 목록을 쓴다. */
+val SuppressReasonPresets = listOf("정규수업 우선", "합반 수업", "시험기간 미사용", "조기 종강")
 
 @Composable
 fun SuppressReasonInput(

@@ -2,6 +2,7 @@ package com.example.pclectmng.occupy.ui.conflicts
 
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import com.example.pclectmng.occupy.DTO.MoveBlock
 import com.example.pclectmng.occupy.DTO.MoveOptionsDTO
@@ -25,6 +26,21 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalComposeUiApi::class)
 class ConflictReadTest {
     @get:Rule val ui = OnUiThread()
+
+    /** 처리 방법의 첫 ‘다른 강의실로 옮기기’ 선택지를 누른다. */
+    private fun clickMoveOption(scene: ImageComposeScene) {
+        fun all(n: androidx.compose.ui.semantics.SemanticsNode): List<androidx.compose.ui.semantics.SemanticsNode> = listOf(n) + n.children.flatMap(::all)
+        val node = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }.filter {
+            it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString(" ") { t -> t.text }.orEmpty().contains("다른 강의실로 옮기기") &&
+                it.config.contains(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        }.minBy { it.boundsInRoot.top }
+        val at = node.boundsInRoot.center
+        scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Move, at)
+        scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press, at)
+        scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Release, at)
+        scene.render().close()
+        scene.render().close()
+    }
 
     @Test
     fun failedMoveOptionsAreDisplayedDifferentlyFromZeroFreeRooms() {
@@ -52,8 +68,10 @@ class ConflictReadTest {
                 val scene = ImageComposeScene(1440, 1100, Density(1f)) { ConflictsScreen(state, rooms, conflicts) }
                 try {
                     scene.render().close()
+                    // 처리 방법을 고르기 전에는 옮길 곳을 읽지 않는다. 옮기기 선택지를 고르면 그쪽의 옮길 곳만 읽는다.
+                    assertEquals(0, calls.size)
+                    clickMoveOption(scene)
                     val pixels = scene.render().use { image -> image.encodeToData()!!.use { it.bytes } }
-                    // 처리 방법에서 고른 한쪽의 옮길 곳만 읽는다.
                     assertEquals(1, calls.size)
                     assertTrue(calls.single() in rules)
                     return pixels
