@@ -24,3 +24,6 @@ data/*.mcp.log
 *.db-journal
 *.db-wal
 *.db-shm
+
+# 사용자 설명서(pptx)는 저장소에 올리지 않는다. 서버에 내장된 설명서는 이 파일로 새로 쓴다(:mcpServer:updateUserGuide).
+docs/강의실 사용관리 사용자 설명서.pptx
