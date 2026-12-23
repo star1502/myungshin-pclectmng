@@ -106,7 +106,7 @@ private fun BulkHolidayDialog(appState: AppState, holidays: List<HolidayDTO>, on
     ) {
         // 형식 예시는 입력을 시작해도 남도록 칸 위에 고정한다.
         HelpText("예: 2026-01-01,신정 · 쉼표 대신 탭도 됩니다(엑셀에서 두 열을 복사해 붙여 넣기).", c.textSecondary, Lucide.info)
-        MSTextArea(text, { text = it }, Modifier.fillMaxWidth(), placeholder = "2025-12-31,개천절\n2026-01-01,신정", lines = 8, invalid = bad.isNotEmpty())
+        MSTextArea(text, { text = it }, Modifier.fillMaxWidth(), placeholder = "2026-10-03,개천절\n2027-01-01,신정", lines = 8, invalid = bad.isNotEmpty())
         if (ok.isNotEmpty()) HelpText("등록할 날 ${ok.size}일 · ${ok.take(3).joinToString(", ") { "${it.date.input()} ${it.name}" }}${if (ok.size > 3) " 외" else ""}", c.textSecondary, Lucide.check)
         if (taken.isNotEmpty()) HelpText("이미 있는 날짜 ${taken.size}일은 건너뜀 · ${taken.take(3).joinToString(", ") { "${it.date.input()} ${it.existing}" }}${if (taken.size > 3) " 외" else ""}", c.warningText, Lucide.triangleAlert)
         if (bad.isNotEmpty()) HelpText("읽지 못한 줄 ${bad.size}개 · ${bad.take(3).joinToString(", ") { "${it.number}번째 줄" }}${if (bad.size > 3) " 외" else ""}. 2026-01-01,신정처럼 적으세요.", c.danger, Lucide.circleAlert)
