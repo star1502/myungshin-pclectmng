@@ -107,11 +107,11 @@ class BookingKeyboardTest {
             scene.press(Key.Tab, 0)
             assertEquals("입력:논리적사고와소프트웨어", scene.focused(), "새로 등록하면 사용 이름에서 시작한다")
             assertEquals(
-                listOf("2026-2", "입력:40", "입력:담당 교수", "입력:2026. 3. 18.", "추가 정보", "요일", "입력:09:00", "입력:10:15", "강의실", "기간 따로 지정", "일정 추가"),
+                listOf("2026-2", "입력:40", "입력:담당 교수", "입력:2026. 3. 18.", "추가 정보", "고급", "요일", "입력:09:00", "입력:10:15", "강의실", "일정 추가"),
                 scene.tabs(11),
             )
             // 요일 칸에서 숫자로 요일을 고른다.
-            scene.press(Key.Tab, 7)
+            scene.press(Key.Tab, 8)
             assertEquals("요일", scene.focused())
             scene.press(Key.Four)
             scene.press(Key.Five)
@@ -128,8 +128,11 @@ class BookingKeyboardTest {
             assertEquals(listOf(ClassroomId(2)), form.rules[0].rooms)
             assertEquals("강의실", scene.focused())
 
-            // ‘기간 따로 지정’을 누르면 그 줄의 시작일로 간다.
+            // ‘고급’을 펼치면 ‘기간 따로 지정’이 보이고, 누르면 그 줄의 시작일로 간다.
+            form.advanced = true
+            scene.render()
             scene.press(Key.Tab)
+            assertEquals("기간 따로 지정", scene.focused())
             scene.press(Key.Enter)
             assertEquals("입력:2026. 9. 1.", scene.focused())
             assertEquals(listOf("입력:2026. 12. 21.", "일정 추가"), scene.tabs(2))
@@ -152,8 +155,8 @@ class BookingKeyboardTest {
         form.user = "담당자"
         val scene = scene(form)
         try {
-            // 사용 이름 → 학기 → 인원 → 사용자 → 신청일 → 추가 정보 → 날짜 입력. 달력 칸과 달 넘김 단추는 들르지 않는다.
-            assertEquals(listOf("2026-2", "입력:", "입력:담당자", "입력:", "추가 정보", "입력:"), scene.tabs(6))
+            // 사용 이름 → 학기 → 인원 → 사용자 → 신청일 → 추가 정보 → 고급 → 날짜 입력. 달력 칸과 달 넘김 단추는 들르지 않는다.
+            assertEquals(listOf("2026-2", "입력:", "입력:담당자", "입력:", "추가 정보", "고급", "입력:"), scene.tabs(7))
             form.dateText = "9/22, 11/12 11/26, 12/10"
             scene.render()
             assertEquals("입력:9/22, 11/12 11/26, 12/10", scene.focused())
@@ -165,11 +168,15 @@ class BookingKeyboardTest {
                 form.picked.sorted(),
             )
             scene.snapshot("k03-dates-added")
-            // 비어 있으면 Tab으로 기본 시간·강의실, 그다음 날짜마다 시작·종료·강의실·배정 인원으로 간다(교시 추가·빼기는 건너뛴다).
+            // 비어 있으면 Tab으로 기본 시간·강의실, 그다음 날짜마다 시작·종료·강의실로 간다(교시 추가·빼기는 건너뛴다).
+            // 배정 인원은 ‘고급’을 펼쳐야 보인다.
             assertEquals(
-                listOf("입력:10:00", "입력:12:00", "명신관 103", "입력:10:00", "입력:12:00", "명신관 103", "입력:", "입력:10:00"),
+                listOf("입력:10:00", "입력:12:00", "명신관 103", "입력:10:00", "입력:12:00", "명신관 103", "입력:10:00", "입력:12:00"),
                 scene.tabs(8),
             )
+            form.advanced = true
+            scene.render()
+            assertEquals(listOf("명신관 103", "입력:", "입력:10:00"), scene.tabs(3))
         } finally {
             scene.close()
         }

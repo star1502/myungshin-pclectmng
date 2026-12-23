@@ -30,8 +30,21 @@ internal fun BookingFields(form: BookingFormState, rooms: List<ClassroomDTO>, pr
             MSSegmented(listOf("매주 반복", "날짜 지정"), mode, { form.selectMode(it) }, focusable = false)
             if (editing != null) Txt("확인 시 표시된 일정으로 저장", MSType.caption, LocalPalette.current.textSecondary)
             if (mode == 0) Txt("요일 칸: 숫자 1~7로 월~일 선택", MSType.caption, LocalPalette.current.textSecondary)
+            AdvancedToggle(form)
         }
         if (mode == 0) WeeklyFields(form, rooms, recommended) else DateFields(form, rooms, recommended)
+    }
+}
+
+/** 고급 입력 펼치기·접기 버튼. 접혀 있으면 옆에 들어 있는 항목 이름이 보인다. */
+@Composable
+private fun AdvancedToggle(form: BookingFormState) = with(form) {
+    Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
+        MSButton("고급", { advanced = !advanced }, kind = Btn.Plain, size = BtnSize.Sm, icon = if (advanced) Lucide.chevronDown else Lucide.chevronRight)
+        if (!advanced) Txt(
+            if (mode == 1) "날짜별 배정 인원" else listOfNotNull("기간 따로 지정", "강의실별 배정 인원", "이날부터 바꾸기".takeIf { editing != null }).joinToString(" · "),
+            MSType.caption, LocalPalette.current.textSecondary,
+        )
     }
 }
 
@@ -153,13 +166,13 @@ private fun WeeklyFields(form: BookingFormState, rooms: List<ClassroomDTO>, reco
                 onOwnPeriod = { updateRule(i, r.copy(sinceDate = from, untilDate = to)) },
                 onBasePeriod = if (editing == null) ({ updateRule(i, r.copy(sinceDate = null, untilDate = null)) }) else null,
                 onDuplicate = { duplicateRule(i) }, fresh = editing != null && r.originalId == null,
-                focusNow = focusRule == i, onFocused = { focusRule = null },
+                focusNow = focusRule == i, onFocused = { focusRule = null }, advanced = advanced,
             )
         }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.lg), verticalArrangement = Arrangement.spacedBy(MSSpace.sm), itemVerticalAlignment = Alignment.CenterVertically) {
         MSButton("일정 추가", { addRule() }, size = BtnSize.Sm, icon = Lucide.plus)
-        if (editing != null) SplitControls(form)
+        if (editing != null && advanced) SplitControls(form)
     }
 }
 
@@ -247,7 +260,7 @@ private fun DateFields(form: BookingFormState, rooms: List<ClassroomDTO>, recomm
         }
     }
 
-    /** 고른 날짜 하나의 칸: 날짜·공휴일, 오른쪽 끝에 교시 추가, 그 아래 교시마다 시간·강의실·배정 인원·빼기 */
+    /** 고른 날짜 하나의 칸: 날짜·공휴일, 오른쪽 끝에 교시 추가, 그 아래 교시마다 시간·강의실·배정 인원(고급)·빼기 */
     @Composable
     fun datePanel(date: LocalDate) {
         MSPanel(Modifier.fillMaxWidth()) {
@@ -262,7 +275,9 @@ private fun DateFields(form: BookingFormState, rooms: List<ClassroomDTO>, recomm
                     fun set(v: BookingByEachDate) = updateLine(date, i, v)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalArrangement = Arrangement.spacedBy(MSSpace.sm), itemVerticalAlignment = Alignment.CenterVertically) {
                         DateRoomInputs(line, rooms, roomLabels, invalidRoom = attempted && line.room == null, onChange = ::set)
-                        MSInput(line.people, { set(line.copy(people = it.filter(Char::isDigit))) }, Modifier.width(96.dp), suffix = "명", placeholder = "배정 인원", invalid = line.people.toIntOrNull() == 0)
+                        if (advanced || line.people.isNotEmpty()) {
+                            MSInput(line.people, { set(line.copy(people = it.filter(Char::isDigit))) }, Modifier.width(96.dp), suffix = "명", placeholder = "배정 인원", invalid = line.people.toIntOrNull() == 0)
+                        }
                         IconOnlyButton(Lucide.x, "빼기") { removeLine(date, i) }
                     }
                 }
@@ -292,17 +307,18 @@ private fun DateRoomInputs(v: BookingByEachDate, rooms: List<ClassroomDTO>, labe
 /**
  * 매주 반복 일정 한 줄. [period]는 이 일정만의 기간(없으면 양식의 기간을 따른다)이다.
  * [onBasePeriod]는 양식의 기간으로 되돌리기로, 신청을 수정할 때에는 없다.
+ * [advanced]가 아니면 고급 입력(기간 따로 지정, 강의실별 배정 인원)은 값이 적혀 있을 때만 보인다.
  * 왼쪽에 줄 번호, 오른쪽에 위에서부터 세 줄이 놓인다.
  *  1. 요일·시간, 복제·빼기 단추
- *  2. 강의실과 배정 인원, 강의실 추가, 횟수·정원 합계
- *  3. 기간: ‘기간 따로 지정’ 단추 또는 이 일정만의 기간
+ *  2. 강의실과 배정 인원(고급), 강의실 추가, 횟수·정원 합계
+ *  3. 기간(고급): ‘기간 따로 지정’ 단추 또는 이 일정만의 기간
  */
 @Composable
 private fun RuleRow(
     index: Int, r: BookingByWeeklyPeriodicalRule, rooms: List<ClassroomDTO>, recommended: Set<ClassroomId>, attempted: Boolean, from: LocalDate?, to: LocalDate?,
     onChange: (BookingByWeeklyPeriodicalRule) -> Unit, onRemove: (() -> Unit)?,
     period: Pair<String, String>?, onOwnPeriod: () -> Unit, onBasePeriod: (() -> Unit)?, onDuplicate: () -> Unit,
-    fresh: Boolean = false, focusNow: Boolean = false, onFocused: () -> Unit = {},
+    fresh: Boolean = false, focusNow: Boolean = false, onFocused: () -> Unit = {}, advanced: Boolean = true,
 ) {
     val c = LocalPalette.current
     // 줄을 더하면 그 줄의 요일 칸에, ‘기간 따로 지정’을 누르면 시작일 칸에 포커스를 둔다.
@@ -346,7 +362,7 @@ private fun RuleRow(
             chosenRooms.forEach { room ->
                 MSChip(room.name, false, {}, onRemove = { onChange(r.copy(rooms = r.rooms - room.id, people = r.people - room.id)) }, focusable = false)
                 // 여러 강의실에 나눠 쓸 때 강의실마다 배정한 인원을 적는다. 비우면 사용 인원 전체와 정원을 비교한다.
-                if (chosenRooms.size > 1 || r.people[room.id] != null) {
+                if (advanced && chosenRooms.size > 1 || r.people[room.id] != null) {
                     MSInput(
                         r.people[room.id].orEmpty(),
                         { text -> onChange(r.copy(people = text.filter(Char::isDigit).let { if (it.isEmpty()) r.people - room.id else r.people + (room.id to it) })) },
@@ -404,7 +420,7 @@ private fun RuleRow(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MSSpace.md)) {
                 firstRow()
                 secondRow()
-                thirdRow()
+                if (advanced || period != null) thirdRow()
             }
         }
     }

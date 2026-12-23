@@ -69,6 +69,11 @@ internal class BookingFormState(
     var applied by mutableStateOf(editing?.appliedOn?.input().orEmpty())
     /** 사용 부서·신청서 작성자·연락처·메모 입력란이 펼쳐져 있는지. 적힌 값이 있으면 펼쳐서 연다. */
     var moreInfo by mutableStateOf(listOf(dept, applicant, contact, memo).any { it.isNotBlank() })
+    /**
+     * 고급 입력(일정 줄마다 따로 정하는 기간, 강의실별·날짜별 배정 인원, 신청 수정의 이날부터 바꾸기)이 보이는지. 처음에는 접혀 있다.
+     * 접혀 있어도 값이 이미 적힌 칸은 보인다.
+     */
+    var advanced by mutableStateOf(false)
     /** 등록을 한 번 눌렀는지. 누르기 전에는 비어 있는 필수 입력란을 빨갛게 표시하지 않는다. */
     var attempted by mutableStateOf(false)
         private set
