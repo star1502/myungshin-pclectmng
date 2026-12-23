@@ -334,7 +334,7 @@ fun BulkCancelDialog(appState: AppState, usageIds: List<RoomUsageId>) {
             ) else HelpText("선택한 신청이 모두 대여불가 또는 이미 처리된 건입니다. 영구 삭제만 가능합니다.", LocalPalette.current.danger, Lucide.circleAlert)
             MSOption(delete, if (allCancelable) "데이터베이스에서 영구 삭제" else "선택한 ${usages.size}건 모두 영구 삭제", "선택한 신청과 관련된 모든 기록이 영구적으로 삭제되며 복구할 수 없습니다.", { delete = true })
         }
-        Column(verticalArrangement = Arrangement.spacedBy(MSSpace.xxs)) {
+        ListBox {
             usages.forEach { u ->
                 val excluded = !delete && u.onlyDeletable
                 Txt("${u.usageName}${if (excluded) " (제외)" else ""}", MSType.table, if (excluded) LocalPalette.current.textSecondary else LocalPalette.current.text)

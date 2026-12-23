@@ -367,7 +367,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     if (confirming) MSConfirmDialog(
         title = "예약 ${confirmable.size}건을 확정하시겠습니까?", confirmLabel = "확정 확인", cancelLabel = "닫기", onDismiss = { confirming = false },
         onConfirm = { appState.write("예약 ${confirmable.size}건 확정 완료", then = { confirming = false }) { confirmUsages(confirmable.map { it.usage.id }) } },
-    ) { confirmable.forEach { Txt(it.usage.usageName, MSType.table) } }
+    ) { ListBox { confirmable.forEach { Txt(it.usage.usageName, MSType.table) } } }
 }
 
 /** 일정 칸: 규칙이 하나면 그 규칙, 같은 시간이면 요일을 묶고, 아니면 개수 */

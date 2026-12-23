@@ -97,6 +97,19 @@ fun MSPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -
     Column(modifier.clip(MSShape.lg).background(c.surface).border(MSStroke.thin, c.line, MSShape.lg), content = content)
 }
 
+/**
+ * 대화상자 안에서 여러 건을 늘어놓는 상자(디자인 ‘대화상자 모음’의 목록 칸): 옅은 바탕, 둥근 모서리.
+ * 신청 이름, 겹친 날짜, 지울 기록처럼 한 줄에 한 건씩 적는 목록을 본문 문장과 떼어 놓는다.
+ */
+@Composable
+fun ListBox(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val c = LocalPalette.current
+    Column(
+        modifier.fillMaxWidth().clip(MSShape.lg).background(c.surfaceWindow).padding(horizontal = MSSpace.lg, vertical = MSSpace.md),
+        verticalArrangement = Arrangement.spacedBy(MSSpace.xxs), content = content,
+    )
+}
+
 @Composable
 fun SectionTitle(text: String, trailing: String? = null) {
     Row(horizontalArrangement = Arrangement.spacedBy(MSSpace.md), verticalAlignment = Alignment.CenterVertically) {
@@ -345,12 +358,14 @@ internal fun <T> ConflictLines(
         HelpText(it.message.orEmpty(), c.danger, Lucide.circleAlert)
         MSButton("다시 확인", names.retry)
     }
-    conflicts.forEach { item ->
-        Txt(
-            "${item.date.label()} · ${rooms.find { it.id == item.classroomId }?.name} · ${names.value?.first?.get(otherId(item)).orEmpty()} · " +
-                "${timeRange(item.startTime1, item.endTime1)} / ${timeRange(item.startTime2, item.endTime2)}",
-            MSType.table,
-        )
+    if (conflicts.isNotEmpty()) ListBox {
+        conflicts.forEach { item ->
+            Txt(
+                "${item.date.label()} · ${rooms.find { it.id == item.classroomId }?.name} · ${names.value?.first?.get(otherId(item)).orEmpty()} · " +
+                    "${timeRange(item.startTime1, item.endTime1)} / ${timeRange(item.startTime2, item.endTime2)}",
+                MSType.table,
+            )
+        }
     }
     return names.value?.second
 }

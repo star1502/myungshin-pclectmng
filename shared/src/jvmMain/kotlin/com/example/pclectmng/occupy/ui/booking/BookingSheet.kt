@@ -210,7 +210,7 @@ private fun DropChangesDialog(changes: List<String>, canSave: Boolean, onBack: (
             MSButton("돌아가기", onBack)
             MSButton("기록 삭제에 동의하고 계속", onContinue, kind = Btn.Danger, enabled = canSave)
         },
-    ) { changes.forEach { Txt(it, MSType.body) } }
+    ) { ListBox { changes.forEach { Txt(it, MSType.table) } } }
 }
 
 /**
