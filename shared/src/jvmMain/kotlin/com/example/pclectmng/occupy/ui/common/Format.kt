@@ -61,7 +61,7 @@ fun phone(raw: String?): String {
 fun LocalDate.mondayOfWeek(): LocalDate = minus(dayOfWeek.isoDayNumber - 1, DateTimeUnit.DAY)
 
 fun termLabel(s: SemesterDTO?, date: LocalDate): String {
-    if (s == null) return "학기 밖"
+    if (s == null) return "학기 범위 밖"
     return "${s.name} · ${weekOfTerm(s, date)?.let { "${it}주차" } ?: termKind(s, date)}"
 }
 
@@ -72,7 +72,7 @@ fun termLabel(s: SemesterDTO?, date: LocalDate): String {
  */
 fun termLabel(semesters: List<SemesterDTO>, days: List<LocalDate>): String {
     val s = days.mapNotNull { semesterOf(semesters, it) }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
-        ?: return "학기 밖"
+        ?: return "학기 범위 밖"
     val inTerm = days.filter { semesterOf(semesters, it) == s }
     val weeks = inTerm.mapNotNull { weekOfTerm(s, it) }.distinct().sorted()
     val parts = listOfNotNull(
@@ -117,7 +117,7 @@ fun shortSpan(from: LocalDate, to: LocalDate): String = when {
 }
 
 fun termKind(s: SemesterDTO?, date: LocalDate): String = when {
-    s == null -> "학기 밖"
+    s == null -> "학기 범위 밖"
     date in s.regularStartDate..s.regularEndDate -> "정규학기"
     date in s.seasonalStartDate..s.seasonalEndDate -> "계절학기"
     date in s.vacationStartDate..s.vacationEndDate -> "방학"

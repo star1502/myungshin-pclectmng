@@ -1,6 +1,7 @@
 package com.example.pclectmng.occupy.ui
 
 
+import com.example.pclectmng.occupy.DTO.allowedPeriod
 import com.example.pclectmng.occupy.DTO.AiSwitchState
 import com.example.pclectmng.occupy.api.AiBreaker
 import com.example.pclectmng.occupy.ui.common.mondayOfWeek
@@ -195,14 +196,22 @@ class AppState(
         if (semesters == null) return false
         shownDay = value
         // 학기끼리 기간이 겹쳐도, 고른 학기 안의 날짜면 학기를 바꾸지 않는다.
+        // 목록은 고른 학기의 목록이라, 달을 넘겨도 학기를 바꾸지 않는다(바꾸면 검색어·필터가 처음으로 돌아간다).
         val current = semesters.firstOrNull { it.id == semesterId }
-        if (current == null || value !in current.wholePeriod) semesterOf(semesters, value)?.let { semesterId = it.id }
+        val listing = view == View.List || view == View.Classes
+        if (current == null || (!listing && value !in current.wholePeriod)) semesterOf(semesters, value)?.let { semesterId = it.id }
         return true
     }
 
-    /** 화면에서 날짜를 옮길 수 있는 범위: 선택된 학기의 개강일~방학 종료일. 사용 목록이거나 학기가 없으면 제한이 없다(null). */
-    fun dayLimit(semesters: List<SemesterDTO>): ClosedRange<LocalDate>? =
-        if (view == View.List) null else semesters.firstOrNull { it.id == semesterId }?.wholePeriod
+    /**
+     * 화면에서 날짜를 옮길 수 있는 범위. 학기 밖으로는 넘어가지 않는다. 학기가 없으면 제한이 없다(null).
+     *  - 시간표·전체 현황: 선택된 학기의 개강일~방학 종료일
+     *  - 수업 목록·사용 목록: 그 학기로 저장할 수 있는 기간(직전 방학 시작일~방학 종료일, [SemesterDTO.allowedPeriod])
+     */
+    fun dayLimit(semesters: List<SemesterDTO>): ClosedRange<LocalDate>? {
+        val current = semesters.firstOrNull { it.id == semesterId } ?: return null
+        return if (view == View.List || view == View.Classes) current.allowedPeriod(semesters) else current.wholePeriod
+    }
 
     /** 화면에서 고른 날짜로 옮긴다. [dayLimit] 밖이면 옮기지 않고 false다. */
     fun moveTo(date: LocalDate): Boolean {

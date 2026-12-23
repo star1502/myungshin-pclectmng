@@ -14,6 +14,7 @@ import com.example.pclectmng.occupy.format.parseDate
 import com.example.pclectmng.occupy.format.parseDates
 import com.example.pclectmng.occupy.format.today
 import com.example.pclectmng.occupy.model.ClassroomId
+import com.example.pclectmng.occupy.model.SemesterId
 import com.example.pclectmng.occupy.model.UsageType
 import com.example.pclectmng.occupy.ui.Sheet
 import com.example.pclectmng.occupy.ui.common.input
@@ -193,6 +194,22 @@ internal class BookingFormState(
 
     fun typeHeadcount(raw: String) {
         headcount = raw.filter(Char::isDigit)
+    }
+
+    /**
+     * 학기를 고른다. 새 등록의 기간이 이전 학기의 정규학기·계절학기 그대로였으면 새 학기의 같은 기간으로 바꾼다.
+     * 직접 적은 기간과 신청 수정의 기간은 그대로 둔다(학기 밖으로 넘어가면 저장 전 확인에서 막힌다).
+     */
+    fun selectSemester(id: SemesterId) {
+        val old = semester
+        val choice = periodChoice
+        termId = id
+        val new = semester ?: return
+        if (editing != null || old == null || old.id == new.id) return
+        when (choice) {
+            0 -> applyPeriod(new.regularStartDate, new.regularEndDate)
+            1 -> applyPeriod(new.seasonalStartDate, new.seasonalEndDate)
+        }
     }
 
     fun applyPeriod(start: LocalDate, end: LocalDate) {

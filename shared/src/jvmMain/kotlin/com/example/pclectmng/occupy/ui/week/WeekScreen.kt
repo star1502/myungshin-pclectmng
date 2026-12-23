@@ -167,14 +167,18 @@ private fun DayTabs(appState: AppState, days: List<LocalDate>, holidays: Map<Loc
             val enabled = limit == null || d in limit
             val isRed = enabled && (d in holidays || d.dayOfWeek == DayOfWeek.SUNDAY)
             val muted = if (enabled) c.textSecondary else c.textDisabled
-            Column(
-                Modifier.weight(1f).interactive({ appState.moveTo(d) }, MSShape.sm, if (selected) c.surface else Color.Transparent, enabled = enabled)
-                    .border(MSStroke.thin, if (selected) c.lineStrong else Color.Transparent, MSShape.sm).padding(vertical = MSSpace.xs),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Txt("${d.day}", MSType.bodyStrong.tnum(), if (isRed) c.danger else if (selected) c.text else muted)
-                Txt(dayName(d.dayOfWeek), MSType.caption, if (isRed) c.danger else muted)
+            val tab: @Composable () -> Unit = {
+                Column(
+                    Modifier.fillMaxWidth().interactive({ appState.moveTo(d) }, MSShape.sm, if (selected) c.surface else Color.Transparent, enabled = enabled)
+                        .border(MSStroke.thin, if (selected) c.lineStrong else Color.Transparent, MSShape.sm).padding(vertical = MSSpace.xs),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Txt("${d.day}", MSType.bodyStrong.tnum(), if (isRed) c.danger else if (selected) c.text else muted)
+                    Txt(dayName(d.dayOfWeek), MSType.caption, if (isRed) c.danger else muted)
+                }
             }
+            // 학기 밖이라 꺼진 날은 마우스를 올리면 그 까닭을 알린다.
+            if (enabled) Box(Modifier.weight(1f)) { tab() } else WithTooltip(OutOfTermTip, Modifier.weight(1f)) { tab() }
         }
     }
 }

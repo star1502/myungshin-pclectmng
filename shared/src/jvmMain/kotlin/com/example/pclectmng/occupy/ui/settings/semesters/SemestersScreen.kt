@@ -8,6 +8,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.*
 import com.example.pclectmng.occupy.DTO.*
+import com.example.pclectmng.occupy.model.SemesterId
 import com.example.pclectmng.occupy.format.*
 import com.example.pclectmng.occupy.ui.AppState
 import com.example.pclectmng.occupy.ui.common.*

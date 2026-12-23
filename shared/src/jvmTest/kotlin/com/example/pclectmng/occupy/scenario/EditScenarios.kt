@@ -121,7 +121,7 @@ fun editScenarios(r: MutableList<Sc>) {
         }
     }
 
-    r.scenario("E06", "학기 잘못 선택", "학기 선택만으로 기존 날짜가 바뀌지 않는다. 기간 적용 버튼은 수정 중인 모든 반복 줄의 기간을 맞춘다.") {
+    r.scenario("E06", "학기 잘못 선택", "학기 선택만으로 기존 날짜가 바뀌지 않는다. 날짜가 고른 학기의 범위를 벗어나면 저장되지 않는다. 기간 적용 버튼은 수정 중인 모든 반복 줄의 기간을 맞춘다.") {
         Env.common("E06").use { env ->
             val other = env.db.insertSemester(SemesterDTO(name = "2027-1", regularStartDate = LocalDate(2027, 3, 2), regularEndDate = LocalDate(2027, 6, 21),
                 seasonalStartDate = LocalDate(2027, 6, 22), seasonalEndDate = LocalDate(2027, 7, 13), vacationStartDate = LocalDate(2027, 7, 14), vacationEndDate = LocalDate(2027, 8, 31)))
@@ -131,9 +131,10 @@ fun editScenarios(r: MutableList<Sc>) {
             val before = f.review().occupancies.map { "${it.startDate}~${it.endDate}" }
             f.termId = other.id
             val afterSelect = f.review().occupancies.map { "${it.startDate}~${it.endDate}" }
-            formSave("신청 수정: 학기 → 2027-1", f)
+            val out = formSave("신청 수정: 학기 → 2027-1", f)
             eq("학기 선택만으로 일정 날짜 그대로", before, afterSelect)
-            eq("저장 후 학기 2027-1, 날짜 그대로", "2027-1 / ${all6.s()}", "${env.db.semesters().first { it.id == env.usage(u).semesterId }.name} / ${env.eff(u).map { it.date }.s()}")
+            yes("2026년 9월 날짜는 2027-1 학기의 범위 밖이라 저장 안 됨", out is FormOutcome.Blocked && out.problems.any { "2027-1 학기의 범위(" in it }, out.kind())
+            eq("학기·날짜 그대로", "2026-2 / ${all6.s()}", "${env.db.semesters().first { it.id == env.usage(u).semesterId }.name} / ${env.eff(u).map { it.date }.s()}")
 
             val reg = FormDriver.weekly(env, UsageType.REGULAR_CLASS, "두 기간 정규", 20, "담당자", md("9/1"), md("10/31"), setOf(TUESDAY), "13:00", "14:00", listOf(env.room("B").id))
             val k = reg.addRule(); reg.setRule(k) { it.copy(days = setOf(THURSDAY), startDate = "13:00", endDate = "14:00") }

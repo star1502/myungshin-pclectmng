@@ -48,6 +48,8 @@ data class BookingForm(
     val semester: SemesterDTO?,
     val editing: RoomUsageDTO? = null,
     val today: LocalDate? = null,
+    /** 이 학기로 저장할 수 있는 사용 기간([SemesterDTO.allowedPeriod]). null이면 학기 전체(개강일~방학 종료일)다. */
+    val allowed: ClosedRange<LocalDate>? = null,
 ) : BookingInput by request {
     /** 적은 신청일. 비웠으면 새 신청은 [today], 수정하는 신청은 원래 날짜다. 읽지 못하면 null */
     val appliedOn: LocalDate?
@@ -105,7 +107,8 @@ fun BookingForm.check(rooms: List<ClassroomDTO>, programs: List<ProgramDTO>): Bo
     return BookingCheck(
         occupancies = occupancies,
         labels = schedule.labels.toList(),
-        problems = schedule.problems + changedDayProblems(reviewed) + infoProblems(),
+        problems = schedule.problems + changedDayProblems(reviewed) + infoProblems() +
+            outsideSemester(occupancies.minOfOrNull { it.startDate }, occupancies.maxOfOrNull { it.endDate }),
         notes = notes(usedRooms, byRoom, programs, occupancies.minOfOrNull { it.startDate }, occupancies.maxOfOrNull { it.endDate }) + dropped,
         splitSources = schedule.splitSources,
         droppedChanges = dropped,
@@ -173,10 +176,9 @@ private fun BookingForm.infoProblems(): List<String> = buildList {
 }
 
 /**
- * 저장은 되는 확인 사항: 정원 초과, 강의실의 운영 메모, 강의실에 없는 필요한 프로그램, 학기 기간을 벗어난 사용.
+ * 저장은 되는 확인 사항: 정원 초과, 강의실의 운영 메모, 강의실에 없는 필요한 프로그램, 정규학기·계절학기를 벗어난 정규수업.
  * 정원은 강의실마다 그 강의실에 배정한 인원(없으면 사용 인원)을 쓸 수 있는 자리(정원에서 고장 PC 수를 뺀 값)와 비교한다. 인원을 적지 않았으면 비교하지 않는다.
- * 정규수업은 정규학기나 계절학기 안에, 그 밖의 사용은 학기 전체(개강일~방학 종료일) 안에 있는지 본다.
- * 여러 학기에 걸친 대여불가처럼 일부러 벗어나는 사용이 있으므로 막지 않고 알리기만 한다(종료일의 연도 오타가 여기서 드러난다).
+ * 학기 전체(개강일~방학 종료일)를 벗어난 사용은 확인 사항이 아니라 입력 오류다([outsideSemester]).
  */
 private fun BookingForm.notes(
     usedRooms: List<ClassroomDTO>, byRoom: Map<ClassroomId, List<RoomOccupancyDTO>>, programs: List<ProgramDTO>, start: LocalDate?, end: LocalDate?,
@@ -205,10 +207,18 @@ private fun BookingForm.notes(
     }
     if (type == UsageType.REGULAR_CLASS && semester != null && start != null && end != null &&
         (start < semester.regularStartDate || end > semester.regularEndDate) && (start < semester.seasonalStartDate || end > semester.seasonalEndDate)
-    ) add("정규수업이 지정한 학기 기간을 벗어납니다.")
-    if (type != UsageType.REGULAR_CLASS && semester != null && start != null && end != null &&
-        (start < semester.regularStartDate || end > semester.vacationEndDate)
-    ) add("사용 기간이 지정한 학기 기간(${period(semester.regularStartDate, semester.vacationEndDate)})을 벗어납니다.")
+    ) add("정규수업이 정규학기·계절학기 기간을 벗어납니다.")
+}
+
+/**
+ * 이 학기로 저장할 수 있는 기간([allowed]: 직전 방학 시작일~이 학기 방학 종료일)을 벗어난 사용은 저장하지 않는다.
+ * 여러 학기에 걸친 사용은 학기마다 나누어 등록한다. 학기를 바꾸면 기간이 새 학기로 따라가지 않을 수 있어(종료일의 연도 오타도) 여기서 막는다.
+ */
+private fun BookingForm.outsideSemester(start: LocalDate?, end: LocalDate?): List<String> {
+    val s = semester ?: return emptyList()
+    val range = allowed ?: (s.regularStartDate..s.vacationEndDate)
+    if (start == null || end == null || (start >= range.start && end <= range.endInclusive)) return emptyList()
+    return listOf("사용 기간이 ${s.name} 학기의 범위(${period(range.start, range.endInclusive)})를 벗어납니다. 학기를 바꾸거나 기간을 고치세요.")
 }
 
 /** 입력값으로 만드는 세부내역과 그 이름표, 일정의 입력 오류 */

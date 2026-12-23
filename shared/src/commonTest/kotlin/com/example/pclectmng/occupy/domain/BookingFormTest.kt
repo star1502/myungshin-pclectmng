@@ -258,11 +258,11 @@ class BookingFormTest {
                 "301에는 오피스가 설치되지 않았습니다.",
                 "302에는 Python이 설치되지 않았습니다.",
                 "302에는 오피스가 설치되지 않았습니다.",
-                "정규수업이 지정한 학기 기간을 벗어납니다.",
+                "정규수업이 정규학기·계절학기 기간을 벗어납니다.",
             ),
             form.check(rooms, programs).notes,
         )
-        // 확인 사항은 저장을 막지 않는다.
+        // 확인 사항은 저장을 막지 않는다. 학기 전체(개강일~방학 종료일) 안이라 입력 오류도 없다.
         assertEquals(emptyList(), form.check(rooms, programs).problems)
 
         val in301 = BookingByWeeklyPeriodicalRule(setOf(MONDAY), rooms = listOf(room301.id))
@@ -271,5 +271,8 @@ class BookingFormTest {
         assertEquals(emptyList(), weekly(in301, from = "2026-06-25", to = "2026-07-15").check(rooms, programs).notes)
         // 정규수업이 아니면 학기 기간을 보지 않는다.
         assertEquals(emptyList(), weekly(in301, to = "2026-07-20").let { it.copy(request = it.request.copy(type = UsageType.EXTERNAL_RENTAL)) }.check(rooms, programs).notes)
+        // 학기 전체를 벗어나면 유형과 관계없이 입력 오류다.
+        val outside = weekly(in301, to = "2026-09-07").let { it.copy(request = it.request.copy(type = UsageType.EXTERNAL_RENTAL)) }.check(rooms, programs)
+        assertEquals(listOf("사용 기간이 ${semester.name} 학기의 범위(3월 2일 – 8월 31일)를 벗어납니다. 학기를 바꾸거나 기간을 고치세요."), outside.problems)
     }
 }

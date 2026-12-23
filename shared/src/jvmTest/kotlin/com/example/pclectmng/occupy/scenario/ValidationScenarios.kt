@@ -187,7 +187,7 @@ fun validationScenarios(r: MutableList<Sc>) {
 
     r.scenario("V10", "정규수업 기간 이탈", "경고. 신청 전체 기간이 정규·계절 중 어느 한 기간에도 온전히 들어가지 않으면 표시한다. 정규 외에는 해당 경고가 없다.") {
         Env.common("V10").use { env ->
-            val msg = "정규수업이 지정한 학기 기간을 벗어납니다."
+            val msg = "정규수업이 정규학기·계절학기 기간을 벗어납니다."
             fun notes(type: UsageType, from: String, to: String) = FormDriver.weekly(env, type, "실습", 20, "담당자", md(from), md(to), setOf(MONDAY, TUESDAY, WEDNESDAY, kotlinx.datetime.DayOfWeek.THURSDAY, FRIDAY), "09:00", "10:30", listOf(env.room("A").id)).review().notes
             val res = mapOf(
                 "정규 9/1~12/21" to notes(UsageType.REGULAR_CLASS, "9/1", "12/21"),
@@ -212,7 +212,8 @@ fun validationScenarios(r: MutableList<Sc>) {
                 val p = env.db.insertProgram(ProgramDTO(name = "새 프로그램"))
                 val s2 = env.db.insertSemester(SemesterDTO(name = "2027-1", regularStartDate = LocalDate(2027, 3, 2), regularEndDate = LocalDate(2027, 6, 21),
                     seasonalStartDate = LocalDate(2027, 6, 22), seasonalEndDate = LocalDate(2027, 7, 13), vacationStartDate = LocalDate(2027, 7, 14), vacationEndDate = LocalDate(2027, 8, 31)))
-                val f = FormDriver.weekly(env, UsageType.NON_REGULAR_CLASS, "새 신청", 20, "담당자", md("9/1"), md("9/17"), TUE_THU, "09:00", "10:30", listOf(d.id))
+                // 고른 학기(2027-1)의 범위 안 날짜. 범위 밖이면 학기 범위 검사에서 먼저 막힌다.
+                val f = FormDriver.weekly(env, UsageType.NON_REGULAR_CLASS, "새 신청", 20, "담당자", LocalDate(2027, 3, 2), LocalDate(2027, 3, 18), TUE_THU, "09:00", "10:30", listOf(d.id))
                 f.required = setOf(p.id); f.termId = s2.id
                 obs("[$what] 창1 미리보기 중복 ${f.conflicts().size}행, 입력 오류 ${f.problems()}")
                 Env.second(env).use { env2 ->

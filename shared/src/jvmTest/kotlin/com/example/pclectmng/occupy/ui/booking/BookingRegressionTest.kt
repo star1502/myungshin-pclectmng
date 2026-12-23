@@ -183,11 +183,11 @@ class BookingRegressionTest {
             scene.press(Key.Enter, ctrl = true)
             assertEquals(0, state.revision)
             settle()
-            assertTrue(scene.nodes().any { it.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == "처리되지 않은 중복 2건" })
+            assertTrue(scene.nodes().any { it.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == "중복 2건" })
             scene.press(Key.Enter)
             settle()
             assertEquals(0, state.revision)
-            val leave = scene.nodes().single { it.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == "처리할 중복으로 남기고 등록" }
+            val leave = scene.nodes().single { it.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == "중복 사유를 입력하지 않고 등록" }
             assertTrue(leave.config[SemanticsActions.OnClick].action!!.invoke())
             settle()
             assertNull(state.sheet)

@@ -244,19 +244,20 @@ class LocalOccupyApiTest {
     }
 
     @Test
-    fun aPeriodOutsideTheSemesterIsPointedOut() {
+    fun aPeriodOutsideTheSemesterIsRefused() {
         val sem = api.saveSemester(semester)
         val room = api.saveClassroom(ClassroomDTO(campus = Campus.CAMPUS_1, name = "A", capacity = 40, programs = emptyList()), emptyList())
-        assertEquals(emptyList(), api.reviewBooking(rental(sem, room, "학기 안", to = "2027-02-28")).notes)
-        // 종료일의 연도를 2026 대신 2062로 적었다. 저장은 막지 않는다.
+        val inside = api.reviewBooking(rental(sem, room, "학기 안", to = "2027-02-28"))
+        assertEquals(emptyList(), inside.notes)
+        assertEquals(emptyList(), inside.problems)
+        // 종료일의 연도를 2026 대신 2062로 적었다. 학기 밖으로 넘어가는 사용은 입력 오류로 저장되지 않는다.
         val typo = api.reviewBooking(rental(sem, room, "연도 오타", to = "2062-12-21"))
-        assertEquals(emptyList(), typo.problems)
-        assertEquals(1, typo.notes.size)
-        assertTrue(typo.notes.single().startsWith("사용 기간이 지정한 학기 기간(") && typo.notes.single().endsWith(")을 벗어납니다."), typo.notes.single())
-        // 정규수업은 정규학기·계절학기를 기준으로 하는 원래 안내만 나온다.
-        assertEquals(
-            listOf("정규수업이 지정한 학기 기간을 벗어납니다."),
-            api.reviewBooking(rental(sem, room, "수업", to = "2062-12-21").copy(type = UsageType.REGULAR_CLASS)).notes,
-        )
+        assertEquals(1, typo.problems.size)
+        assertTrue(typo.problems.single().startsWith("사용 기간이 ${sem.name} 학기의 범위(") && typo.problems.single().endsWith("학기를 바꾸거나 기간을 고치세요."), typo.problems.single())
+        assertIs<ApiException>(runCatching { api.saveBooking(rental(sem, room, "연도 오타", to = "2062-12-21")) }.exceptionOrNull())
+        // 정규수업은 같은 입력 오류에 더해 정규학기·계절학기를 기준으로 하는 안내도 나온다.
+        val regular = api.reviewBooking(rental(sem, room, "수업", to = "2062-12-21").copy(type = UsageType.REGULAR_CLASS))
+        assertEquals(listOf("정규수업이 정규학기·계절학기 기간을 벗어납니다."), regular.notes)
+        assertEquals(1, regular.problems.size)
     }
 }

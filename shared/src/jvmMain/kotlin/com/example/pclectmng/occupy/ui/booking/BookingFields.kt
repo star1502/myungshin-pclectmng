@@ -87,7 +87,7 @@ private fun BasicFields(form: BookingFormState, people: Int) = with(form) {
                 MSInput(name, { name = it }, Modifier.fillMaxWidth().focusRequester(nameFocus), invalid = attempted && name.isBlank(), placeholder = "예: 데이터베이스설계 (01분반)")
             }
             MSField("학기", Modifier.width(168.dp)) {
-                MSSelect(semester?.name ?: "학기 선택", semesters.map { it.name }, { termId = semesters[it].id }, Modifier.fillMaxWidth(), invalid = semester == null)
+                MSSelect(semester?.name ?: "학기 선택", semesters.map { it.name }, { form.selectSemester(semesters[it].id) }, Modifier.fillMaxWidth(), invalid = semester == null)
             }
             MSField("사용 인원", Modifier.width(116.dp), optional = true) {
                 MSInput(headcount, form::typeHeadcount, Modifier.fillMaxWidth(), suffix = "명", invalid = headcount.isNotBlank() && people <= 0)

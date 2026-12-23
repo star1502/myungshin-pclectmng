@@ -29,6 +29,9 @@ val LocalHolidays = compositionLocalOf<Map<LocalDate, String>> { emptyMap() }
 /** 화면에서 날짜를 옮길 수 있는 범위(선택된 학기). 제한이 없으면 null. 시간표·전체 현황·수업 목록의 날짜 단추와 달력에서 쓴다. */
 val LocalDayLimit = compositionLocalOf<ClosedRange<LocalDate>?> { null }
 
+/** 선택된 학기 밖이라 흐리게 표시된 날짜·단추에 마우스를 올렸을 때의 도움말 */
+const val OutOfTermTip = "이 학기의 범위를 벗어납니다"
+
 /** 날짜 이동 단위: ‹ ›는 [small], « »는 [big]만큼 움직인다. 툴팁 글자에도 쓴다. */
 enum class NavUnit(val small: String, val big: String) {
     Day("날", "주"),
@@ -86,7 +89,8 @@ fun DateNav(
 private fun NavCell(icon: ImageVector?, text: String?, tooltip: String, enabled: Boolean, onClick: () -> Unit) {
     val c = LocalPalette.current
     val color = if (enabled) c.text else c.textDisabled
-    WithTooltip(tooltip) {
+    // 학기 밖으로 넘어가 꺼진 칸은 그 까닭을 알린다.
+    WithTooltip(if (enabled) tooltip else OutOfTermTip) {
         Box(
             Modifier.fillMaxHeight().widthIn(min = 30.dp).interactive(onClick, RoundedCornerShape(0.dp), enabled = enabled)
                 .padding(horizontal = if (text != null) MSSpace.lg else MSSpace.sm),
@@ -384,7 +388,13 @@ private fun CalendarGrid(
                         Modifier.weight(1f).height(dot).background(band, RoundedCornerShape(startRadius, endRadius, endRadius, startRadius))
                             .hoverable(cellSource).thenIf(enabled) { pointerHoverIcon(PointerIcon.Hand).clickable(cellSource, null) { onPick(d) } },
                         contentAlignment = Alignment.Center,
-                    ) { if (holiday != null) WithTooltip("공휴일 · $holiday") { circle() } else circle() }
+                    ) {
+                        when {
+                            !enabled -> WithTooltip(OutOfTermTip) { circle() }
+                            holiday != null -> WithTooltip("공휴일 · $holiday") { circle() }
+                            else -> circle()
+                        }
+                    }
                 }
             }
         }

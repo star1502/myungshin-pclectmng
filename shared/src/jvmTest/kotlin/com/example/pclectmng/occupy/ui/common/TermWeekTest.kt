@@ -56,7 +56,7 @@ class TermWeekTest {
         assertEquals("2026-2 · 16주차", termLabel(fall, d("2026-12-21")))
         assertEquals("2026-2 · 계절학기", termLabel(fall, d("2026-12-22")))
         assertEquals("2026-2 · 방학", termLabel(fall, d("2027-01-20")))
-        assertEquals("학기 밖", termLabel(null, d("2026-08-31")))
+        assertEquals("학기 범위 밖", termLabel(null, d("2026-08-31")))
     }
 
     @Test
@@ -73,7 +73,7 @@ class TermWeekTest {
         // 수요일 개강 학기의 둘째 주(월~토): 월·화는 1주차, 수~토는 2주차
         assertEquals("2027-1 · 1–2주차", termLabel(semesters, week("2027-03-08")))
         // 어느 학기에도 없는 주
-        assertEquals("학기 밖", termLabel(semesters, week("2026-08-17")))
+        assertEquals("학기 범위 밖", termLabel(semesters, week("2026-08-17")))
     }
 
     @Test

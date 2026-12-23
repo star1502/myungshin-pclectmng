@@ -6,6 +6,8 @@ import kotlin.concurrent.withLock
 import com.example.pclectmng.occupy.model.TargetKind
 
 import com.example.pclectmng.occupy.DTO.AboutDTO
+import com.example.pclectmng.occupy.DTO.allowedPeriod
+import com.example.pclectmng.occupy.format.period
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ClassroomProgramDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
@@ -109,6 +111,16 @@ class LocalOccupyApi(
 
     // 0일 경우 기존에 존재하지 않던 학기 DTO
     override fun saveSemester(semester: SemesterDTO): SemesterDTO = call(ApiError.DUPLICATE to "이미 존재하는 학기입니다.") {
+        if (semester.id.value != 0L) {
+            // 기간을 줄여 이 학기의 사용이 학기 범위(직전 방학 시작일~방학 종료일) 밖으로 넘어가면 저장하지 않는다. 취소된 사용도 학기에 남는 기록이라 함께 본다.
+            val whole = semester.allowedPeriod(semesters())
+            val outside = usagesOf(semester.id, true).filter { it.startDate < whole.start || it.endDate > whole.endInclusive }
+            if (outside.isNotEmpty()) invalid(
+                "이 학기의 사용 ${outside.size}건이 새 기간(${period(whole.start, whole.endInclusive)})을 벗어납니다. " +
+                    outside.take(3).joinToString(", ") { "‘${it.usageName}’ ${period(it.startDate, it.endDate)}" } + (if (outside.size > 3) " 외" else "") +
+                    ". 사용 기간을 먼저 고치세요.",
+            )
+        }
         if (semester.id.value == 0L) insertSemester(semester) else semester.also { updateSemester(it) }
     }
 
@@ -272,7 +284,9 @@ class LocalOccupyApi(
         val referenced = request.rules.flatMap { listOfNotNull(it.originalId, it.splitFromId) } + request.dates.values.flatten().mapNotNull { it.originalId }
         if (request.rules.any { it.originalId != null && it.splitFromId != null }) invalid(USAGE_CHANGED)
         if (referenced.any { it !in known }) invalid(USAGE_CHANGED)
-        return BookingForm(request, semesters().find { it.id == request.semesterId }, editing, today())
+        val all = semesters()
+        val semester = all.find { it.id == request.semesterId }
+        return BookingForm(request, semester, editing, today(), semester?.allowedPeriod(all))
     }
 
     override fun reviewBooking(request: BookingRequest): BookingReview = call {

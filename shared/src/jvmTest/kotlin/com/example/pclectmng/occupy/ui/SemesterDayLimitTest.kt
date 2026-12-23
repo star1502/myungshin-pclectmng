@@ -42,11 +42,13 @@ class SemesterDayLimitTest {
         check("2027-02-24", forward = true, big = false, to = "2027-02-24")
         check("2026-09-07", forward = false, big = false, to = "2026-09-01")
         check("2027-02-10", forward = true, big = true, to = "2027-02-28")
-        // 월 보기와 수업 목록: 한 달·한 해
+        // 월 보기: 한 달·한 해
         monthView = true
         check("2027-02-10", forward = true, big = false, to = "2027-02-10")
+        // 수업 목록: 이 학기에 저장할 수 있는 범위(직전 방학 또는 개강 2개월 전부터)까지만 넘어간다.
         go(View.Classes)
-        check("2026-09-15", forward = false, big = false, to = "2026-09-15")
+        check("2026-09-15", forward = false, big = false, to = "2026-08-15")
+        check("2026-07-15", forward = false, big = false, to = "2026-07-15")
         check("2026-12-10", forward = true, big = true, to = "2027-02-28")
     }
 
@@ -61,7 +63,8 @@ class SemesterDayLimitTest {
             assertEquals(d("2026-12-15"), day)
             assertEquals(fall.id, semesterId)
             assertTrue(datePicker)
-            assertFalse(moveTo(d("2026-08-31")))
+            // 목록은 직전 방학(여기서는 개강 2개월 전)까지 갈 수 있다.
+            assertFalse(moveTo(if (from == View.Classes) d("2026-06-30") else d("2026-08-31")))
         }
         // 학기 선택으로는 넘어간다.
         selectSemester(spring)
@@ -69,15 +72,19 @@ class SemesterDayLimitTest {
     }
 
     @Test
-    fun usageListIsNotLimitedButTheTimetableOpensInsideTheSemester() = withState { fall, spring ->
+    fun usageListStaysInTheSemesterAndTheTimetableOpensInsideIt() = withState { fall, spring ->
         go(View.List)
-        assertNull(dayLimit(listOf(fall, spring)))
+        val limit = dayLimit(listOf(fall, spring))!!
+        assertEquals(d("2026-07-01") to d("2027-02-28"), limit.start to limit.endInclusive)
+        // 목록에서는 다른 학기로 넘어가지 않는다.
+        day = d("2026-12-15")
         jumpTo(d("2027-04-01"))
-        assertEquals(spring.id, semesterId)
-        jumpTo(d("2027-03-01"))
-        assertEquals(d("2027-03-01"), day)
+        assertEquals(fall.id, semesterId)
+        assertEquals(d("2026-12-15"), day)
+        jumpTo(d("2026-08-03"))
+        assertEquals(d("2026-08-03"), day)
         go(View.Week)
-        assertEquals(d("2027-03-02"), day)
+        assertEquals(d("2026-09-01"), day)
     }
 
     @Test
