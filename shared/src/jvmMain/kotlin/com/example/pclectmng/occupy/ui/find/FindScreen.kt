@@ -271,7 +271,7 @@ private fun FindBar(
                     find.dates.forEach { date -> MSChip(date.label(), true, {}, onRemove = { find.removeDate(date) }) }
                     AddDateButton(appState, find)
                 }
-                Txt("날짜마다 한 줄씩 나뉘어 보입니다. ${MaxFindDates}개까지 고를 수 있습니다.", MSType.caption, c.textSecondary)
+                Txt("날짜마다 한 줄씩 나뉘어 표시됩니다. 날짜는 ${MaxFindDates}개까지 고를 수 있습니다.", MSType.caption, c.textSecondary)
             }
         }
         // 시간: 찾는 조건의 중심이라 늘 보인다.

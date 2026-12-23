@@ -232,7 +232,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
         // 1. 빈 화면
         MSEmpty(
             if (noUsages) "해당 기간에 일정이 없습니다" else "조건에 해당하는 사용이 없음",
-            if (noUsages) "‘사용 등록’ 버튼으로 첫 사용을 넣으세요." else "필터를 바꾸거나 ‘필터 지우기’를 눌러 주세요.",
+            if (noUsages) "‘사용 등록’ 버튼으로 첫 사용을 등록하세요." else "필터를 바꾸거나 ‘필터 지우기’를 눌러 주세요.",
             Modifier.fillMaxWidth(), icon = if (noUsages) Lucide.calendarRange else Lucide.search,
             actionLabel = if (noUsages) "사용 등록" else "필터 지우기",
             onAction = if (noUsages) ({ appState.sheet = Sheet.NewBooking }) else ::clearFilters,
