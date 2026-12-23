@@ -1,6 +1,10 @@
 package com.example.pclectmng.occupy.ui
 
 import androidx.compose.foundation.*
+import kotlinx.coroutines.launch
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -294,8 +298,10 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
         val short = maxHeight < 680.dp
         Column(Modifier.fillMaxSize().padding(MSSpace.md), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             firstRow()
-            // 2. 보기 → 강의실별 시간표 → 설정·프로그램 정보 → AI 사용 등록
-            Column(Modifier.weight(1f).fadingVerticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            // 2. 보기 → 강의실별 시간표 → 설정·프로그램 정보 → AI 사용 등록. 아래에 더 있으면 떠 있는 화살표가 그것을 알린다.
+            val navScroll = rememberScrollState()
+            Box(Modifier.weight(1f)) {
+            Column(Modifier.fillMaxSize().fadingVerticalScroll(navScroll), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 // 사용 목록에는 단축키, 중복에는 선택된 학기에 겹친 일정 쌍의 수 배지가 붙는다.
                 NavEntrySection(appState, "보기") { view ->
                     if (view == View.List) Kbd("Ctrl F") else if (view == View.Conflicts && pairs > 0) MSBadge("$pairs", Badge.Warning, count = true)
@@ -305,12 +311,33 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                 NavEntrySection(appState, "설정", titled = false)
                 NavEntrySection(appState, "AI")
             }
+            MoreBelowArrow(navScroll, Modifier.align(Alignment.BottomCenter))
+            }
             // 아래 고정: 미니 달력 → 열린 파일
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 if (!short) MiniCalendar(appState.day, appState.viewRange, { appState.jumpTo(it) }, limit = LocalDayLimit.current)
                 FileButton(appState, onOpen, onCreate)
             }
         }
+    }
+}
+
+/**
+ * 목록 아래에 보이지 않는 항목이 더 있을 때 아래쪽 가운데에 떠 있는 화살표(안드로이드의 ‘더 보기’처럼 위아래로 천천히 움직인다).
+ * 누르면 한 화면만큼 내려간다. 끝까지 내리면 사라진다.
+ */
+@Composable
+private fun MoreBelowArrow(scroll: ScrollState, modifier: Modifier) {
+    if (!scroll.canScrollForward) return
+    val c = LocalPalette.current
+    val scope = rememberCoroutineScope()
+    val bob by rememberInfiniteTransition().animateFloat(0f, 4f, infiniteRepeatable(tween(900), RepeatMode.Reverse))
+    WithTooltip("아래에 메뉴가 더 있습니다", modifier.padding(bottom = MSSpace.sm).offset(y = (-bob).dp)) {
+        Box(
+            Modifier.size(28.dp).shadow(4.dp, CircleShape).background(c.surface, CircleShape).border(MSStroke.thin, c.line, CircleShape)
+                .interactive({ scope.launch { scroll.animateScrollTo(scroll.value + scroll.viewportSize) } }, CircleShape, focusable = false),
+            contentAlignment = Alignment.Center,
+        ) { Ic(Lucide.arrowDown, c.textSecondary, size = 14.dp) }
     }
 }
 
