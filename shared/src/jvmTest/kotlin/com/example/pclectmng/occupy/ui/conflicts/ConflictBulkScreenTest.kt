@@ -58,6 +58,9 @@ class ConflictBulkScreenTest {
 
     private fun ImageComposeScene.has(text: String) = nodes().any { it.text().startsWith(text) }
 
+    /** 누를 수 있는 칸에 합쳐진 글자까지 보아 [text]가 들어 있는지 */
+    private fun ImageComposeScene.mentions(text: String) = nodes().any { text in it.text() }
+
     /** 글자가 [text]로 시작하는 칸 가운데 [pick]을 누른다(여럿이면 기본은 왼쪽 위의 것). */
     private fun ImageComposeScene.click(text: String, pick: (List<SemanticsNode>) -> SemanticsNode = { it.minBy { n -> n.boundsInRoot.left + n.boundsInRoot.top } }) {
         val found = nodes().filter { it.text().startsWith(text) && it.config.contains(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
@@ -99,12 +102,16 @@ class ConflictBulkScreenTest {
                 scene.snapshot("c01-open")
                 assertTrue(scene.has("보이는 ${pairs.size}쌍 모두 고르기"))
 
-                // ‘상대와 겹친 날짜 모두’를 고르면 청년취업 쪽은 논사소와 겹친 6일을 한꺼번에 옮기거나 휴강할 수 있다.
-                scene.click("상대와 겹친 날짜 모두")
+                // 여러 날 겹친 쌍은 처리할 범위가 ‘모든 날짜’로 열린다. 청년취업 쪽을 고르면 논사소와 겹친 6일 모두를 한꺼번에 휴강하거나 옮길 수 있다.
+                assertTrue(scene.has("모든 날짜 · 2회"))
+                scene.click("한쪽을 겹친 날짜 모두 휴강하기")
+                scene.click("청년취업사관학교 대학특성…")
                 scene.snapshot("c02-all-days")
-                assertTrue(scene.has("${com.example.pclectmng.occupy.ui.common.quoted(exam.usageName, "과", "와")} 겹친 6회"))
-                assertTrue(scene.has("겹친 6회 모두 휴강"))
-                assertTrue(scene.has("겹친 날짜 모두 비어 있는 강의실"))
+                assertTrue(scene.has("6회 모두 휴강"))
+                scene.click("한쪽을 다른 강의실로 옮기기")
+                assertTrue(scene.mentions("‘${youth.usageName}’ 6회"))
+                assertTrue(scene.mentions("6회 모두 옮기기"))
+                assertTrue(scene.mentions("빈 곳"))
 
                 // 보이는 쌍을 모두 고르면 아래에 한꺼번에 처리하는 칸이 뜬다. 사유를 고르고 모두 무시한다.
                 scene.click("보이는 ${pairs.size}쌍 모두 고르기")

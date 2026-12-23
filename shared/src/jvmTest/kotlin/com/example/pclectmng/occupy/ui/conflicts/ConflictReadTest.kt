@@ -20,6 +20,7 @@ import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalComposeUiApi::class)
 class ConflictReadTest {
@@ -39,7 +40,9 @@ class ConflictReadTest {
             fun render(fail: Boolean): ByteArray {
                 val calls = mutableListOf<RoomOccupancyId>()
                 val source = object : OccupyApi by api {
-                    override fun moveOptions(occupancyId: RoomOccupancyId, date: LocalDate): MoveOptionsDTO {
+                    override fun moveOptions(occupancyId: RoomOccupancyId, date: LocalDate): MoveOptionsDTO = answer(occupancyId)
+                    override fun moveOptions(occupancyId: RoomOccupancyId, dates: List<LocalDate>): MoveOptionsDTO = answer(occupancyId)
+                    private fun answer(occupancyId: RoomOccupancyId): MoveOptionsDTO {
                         calls += occupancyId
                         if (fail) throw ApiException(ApiError.FAILED, "강의실 조회 실패")
                         return MoveOptionsDTO(emptyList(), emptySet(), MoveBlock.NO_FREE_ROOM)
@@ -50,8 +53,9 @@ class ConflictReadTest {
                 try {
                     scene.render().close()
                     val pixels = scene.render().use { image -> image.encodeToData()!!.use { it.bytes } }
-                    assertEquals(rules, calls.toSet())
-                    assertEquals(2, calls.size)
+                    // 처리 방법에서 고른 한쪽의 옮길 곳만 읽는다.
+                    assertEquals(1, calls.size)
+                    assertTrue(calls.single() in rules)
                     return pixels
                 } finally {
                     scene.close()
