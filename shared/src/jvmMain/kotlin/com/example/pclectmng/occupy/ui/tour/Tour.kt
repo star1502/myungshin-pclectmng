@@ -62,7 +62,7 @@ private val EmptyCells = TourStep(
 private val Legend = TourStep("legend", "범례 칩", "유형별 색입니다. 칩을 누르면 그 유형의 블록을 숨기고, 다시 누르면 보입니다. 파란 빗금은 확정 전 예약입니다.") { weekView() }
 private val ViewUnit = TourStep(
     "view-unit", "주·월·학기 보기",
-    "‘월’은 정규수업을 뺀 사용(대여·대여불가)을 한 달 달력으로, ‘학기’는 한 학기의 반복 일정을 요일 열에 모아 보여 줍니다. 지금 화면이 월 보기입니다.",
+    "‘월’은 정규수업을 뺀 모든 사용을 한 달 달력으로, ‘학기’는 한 학기의 반복 일정을 요일 열에 모아 보여 줍니다. 지금 화면이 월 보기입니다.",
 ) {
     weekView()
     monthView = true
