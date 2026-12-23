@@ -537,8 +537,8 @@ class SqliteConnector private constructor(private val connection: Connection, fi
     ): SaveResult<Unit> = duplicateGuard.saveCheckingDuplicates<Unit>(suppressReason) {
         val old = findOccupancy(occupancyId) ?: missing(TargetKind.OCCUPANCY)
         // 휴강한 날은 걷을 변경이 있는 사용일로 보지 않는다. 그날부터 바꾸는 수정으로 휴강이 풀려 수업이 다시 생기지 않게 한다.
-        val canceled = exceptionsOf(old.id).filter { it.type == ExceptionType.CANCEL }
-        val held: (LocalDate) -> Boolean = { day -> old.occursOn(day) && canceled.none { day >= it.startDate && day <= it.endDate } }
+        val canceled = exceptionsOf(old.id).filter { it.type == ExceptionType.CANCEL }.map { it.startDate..it.endDate }
+        val held: (LocalDate) -> Boolean = { day -> old.occursOn(day) && canceled.none { day in it } }
         when (val edit = ruleEditOf(scope, old.firstOccurrence, held, alignModified, resetFirst)) {
             is RuleEdit.Whole -> {
                 if (edit.dropModified) sql.execute("DELETE FROM room_occupancy_delta WHERE occupancy_id = ? AND exception_type = 'MODIFY'", old.id)
@@ -567,29 +567,17 @@ class SqliteConnector private constructor(private val connection: Connection, fi
                 rule(edit.from <= edit.to) { "적용 기간의 시작일과 종료일을 확인하세요." }
                 ruleRows.clearExceptionsIn(old, edit.from..edit.to, setOf(ExceptionType.MODIFY))
                 if (change.startTime != null || change.endTime != null || change.classroomId != null) {
-                    val blocked = exceptionsOf(old.id)
-                        .filter { it.type == ExceptionType.CANCEL && it.endDate >= edit.from && it.startDate <= edit.to }
-                        .sortedBy { it.startDate }
-                    var cursor = edit.from
-                    val segments = mutableListOf<ClosedRange<LocalDate>>()
-                    for (c in blocked) {
-                        if (cursor < c.startDate) segments += cursor..c.startDate.minus(1, DateTimeUnit.DAY)
-                        cursor = maxOf(cursor, c.endDate.plus(1, DateTimeUnit.DAY))
-                    }
-                    if (cursor <= edit.to) segments += cursor..edit.to
-                    for (seg in segments) {
-                        if (old.hasOccurrenceIn(seg)) {
-                            ruleRows.insertException(
-                                RoomOccupancyDeltaEntity.modify(
-                                    occupancyId = occupancyId,
-                                    startDate = seg.start,
-                                    endDate = seg.endInclusive,
-                                    newStartTime = change.startTime,
-                                    newEndTime = change.endTime,
-                                    newClassroomId = change.classroomId,
-                                ).copy(reason = change.reason),
-                            )
-                        }
+                    for (seg in edit.activePeriods(old, canceled)) {
+                        ruleRows.insertException(
+                            RoomOccupancyDeltaEntity.modify(
+                                occupancyId = occupancyId,
+                                startDate = seg.start,
+                                endDate = seg.endInclusive,
+                                newStartTime = change.startTime,
+                                newEndTime = change.endTime,
+                                newClassroomId = change.classroomId,
+                            ).copy(reason = change.reason),
+                        )
                     }
                 }
             }

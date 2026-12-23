@@ -33,7 +33,24 @@ sealed interface RuleEdit {
     data class OneDay(val date: LocalDate) : RuleEdit
 
     /** [from]부터 [to]까지의 기간만 날짜별 변경으로 바꾼다. 일정의 값은 그대로이고 기존 휴강은 남는다. */
-    data class Period(val from: LocalDate, val to: LocalDate) : RuleEdit
+    data class Period(val from: LocalDate, val to: LocalDate) : RuleEdit {
+        /** 휴강 기간을 제외하고 실제 사용일이 하나 이상 남는 구간에만 일시 변경을 기록한다. */
+        fun activePeriods(rule: WeeklyRule, canceled: List<ClosedRange<LocalDate>>): List<ClosedRange<LocalDate>> = buildList {
+            var cursor = from
+            for (pause in canceled.sortedBy { it.start }) {
+                if (pause.endInclusive < cursor) continue
+                if (pause.start > to) break
+                if (cursor < pause.start) {
+                    val before = cursor..pause.start.minus(1, DateTimeUnit.DAY)
+                    if (rule.hasOccurrenceIn(before)) add(before)
+                }
+                if (pause.endInclusive >= to) return@buildList
+                cursor = pause.endInclusive.plus(1, DateTimeUnit.DAY)
+            }
+            val tail = cursor..to
+            if (rule.hasOccurrenceIn(tail)) add(tail)
+        }
+    }
 
     /**
      * 일정 전체의 값을 바꾼다. [dropModified]면 일시 변경을 먼저 지운다(취소는 남는다).

@@ -42,6 +42,27 @@ class RuleEditTest {
     }
 
     @Test
+    fun temporaryChangesSkipCanceledBoundariesAndGapsWithoutClasses() {
+        val rule = object : WeeklyRule {
+            override val days = setOf(first.dayOfWeek)
+            override val startDate = first
+            override val endDate = d("2026-03-30")
+        }
+        val edit = RuleEdit.Period(first, rule.endDate)
+        val canceled = listOf(
+            p("2026-03-29", "2026-04-01"),
+            p("2026-03-16", "2026-03-16"),
+            p("2026-02-26", "2026-03-02"),
+            p("2026-03-18", "2026-03-20"),
+        )
+        assertEquals(
+            listOf(p("2026-03-03", "2026-03-15"), p("2026-03-21", "2026-03-28")),
+            edit.activePeriods(rule, canceled),
+        )
+        assertEquals(emptyList(), edit.activePeriods(rule, listOf(first..rule.endDate)))
+    }
+
+    @Test
     fun followingPartsAreWhatTakesTheNewValues() {
         val range = p("2026-03-09", "2026-03-23")
         assertEquals(emptyList(), RuleEdit.OneDay(d("2026-03-16")).followingParts(range, ExceptionType.MODIFY))
