@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.unit.dp
 import com.example.pclectmng.occupy.DTO.HolidayDTO
 import com.example.pclectmng.occupy.format.*
 import com.example.pclectmng.occupy.ui.*
@@ -19,9 +20,13 @@ fun HolidaysScreen(appState: AppState) {
     val c = LocalPalette.current
     val holidays = appState.screenData { holidays() } ?: return
     var adding by remember { mutableStateOf(false) }
+    var bulk by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
-        SettingsHeader(appState, "${holidays.size}일") { MSButton("공휴일 추가", { adding = true }, size = BtnSize.Sm, icon = Lucide.plus) }
+        SettingsHeader(appState, "${holidays.size}일") {
+            MSButton("일괄 등록", { bulk = true }, size = BtnSize.Sm, tooltip = "날짜와 이름을 한 줄에 하나씩 붙여 넣어 여러 날을 한꺼번에 등록")
+            MSButton("공휴일 추가", { adding = true }, size = BtnSize.Sm, icon = Lucide.plus)
+        }
         HeadRow {
             Head("날짜", Modifier.width(HSDateWidth))
             Head("요일", Modifier.width(HSWeekdayWidth))
@@ -42,7 +47,7 @@ fun HolidaysScreen(appState: AppState) {
                 }
             }
             if (holidays.isEmpty()) MSEmpty(
-                "등록된 공휴일이 없음", "‘공휴일 추가’로 대체공휴일을 포함한 그해의 공휴일을 등록해 주세요.",
+                "등록된 공휴일이 없음", "‘일괄 등록’이나 ‘공휴일 추가’로 대체공휴일을 포함한 그해의 공휴일을 등록하세요.",
                 Modifier.fillMaxWidth(), icon = Lucide.calendarX, actionLabel = "공휴일 추가", onAction = { adding = true },
             )
         }

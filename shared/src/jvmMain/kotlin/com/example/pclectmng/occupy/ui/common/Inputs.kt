@@ -73,6 +73,36 @@ fun MSInput(
     )
 }
 
+/**
+ * 여러 줄 입력(붙여 넣기용). 높이는 [lines]줄이고 넘치면 안에서 스크롤된다. Enter는 줄을 바꾸며 대화상자의 확인 단추를 누르지 않는다.
+ * 자리 표시([placeholder])도 여러 줄로 쓸 수 있다.
+ */
+@Composable
+fun MSTextArea(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, placeholder: String = "", lines: Int = 6, invalid: Boolean = false) {
+    val c = LocalPalette.current
+    var focused by remember { mutableStateOf(false) }
+    val shape = MSShape.md
+    @Suppress("DEPRECATION")
+    BasicTextField(
+        value = value, onValueChange = onValueChange,
+        modifier = modifier.onFocusChanged { focused = it.isFocused },
+        singleLine = false,
+        textStyle = MSType.body.tnum().copy(color = c.text),
+        cursorBrush = SolidColor(c.text),
+        decorationBox = { inner ->
+            Box(
+                Modifier.fillMaxWidth().height(MSType.body.lineHeight.value.dp * lines + MSSpace.md * 2).clip(shape)
+                    .background(if (invalid) c.dangerTint else c.surface)
+                    .border(if (focused || invalid) 2.dp else 1.dp, if (invalid) c.danger else if (focused) c.accent else c.lineStrong, shape)
+                    .padding(horizontal = MSSpace.ml, vertical = MSSpace.md),
+            ) {
+                if (value.isEmpty()) Txt(placeholder, MSType.body, c.textPlaceholder)
+                inner()
+            }
+        },
+    )
+}
+
 /** 시간 입력(76dp, 가운데 정렬, HH:MM) */
 @Composable
 fun TimeInput(value: String, onValueChange: (String) -> Unit, invalid: Boolean = false) {
