@@ -59,19 +59,20 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     val filters = UsageListQuery(semesterId, classes, month, query, kinds, onlyConflicts, onlyMoved, onlyCanceled)
     val rows = remember(all, roomName, filters) { filters.filterRows(all, roomName) }
     val ids = rows.map { it.usage.id }
-    val visibleIds = ids.toSet()
+    val selection = remember(all, rows, checked) { CheckedUsages(all, rows, checked) }
+    val visibleIds = selection.visibleIds
     val current = appState.peekWhat?.usageId
     // 필터·검색·기간을 바꿔 기준점이나 현재 행이 보이지 않게 되면 기준점을 버린다.
     // 필터·검색으로 보이지 않게 된 행은 선택에서 뺀다. 보이지 않는 행이 한꺼번에 처리되지 않게 한다.
     SideEffect {
         val a = anchor
         if (a != null && (a.id !in visibleIds || current != null && current !in visibleIds)) anchor = null
-        if (checked.any { it !in visibleIds }) checked = checked.filterTo(mutableSetOf()) { it in visibleIds }
+        if (selection.outside.isNotEmpty()) checked = checked - selection.outside
     }
-    val selectedRows = all.filter { it.usage.id in checked && it.usage.id in visibleIds }
-    val cancelable = selectedRows.filterNot { it.usage.isCanceled }
+    val selectedRows = selection.selectedRows
+    val cancelable = selection.cancelable
     var confirming by remember(checked) { mutableStateOf(false) }
-    val confirmable = cancelable.filter { it.usage.isPending }
+    val confirmable = selection.confirmable
 
     // Excel 저장: 머리 줄 ‘내보내기’는 보이는 행 전체, 선택 막대 ‘내보내기’는 선택한 행 중 보이는 것만
     fun exportExcel(target: List<UsageRowDTO>) {
@@ -84,7 +85,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
             appState.writeUsageWorkbook(it, targetIds, month)
         }
     }
-    val visibleChecked = rows.filter { it.usage.id in checked }
+    val visibleChecked = selection.visibleChecked
     val exportVisible by rememberUpdatedState<() -> Unit>({ exportExcel(rows) })
     DisposableEffect(appState) {
         appState.listExport = { exportVisible() }
@@ -320,8 +321,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
     /** 아래 줄: 보이는 행의 건수·횟수와 유형별 건수 */
     @Composable
     fun footerRow() {
-        val countByKind = rows.groupingBy { it.kind }.eachCount()
-        Txt("${rows.size}건 · ${rows.sumOf { it.count }}회   " + Kind.entries.filter { (countByKind[it] ?: 0) > 0 }.joinToString("   ") { "${it.tag} ${countByKind[it]}" }, MSType.caption.tnum(), currPalette.textSecondary, Modifier.padding(horizontal = MSSpace.xxxl, vertical = MSSpace.md))
+        Txt(usageSummary(rows), MSType.caption.tnum(), currPalette.textSecondary, Modifier.padding(horizontal = MSSpace.xxxl, vertical = MSSpace.md))
     }
 
     Column(Modifier.fillMaxSize().background(currPalette.surface).onFocusChanged { if (it.hasFocus && !listFocused) listWasLast = false }) {
@@ -370,6 +370,12 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
         title = "예약 ${confirmable.size}건을 확정하시겠습니까?", confirmLabel = "확정 확인", cancelLabel = "닫기", onDismiss = { confirming = false },
         onConfirm = { appState.write("예약 ${confirmable.size}건 확정 완료", then = { confirming = false }) { confirmUsages(confirmable.map { it.usage.id }) } },
     ) { ListBox { confirmable.forEach { Txt(it.usage.usageName, MSType.table) } } }
+}
+
+internal fun usageSummary(rows: List<UsageRowDTO>): String {
+    val counts = rows.groupingBy { it.kind }.eachCount()
+    val totals = Kind.entries.filter { it in counts }.joinToString("   ") { "${it.tag} ${counts[it]}" }
+    return "${rows.size}건 · ${rows.sumOf { it.count }}회   $totals"
 }
 
 /** 일정 칸: 규칙이 하나면 그 규칙, 같은 시간이면 요일을 묶고, 아니면 개수 */

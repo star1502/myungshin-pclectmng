@@ -1,6 +1,17 @@
 package com.example.pclectmng.occupy.ui.list
 
+import com.example.pclectmng.occupy.DTO.UsageRowDTO
 import com.example.pclectmng.occupy.model.RoomUsageId
+
+/** 필터 밖의 행은 일괄 처리와 내보내기에서 모두 뺀다. 내보내기는 화면의 표시 순서를 따른다. */
+internal class CheckedUsages(all: List<UsageRowDTO>, visible: List<UsageRowDTO>, checked: Set<RoomUsageId>) {
+    val visibleIds = visible.mapTo(mutableSetOf()) { it.usage.id }
+    val outside = checked - visibleIds
+    val selectedRows = all.filter { it.usage.id in checked && it.usage.id in visibleIds }
+    val cancelable = selectedRows.filterNot { it.usage.isCanceled }
+    val confirmable = cancelable.filter { it.usage.isPending }
+    val visibleChecked = visible.filter { it.usage.id in checked }
+}
 
 /** 행이나 체크 상자를 누를 때 함께 누르고 있던 키 */
 internal enum class ClickMode {

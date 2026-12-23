@@ -62,12 +62,16 @@ fun ListScreenRowItem(
         }
         Cell("${headcount ?: "—"}", Modifier.width(LSHeadcountWidth), align = TextAlign.End, muted = isCanceled)
         Box(Modifier.width(LSStatusWidth).padding(start = MSSpace.lg)) {
-            when (row.status) {
-                UsageRowStatus.CANCELED -> MSBadge(if (viewType == View.Classes) "폐강" else "취소됨", Badge.Danger)
-                UsageRowStatus.CONFLICT -> MSBadge("중복 ${row.conflictCount}", Badge.Warning)
-                UsageRowStatus.UNCONFIRMED -> MSBadge("확정 안 됨", Badge.Neutral)
-                null -> Unit
-            }
+            row.statusBadge(viewType == View.Classes)?.let { MSBadge(it.text, it.style) }
         }
     }
+}
+
+internal data class StatusBadge(val text: String, val style: Badge)
+
+internal fun UsageRowDTO.statusBadge(classes: Boolean): StatusBadge? = when (status) {
+    UsageRowStatus.CANCELED -> StatusBadge(if (classes) "폐강" else "취소됨", Badge.Danger)
+    UsageRowStatus.CONFLICT -> StatusBadge("중복 $conflictCount", Badge.Warning)
+    UsageRowStatus.UNCONFIRMED -> StatusBadge("확정 안 됨", Badge.Neutral)
+    null -> null
 }

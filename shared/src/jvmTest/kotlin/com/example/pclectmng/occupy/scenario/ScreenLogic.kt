@@ -1,31 +1,22 @@
 package com.example.pclectmng.occupy.scenario
 
-import com.example.pclectmng.occupy.ui.saveNow
-import com.example.pclectmng.occupy.api.UsageListQuery
-
-import com.example.pclectmng.occupy.DTO.MoveBlock
-
-import com.example.pclectmng.occupy.DTO.MoveOptionsDTO
-
-import com.example.pclectmng.occupy.DTO.UsageRowStatus
-
-import com.example.pclectmng.occupy.DTO.UsageRowDTO
-
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
 import com.example.pclectmng.occupy.DTO.ConflictDTO
+import com.example.pclectmng.occupy.DTO.MoveBlock
+import com.example.pclectmng.occupy.DTO.MoveOptionsDTO
 import com.example.pclectmng.occupy.DTO.RoomOccupancyDTO
 import com.example.pclectmng.occupy.DTO.RoomUsageDTO
+import com.example.pclectmng.occupy.DTO.UsageRowDTO
+import com.example.pclectmng.occupy.api.UsageListQuery
+import com.example.pclectmng.occupy.model.Kind
 import com.example.pclectmng.occupy.model.RoomOccupancyId
 import com.example.pclectmng.occupy.model.RoomUsageId
-import com.example.pclectmng.occupy.model.Kind
+import com.example.pclectmng.occupy.ui.saveNow
+import com.example.pclectmng.occupy.ui.list.CheckedUsages
+import com.example.pclectmng.occupy.ui.list.statusBadge
+import com.example.pclectmng.occupy.ui.list.usageSummary
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
-
-/*
- * 컴포저블 안에만 있는 목록·중복 화면의 식을 그대로 옮긴 것. 함수로 부를 수 없으므로 판정 수준은 ‘코드 확인’이다.
- *  - 사용·수업 목록: ui/list/ListScreen.kt:103-137, 270-276, 281-283
- *  - 중복 상세의 이동 후보: ui/conflicts/ConflictsScreen.kt:229-293
- */
 
 typealias ListRow = UsageRowDTO
 
@@ -40,32 +31,13 @@ class ListView(val env: Env, val classes: Boolean, val month: LocalDate? = null)
     fun rows(query: String = "", kinds: Set<Kind> = emptySet(), onlyConflicts: Boolean = false, onlyMoved: Boolean = false, onlyCanceled: Boolean = false): List<ListRow> =
         list(query, kinds, onlyConflicts, onlyMoved, onlyCanceled).shown
 
-    /** 상태 칸의 글자(ListScreen.kt의 배지) */
-    fun status(r: ListRow): String? = when (r.status) {
-        UsageRowStatus.CANCELED -> if (classes) "폐강" else "취소됨"
-        UsageRowStatus.CONFLICT -> "중복 ${r.conflictCount}"
-        UsageRowStatus.UNCONFIRMED -> "확정 안 됨"
-        null -> null
-    }
+    fun status(r: ListRow): String? = r.statusBadge(classes)?.text
 
-    /** 아래 합계 줄(ListScreen.kt:281-283) */
-    fun footer(rows: List<ListRow>): String {
-        val counts = rows.groupingBy { it.kind }.eachCount()
-        return "${rows.size}건 · ${rows.sumOf { it.count }}회   " + Kind.entries.filter { (counts[it] ?: 0) > 0 }.joinToString("   ") { "${it.tag} ${counts[it]}" }
-    }
+    fun footer(rows: List<ListRow>): String = usageSummary(rows)
 
     fun row(id: RoomUsageId): ListRow? = all.firstOrNull { it.usage.id == id }
 
-    /** 선택 막대(ListScreen.kt:132-137): 필터 밖 선택·처리 대상·확정 대상 */
-    class Selection(val selectedRows: List<ListRow>, val outside: Set<RoomUsageId>, val confirmable: List<ListRow>, val visibleChecked: List<ListRow>)
-
-    fun selection(checked: Set<RoomUsageId>, visible: List<ListRow>): Selection {
-        val visibleIds = visible.map { it.usage.id }.toSet()
-        // 화면(ListScreen)과 같이 필터 밖으로 나간 행은 체크가 풀려 처리 대상에서 빠진다.
-        val selectedRows = all.filter { it.usage.id in checked && it.usage.id in visibleIds }
-        val cancelable = selectedRows.filterNot { it.usage.isCanceled }
-        return Selection(selectedRows, checked - visibleIds, cancelable.filter { it.usage.isPending }, visible.filter { it.usage.id in checked })
-    }
+    internal fun selection(checked: Set<RoomUsageId>, visible: List<ListRow>) = CheckedUsages(all, visible, checked)
 }
 
 /** 중복 상세 한쪽의 이동 후보. 옮길 수 있는지와 후보는 화면과 같이 OccupyApi.moveOptions에서 판단한다. */
