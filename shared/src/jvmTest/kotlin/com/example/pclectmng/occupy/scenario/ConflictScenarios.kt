@@ -195,7 +195,7 @@ fun conflictScenarios(r: MutableList<Sc>) {
             env.state.openConflict(first)
             val res = env.applyConflictMove(ySide, first.date, env.room("B"), "분반 이동")
             step("이 날짜만 이동하는 사유 ‘분반 이동’, 대상 B → 적용: editOccupancy(#${ySide.rule.id.value}, OnlyDate ${first.date.s()}, classroom=B, reason) → ${res?.let { if (it.isEmpty()) "Saved" else "Conflicted" }}")
-            eq("저장 후 학기 보기에서 주 보기로 전환", TimetableMode.WEEK, env.state.timetableMode)
+            eq("저장 후 ‘학기’에서 ‘주간’으로 전환", TimetableMode.WEEK, env.state.timetableMode)
             eq("목적지의 일정 선택", PeekTarget(y, ySide.rule.id, first.date), env.state.peekWhat)
             eq("이동 후 화면: 주간 시간표·B·9/8", "Week/B/9/8(화)", "${env.state.view}/${env.roomName(env.state.roomId)}/${env.state.day.s()}")
             eq("9/8 ‘겹치는 실습’은 B", listOf("B"), env.eff(y, md("9/8"), md("9/8")).map { env.roomName(it.classroomId) })

@@ -374,7 +374,7 @@ fun registerScenarios(r: MutableList<Sc>) {
         Env.exampleBase("R25").use { env ->
             val u = addDated(env, "교수법 워크숍", listOf(listOf("10/1", "14:30", "16:30", "명신관 104")), people = 50).id()
             val list = ListView(env, false)
-            eq("사용 목록 1건·1회", "1건 · 1회", list.footer(list.rows()).substringBefore("   "), CODE)
+            eq("사용 목록 1건·1회", "1건 · 1회", list.footer(list.rows()).substringBefore("   "))
             val d = env.edit(u, md("10/1")).set(room = env.room("명신관 103").id, start = "15:00", end = "17:00")
             obs("단발 블록 대화상자: single=${d.single}, scope=${d.scope}, issue=${d.issue}")
             val out = editSave("10/1 블록 → 수정 → 명신관 103, 15:00–17:00 (단발이라 범위 선택 없음)", d)

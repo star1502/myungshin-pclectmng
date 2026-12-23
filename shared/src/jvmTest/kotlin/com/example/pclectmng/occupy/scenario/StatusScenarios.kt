@@ -67,13 +67,13 @@ fun statusScenarios(r: MutableList<Sc>) {
             val visible = list.rows()
             val sel = list.selection(setOf(p, c, x), visible)
             obs("세 건 선택: 확정 대상 ${sel.confirmable.map { it.usage.usageName }} → 버튼 ‘확정 (${sel.confirmable.size}건)’")
-            eq("확정 대상은 취소되지 않은 예약만", listOf("예약"), sel.confirmable.map { it.usage.usageName }, CODE)
+            eq("확정 대상은 취소되지 않은 예약만", listOf("예약"), sel.confirmable.map { it.usage.usageName })
             env.state.write("예약 확정") { confirmUsages(sel.confirmable.map { it.usage.id }) }
-            step("확정 확인 (ListScreen.kt:289-296: confirmable.forEach { confirmUsage })")
+            step("확정 확인 (ListScreen.kt:371: confirmUsages(confirmable))")
             eq("결과: 예약 확정, 취소된 예약은 그대로", "예약 pending=false / 취소된 예약 pending=true 취소=true",
                 "예약 pending=${env.usage(p).isPending} / 취소된 예약 pending=${env.usage(x).isPending} 취소=${env.usage(x).isCanceled}")
             val sel2 = ListView(env, false).selection(setOf(c, x), ListView(env, false).rows(onlyCanceled = true))
-            eq("대상 없으면 확정 버튼 없음(ListScreen.kt:205)", 0, sel2.confirmable.size, CODE)
+            eq("대상 없으면 확정 버튼 없음(ListScreen.kt:221)", 0, sel2.confirmable.size, CODE)
         }
     }
 
@@ -90,11 +90,11 @@ fun statusScenarios(r: MutableList<Sc>) {
             val lv = ListView(env, false)
             obs("오늘 ${env.today}, ‘지난 예약’ 종료 ${env.usage(past).endDate}")
             eq("지난 예약은 자동 확정·취소 안 됨", "pending=true 취소=false", env.usage(past).let { "pending=${it.isPending} 취소=${it.isCanceled}" })
-            eq("상태 칸 ‘확정 안 됨’", "확정 안 됨", lv.status(lv.row(past)!!), CODE)
+            eq("상태 칸 ‘확정 안 됨’", "확정 안 됨", lv.status(lv.row(past)!!))
             addDated(env, "겹침", listOf(listOf("9/8", "09:00", "10:00", "B")), reason = "확인")
             env.db.suppressDuplicateOccupancies().forEach { env.db.unsuppressDuplicate(it.occupancyId1, it.occupancyId2) }
             val lv2 = ListView(env, false)
-            eq("중복이 있으면 ‘중복 n’이 우선(ListScreen.kt:271-274)", "중복 1", lv2.status(lv2.row(past)!!), CODE)
+            eq("중복이 있으면 ‘중복 n’이 우선", "중복 1", lv2.status(lv2.row(past)!!))
         }
     }
 
@@ -211,7 +211,7 @@ fun statusScenarios(r: MutableList<Sc>) {
             eq("시간표에서 빠짐", "0/0", "${env.count(u)}/${env.count(g)}")
             val lu = ListView(env, false); val lc = ListView(env, true)
             eq("기본 목록에서는 안 보임", "0/0", "${lu.rows().size}/${lc.rows().size}", CODE)
-            eq("‘취소된 사용 포함’·‘폐강 포함’이면 보임(상태)", "취소됨/폐강", "${lu.rows(onlyCanceled = true).single().let { lu.status(it) }}/${lc.rows(onlyCanceled = true).single().let { lc.status(it) }}", CODE)
+            eq("‘취소된 사용 포함’·‘폐강 포함’이면 보임(상태)", "취소됨/폐강", "${lu.rows(onlyCanceled = true).single().let { lu.status(it) }}/${lc.rows(onlyCanceled = true).single().let { lc.status(it) }}")
             eq("상세 버튼: 수정·확정 없음, 취소·폐강 해제와 영구 삭제", "[사용 취소 해제, 영구 삭제] / [폐강 해제, 영구 삭제]", "${peekButtons(env, u, false)} / ${peekButtons(env, g, false)}", CODE)
             eq("시간표에서 연 블록도 없음(취소된 신청은 블록이 없다)", 0, env.eff(u).size)
             yes("복원 기능 제공(OccupyService.restoreUsage)", serviceMethods.any { it.startsWith("restoreUsage") }, serviceMethods.filter { "cancel" in it.lowercase() || "restore" in it.lowercase() }.sorted())
@@ -317,7 +317,7 @@ fun statusScenarios(r: MutableList<Sc>) {
             }
             val sem = ListView(env, false)
             eq("규칙 남음·실제 0회", "일정 1줄·0회", "일정 ${env.rules(u).size}줄·${env.count(u)}회")
-            eq("학기별 목록에 0회 행", "1건 · 0회", sem.footer(sem.rows()).substringBefore("   "), CODE)
+            eq("학기별 목록에 0회 행", "1건 · 0회", sem.footer(sem.rows()).substringBefore("   "))
             eq("9월 월별 목록에는 없음", null, ListView(env, false, LocalDate(2026, 9, 1)).row(u), CODE)
             eq("신청 취소 상태 아님", false, env.usage(u).isCanceled)
         }
