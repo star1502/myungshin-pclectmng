@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.conflicts
 
+import com.example.pclectmng.occupy.ui.tour.tourTarget
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -131,8 +132,8 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
     @Composable
     fun firstRow() {
         ScreenHeader("중복", horizontalSpacing = MSSpace.xl, controls = {
-            MSSegmented(
-                listOf("처리할 중복 ${allOpen.size}", "무시한 중복 ${suppressions.size}"),
+            Box(Modifier.tourTarget(appState, "conflicts-tabs")) { MSSegmented(
+                listOf("사유 없는 중복 ${allOpen.size}", "사유 있는 중복 ${suppressions.size}"),
                 tab,
                 {
                     tab = it
@@ -140,7 +141,7 @@ fun ConflictsScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                     checked = emptySet()
                 },
                 large = true,
-            )
+            ) }
         })
     }
 

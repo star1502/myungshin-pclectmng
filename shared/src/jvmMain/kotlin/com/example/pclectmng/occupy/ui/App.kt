@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.ui
 
+import com.example.pclectmng.occupy.ui.tour.tourTarget
+import com.example.pclectmng.occupy.ui.tour.TourOverlay
 import androidx.compose.foundation.*
 import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.shadow
@@ -103,10 +105,16 @@ fun MainWindow(appState: AppState, onOpen: (Path) -> Unit, onCreate: (Path) -> U
 
             // 여기가 앱 메인 화면 나오는 곳
             SheetDialogs(appState, rooms)
-            // 토스트 메시지 나올 때(앱 메인 화면 위에 오버레이)
-            ToastOverlay(appState)
+            // 입력하던 내용을 버릴지 묻는 창(열린 창 위에 뜬다)
+            DiscardPrompt(appState)
             // 에러 창
             ErrorDialogs(appState)
+            // 위의 창들과 화면 안에서 연 팝업을 모두 여기서 창 전체에 그린다.
+            ModalLayers(modalHost)
+            // 토스트 메시지 나올 때(팝업 위에 오버레이)
+            ToastOverlay(appState)
+            // 화면 안내(맨 위). 처음 열 때 한 번 저절로 뜨고(openLocalApp), 프로그램 정보에서 다시 볼 수 있다.
+            TourOverlay(appState)
         }
     }
 }
@@ -218,7 +226,7 @@ fun ScreenActions(appState: AppState) {
         else -> Unit
     }
     // 2. 사용 등록
-    MSButton("사용 등록", { appState.sheet = Sheet.NewBooking }, kind = Btn.Primary, size = BtnSize.Sm, icon = Lucide.plus)
+    MSButton("사용 등록", { appState.sheet = Sheet.NewBooking }, Modifier.tourTarget(appState, "new-booking"), kind = Btn.Primary, size = BtnSize.Sm, icon = Lucide.plus)
 }
 
 /**
@@ -284,7 +292,7 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
     @Composable
     fun firstRow() {
         Row(Modifier.fillMaxWidth().padding(bottom = MSSpace.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MSSpace.xs)) {
-            SemesterButton(appState, Modifier.weight(1f))
+            SemesterButton(appState, Modifier.weight(1f).tourTarget(appState, "semester"))
             MSButton(null, onCollapse, kind = Btn.Quiet, size = BtnSize.Sm, icon = Lucide.panelLeftClose, tooltip = "사이드바 접기 (Ctrl+\\)")
         }
     }
@@ -329,7 +337,7 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
                 NavEntrySection(appState, "보기") { view ->
                     if (view == View.List) Kbd("Ctrl F") else if (view == View.Conflicts && pairs > 0) MSBadge("$pairs", Badge.Warning, count = true)
                 }
-                roomSection()
+                Column(Modifier.tourTarget(appState, "rooms"), verticalArrangement = Arrangement.spacedBy(1.dp)) { roomSection() }
                 // ‘설정’ 항목이 칸 이름과 같으므로 칸 제목 없이 띄워 둔다.
                 NavEntrySection(appState, "설정", titled = false)
                 NavEntrySection(appState, "AI")
@@ -339,7 +347,7 @@ private fun Sidebar(appState: AppState, rooms: List<ClassroomDTO>, conflicts: Li
             // 아래 고정: 미니 달력 → 열린 파일
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 if (!short) MiniCalendar(appState.day, appState.viewRange, { appState.jumpTo(it) }, limit = LocalDayLimit.current)
-                FileButton(appState, onOpen, onCreate)
+                Box(Modifier.tourTarget(appState, "file")) { FileButton(appState, onOpen, onCreate) }
             }
         }
     }

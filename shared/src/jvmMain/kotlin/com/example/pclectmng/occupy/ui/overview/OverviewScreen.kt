@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.overview
 
+import com.example.pclectmng.occupy.ui.tour.tourTarget
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -85,7 +86,7 @@ fun OverviewScreen(appState: AppState, rooms: List<ClassroomDTO>) {
         firstRow()
         secondRow()
         MSDivider(color = c.line)
-        Column(Modifier.weight(1f).fadingVerticalScroll()) {
+        Column(Modifier.weight(1f).tourTarget(appState, "overview").fadingVerticalScroll()) {
             Campus.entries.forEach { cp ->
                 val inCampus = shown.filter { it.campus == cp }
                 if (inCampus.isEmpty()) return@forEach

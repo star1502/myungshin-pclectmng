@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.settings.about
 
+import com.example.pclectmng.occupy.ui.tour.tourTarget
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
@@ -54,6 +55,9 @@ fun AboutScreen(appState: AppState, rooms: List<ClassroomDTO>) {
                         Txt("강의실 사용관리", MSType.title1)
                         Txt("버전 $AppVersion · 파일 형식 v${about.schemaVersion}", MSType.table, c.textSecondary)
                     }
+                    // 첫 실행 때 보여 준 화면 안내를 다시 본다.
+                    MSButton("사용 안내 다시 보기", { appState.startTour() }, icon = Lucide.info)
+                    Spacer(Modifier.width(MSSpace.sm))
                     MSButton("버전 정보 복사", { copyWithToast(appState, version, "버전 정보가 복사됨") }, icon = Lucide.copy)
                 }
                 // 2. 같은 폭의 두 칸: 만든 사람 | 이 컴퓨터에서

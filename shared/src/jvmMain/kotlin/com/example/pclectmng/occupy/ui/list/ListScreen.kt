@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.list
 
+import com.example.pclectmng.occupy.ui.tour.tourTarget
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
@@ -325,7 +326,7 @@ fun ListScreen(appState: AppState, rooms: List<ClassroomDTO>, conflicts: List<Co
 
     Column(Modifier.fillMaxSize().background(currPalette.surface).onFocusChanged { if (it.hasFocus && !listFocused) listWasLast = false }) {
         firstRow()
-        secondRow()
+        Box(Modifier.tourTarget(appState, "list-filters")) { secondRow() }
         MSDivider(color = currPalette.line)
         thirdRow()
         ///////////////////////////////////////////////////

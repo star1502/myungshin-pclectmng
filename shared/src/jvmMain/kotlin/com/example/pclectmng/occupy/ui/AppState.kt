@@ -50,6 +50,12 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.plus
 import java.nio.file.Path
+import com.example.pclectmng.occupy.ui.tour.CoreTour
+import com.example.pclectmng.occupy.ui.tour.FullTour
+import com.example.pclectmng.occupy.ui.tour.ScreenTours
+import com.example.pclectmng.occupy.ui.tour.Tour
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.runtime.mutableStateMapOf
 import java.nio.file.Files
 import com.example.pclectmng.occupy.api.UndoSupport
 import com.example.pclectmng.occupy.api.ApiError
@@ -154,6 +160,12 @@ class AppState(
     private val aiRequests: AiRequests? = null,
     private val aiSwitch: AiBreaker? = null,
     private val onClose: () -> Unit = {},
+    /**
+     * 이미 본 화면 안내의 id. null이면 화면을 처음 열 때의 안내를 띄우지 않는다(테스트).
+     * 안내를 끝내면 [onTourEnd]로 그 id를 알려 다음 실행에도 띄우지 않게 기록한다.
+     */
+    private val seenTours: MutableSet<String>? = null,
+    private val onTourEnd: (String) -> Unit = {},
 ) {
     var revision by mutableIntStateOf(0)
         private set
@@ -268,6 +280,48 @@ class AppState(
     /** 머리 줄 ‘내보내기’를 누르면 실행할 사용·수업 목록의 Excel 저장(필터로 보이는 행 전체). 목록 화면이 아니면 비어 있다. */
     var listExport: (() -> Unit)? = null
     var conflictPair by mutableStateOf<Pair<RoomOccupancyId, RoomOccupancyId>?>(null)
+    // ---- 첫 실행 안내 ----
+
+    /** 안내에서 강조할 화면 요소의 위치(화면 쪽에서 tourTarget으로 알린다) */
+    val tourTargets = mutableStateMapOf<String, Rect>()
+
+    /** 지금 보여 주는 안내와 그 단계(없으면 null) */
+    internal var tour by mutableStateOf<Tour?>(null)
+        private set
+    var tourStep by mutableStateOf<Int?>(null)
+
+    /** [which] 안내를 처음부터 보여 준다(기본은 전체 안내). 열린 창과 상세는 닫는다. */
+    internal fun startTour(which: Tour = FullTour) {
+        sheet = null
+        peekWhat = null
+        datePicker = false
+        tour = which
+        tourStep = 0
+    }
+
+    /** 안내를 끝낸다. 핵심·전체 안내였으면 주 보기로 돌아간다. 본 안내는 기록되어 다시 저절로 뜨지 않는다. */
+    fun endTour() {
+        val ended = tour ?: return
+        tour = null
+        tourStep = null
+        if (ended === CoreTour || ended === FullTour) {
+            monthView = false
+            termView = false
+        }
+        val ids = if (ended === FullTour) listOf(CoreTour.id, FullTour.id) + ScreenTours.values.map { it.id }.distinct() else listOf(ended.id)
+        ids.forEach {
+            seenTours?.add(it)
+            onTourEnd(it)
+        }
+    }
+
+    /** 화면을 처음 열었으면 그 화면의 안내를 띄운다. 다른 안내나 창이 떠 있으면 띄우지 않는다. */
+    private fun screenTourFor(to: View) {
+        val seen = seenTours ?: return
+        if (tour != null || sheet != null) return
+        ScreenTours[to]?.takeIf { it.id !in seen }?.let { startTour(it) }
+    }
+
     private var toastText by mutableStateOf<String?>(null)
 
     /** 화면 아래에 잠깐 뜨는 알림. 새로 넣으면 [toastUndoable]이 꺼진다. */
@@ -382,6 +436,7 @@ class AppState(
         roomId = room
         peekWhat = null
         sidebarOverlay = false
+        screenTourFor(to)
     }
 
     private fun <T : Any> readNow(call: OccupyApi.() -> T): T? = try {
@@ -783,6 +838,15 @@ class AppState(
         val ctrl = e.isCtrlPressed || e.isMetaPressed
         val onTimetable = sheet == null && (view == View.Week || view == View.Overview)
         val onList = sheet == null && (view == View.List || view == View.Classes)
+        // 안내 중에는 ←·→(또는 Enter)로 단계를 넘기고 Esc로 끝낸다. 다른 단축키는 막는다.
+        tourStep?.let { step ->
+            when (e.key) {
+                Key.Escape -> endTour()
+                Key.DirectionRight, Key.Enter -> if (step == (tour?.steps?.lastIndex ?: 0)) endTour() else tourStep = step + 1
+                Key.DirectionLeft -> if (step > 0) tourStep = step - 1
+            }
+            return true
+        }
         when {
             // 긴 작업이 끝나기 전에는 Esc로 그 창을 닫지 않는다.
             e.key == Key.Escape && busy != null -> Unit

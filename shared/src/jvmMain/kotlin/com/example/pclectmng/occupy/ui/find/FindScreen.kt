@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.find
 
+import com.example.pclectmng.occupy.ui.tour.tourTarget
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -172,7 +173,7 @@ fun FindScreen(appState: AppState, rooms: List<ClassroomDTO>) {
 
     Column(Modifier.fillMaxSize().background(c.surface)) {
         firstRow()
-        FindBar(appState, find, programs, semester, range, dates, f, t)
+        Box(Modifier.tourTarget(appState, "find-bar")) { FindBar(appState, find, programs, semester, range, dates, f, t) }
         TableHead(hours, f.takeIf { searching }, t.takeIf { searching }, byWeekday, searching)
         MSDivider(color = c.line)
         val empty = emptyMessage(byWeekday, find, semester, range, dates)

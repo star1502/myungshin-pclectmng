@@ -1,5 +1,7 @@
 package com.example.pclectmng.occupy.app
 
+import com.example.pclectmng.occupy.ui.tour.TourSeen
+import com.example.pclectmng.occupy.ui.tour.CoreTour
 import java.util.concurrent.Executors
 import com.example.pclectmng.occupy.api.AiBreaker
 import com.example.pclectmng.occupy.api.AiConnections
@@ -35,10 +37,16 @@ fun openLocalApp(path: Path, create: Boolean = false, aiConnections: AiConnectio
     return try {
         // 내보내기처럼 오래 걸리는 작업은 화면 스레드 밖의 스레드 하나에서 차례로 실행한다.
         val worker = Executors.newSingleThreadExecutor { Thread(it, "pclectmng-worker").apply { isDaemon = true } }
+        val seenTours = TourSeen.get()
         AppState(
             LocalOccupyApi(service), path, worker, readMcpActivities = McpActivityLog(path)::readIfChanged, aiConnections = aiConnections,
             aiRequests = aiRequests?.openFor(path, McpActivityLog(path)), aiSwitch = aiSwitch, onClose = { worker.shutdown(); service.close() },
-        ).also { Recent.add(path) }
+            seenTours = seenTours.toMutableSet(), onTourEnd = TourSeen::add,
+        ).also {
+            Recent.add(path)
+            // 이 컴퓨터에서 처음 여는 것이면 핵심 안내를 띄운다.
+            if (CoreTour.id !in seenTours) it.startTour(CoreTour)
+        }
     } catch (e: Exception) {
         // 화면을 만들며 처음 읽다가 실패하면 연 파일을 닫는다.
         service.close()

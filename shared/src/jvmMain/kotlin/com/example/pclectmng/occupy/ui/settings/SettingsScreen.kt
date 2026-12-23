@@ -1,5 +1,8 @@
 package com.example.pclectmng.occupy.ui.settings
 
+import com.example.pclectmng.occupy.ui.tour.tourTarget
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
 import com.example.pclectmng.occupy.DTO.ClassroomDTO
@@ -37,7 +40,9 @@ fun SettingsHeader(appState: AppState, count: String, actions: @Composable RowSc
     ScreenHeader(
         "설정",
         controls = {
-            MSSegmented(SettingsTabs.map { it.title }, SettingsTabs.indexOf(appState.view), { appState.go(SettingsTabs[it]) }, large = true)
+            Box(Modifier.tourTarget(appState, "settings-tabs")) {
+                MSSegmented(SettingsTabs.map { it.title }, SettingsTabs.indexOf(appState.view), { appState.leaveForm { appState.go(SettingsTabs[it]) } }, large = true)
+            }
             Txt(count, MSType.table.tnum(), c.textSecondary, maxLines = 1)
         },
         trailing = {

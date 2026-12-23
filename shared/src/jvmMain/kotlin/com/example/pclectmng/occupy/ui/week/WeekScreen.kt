@@ -1,5 +1,6 @@
 package com.example.pclectmng.occupy.ui.week
 
+import com.example.pclectmng.occupy.ui.tour.tourTarget
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -55,7 +56,7 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
                     appState.termPart = TermPart.entries[it]
                     appState.peekWhat = null
                 })
-                else TimetableNav(appState)
+                else Box(Modifier.tourTarget(appState, "date-nav")) { TimetableNav(appState) }
                 val rangeMeta = when {
                     term != null -> appState.termPart.of(term).let { period(it.start, it.endInclusive) to termSubtitle(term, appState.termPart) }
                     appState.termView -> null
@@ -71,16 +72,24 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
                 }
             },
             trailing = {
-                MSSegmented(listOf("주", "월", "학기"), if (appState.termView) 2 else if (appState.monthView) 1 else 0, {
-                    appState.monthView = it == 1
-                    appState.termView = it == 2
-                    appState.peekWhat = null
-                })
+                Box(Modifier.tourTarget(appState, "view-unit")) {
+                    MSSegmented(listOf("주", "월", "학기"), if (appState.termView) 2 else if (appState.monthView) 1 else 0, {
+                        appState.monthView = it == 1
+                        appState.termView = it == 2
+                        appState.peekWhat = null
+                    })
+                }
                 if (!compact && month != null) {
                     MonthLegend()
                     MSCheckbox(appState.monthEndTime, { appState.monthEndTime = !appState.monthEndTime }, "종료 시간 표시")
                 } else if (!compact) {
-                    Legend(hidden) { k -> hidden = if (k in hidden) hidden - k else hidden + k }
+                    Box(Modifier.tourTarget(appState, "legend")) {
+                        Legend(hidden) { k ->
+                            // ‘정규 외 · 외부 대여’ 칩 하나가 두 유형을 함께 숨긴다.
+                            val group = if (k == Kind.NonRegular) setOf(Kind.NonRegular, Kind.External) else setOf(k)
+                            hidden = if (k in hidden) hidden - group else hidden + group
+                        }
+                    }
                     if (term == null && data.moved.isNotEmpty()) MSCheckbox(appState.hideMoved, { appState.hideMoved = !appState.hideMoved }, "이동한 수업 숨기기")
                 }
                 ScreenActions(appState)
@@ -98,7 +107,7 @@ fun WeekScreen(appState: AppState, rooms: List<ClassroomDTO>, compact: Boolean) 
             else -> WeekGrid(
                 days, data.occurrences, data.suppressed, appState.peekWhat,
                 onSelect = { appState.peekWhat = PeekTarget(it.usageId, it.occupancyId, it.date) },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).tourTarget(appState, "week-grid"),
                 // 상세가 열려 있으면 빈 칸을 눌러 닫고, 닫혀 있으면 그 날짜와 시간(한 시간)으로 사용 등록을 연다.
                 onEmpty = { date, start ->
                     if (appState.peekWhat != null) appState.peekWhat = null
